@@ -738,7 +738,8 @@
       CIRCLES.forEach(function (c) {
         var ua = Math.random() * Math.PI * 2;
         c.orb = { want: 1, ux: Math.cos(ua), uy: Math.sin(ua), ix: c.base.x, iy: c.base.y, sc: 1,
-          p1: rnd(9, 15), f1: rnd(0, 7), p2: rnd(4.5, 7.5), f2: rnd(0, 7), pk: rnd(13, 23), fk: rnd(0, 7) };
+          p1: rnd(30, 42), f1: rnd(0, 7), p2: rnd(50, 70), f2: rnd(0, 7), pk: rnd(32, 48), fk: rnd(0, 7) };
+        // 周期は MagicLauncher（大きさ 4.5〜15 秒・離れる/近づく 13〜23 秒）より長く。速いとグイーンと大きさが変わって見えるので、じわーっと変える
       });
     }
     setHover(null);
@@ -766,11 +767,11 @@
     }
     idle.applied = true;
     if (idle.on) {
-      // ① 全体は中心まわりに反時計回り（1 周 90 秒）
+      // ① 全体は中心まわりに反時計回り（1 周 55 秒。MagicLauncher の 90 秒だとゆっくり過ぎた）
       // ② 魔法陣ごとに一定の周期（周期・位相は魔法陣ごとに別）で、中心からまっすぐ離れたり近づいたりする。大きさも魔法陣ごとのリズムで大きく・小さく（×0.5〜×1.5）なる
       // ③ ほかの魔法陣とぶつかりそう・回る範囲からはみ出しそうなときは、大きさを縮めてよける（押し合って位置をずらすと動きがぎくしゃくする）
       var TAU = Math.PI * 2, tt = idle.t;
-      idle.theta = (tt * TAU / 90) % TAU;
+      idle.theta = (tt * TAU / 55) % TAU;
       var kHi = Math.max(1.15, Math.min(idle.kmax, 2.2)); // 引いて広くなった所まで離れる（離れすぎない）
       CIRCLES.forEach(function (c) {
         var o = c.orb;
@@ -790,7 +791,7 @@
           if (c2 === c) return; // 近づきすぎたら、2 つとも同じ割合で縮める（足して隙間 0.4 に収まる）
           sc = Math.min(sc, o.want * (Math.hypot(o.ix - c2.orb.ix, o.iy - c2.orb.iy) - 0.4) / (ext * o.want + (c2.frameR + 0.45) * c2.orb.want));
         });
-        o.sc = Math.max(0.2, sc);
+        o.sc = M.damp(o.sc, Math.max(0.2, sc), 1.5, dt); // ぶつかりそうで縮めるときも、急に変えずになめらかに
       });
     }
     // 回るのは魔法陣の位置だけ（中身は回さない。名前のラベルが円の下からずれないように）。止めるときは近い向きへ戻る
