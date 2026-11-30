@@ -4,7 +4,7 @@
  * それぞれ 中心の結晶 → グループの分岐点 → 円 を回路っぽい折れ線でつなぎ、光の粒を流す。
  * 横長の画面では三角に、縦長の画面（スマホ縦）では上から縦に並べる。
  * 真正面から見た2D表示で、角度は変えない（ドラッグは移動）。魔法陣の空いた所をクリックするとその魔法陣をアップに、アップ中にその外側をクリックすると全体表示に戻る。
- * PC だけ、マウスがウィンドウの外に出ると魔法陣がふよふよ漂い（大きさも変わる）、戻るといつもの並びに戻って止まる。右上の「固定する」で止めたままにできる。スマホはずっと止まったまま。
+ * PC だけ、マウスがウィンドウの外に出ると魔法陣が反時計回りに回り（中心から離れたり近づいたり、大きさも変わる）、戻るといつもの並びに戻って止まる。右上の「固定する」で止めたままにできる。スマホはずっと止まったまま。
  * 小さな円をクリックするとその説明ページへ移る。右下の中心（FeasibilityStudy）もクリックで一覧ページへ。データは portal/catalog.js。
  */
 (function () {
@@ -33,7 +33,9 @@
   var smoke = M.smoke(90, 90, '#2c0f40'); smoke.position.z = -6; smoke.renderOrder = -2; scene.add(smoke);
   var smoke2 = M.smoke(70, 70, '#0c1a3a'); smoke2.position.set(8, -4, -7); smoke2.renderOrder = -3; smoke2.rotation.z = 1.3; scene.add(smoke2);
   var smoke3 = M.smoke(60, 60, '#3a2408'); smoke3.position.set(15, 2, -7.5); smoke3.renderOrder = -4; smoke3.rotation.z = -0.7; scene.add(smoke3);
-  var starField = M.stars(1600, 110, 'stable-top'); starField.position.z = -20; scene.add(starField);
+  // 背景の星は MagicLauncher と同じ見え方（遠近で縮まない 1.7px、少し明るめ）。回るときに引いても端が切れないよう広めに撒く
+  var starField = M.stars(2000, 180, 'stable-top'); starField.position.z = -30; scene.add(starField);
+  starField.material.size = 1.7; starField.material.sizeAttenuation = false; starField.material.opacity = 0.7;
 
   var board = new T.Group(); scene.add(board);
 
@@ -557,7 +559,7 @@
     var best = null, bestD = Infinity;
     arrangements().forEach(function (ar) { var d = distanceFor(ar); if (d < bestD - 1e-6) { best = ar; bestD = d; } });
     CIRCLES.forEach(function (c, i) {
-      c.base = { x: best.p[i][0], y: best.p[i][1] }; // いつもの並び（ふよふよ中はここから離れ、止まると戻る）
+      c.base = { x: best.p[i][0], y: best.p[i][1] }; // いつもの並び（回っている間はここから離れ、止まると戻る）
       if (idle.blend <= 0) c.obj.position.set(c.base.x, c.base.y, 0);
     });
     box.w = best.w; box.h = best.h; layout = best.mode;
@@ -567,9 +569,9 @@
 
   var fly = null; // { from, to, t } クリック時に円へ寄る
   var focused = null; // アップで見ている魔法陣（null＝全体表示）
-  // ふよふよ（PC だけ）：マウスがウィンドウの外に出て 1 秒たつと、魔法陣が画面の中を漂い、大きさも変わる。マウスが戻ると、いつもの並びに戻って止まる
-  // blend: 0＝いつもの並び 〜 1＝漂っている位置（1 秒かけて行き来する）
-  var idle = { on: false, blend: 0, t: 0, applied: false, rect: null, speed: 0 };
+  // 反時計回り（PC だけ）：マウスがウィンドウの外に出て 1 秒たつと、魔法陣の並びが反時計回りに回り、大きさも変わる。マウスが戻ると、いつもの並びに戻って止まる
+  // blend: 0＝いつもの並び 〜 1＝回っている位置（1 秒かけて行き来する）
+  var idle = { on: false, blend: 0, t: 0, applied: false, theta: 0, Rview: 0, kmax: 1, view: null };
   function moveCamera(x, y, d, instant, dur) {
     if (instant) { camera.position.set(x, y, d); controls.target.set(x, y, 0); controls.update(); return; }
     fly = { from: camera.position.clone(), fromT: controls.target.clone(), to: new T.Vector3(x, y, d), toT: new T.Vector3(x, y, 0), t: 0, dur: dur };
@@ -686,19 +688,20 @@
   document.addEventListener('keydown', function (e) {
     if (e.key !== 'Escape') return;
     if (listPanel.classList.contains('open')) listPanel.classList.remove('open');
-    else home(false); // アップ中でも、指やホイールで拡大・移動したあとでも、全体表示に戻る
+    else if (!idle.on) home(false); // 回っている間は何もしない。アップ中でも、指やホイールで拡大・移動したあとでも、全体表示に戻る
   });
 
-  // ---------------------------------------------------------------- ふよふよ（PC だけ。MagicLauncher の「ふわふわ漂う」と同じ動き）
+  // ---------------------------------------------------------------- 反時計回り（PC だけ。MagicLauncher の「反時計回りに回る」と同じ動き）
   var canFloat = matchMedia('(hover: hover) and (pointer: fine)').matches; // マウスのある PC だけ。スマホ・タブレットはずっと止まったまま
-  var FLOAT_SCALE = 0.3; // 大きさの揺れ幅（×0.7〜×1.3）
+  var IDLE_ZOOM = 1.5;   // 回り出すとき、全体表示の何倍まで引くか（MagicLauncher は 2.2。こちらは名前を読める大きさに残すため控えめ）
+  var ORBIT_SCALE = 0.5; // 大きさの揺れ幅（×0.5〜×1.5。ぶつかる・はみ出すときはもっと縮む）
   var pinned = false;    // 「固定する」を押すと、いつもの並びで止まったまま
   // 開いた直後はマウスがページの外にいる扱い（最初から外にいると「外に出た」合図が来ないので、こうしないと動き出さない）。
   // ただし開いた時点でマウスがページの上にあれば（:hover で分かる）、マウスのイベントが来る前でも中にいる扱いにする
   var mouseOut = true, mouseOutAt = performance.now(), mouseKnown = false;
   function mouseIn() {
     mouseOut = false; mouseKnown = true;
-    // 漂っている最中にマウスが戻ったら、その場で止め始める（次のフレームまで待つと、戻ってすぐのクリックでアップした分を全体表示で上書きしてしまう）
+    // 回っている最中にマウスが戻ったら、その場で止め始める（次のフレームまで待つと、戻ってすぐのクリックでアップした分を全体表示で上書きしてしまう）
     if (idle.on) stopIdle();
   }
   document.addEventListener('mouseout', function (e) { if (!e.relatedTarget) { mouseOut = true; mouseOutAt = performance.now(); mouseKnown = true; } });
@@ -710,25 +713,38 @@
     pinned = !pinned;
     pinBtn.setAttribute('aria-pressed', String(pinned));
     pinBtn.textContent = pinned ? '📌 固定を外す' : '📌 固定する';
-    pinBtn.title = pinned ? '固定を外す（マウスが外に出ると、また漂う）' : 'いつもの並びで止める（マウスが外に出ても漂わない）';
+    pinBtn.title = pinned ? '固定を外す（マウスが外に出ると、また回る）' : 'いつもの並びで止める（マウスが外に出ても回らない）';
   });
 
-  function idleRect() { // 漂える範囲＝全体表示で画面に映る範囲
-    var hv = homeView();
-    var halfH = hv.d * Math.tan((camera.fov * Math.PI / 180) / 2), halfW = halfH * (st.w / st.h);
-    idle.rect = { cx: hv.x, cy: hv.y, hw: halfW * 0.98, hh: halfH * 0.98 };
-    idle.speed = 0.07 * Math.min(halfW, halfH);
+  // 回る範囲（原点＝並びの箱の真ん中を中心にした円）と、それが画面に収まるカメラ位置を決める
+  function idleLayout() {
+    var hv = homeView(), t = Math.tan((camera.fov * Math.PI / 180) / 2), aspect = st.w / st.h;
+    var halfH = hv.d * t, halfW = halfH * aspect, Rdisk = 0;
+    CIRCLES.forEach(function (c) { Rdisk = Math.max(Rdisk, Math.hypot(c.base.x, c.base.y) + c.frameR + 0.45); });
+    idle.Rview = Math.max(Math.min(halfW, halfH) * IDLE_ZOOM / 1.04, Rdisk * 1.06);
+    var kmax = Infinity;
+    CIRCLES.forEach(function (c) { var d = Math.hypot(c.base.x, c.base.y); if (d > 0.01) kmax = Math.min(kmax, (idle.Rview - c.frameR - 0.45) / d); });
+    idle.kmax = Math.max(1, isFinite(kmax) ? kmax : 1);
+    var d = Math.max(idle.Rview / t, idle.Rview / (t * aspect));
+    // PC 広画面は上の見出し・検索窓のぶん、少し引いて下げる
+    idle.view = st.w > 760 ? { x: 0, y: idle.Rview * 0.05, d: d * 1.06 } : { x: 0, y: 0, d: d };
   }
   function startIdle() {
     idle.on = true;
     if (idle.blend <= 0) {
       idle.t = 0;
-      // 向き・曲がり方のクセ・速さは動き出すたびに本物の乱数で決める（名前から決まる乱数だと、毎回同じ軌道をなぞってしまう）
-      CIRCLES.forEach(function (c) { c.fl = { x: c.base.x, y: c.base.y, a: Math.random() * Math.PI * 2, seed: Math.random() * 100, sp: 0.8 + Math.random() * 0.4 }; });
+      // 魔法陣ごとの周期・位相は動き出すたびに本物の乱数で決める（ほかの魔法陣と揃わないように）
+      var rnd = function (a, b) { return a + Math.random() * (b - a); };
+      CIRCLES.forEach(function (c) {
+        var ua = Math.random() * Math.PI * 2;
+        c.orb = { want: 1, ux: Math.cos(ua), uy: Math.sin(ua), ix: c.base.x, iy: c.base.y, sc: 1,
+          p1: rnd(9, 15), f1: rnd(0, 7), p2: rnd(4.5, 7.5), f2: rnd(0, 7), pk: rnd(13, 23), fk: rnd(0, 7) };
+      });
     }
     setHover(null);
-    home(false); // アップや拡大をしていたら全体表示へ
-    idleRect();
+    focused = null;
+    idleLayout();
+    moveCamera(idle.view.x, idle.view.y, idle.view.d, false, 1.0); // アップや拡大をしていても、回る範囲が全部映る所まで引く
   }
   function stopIdle() {
     idle.on = false;
@@ -750,27 +766,41 @@
     }
     idle.applied = true;
     if (idle.on) {
-      // 向きを不規則に変えながら漂い、画面の端で跳ね返る。大きさも魔法陣ごとに不規則に大きく・小さくなる
-      var r = idle.rect;
+      // ① 全体は中心まわりに反時計回り（1 周 90 秒）
+      // ② 魔法陣ごとに一定の周期（周期・位相は魔法陣ごとに別）で、中心からまっすぐ離れたり近づいたりする。大きさも魔法陣ごとのリズムで大きく・小さく（×0.5〜×1.5）なる
+      // ③ ほかの魔法陣とぶつかりそう・回る範囲からはみ出しそうなときは、大きさを縮めてよける（押し合って位置をずらすと動きがぎくしゃくする）
+      var TAU = Math.PI * 2, tt = idle.t;
+      idle.theta = (tt * TAU / 90) % TAU;
+      var kHi = Math.max(1.15, Math.min(idle.kmax, 2.2)); // 引いて広くなった所まで離れる（離れすぎない）
       CIRCLES.forEach(function (c) {
-        var f = c.fl, ext = c.frameR + 0.45;
-        f.a += (Math.sin(idle.t * 0.37 + f.seed) * 0.6 + Math.sin(idle.t * 0.13 + f.seed * 3) * 0.4) * dt * 0.9;
-        f.x += Math.cos(f.a) * idle.speed * f.sp * dt;
-        f.y += Math.sin(f.a) * idle.speed * f.sp * dt;
-        var wave = Math.sin(idle.t * 0.29 + f.seed * 1.3) * 0.6 + Math.sin(idle.t * 0.47 + f.seed * 2.9) * 0.4; // -1〜1
-        f.sc = Math.min(1 + FLOAT_SCALE * wave, Math.min(r.hw, r.hh) / ext);
-        var e = ext * f.sc, lx = Math.max(0, r.hw - e), ly = Math.max(0, r.hh - e);
-        if (f.x < r.cx - lx) { f.x = r.cx - lx; f.a = Math.PI - f.a; }
-        if (f.x > r.cx + lx) { f.x = r.cx + lx; f.a = Math.PI - f.a; }
-        if (f.y < r.cy - ly) { f.y = r.cy - ly; f.a = -f.a; }
-        if (f.y > r.cy + ly) { f.y = r.cy + ly; f.a = -f.a; }
+        var o = c.orb;
+        var wave = Math.sin(tt * TAU / o.p1 + o.f1) * 0.65 + Math.sin(tt * TAU / o.p2 + o.f2) * 0.35; // -1〜1
+        o.want = 1 + ORBIT_SCALE * wave;
+        var s = (1 - Math.cos(tt * TAU / o.pk + o.fk)) / 2; // 0〜1
+        var k = 0.9 + (kHi - 0.9) * s;
+        var d = Math.hypot(c.base.x, c.base.y), ux = o.ux, uy = o.uy;
+        if (d > 0.01) { ux = c.base.x / d; uy = c.base.y / d; }
+        var off = d > 0.01 ? 0 : (c.frameR + 0.45) * 0.2 * s; // ど真ん中の魔法陣は自分の向きへ少し出たり戻ったり
+        o.ix = ux * (d * k + off); o.iy = uy * (d * k + off);
+      });
+      CIRCLES.forEach(function (c) {
+        var o = c.orb, ext = c.frameR + 0.45;
+        var sc = Math.min(o.want, (idle.Rview - Math.hypot(o.ix, o.iy)) / ext);
+        CIRCLES.forEach(function (c2) {
+          if (c2 === c) return; // 近づきすぎたら、2 つとも同じ割合で縮める（足して隙間 0.4 に収まる）
+          sc = Math.min(sc, o.want * (Math.hypot(o.ix - c2.orb.ix, o.iy - c2.orb.iy) - 0.4) / (ext * o.want + (c2.frameR + 0.45) * c2.orb.want));
+        });
+        o.sc = Math.max(0.2, sc);
       });
     }
-    var b = M.ease(idle.blend);
+    // 回るのは魔法陣の位置だけ（中身は回さない。名前のラベルが円の下からずれないように）。止めるときは近い向きへ戻る
+    var b = M.ease(idle.blend), th = idle.theta;
+    if (th > Math.PI) th -= Math.PI * 2;
+    var cs = Math.cos(th * b), sn = Math.sin(th * b);
     CIRCLES.forEach(function (c) {
-      var f = c.fl;
-      c.obj.position.set(c.base.x + (f.x - c.base.x) * b, c.base.y + (f.y - c.base.y) * b, 0);
-      c.obj.scale.setScalar(1 + ((f.sc || 1) - 1) * b);
+      var o = c.orb, x = c.base.x + (o.ix - c.base.x) * b, y = c.base.y + (o.iy - c.base.y) * b;
+      c.obj.position.set(x * cs - y * sn, x * sn + y * cs, 0);
+      c.obj.scale.setScalar(1 + (o.sc - 1) * b);
     });
   }
 
@@ -779,8 +809,8 @@
   function frameLoop() {
     var raw = clock.getDelta(), dt = Math.min(raw, 0.05); time = clock.elapsedTime; // 登場アニメは実時間（遅い端末でも長引かない）
     if (st.size()) {
-      if (fly) applyLayout(); else if (focused) focusOn(focused, true); else home(true);
-      if (idle.on) idleRect();
+      if (idle.on) { idleLayout(); if (!fly) moveCamera(idle.view.x, idle.view.y, idle.view.d, true); }
+      else if (fly) applyLayout(); else if (focused) focusOn(focused, true); else home(true);
     }
     updateIdle(dt);
 
@@ -853,7 +883,7 @@
     controls.update();
     clampPan();
     // 魔法陣が小さく映っているときは名前のラベルも小さくする（PX_PER_UNIT の縮尺でラベルどうしがぶつからないよう並べてあるので、それより小さく映る分だけ縮める）。
-    // 魔法陣ごとに、その魔法陣の大きさ（ふよふよ中の拡大・縮小も込み）で決める。最小 0.72 倍、漂っている間は 0.6 倍まで
+    // 魔法陣ごとに、その魔法陣の大きさ（回っている間の拡大・縮小も込み）で決める。最小 0.72 倍、回っている間は 0.6 倍まで
     var ppu = st.h / (2 * camera.position.distanceTo(controls.target) * Math.tan((camera.fov * Math.PI / 180) / 2));
     var labMin = 0.72 - 0.12 * M.ease(idle.blend);
     CIRCLES.forEach(function (c) {
