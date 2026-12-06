@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>BrawlArena | 遊び方チュートリアル</title>
+<title>ClashField | 遊び方チュートリアル</title>
 <link rel="stylesheet" href="./guide.css">
 <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
 <script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/controls/OrbitControls.js"></script>
@@ -145,7 +145,7 @@
   var ARENA = ['arena', 'me', 'bot'];
 
   var CFG = {
-    title: 'BrawlArena 遊び方',
+    title: 'ClashField 遊び方',
     back: '../index.html',
     subtitle: '上から見下ろしたアリーナで、ボットと1対1で撃ち合う対戦アクション。はじめての人向けのチュートリアル',
     camera: { pos: [0, 17, 10.5], target: [0, 0, 0.3] },
@@ -215,7 +215,7 @@
 
       // ======================= 始め方 =======================
       g.plate({ id: 'la-floor', size: [15, 9], pos: [LX, 0.02, LZ], color: '#231f33', opacity: 0.95 });
-      g.plate({ id: 'la-folder', size: [3.6, 3.6], pos: [LX - 3.8, 0.05, LZ + 0.6], color: '#c9a227', opacity: 0.9, label: 'BrawlArena フォルダ', labelSize: 0.32, labelColor: '#ffe9a8', labelBg: '#000000aa', labelOffset: [0, 0.4, 2.2] });
+      g.plate({ id: 'la-folder', size: [3.6, 3.6], pos: [LX - 3.8, 0.05, LZ + 0.6], color: '#c9a227', opacity: 0.9, label: 'ClashField フォルダ', labelSize: 0.32, labelColor: '#ffe9a8', labelBg: '#000000aa', labelOffset: [0, 0.4, 2.2] });
       g.card({ id: 'la-card', pos: [LX - 3.8, 1.3, LZ + 0.6], lying: false, text: '📄', sub: 'ダブル\nクリック', color: '#2e7d32', w: 1.3 });
       g.label('play.html', [LX - 3.8, 2.75, LZ + 0.6], { id: 'la-name', size: 0.38, bg: '#000000cc' });
       g.arrow([LX - 2.8, 1.3, LZ + 0.6], [LX + 0.2, 1.3, LZ + 0.6], { id: 'la-arrow', color: C.gold, lift: 0.8, radius: 0.07 });
@@ -354,7 +354,7 @@
 
     steps: [
       {
-        title: 'BrawlArenaへようこそ！',
+        title: 'ClashFieldへようこそ！',
         html:
           '<p>上から見下ろしたアリーナで、自分のキャラを動かして <b>ボット（コンピューター）と1対1で撃ち合う</b> 対戦アクションだよ。</p>' +
           '<ul><li>あなたは <b>左下</b>、ボット（<b>赤い丸</b>）は <b>右上</b> からスタート</li>' +
@@ -370,7 +370,7 @@
       {
         title: 'ゲームの始め方',
         html:
-          '<ol><li><code>BrawlArena</code> フォルダの <b>play.html</b> をダブルクリック</li>' +
+          '<ol><li><code>ClashField</code> フォルダの <b>play.html</b> をダブルクリック</li>' +
           '<li>ブラウザ（Chrome や Edge）でゲームが開く</li>' +
           '<li>キャラ選択画面が出たら、使うキャラをクリック → すぐ試合開始！</li></ol>' +
           '<ul><li>ゲームの部品（Phaser）をネットから読みこむので、<b>インターネットにつながっている必要</b> があるよ</li>' +
@@ -769,7 +769,7 @@
 
   GameGuide.start(CFG);
   // guide.js はタイトルに「仕組み図解」と付けるので、このページ用に付け直す
-  document.addEventListener('DOMContentLoaded', function () { document.title = 'BrawlArena | 遊び方チュートリアル'; });
+  document.addEventListener('DOMContentLoaded', function () { document.title = 'ClashField | 遊び方チュートリアル'; });
 })();
 </script>
 </body>

@@ -15,7 +15,7 @@
   var C = GameGuide.colors;
 
   // ================================================================
-  //  ゲームのデータ（kingdom-game/js の値をそのまま写したもの）
+  //  ゲームのデータ（陣形と城壁/js の値をそのまま写したもの）
   // ================================================================
   var P = 'plain', H = 'hill', F = 'forest', R = 'river';
   var TERR = {
@@ -905,8 +905,8 @@
           '<p>ステージはただのオブジェクトで、地形は文字の2次元配列。歴史編はそこに解説文の <code>history</code> を足しただけ。</p>' +
           '<pre><code>{ id: "field1", type: "field", cols: 7, rows: 6,\n  terrain: [[P,P,H,P,H,P,P], ...],\n  playerDeployRows: [4, 5],\n  enemyUnits: [{ type: "infantry", r: 2, c: 1 }, ...],\n  startCost: 6, costPerTurn: 2, maxCost: 14,\n  winCondition: { type: "defeatHQ" } }</code></pre>' +
           '<table><tr><th>localStorage のキー</th><th>中身</th></tr>' +
-          '<tr><td><code>kingdom-game-save-v1</code></td><td>クリアしたステージの id 一覧</td></tr>' +
-          '<tr><td><code>kingdom-game-roster-v1</code></td><td>編成した武将・城の id 一覧</td></tr>' +
+          '<tr><td><code>jinkei-jouheki-save-v1</code></td><td>クリアしたステージの id 一覧</td></tr>' +
+          '<tr><td><code>jinkei-jouheki-roster-v1</code></td><td>編成した武将・城の id 一覧</td></tr>' +
           '<tr><td><code>kg_pvp_formations</code></td><td>PVP編成15枠</td></tr></table>' +
           '<p>ステージ一覧では「1つ前のステージがクリア済みなら遊べる」。中華編と歴史編は別々の一覧なので、進み具合も別々。</p>' +
           '<table><tr><th>どこで</th><th>乱数（Math.random）</th></tr>' +

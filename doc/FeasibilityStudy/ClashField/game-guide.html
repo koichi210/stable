@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>BrawlArena | 仕組み図解</title>
+<title>ClashField | 仕組み図解</title>
 <link rel="stylesheet" href="./guide.css">
 <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
 <script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/controls/OrbitControls.js"></script>
@@ -82,7 +82,7 @@
   }
 
   GameGuide.start({
-    title: 'BrawlArena',
+    title: 'ClashField',
     back: '../index.html',
     subtitle: '見下ろし視点で撃ち合う1対1のアリーナバトル（TypeScript＋Phaser 3＋Vite）',
     camera: { pos: [0, 15, 12], target: [0, 0, 0] },
@@ -205,7 +205,7 @@
       ab('arch-chars', [3.0, 0.6, 1.2], [A - 6, 0.3, 6.8], '#2b9a6b', 'characters.json\n13体の性能');
       ab('arch-progj', [3.0, 0.6, 1.2], [A - 1.5, 0.3, 6.8], '#2b9a6b', 'progression.json\n成長の数値');
       ab('arch-store', [3.2, 0.7, 1.2], [A + 3.2, 0.35, 6.8], '#c77dff', 'ProgressionStore.ts\nセーブの読み書き');
-      g.cylinder({ id: 'arch-ls', radius: 0.8, height: 0.9, pos: [A + 8, 0.45, 6.8], color: '#8a6d3b', label: 'localStorage\nbrawlarena_save_v1', labelSize: 0.24 });
+      g.cylinder({ id: 'arch-ls', radius: 0.8, height: 0.9, pos: [A + 8, 0.45, 6.8], color: '#8a6d3b', label: 'localStorage\nclashfield_save_v1', labelSize: 0.24 });
       g.flow([A, 0.9, -5.5], [A - 6.5, 0.9, -3.7], { id: 'f-main', color: '#b8b2d6', lift: 0.6, count: 4 });
       g.flow([A - 5.1, 0.9, -3], [A - 1.6, 0.9, -3], { id: 'f-boot', color: C.data, lift: 0.6, count: 4 });
       g.flow([A + 1.6, 0.9, -3.2], [A + 4.9, 0.9, -3.2], { id: 'f-sel', color: C.data, lift: 0.8, count: 5 });
@@ -591,7 +591,7 @@
           '<li><b>進化</b>：Lv5とLv10で1段階ずつ。必殺技だけさらに <b>×(1 + 0.15×進化段階)</b>。見た目は白→金の縁取り</li>' +
           '<li><b>キャラ解放</b>：残り10体は「プレイヤーLv○以上 ＋ 魔素○」で解放（Lv1・150 〜 Lv8・1400）</li></ul>' +
           '<p>ボットは育成の影響を受けない素の強さのまま。育てすぎても難しくなりすぎない。</p>' +
-          '<p>セーブはブラウザの <code>localStorage</code>（キー <code>brawlarena_save_v1</code>）。保存できない環境でも、初期状態でゲームは続けられるようにしてある。</p>' +
+          '<p>セーブはブラウザの <code>localStorage</code>（キー <code>clashfield_save_v1</code>）。保存できない環境でも、初期状態でゲームは続けられるようにしてある。</p>' +
           '<div class="gg-note">TODO には「マップ開放」も完了と書かれているけど、コードにあるマップは1つだけで、マップ開放の処理は見当たらない。</div>' +
           '<p class="gg-files">📄 <code>src/systems/ProgressionStore.ts</code> の <code>applyLevelToCharacter()</code> / <code>applyMatchResult()</code></p>',
         camera: { pos: [0, 8, 5], target: [0, 1.2, -11] },

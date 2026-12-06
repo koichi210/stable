@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>BrawlArena — stable</title>
+<title>ClashField — stable</title>
 <meta name="theme-color" content="#07040f">
 <link rel="stylesheet" href="../../../portal/portal.css">
 <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
@@ -47,7 +47,7 @@ ToolPage.start({
     { id: 'data', type: 'data', label: 'src/data/*.json', sub: '数字はここだけ', at: [8.6, -2],
       desc: 'キャラ性能（<code>characters.json</code>）、試合のルール（<code>rules.json</code>）、マップ（<code>maps.json</code>）、成長（<code>progression.json</code>）。コードに数字を直書きしない。' },
     { id: 'store', type: 'store', label: 'localStorage', sub: 'ProgressionStore.ts', at: [6.6, 3.8],
-      desc: '通貨（魔素）・プレイヤーLv・キャラLv・解放済みキャラを、ブラウザの中に保存する（キー <code>brawlarena_save_v1</code>）。' },
+      desc: '通貨（魔素）・プレイヤーLv・キャラLv・解放済みキャラを、ブラウザの中に保存する（キー <code>clashfield_save_v1</code>）。' },
   ],
   links: [['you', 'web'], ['web', 'game', true], ['web', 'ctrl', false], ['ctrl', 'player', true], ['game', 'player', true], ['game', 'combat'],
     ['game', 'arena', false], ['combat', 'data', true], ['game', 'store', false]],
@@ -74,7 +74,7 @@ ToolPage.start({
     { href: 'tutorial.html', icon: '🎓', title: '遊び方チュートリアル', desc: '始め方・画面の見方・操作方法・遠距離と近接攻撃・壁と茂み・必殺技ゲージと3タイプ・勝ち負け・魔素でキャラを育てるまで（全15ステップ）' },
     { href: 'game-guide.html', icon: '🧩', title: '仕組み図解', desc: 'アリーナの広さ、弾数とチャージ、扇形の当たり判定、ゲージの計算、茂みのステルスとボットAI、プログラムの全体構成と成長システムまで、立体図で' },
   ],
-  note: 'ソースは非公開の <code>FeasibilityStudy/BrawlArena</code>。ゲームの中ではキャラごとに名前と技名がついていますが、このページには載せていません。',
+  note: 'ソースは非公開の <code>FeasibilityStudy/ClashField</code>。ゲームの中ではキャラごとに名前と技名がついていますが、このページには載せていません。',
 });
 </script>
 </body>
