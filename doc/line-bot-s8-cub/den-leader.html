@@ -243,20 +243,20 @@
   });
 
   chapter({
-    title: '全体図', dur: 13500,
+    title: '全体図', dur: 14300,
     caps: [
-      [0, 'カブ隊の活動は、3つの役割で支えられています。'],
-      [1200, '指導者が、活動を運営します。'],
-      [4400, 'DLが、組について活動を支えます。'],
-      [7500, 'お手伝いの保護者が、さらにDLを支えます。'],
-      [10500, 'このページでは、まん中の「DL」のお仕事を紹介します。'],
+      [0, 'カブ隊の活動は、3つの役割で支えられています。'], // 読めるように2秒出す
+      [2000, '指導者が、活動を運営します。'],
+      [5200, 'DLが、組について活動を支えます。'],
+      [8300, 'お手伝いの保護者が、さらにDLを支えます。'],
+      [11300, 'このページでは、まん中の「DL」のお仕事を紹介します。'],
     ],
     build: function (root, ch) { ch.T = makeTower(root); },
     cam: function (t) { var a = -0.25 + t * 0.00003; return { p: [Math.sin(a) * 11.5, 6.2, Math.cos(a) * 11.5], l: [0, 1.5, 0] }; },
     update: function (t, ch) {
-      setTower(ch.T, { kt: ph(t, 1200, 900), km: ph(t, 4400, 1200), kb: ph(t, 7500, 1200) }, t);
+      setTower(ch.T, { kt: ph(t, 2000, 900), km: ph(t, 5200, 1200), kb: ph(t, 8300, 1200) }, t);
       // 最後に、まん中の段(DL)を光らせる
-      var glow = t > 10500 ? 0.5 + 0.5 * Math.sin((t - 10500) * 0.006) : 0;
+      var glow = t > 11300 ? 0.5 + 0.5 * Math.sin((t - 11300) * 0.006) : 0;
       ch.T.discs[1].material.emissive.setHex(0x7c3a00).multiplyScalar(glow);
     },
   });
@@ -562,7 +562,7 @@
   });
 
   var JOBS = [
-    ['💰', '育成会費の集金', ''], ['🛒', '備品の買い出し', 'ラムネなど'],
+    ['💰', '育成会費の集金', ''], ['🛒', '備品の買い出し', '飴、塩タブ、ラムネなど'],
   ];
   function jobCard(job) {
     var c = document.createElement('canvas'); c.width = 400; c.height = 260; var x = c.getContext('2d');
