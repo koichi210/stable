@@ -1,0 +1,289 @@
+<!doctype html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>EpubToPng 機能デモ</title>
+<!--
+  EpubToPng の機能ごとのデモ(1機能=1本の短い動画風ページ)。demo.html?f=convert のように機能を指定します。
+  ・実際のアプリ(Release の EpubToPng.exe)を動かして撮ったスクショに、カーソル・ズーム・字幕を重ねています。
+    アプリ本体は無改変です(撮影用の小さなランチャーで読み込み、ボタンを押して画面を撮っただけ)。
+  ・変換している本はすべて、デモ用に作った架空の本です(文章も絵も作り話。実在の作品・個人名は使っていません)。
+    ドライブ文字は仮想ドライブ(S:)に見立てています。
+  ・「フォルダを追加…」「ファイルを追加…」「参照…」で開くWindows標準の選択画面は、PC内のフォルダ名が写るため撮っていません(字幕で説明)。
+  ・エクスプローラーからのドラッグ&ドロップも、操作の実演はせず字幕で説明しています(ソースの Window_PreviewDrop が実装)。
+  ・知らせのダイアログは、実物を撮った画像をウィンドウの真ん中に重ねています。
+  ・素材は demo-img/ (スクショ)と demo-pts.js (要素の座標。スクショ上の画素)。画面を変えたら撮り直してください。
+  ・再生部品は ../lib/demo-player.js(Essentials共通)。
+-->
+<script src="../lib/demo-player.js"></script>
+<script src="demo-pts.js"></script>
+</head>
+<body>
+<script>
+(function () {
+  var FW = window.EP_FRAME.w, FH = window.EP_FRAME.h; // 1024 x 601 (画面をそのままの大きさで撮った画素)
+  var DUMMY = '※ 変換している本とフォルダ名は、すべてデモ用に作ったダミー(架空の本)です。';
+
+  // ---- 台本の小道具(座標は demo-pts.js から。推測の座標は使わない) ----
+  function R(k) {
+    var r = window.EP_PTS[k]; if (!r) throw new Error('座標なし: ' + k);
+    return { x: r.x, y: r.y, w: r.w, h: r.h, cx: r.x + r.w / 2, cy: r.y + r.h / 2 };
+  }
+  function U() { // 複数の要素を囲む枠
+    var x1 = 1e9, y1 = 1e9, x2 = -1e9, y2 = -1e9;
+    for (var i = 0; i < arguments.length; i++) { var r = R(arguments[i]); x1 = Math.min(x1, r.x); y1 = Math.min(y1, r.y); x2 = Math.max(x2, r.x + r.w); y2 = Math.max(y2, r.y + r.h); }
+    return { x: x1, y: y1, w: x2 - x1, h: y2 - y1, cx: (x1 + x2) / 2, cy: (y1 + y2) / 2 };
+  }
+  function toR(d, r, o) { o = o || {}; d.cursor(r.cx + (o.dx || 0), r.cy + (o.dy || 0), { dur: o.dur }); }
+  function to(d, k, o) { toR(d, R(k), o); }
+  function tap(d, k, o) { to(d, k, o); d.wait(120); d.click(); }
+  function zoomR(d, r, o) { // 矩形 r が収まる 画面と同じ縦横比 の範囲へズーム
+    o = o || {}; var pad = o.pad != null ? o.pad : 40, minW = o.minW || 560;
+    var w = Math.max(r.w + pad * 2, minW), h = w * FH / FW;
+    if (h < r.h + pad * 2) { h = r.h + pad * 2; w = h * FW / FH; }
+    if (w >= FW) { d.cam(null, { dur: o.dur }); return; }
+    var x = Math.min(Math.max(r.cx - w / 2, 0), FW - w), y = Math.min(Math.max(r.cy - h / 2, 0), FH - h);
+    d.cam({ x: x, y: y, w: w, h: h }, { dur: o.dur });
+  }
+  function markR(d, r, label, dur) { d.mark({ x: r.x - 5, y: r.y - 4, w: r.w + 10, h: r.h + 8 }, { label: label || '', dur: dur || 3200 }); }
+  function mark(d, k, label, dur) { markR(d, R(k), label, dur); }
+  function start(d, k, dx, dy) { var r = R(k); d.cursor(r.cx + (dx == null ? 180 : dx), r.cy + (dy == null ? 110 : dy), { dur: 0 }); }
+  // 知らせのダイアログ(実物を撮ったもの)と「OK」ボタンの位置
+  function dlgR(name) { var o = window.EP_DLG[name]; return { x: o.x, y: o.y, w: o.w, h: o.h, cx: o.x + o.w / 2, cy: o.y + o.h / 2 }; }
+  function okR(name) { var o = window.EP_DLG[name].ok; return { x: o.x, y: o.y, w: o.w, h: o.h, cx: o.x + o.w / 2, cy: o.y + o.h / 2 }; }
+  function closeDlg(d, name, next) { d.wait(400); toR(d, okR(name), { dur: 700 }); d.wait(120); d.click(); d.scene(next, { fade: 200 }); }
+  var LOG_BOOKS = { x: 15, y: 285, w: 625, h: 80, cx: 327, cy: 325 };  // 本ごとの行(4冊)
+  var LOG_SUM = R('log5');
+  var PREVIEW = R('PreviewView');
+
+  // ================= 台本 =================
+  var SCRIPTS = {};
+
+  // ---------- 変換元と出力先 ----------
+  SCRIPTS.add = function (d) {
+    d.chapter('変換元の追加'); d.scene('empty.png'); start(d, 'AddFolderButton', -300, 200);
+    d.cap(DUMMY + '\nEpubToPng は、EPUB(電子書籍)の各ページを、1ページ1枚のPNGに書き出すツールです。\nまず、変換したい本を「変換元」に追加します。');
+    d.wait(6400);
+    d.cap('追加のしかたは3つあります。\n・「フォルダを追加…」\n・「ファイルを追加…」\n・エクスプローラーからのドラッグ&ドロップ');
+    markR(d, U('AddFolderButton', 'AddFileButton'), '追加ボタン', 5000); d.wait(600);
+    to(d, 'AddFolderButton', { dur: 900 }); d.wait(4600);
+    d.chapter('フォルダを追加');
+    d.cap('「フォルダを追加…」を押すと、フォルダを選ぶ画面が開きます。\nここでは、小説の入った「S:\\本\\小説」を選びます。\n(Windows標準の選択画面です。ここでは省略します)');
+    d.wait(500); d.click(); d.wait(4200);
+    d.scene('one.png', { fade: 350 });
+    d.cap('選んだフォルダが、変換元の一覧に入りました。\n「サブフォルダも含める」がオンなら、フォルダの中のフォルダにある本もまとめて対象です。');
+    mark(d, 'row0', '追加された', 4000); d.wait(6200);
+    d.chapter('ファイルを追加');
+    d.cap('本を1冊ずつ選びたいときは、「ファイルを追加…」を使います。\nEPUBを選ぶ画面が開き、複数の本を一度に選べます。ここでは絵本「そらのさんぽ.epub」を追加します。');
+    to(d, 'AddFileButton', { dur: 800 }); d.wait(300); d.click(); d.wait(3600);
+    d.scene('two.png', { fade: 350 }); mark(d, 'row1', 'ファイルも追加できる', 4000); d.wait(5600);
+    d.cap('フォルダとファイルは、一覧にまぜて入れられます。\nもう1つ「S:\\本\\レシピ」も追加しました。EPUB以外のファイルが入っていても、変換のときに無視されます。');
+    to(d, 'AddFolderButton', { dur: 700 }); d.wait(150); d.click(); d.wait(900);
+    d.scene('three.png', { fade: 350 }); mark(d, 'row2', '3件目', 3600); d.wait(5600);
+    d.chapter('ドラッグ&ドロップ');
+    d.cap('エクスプローラーから、フォルダや EPUB を、このウィンドウへドラッグ&ドロップしても追加できます。\n複数まとめて落としても構いません。');
+    mark(d, 'SourceList', 'ここへドロップ', 5000); d.wait(6200);
+    d.chapter('外す');
+    d.cap('一覧から外したいときは、行を選んで「外す」(Deleteキーでも可)を押します。\n外すのは変換元の一覧からだけで、EPUBのファイルは消えません。');
+    toR(d, R('row2'), { dur: 900 }); d.wait(150); d.click(); d.scene('sel.png', { fade: 150 }); d.wait(1600);
+    tap(d, 'RemoveSourceButton', { dur: 800 }); d.scene('removed.png', { fade: 200 }); d.wait(4600);
+    d.scene('three.png', { fade: 300 });
+    d.chapter('出力先');
+    d.cap('次に「出力先」を決めます。PNGは、出力先の下に本ごとのフォルダを作って書き出します。\n「参照…」で選ぶか、エクスプローラーからフォルダをこの欄へドラッグ&ドロップします。');
+    zoomR(d, U('OutputFolderBox', 'BrowseOutputButton'), { minW: 760 }); mark(d, 'OutputFolderBox', '出力先の欄', 5200);
+    to(d, 'BrowseOutputButton', { dur: 900 }); d.wait(5200); d.click(); d.wait(900);
+    d.scene('out.png', { fade: 300 });
+    d.cap('出力先が「S:\\PNG」になりました。\n「星をつむぐ舟.epub」なら、S:\\PNG\\星をつむぐ舟\\0001.png から順にできます。');
+    mark(d, 'OutputFolderBox', 'S:\\PNG', 4200); d.wait(7000); d.cam(null, { dur: 600 });
+    d.cap('変換元・出力先・設定は、アプリを閉じるときに保存され、次に開いたときに戻ります。');
+    d.wait(5200);
+  };
+
+  // ---------- 組版の設定 ----------
+  SCRIPTS.options = function (d) {
+    d.chapter('設定'); d.scene('opt.png'); start(d, 'ConvertButton', 220, 140);
+    d.cap(DUMMY + '\n変換の設定は、チェックボックス2つと、文字のページの大きさです。');
+    zoomR(d, U('SubfolderCheck', 'MarginBox'), { minW: 700 }); markR(d, U('SubfolderCheck', 'MarginBox'), '設定', 4800); d.wait(6600);
+    d.chapter('サブフォルダ');
+    d.cap('「サブフォルダも含める」は、変換元のフォルダの中のフォルダもたどるかどうかです。初期値はオンです。\nオフにすると、選んだフォルダの直下にある本だけを変換します。');
+    tap(d, 'SubfolderCheck', { dur: 900 }); d.scene('opt-nosub.png', { fade: 150 }); mark(d, 'SubfolderCheck', 'オフ', 3600); d.wait(6200);
+    tap(d, 'SubfolderCheck', { dur: 500 }); d.scene('opt.png', { fade: 150 }); d.wait(900);
+    d.chapter('作り直す');
+    d.cap('「同じ名前のフォルダがあれば作り直す」は、出力先にもうその本のフォルダがあるときの動きです。\nオフ(初期値)なら、その本を飛ばします。オンなら、前のフォルダをごみ箱へ移してから作り直します。');
+    tap(d, 'OverwriteCheck', { dur: 900 }); d.scene('opt-over.png', { fade: 150 }); mark(d, 'OverwriteCheck', 'オン', 4000); d.wait(7600);
+    tap(d, 'OverwriteCheck', { dur: 500 }); d.scene('opt.png', { fade: 150 }); d.wait(900);
+    d.chapter('ページの大きさ');
+    d.cap('「文字のページ」は、小説の本文などを組版して撮るときの大きさです。\n初期値は 幅1200 × 高さ1700 ピクセル。PNGはちょうどこの大きさになります(画面の拡大率には関係しません)。');
+    zoomR(d, U('PageWidthBox', 'MarginBox'), { minW: 620 }); markR(d, U('PageWidthBox', 'PageHeightBox'), '幅 × 高さ', 4800); d.wait(7200);
+    d.cap('「文字の大きさ」と「余白」もピクセルで決めます。\n文字を大きくすると読みやすくなり、そのぶん1ページに入る字が減って、枚数が増えます。');
+    toR(d, R('FontSizeBox'), { dur: 800 }); d.wait(120); d.click(); d.key('4'); d.key('4');
+    toR(d, R('MarginBox'), { dur: 700 }); d.wait(120); d.click(); d.key('9'); d.key('6');
+    d.scene('opt-font.png', { fade: 200 }); markR(d, U('FontSizeBox', 'MarginBox'), '文字 44 / 余白 96', 4400); d.wait(6600);
+    d.cap('この大きさが効くのは文字のページだけです。\n表紙・挿絵・絵本のような画像だけのページは、中の画像の大きさのまま取り出します。');
+    d.wait(6600); d.cam(null, { dur: 600 });
+    d.cap('ありえない数(幅100など)を入れて「変換開始」を押すと、正しい範囲を知らせて止まります。');
+    d.scene('badsize.png', { fade: 250 }); mark(d, 'PageWidthBox', '幅 100', 2600); d.wait(1400);
+    tap(d, 'ConvertButton', { dur: 800 }); d.wait(300); d.scene('badsize-w.png', { fade: 150 });
+    markR(d, dlgR('badsize'), '幅と高さは 200〜8000', 3600); d.wait(4600);
+    closeDlg(d, 'badsize', 'badsize.png'); d.wait(1600);
+  };
+
+  // ---------- 一括変換と進み具合 ----------
+  SCRIPTS.convert = function (d) {
+    d.chapter('変換開始'); d.scene('conv-ready.png'); start(d, 'ConvertButton', 260, 160);
+    d.cap(DUMMY + '\n変換元に3件(小説のフォルダ・絵本・レシピのフォルダ)、出力先に S:\\PNG を入れた状態です。\n「変換開始」を押します。');
+    d.wait(5200); tap(d, 'ConvertButton', { dur: 1000 }); d.wait(300);
+    d.scene('conv-p0.png', { fade: 150 });
+    d.cap('まずEPUBを探して冊数を数え、1冊ずつ変換します。\n変換中は、ほかの操作ができなくなり、「中止」だけが押せます。');
+    mark(d, 'CancelButton', '中止', 3000); d.wait(4400);
+    d.chapter('文字のページ');
+    d.scene('conv-p1.png', { fade: 250 });
+    d.cap('右の「プレビュー」には、いま組版している文字のページ(の左上)が映ります。\n縦書きの小説は、縦書きのまま、決めた大きさのページに分けて撮ります。');
+    markR(d, PREVIEW, 'プレビュー', 4600); d.wait(7000);
+    d.cap('下のステータスバーに「何冊目か」と「何枚書き出したか」が出ます。');
+    zoomR(d, R('StatusText'), { pad: 30, minW: 620 }); mark(d, 'StatusText', '何冊目・何枚', 3800); d.wait(5200); d.cam(null, { dur: 500 });
+    d.chapter('画像のページ');
+    d.scene('conv-p2.png', { fade: 250 }); d.wait(1600);
+    d.scene('conv-p3.png', { fade: 250 });
+    d.cap('絵本のように画像だけのページは、描き直さずに、中の画像をそのままPNGとして取り出します。\nそのため、プレビューには映りません。');
+    zoomR(d, R('StatusText'), { pad: 30, minW: 620 }); mark(d, 'StatusText', '絵本を変換中', 3800); d.wait(6200); d.cam(null, { dur: 500 });
+    d.scene('conv-p4.png', { fade: 250 });
+    d.cap('横書きの本は、横書きのまま組版します。');
+    markR(d, PREVIEW, '横書き', 3000); d.wait(4200);
+    d.chapter('完了');
+    d.scene('conv-done.png', { fade: 350 });
+    d.cap('終わると、ログに本ごとの「何枚 → どのフォルダ」が出ます。');
+    markR(d, LOG_BOOKS, '本ごとの結果', 4400); d.wait(6000);
+    d.cap('最後に「対象 4 冊 / 変換 4 冊(14 枚) / スキップ 0 冊 / 失敗 0 冊」と出ます。\n元のEPUBは、そのまま残ります。');
+    markR(d, LOG_SUM, '結果', 4200); d.wait(6800);
+    d.chapter('できあがり');
+    d.scene('pages.png', { fade: 450 });
+    d.cap('出力先には、本ごとのフォルダができ、0001.png から読む順に並びます。\n表紙・挿絵・絵本は元の画像のまま、文字のページは決めた大きさのPNGです。');
+    d.wait(9000);
+  };
+
+  // ---------- スキップと作り直し ----------
+  SCRIPTS.skip = function (d) {
+    d.chapter('2回目'); d.scene('conv-done.png'); start(d, 'ConvertButton', 260, 160);
+    d.cap(DUMMY + '\n同じ本をもう一度変換してみます。出力先には、もう本ごとのフォルダがあります。');
+    d.wait(5600); tap(d, 'ConvertButton', { dur: 1000 }); d.wait(500);
+    d.scene('skip-done.png', { fade: 250 });
+    d.cap('出力先にフォルダがある本は、飛ばします(スキップ)。\n「変換 0 冊 / スキップ(フォルダあり) 4 冊」。すぐに終わります。');
+    zoomR(d, R('StatusText'), { pad: 30, minW: 680 }); mark(d, 'StatusText', 'スキップ 4 冊', 4400); d.wait(7400); d.cam(null, { dur: 500 });
+    d.cap('途中で中止したあとにもう一度押すと、終わった本は飛ばして、続きの本から変換できます。');
+    d.wait(6000);
+    d.chapter('作り直す');
+    d.cap('設定やページの大きさを変えて作り直したいときは、「同じ名前のフォルダがあれば作り直す」をオンにします。');
+    to(d, 'OverwriteCheck', { dur: 900 }); d.click(); d.scene('over-ready.png', { fade: 150 }); mark(d, 'OverwriteCheck', 'オン', 3600); d.wait(5600);
+    tap(d, 'ConvertButton', { dur: 900 }); d.wait(300);
+    d.scene('over-p1.png', { fade: 200 }); d.wait(1400); d.scene('over-p2.png', { fade: 200 }); d.wait(1400);
+    d.scene('over-done.png', { fade: 300 });
+    d.cap('前のフォルダをごみ箱へ移してから、作り直します。\n「変換 4 冊(14 枚)」。まちがえて作り直しても、ごみ箱から前のPNGを戻せます。');
+    markR(d, LOG_SUM, '作り直した', 4400); d.wait(8200);
+    d.cap('どちらの場合も、本は「本の名前.part」というフォルダに書いてから、1冊できたところで名前を付けます。\n途中で止まっても、書きかけのフォルダは残りません。');
+    d.wait(7600);
+  };
+
+  // ---------- 中止・失敗・うまくいかないとき ----------
+  SCRIPTS.trouble = function (d) {
+    d.chapter('中止'); d.scene('cancel-run.png'); start(d, 'CancelButton', 240, 150);
+    d.cap(DUMMY + '\n変換の途中でやめたいときは、「中止」を押します。');
+    d.wait(3800); tap(d, 'CancelButton', { dur: 900 }); d.wait(400);
+    d.scene('cancel-done.png', { fade: 250 });
+    d.cap('書き出し中のページが終わったところで止まります。\n「中止: 対象 4 冊 / 変換 2 冊(7 枚)」。終わった2冊は残り、書きかけの本のフォルダは片付けます。');
+    zoomR(d, R('StatusText'), { pad: 30, minW: 680 }); mark(d, 'StatusText', '中止', 4200); d.wait(7600); d.cam(null, { dur: 500 });
+    d.chapter('読めない本');
+    d.scene('fail-ready.png', { fade: 300 });
+    d.cap('壊れた本や、中身がEPUBではないファイルがまざっていても、ほかの本の変換は続けます。');
+    mark(d, 'frow3', 'こわれた本.epub', 2600); d.wait(1200);
+    tap(d, 'ConvertButton', { dur: 900 }); d.wait(900);
+    d.scene('fail-w.png', { fade: 200 });
+    d.cap('失敗した本があると、終わったときに知らせが出ます。');
+    markR(d, dlgR('fail'), '失敗 1 冊', 3400); d.wait(4400);
+    closeDlg(d, 'fail', 'fail.png');
+    d.cap('理由はログに出ます。\n「EPUBではありません(META-INF/container.xml が読めません)」');
+    markR(d, R('flog5'), '失敗の理由', 4400); d.wait(7000);
+    d.chapter('入力の不足');
+    d.scene('nosrc.png', { fade: 300 });
+    d.cap('変換元が空のまま「変換開始」を押すと、追加するよう知らせます。');
+    tap(d, 'ConvertButton', { dur: 900 }); d.wait(300); d.scene('nosrc-w.png', { fade: 150 }); d.wait(3800);
+    closeDlg(d, 'nosrc', 'nosrc.png'); d.wait(800);
+    d.scene('noout.png', { fade: 300 });
+    d.cap('出力先が空のときも同じです。D:\\… のような完全なパスで入れてください。');
+    mark(d, 'OutputFolderBox', '出力先が空', 2600); d.wait(1000);
+    tap(d, 'ConvertButton', { dur: 900 }); d.wait(300); d.scene('noout-w.png', { fade: 150 }); d.wait(4200);
+    closeDlg(d, 'noout', 'noout.png'); d.wait(800);
+    d.chapter('EPUBが無い');
+    d.scene('nofound-ready.png', { fade: 300 });
+    d.cap('選んだフォルダにEPUBが1冊もないときは、「見つかりませんでした」と知らせます。');
+    mark(d, 'row0', '空のフォルダ', 2600); d.wait(1000);
+    tap(d, 'ConvertButton', { dur: 900 }); d.wait(500); d.scene('nofound-w.png', { fade: 150 }); d.wait(4200);
+    closeDlg(d, 'nofound', 'nofound.png'); d.wait(3000);
+  };
+
+  // ---------- 全体紹介 ----------
+  SCRIPTS.overview = function (d) {
+    d.chapter('はじめに'); d.scene('empty.png'); start(d, 'AddFolderButton', -300, 200);
+    d.cap(DUMMY + '\nEpubToPng は、EPUB(電子書籍)の各ページを、本ごとのフォルダに1ページ1枚のPNGで書き出す、Windowsのツールです。');
+    d.wait(8400);
+    d.cap('使い方は4ステップです。\n1. 変換元(本のあるフォルダ)を追加する\n2. 出力先を選ぶ\n3. 設定を確かめる\n4. 「変換開始」を押す');
+    markR(d, U('SourceList', 'ClearSourceButton'), '1. 変換元', 2600); d.wait(2200);
+    markR(d, U('OutputFolderBox', 'BrowseOutputButton'), '2. 出力先', 2600); d.wait(2000);
+    markR(d, U('SubfolderCheck', 'MarginBox'), '3. 設定', 2600); d.wait(2000);
+    mark(d, 'ConvertButton', '4. 変換開始', 2800); d.wait(4400);
+    d.chapter('変換元');
+    d.cap('「フォルダを追加…」で、本の入ったフォルダを選びます。\n「ファイルを追加…」で1冊ずつ、エクスプローラーからのドラッグ&ドロップでも追加できます。');
+    tap(d, 'AddFolderButton', { dur: 900 }); d.wait(800); d.scene('one.png', { fade: 300 }); d.wait(1000);
+    tap(d, 'AddFileButton', { dur: 700 }); d.wait(800); d.scene('two.png', { fade: 300 }); d.wait(1000);
+    tap(d, 'AddFolderButton', { dur: 700 }); d.wait(800); d.scene('three.png', { fade: 300 });
+    markR(d, U('row0', 'row2'), '3件', 2800); d.wait(3600);
+    d.chapter('出力先');
+    d.cap('「参照…」か、欄へのドラッグ&ドロップで、PNGを書き出すフォルダを選びます。');
+    tap(d, 'BrowseOutputButton', { dur: 900 }); d.wait(900); d.scene('out.png', { fade: 300 }); mark(d, 'OutputFolderBox', 'S:\\PNG', 3000); d.wait(4600);
+    d.chapter('設定');
+    d.cap('文字のページは、初期値で 幅1200 × 高さ1700 ピクセル、文字の大きさ36、余白72 で組版します。\nたいていは、そのままで使えます。');
+    zoomR(d, U('SubfolderCheck', 'MarginBox'), { minW: 700 }); markR(d, U('PageWidthBox', 'MarginBox'), 'ページの大きさ', 4600); d.wait(7000); d.cam(null, { dur: 500 });
+    d.chapter('変換');
+    d.cap('「変換開始」を押します。');
+    tap(d, 'ConvertButton', { dur: 1000 }); d.wait(300); d.scene('conv-p0.png', { fade: 150 }); d.wait(1200);
+    d.scene('conv-p1.png', { fade: 250 });
+    d.cap('文字のページは組版して撮ります。縦書きの小説は縦書きのまま。\n表紙・挿絵・絵本は、中の画像をそのまま取り出します。');
+    markR(d, PREVIEW, 'プレビュー', 3800); d.wait(4800);
+    d.scene('conv-p3.png', { fade: 250 }); d.wait(1600); d.scene('conv-p4.png', { fade: 250 }); d.wait(1600);
+    d.scene('conv-done.png', { fade: 350 });
+    d.cap('終わると「対象 4 冊 / 変換 4 冊(14 枚) / スキップ 0 冊 / 失敗 0 冊」と出ます。');
+    markR(d, LOG_SUM, '結果', 3800); d.wait(6000);
+    d.scene('pages.png', { fade: 400 });
+    d.cap('出力先には、本ごとのフォルダに 0001.png から順にできあがります。元のEPUBはそのまま残ります。');
+    d.wait(8000);
+    d.chapter('2回目・中止・失敗');
+    d.scene('skip-done.png', { fade: 300 });
+    d.cap('もう一度変換すると、フォルダがある本は飛ばします(スキップ)。\n作り直したいときは「同じ名前のフォルダがあれば作り直す」をオンに。');
+    mark(d, 'StatusText', 'スキップ 4 冊', 3800); d.wait(7000);
+    d.scene('fail.png', { fade: 300 });
+    d.cap('壊れた本がまざっていても、ほかの本は変換します。理由はログに出ます。\n途中でやめたいときは「中止」。書きかけのフォルダは残りません。');
+    markR(d, R('flog5'), '失敗の理由', 3800); d.wait(7200);
+    d.chapter('おわり');
+    d.scene('empty.png', { fade: 300 });
+    d.cap('以上が、EpubToPng の使い方です。\n機能ごとの詳しいデモは、「機能一覧」から見られます。');
+    d.wait(6000);
+  };
+
+  DesktopDemo.start({
+    title: 'EpubToPng 機能デモ', icon: '📚', back: 'index.html', backLabel: '← EpubToPng の図解にもどる',
+    lead: '最初に全体紹介(約2分)を見ると、EpubToPng でできることがひととおり分かります。そのあと、気になる機能を1本ずつの短いデモで見られます。実際のアプリの画面を動かして撮ったスクショに、カーソルと字幕を重ねています。変換している本は、すべてデモ用に作った架空の本です。',
+    frame: { w: FW, h: FH, title: 'EPUB→PNG 一括変換 (EpubToPng) ― 架空の本で動作' }, imgBase: 'demo-img/',
+    features: [
+      { id: 'overview', icon: '🎬', title: '全体紹介', desc: '変換元と出力先 → 設定 → 変換 → できあがり → 2回目のスキップ・失敗まで、主な使い方をひととおり。', sec: 'まずは全体を見る', script: SCRIPTS.overview },
+      { id: 'add', icon: '📂', title: '変換元と出力先', desc: 'フォルダ・ファイルの追加、ドラッグ&ドロップ、一覧から外す、出力先を選ぶ。', sec: '機能ごとのデモ', script: SCRIPTS.add },
+      { id: 'options', icon: '⚙️', title: '組版の設定', desc: 'サブフォルダ・作り直し・ページの大きさ・文字の大きさ・余白。範囲外の数を入れたとき。', sec: '機能ごとのデモ', script: SCRIPTS.options },
+      { id: 'convert', icon: '▶️', title: '一括変換と進み具合', desc: '「変換開始」から、プレビュー・進み具合・ログ・できあがったPNGまで。縦書き・絵本・横書き。', sec: '機能ごとのデモ', script: SCRIPTS.convert },
+      { id: 'skip', icon: '⏭️', title: 'スキップと作り直し', desc: '出力先にフォルダがある本は飛ばす。作り直すときは前のフォルダをごみ箱へ。', sec: '機能ごとのデモ', script: SCRIPTS.skip },
+      { id: 'trouble', icon: '🛟', title: '中止・失敗・うまくいかないとき', desc: '途中で中止、読めない本、変換元・出力先が空、EPUBが見つからない。', sec: '機能ごとのデモ', script: SCRIPTS.trouble }
+    ]
+  });
+})();
+</script>
+</body>
+</html>

@@ -1,0 +1,87 @@
+<!doctype html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>EpubToPng — stable</title>
+<meta name="theme-color" content="#07040f">
+<link rel="stylesheet" href="../../../portal/portal.css">
+<script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/controls/OrbitControls.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/shaders/CopyShader.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/shaders/LuminosityHighPassShader.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/postprocessing/EffectComposer.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/postprocessing/RenderPass.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/postprocessing/ShaderPass.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/postprocessing/UnrealBloomPass.js"></script>
+<script src="../../../portal/catalog.js"></script>
+<script src="../../../portal/magic.js"></script>
+<script src="../../../portal/toolpage.js"></script>
+</head>
+<body>
+<script>
+ToolPage.start({
+  root: '../../../',
+  id: 'EpubToPng',
+  caption: 'EPUB の本を、1ページ1枚の PNG にまとめて書き出す',
+  lead: '<b>EPUB</b>（電子書籍）の各ページを、本ごとのフォルダに <b>1ページ1枚の PNG</b>（<code>0001.png</code> から順に）で書き出す Windows 用ツールです（C# / WPF）。' +
+        '<b>画像だけのページ</b>（表紙・挿絵・絵本など）は中の画像をそのまま取り出し、<b>文字のページ</b>は決めた大きさで組版して撮ります。' +
+        '<b>縦書きの小説は縦書きのまま</b>ページに分けます。元の EPUB はそのまま残します。',
+  say: ['小説の EPUB を画像で読みたい・見せたい', 'EPUB が開けない機械に本を入れたい', '表紙や挿絵の画像をまとめて取り出したい', '何冊もの本をフォルダごと変換したい'],
+  sayTitle: 'こんなときに',
+  shot: { src: 'img/start.png', title: 'EPUB→PNG 一括変換', cap: '実際の画面（デモ用に作った架空の本）' },
+  nodes: [
+    { id: 'user', type: 'person', label: '使う人', at: [-8.6, 0], desc: '変換したい EPUB やフォルダと、出力先のフォルダを入れて、「変換開始」を押す人。' },
+    { id: 'ui', type: 'screen', label: '変換の画面', at: [-4.6, -2.8], img: 'img/start.png',
+      desc: '上に変換元のリスト、その下に出力先・オプション・ページの大きさ・「変換開始」「中止」、真ん中にログ、右に組版中のページのプレビュー。' },
+    { id: 'settings', type: 'store', label: 'settings.json', sub: '前回の入力', at: [-4.6, 3.4],
+      desc: '変換元・出力先・オプション・ページの大きさを、閉じるときに保存して次の起動で戻す。既定の場所は <code>%LOCALAPPDATA%\\EpubToPng\\</code>。' },
+    { id: 'app', type: 'main', label: 'EpubToPng', at: [0, 0],
+      desc: 'C# / WPF の画面（<code>MainWindow</code>）。入力をまとめて <code>EpubConverter</code> に本を1冊ずつ変換させる。待ち（<code>await</code>）で進めるので画面は固まらない。' },
+    { id: 'epub', type: 'file', label: 'EPUB', sub: '.epub', at: [0.8, -4.8],
+      desc: '変換元のフォルダの中の本。中身は zip で、ページ（XHTML）・画像・目次が入っている。変換したあとも、そのまま残る。' },
+    { id: 'book', type: 'code', label: '本を開く', sub: 'EpubBook', at: [4.0, -3.2],
+      desc: '作業フォルダに展開して、読む順（spine）にページを並べ、ページごとに「画像だけ」「文字」「固定レイアウト」に振り分ける。' },
+    { id: 'magick', type: 'code', label: '画像を取り出す', sub: 'Magick.NET', at: [8.4, -2.4],
+      desc: '画像1枚だけのページは、描かずに元の画像を PNG にする（元の解像度のまま。撮影情報などは消し、色のプロファイルだけ残す）。' },
+    { id: 'web', type: 'code', label: '文字を組版して撮る', sub: 'WebView2', at: [4.4, 1.6],
+      desc: 'Edge の部品（WebView2）で本文を段組みにして、1段＝1ページとして順に撮る。縦書きは縦書きのまま。本のスクリプトと本の外への読み込みは止める。' },
+    { id: 'png', type: 'file', label: 'PNG', sub: '本ごとのフォルダ', at: [8.4, 3.0],
+      desc: '<code>出力先\\本の名前\\0001.png</code>、<code>0002.png</code>…。1冊書き終えてからフォルダの名前を付けるので、途中で止まっても書きかけのフォルダは残らない。' },
+  ],
+  links: [['user', 'ui'], ['ui', 'app'], ['app', 'settings'], ['app', 'book'], ['epub', 'book', true], ['book', 'magick'], ['book', 'web'],
+          ['magick', 'png'], ['web', 'png'], ['web', 'app']],
+  steps: [
+    { by: 'user', title: '変換元と出力先を決める', flow: [['user', 'ui']], shot: 'img/start.png',
+      text: '「フォルダを追加…」「ファイルを追加…」かドラッグ＆ドロップで、EPUB やフォルダを何件でも入れる。出力先は「参照…」か、出力先の欄へフォルダをドラッグ＆ドロップ。文字のページの大きさ（既定 1200×1700px）・文字の大きさ（36px）・余白（72px）も決められる。',
+      note: '「外す」「すべて外す」はリストから外すだけで、EPUB 自体は消えない' },
+    { by: 'app', title: '「変換開始」で EPUB を集める', flow: [['ui', 'app'], ['app', 'book'], ['epub', 'book']],
+      text: 'サブフォルダもたどって <code>.epub</code> だけを集め、1冊ずつ順に変換する。同じ名前の本が別のフォルダにあって出力先がぶつかるときは、先の1冊だけを変換する。' },
+    { by: 'book', title: '本を開いて、ページを振り分ける', flow: [['epub', 'book']],
+      text: 'EPUB（zip）を作業フォルダに展開し、<code>container.xml</code> → 目次ファイル（OPF）の読む順（spine）にページを並べる。画像1枚だけで文字のないページは「画像」、それ以外は「文字」、固定レイアウトの本は「固定」に振り分ける。',
+      note: 'zip の中に作業フォルダの外を指すファイル名があったら、その本は開かずに失敗にする' },
+    { by: 'magick', title: '画像のページは、そのまま取り出す', flow: [['book', 'magick'], ['magick', 'png']],
+      text: '表紙・挿絵・絵本のページは描き直さず、中の画像を元の解像度のまま PNG にする。撮影情報などのメタデータは消して、色のプロファイルだけ残す。描く処理の裏で、最大4枚まで同時に書き出す。' },
+    { by: 'web', title: '文字のページは、組版して撮る', flow: [['book', 'web'], ['web', 'png']], shot: 'img/running.png',
+      text: '本文を「ページの大きさの段組み」にして、1段＝1ページとして撮る。縦書きの本は段が下へ並ぶので、下へずらしながら撮る。PNG はちょうど指定した大きさ（画面の拡大率に関係なし）。',
+      note: '右のプレビューには、組版しているページの左上が等倍で映る' },
+    { by: 'app', title: '1冊できたらフォルダの名前を付ける', flow: [['png', 'app'], ['app', 'ui']], shot: 'img/pages.png',
+      text: 'ページは <code>本の名前.part</code> フォルダに書き、1冊書き終えてから <code>本の名前</code> に改名する。出力先に同じ名前のフォルダがもうあれば、その本はスキップ（「作り直す」がオンなら、前のフォルダをごみ箱へ移してから作り直す）。' },
+    { by: 'app', title: '結果をログに出す', flow: [['web', 'app'], ['app', 'ui']], shot: 'img/done.png',
+      text: '本ごとに「何枚 → どのフォルダ」、最後に「対象・変換（枚数）・スキップ・失敗」の冊数がログとステータスバーに出る。失敗した本は理由がログに出て、そのときだけ知らせのダイアログも出る。',
+      note: '変換中に閉じようとすると「中止して閉じますか？」と聞き、書きかけの本を片付けてから閉じる' },
+    { by: 'app', title: '前回の入力を覚えておく', flow: [['app', 'settings'], ['settings', 'app']],
+      text: '閉じるときに変換元・出力先・オプション・ページの大きさを <code>settings.json</code> に保存し、次の起動で戻す。ファイルが壊れていたら既定値で起動する。' },
+  ],
+  pages: [
+    { href: 'usage.html', icon: '🖱️', title: '使い方', desc: '変換元を入れる → 出力先 → オプションとページの大きさ → 変換開始・中止 → ログとできあがりの PNG（全8ステップ）' },
+    { href: 'demo.html', icon: '📱', title: '機能デモ（実画面）', desc: '全体紹介と、機能ごとの短いデモ（全5本）。変換元と出力先・組版の設定・一括変換・スキップと作り直し・中止や失敗のときを、実際のアプリの画面にカーソルと字幕を重ねて見られる' },
+    { href: 'dataflow.html', icon: '🌊', title: 'データの流れ', desc: '変換元 → EPUBを集める → 本を開く → ページを振り分ける → 画像は取り出し・文字は段組みで組版して撮る → 「.part」に書いて改名 → 集計。速さの実測も（全10ステップ）' },
+    { href: 'architecture.html', icon: '🧱', title: '内部設計', desc: '画面・設定・変換・描画・共通部品・外部の6層と、<code>MainWindow</code> / <code>EpubConverter</code> / <code>EpubBook</code> / <code>WebViewPageRenderer</code> の役割、スレッドの分け方とテストの差し替え（全9ステップ）' },
+    { href: 'https://github.com/koichi210/Essentials/tree/main/EpubToPng/EpubToPng/bin/Release', icon: '📦', title: 'ビルド済み exe（Release フォルダ）', desc: 'ビルド済みの exe を置いている GitHub のフォルダ（いつも最新）。exe の横の dll なども一緒に置いて使う。文字のページを描くのに Microsoft Edge WebView2 ランタイムが要る（Windows 10/11 なら普通は入っている）' },
+  ],
+  note: 'ソースは <code>Essentials/EpubToPng</code>（共通部品は <code>Essentials/_Common</code>）。画面写真と書き出した PNG は、このガイド用に作った<b>架空の本</b>（文章も絵もデモ用の作り話）を使っています。',
+});
+</script>
+</body>
+</html>

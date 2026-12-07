@@ -1,0 +1,324 @@
+<!doctype html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>EpubToPng データの流れ</title>
+<link rel="stylesheet" href="../lib/guide.css">
+<style>.gg-body td code, .gg-body li code { word-break: break-all; }</style>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/controls/OrbitControls.js"></script>
+<script src="../lib/guide.js"></script>
+</head>
+<body>
+<script>
+(function () {
+  var T = THREE, C = GameGuide.colors;
+  var SX = 11;                              // 工程どうしの間隔。本とページのブロックがこの間を流れていく
+  var EPUB = new T.Color('#8a6cff');        // まだ開いていない本(EPUB)
+  var PNG = new T.Color('#f4f1ff');         // 書き出した PNG
+  var KIND = { img: '#ffd166', txt: '#7ef0ff', fix: '#c77dff' };
+
+  // ---- 説明用の本6冊(ダミー)。d=脱落する工程(99=最後まで残る)、why=脱落の理由、row=③以降の行(z) ----
+  var B = [
+    { l: '星をつむぐ舟\n.epub', d: 99, row: -4 },
+    { l: '灯台守の手紙\n.epub', d: 2, why: 'フォルダあり\n→スキップ', bad: '#b8a46a' },
+    { l: 'そらのさんぽ\n.epub', d: 99, row: 0 },
+    { l: 'はじめての\nパンづくり.epub', d: 99, row: 4 },
+    { l: 'こわれた本\n.epub', d: 2, why: 'container.xml\nなし→失敗', bad: '#ff5f6d' },
+    { l: 'メモ.txt', d: 1, why: 'EPUBではない\n→対象外', bad: '#6b6788', plain: true },
+  ];
+  // ---- ページ(spine の項目)。b=どの本か、j=その本の中の順番、k=種類、x=組版で増えた2枚目 ----
+  var PG = [
+    { b: 0, j: 0, k: 'img', l: '表紙' },
+    { b: 0, j: 1, k: 'txt', l: '一章' },
+    { b: 0, j: 2, k: 'txt', l: '二章' },
+    { b: 0, j: 3, k: 'txt', l: '三章' },
+    { b: 2, j: 0, k: 'img', l: '絵1' },
+    { b: 2, j: 1, k: 'img', l: '絵2' },
+    { b: 2, j: 2, k: 'img', l: '絵3' },
+    { b: 2, j: 3, k: 'img', l: '絵4' },
+    { b: 2, j: 4, k: 'img', l: '絵5' },
+    { b: 3, j: 0, k: 'txt', l: '本文' },
+    { b: 3, j: 1, k: 'txt', l: '本文', x: 9 },   // 本文が2ページ分の長さ → 撮ると2枚になる
+  ];
+  var TXT_ORDER = [1, 2, 3, 9];                  // 文字のページを撮る順(本の順・ページ順)
+  var ROWS = [-4, 0, 4];
+  var OKB = [0, 2, 3];
+
+  // ---- 本の置き場所(工程内のローカル座標。工程 s の中心は x = SX*s) ----
+  var SRC = [[0, 1, 5], [2], [3], [4]];                     // 変換元 4件(フォルダ / ファイル / フォルダ / ファイル)
+  var SRC_Z = [-5.1, -1.7, 1.7, 5.1];
+  var LIST = [0, 1, 2, 3, 4];                               // PlanJobs が集める順
+  var lay = [[], [], [], []];
+  SRC.forEach(function (list, s) { list.forEach(function (id, j) { lay[0][id] = [-3.4 + j * 1.9, 0.3, SRC_Z[s] + 0.35]; }); });
+  LIST.forEach(function (id, r) { lay[1][id] = [-1.2, 0.3, -5.6 + r * 2.2]; });
+  lay[1][5] = [2.4, 0.3, -3.4];                             // メモ.txt は列から外れる
+  LIST.forEach(function (id) { lay[2][id] = lay[1][id]; });
+  OKB.forEach(function (id, r) { lay[3][id] = [-3.9, 0.3, ROWS[r]]; });
+
+  // 工程 k(ステップの番号。下の STX で工程の x に直す)での本 i の位置
+  function BP(k, i) {
+    var s = Math.min(k, B[i].d, 3);
+    var p = lay[s][i] || lay[Math.min(s, 2)][i] || lay[1][i];
+    return [p[0] + SX * s, p[1], p[2]];
+  }
+  // ステップ k でのページ p の位置。③で本から出て、④で変換、⑤で本のフォルダへ
+  function PP(k, p) {
+    var g = PG[p], row = B[g.b].row;
+    if (k <= 3) return [-2.6 + g.j * 1.1 + SX * 3, 0.25, row];
+    if (k <= 5) return [-2.6 + g.j * 1.1 + SX * 4, 0.25, row];
+    return [-3.1 + g.j * 1.1 + SX * 5, 0.25, row + 0.35];
+  }
+  var STX = [0, 1, 2, 3, 4, 4, 5, 5];      // ステップ k の工程(x の位置)
+
+  var books = [], pages = [], pngTags = [], nums = [];
+
+  function look(k) {
+    var x = SX * STX[k];
+    if (k === 5) return { pos: [x, 23, 27], target: [x, 0.3, 7] };
+    if (k === 7) return { pos: [SX * 5 + 3.6, 13, 16], target: [SX * 5 + 3.6, 0.8, 0] };
+    return { pos: [x, 15, 13.5], target: [x, 0.3, 0] };
+  }
+
+  // ページ p が PNG に変わった度合い(0→1)。画像は④の前半、文字は④の後半(撮る順に1枚ずつ)
+  function conv(g, p, k, t) {
+    var q = PG[p];
+    if (q.k === 'img') return k > 4 ? 1 : k === 4 ? g.phase(t, 1.6 + q.j * 0.2, 0.6) : 0;
+    var n = TXT_ORDER.indexOf(q.x != null ? q.x : p);
+    return k > 5 ? 1 : k === 5 ? g.phase(t, 0.8 + n * 1.0 + (q.x != null ? 0.5 : 0), 0.6) : 0;
+  }
+
+  // 毎フレームの処理。位置・色は t から決める(途中のステップへ飛んでも壊れない)
+  function tick(g, t, k) {
+    var ph = k === 0 ? 1 : g.phase(t, 0, 1.6);
+    var i, m, lab;
+    for (i = 0; i < B.length; i++) {
+      m = books[i];
+      g.lerpPos(m, BP(Math.max(k - 1, 0), i), BP(k, i), ph);
+      var col = new T.Color(B[i].plain ? '#b8b2d6' : '#8a6cff');
+      var open = B[i].d === 99 ? (k > 2 ? 1 : k === 2 ? g.phase(t, 1.4, 0.8) : 0) : 0;
+      col.lerp(new T.Color('#b9a6ff'), open);
+      var drop = k > B[i].d ? 1 : k === B[i].d ? g.phase(t, 1.6, 0.8) : 0;
+      if (B[i].d !== 99) col.lerp(new T.Color(B[i].bad), drop);
+      m.material.color.copy(col);
+      var why = g.objects['why' + i];
+      if (why) why.visible = drop > 0.5;
+    }
+    for (var p = 0; p < PG.length; p++) {
+      m = pages[p];
+      var gp = PG[p];
+      var c = conv(g, p, k, t);
+      var from = k === 3 ? BP(3, gp.b) : PP(Math.max(k - 1, 3), p), to = PP(k, p), kk = ph;
+      if (gp.x != null) {                  // 2枚目は、1枚目を撮ったあとに1枚目の位置から出てくる
+        if (k <= 5) { from = PP(k, gp.x); kk = k === 5 ? c : 0; }
+        m.visible = k >= 6 || (k === 5 && c > 0.02);
+      } else {
+        m.visible = k >= 3;
+      }
+      g.lerpPos(m, from, to, kk);
+      var cc = new T.Color(KIND[gp.k]).lerp(PNG, c);
+      m.material.color.copy(cc);
+      m.scale.set(1, 1 + 0.8 * c, 1);
+      lab = m.userData.label;
+      if (lab) {
+        if (!lab.userData.base) lab.userData.base = lab.scale.clone();
+        lab.scale.set(lab.userData.base.x, lab.userData.base.y / m.scale.y, 1);
+        lab.visible = c < 0.5;
+      }
+      var showNum = k > 6 || (k === 6 && t > 1.7);
+      pngTags[p].visible = m.visible && c >= 0.5 && !showNum;
+      nums[p].visible = m.visible && showNum;
+      pngTags[p].position.set(m.position.x, 0.95, m.position.z);
+      nums[p].position.set(m.position.x, 0.95, m.position.z);
+    }
+    // 本のフォルダ: 「.part」で書いてから、最後に名前を付け替える
+    var renamed = k > 6 || (k === 6 && t > 2.8);
+    for (var r = 0; r < 3; r++) {
+      g.objects['fpart' + r].visible = !renamed;
+      g.objects['fdone' + r].visible = renamed;
+    }
+    // 組版の図(文字のページのステップだけ)
+    if (k === 5) {
+      var v = g.phase(t, 1.2, 0.6) + g.phase(t, 2.6, 0.6);
+      g.objects.colframe.position.z = -4.2 + 4.2 * v;
+      for (var s = 0; s < 3; s++) g.objects['cshot' + s].visible = t > 0.8 + s * 1.4;
+    }
+  }
+
+  function step(k, title, html, opt) {
+    opt = opt || {};
+    return {
+      title: title, html: html, camera: opt.camera || look(k), show: opt.show,
+      update: function (g, t) { tick(g, t, k); },
+    };
+  }
+
+  GameGuide.start({
+    title: 'EpubToPng データの流れ',
+    back: 'index.html',
+    subtitle: '変換元 → EPUBを集める → 本を開く → ページを振り分ける → PNGにする → 本ごとのフォルダへ → 集計。ブロックが流れていく',
+    camera: { pos: [27.5, 31, 35], target: [27.5, 0, 1] },
+    floor: false,
+
+    build: function (g) {
+      g.scene.fog = null;
+      g.controls.maxDistance = 120;
+      var titles = ['⓪ 変換元', '① EPUBを集める', '② 本を開く', '③ ページを振り分ける', '④ PNGにする', '⑤ 本ごとのフォルダへ'];
+      for (var s = 0; s <= 5; s++) {
+        g.plate({ id: 'st' + s, size: [10, 14], pos: [SX * s, 0.03, 0], color: '#211e33', label: titles[s], labelSize: 0.5, labelOffset: [0, 0.3, -7.4], labelColor: '#ffffff' });
+        if (s < 5) {
+          g.arrow([SX * s + 5.2, 0.4, 0], [SX * (s + 1) - 5.2, 0.4, 0], { id: 'ar' + s, color: C.gold, lift: 0.4, head: 0.35 });
+          g.flow([SX * s + 5.2, 0.4, 0], [SX * (s + 1) - 5.2, 0.4, 0], { id: 'fl' + s, color: C.data, lift: 0.4, count: 4, size: 0.1 });
+        }
+      }
+      // ⓪ 変換元の4件
+      ['フォルダ  S:\\本\\小説', 'ファイル  S:\\本\\えほん\\そらのさんぽ.epub', 'フォルダ  S:\\本\\レシピ', 'ファイル  S:\\本\\こわれた本.epub'].forEach(function (t, j) {
+        g.plate({ id: 'src' + j, size: [9.4, 3.0], pos: [0, 0.07, SRC_Z[j]], color: '#3a3560', label: t, labelSize: 0.26, labelOffset: [0, 0.3, -1.25] });
+      });
+      // ② 展開先
+      g.label('%TEMP%\\EpubToPng\\<番号> に展開', [SX * 2, 0.5, 6.3], { id: 'tmp', size: 0.3, color: '#c9c4e6', bg: '#000000aa' });
+      // ③ 色の見方
+      g.label('黄=画像だけのページ  水色=文字のページ', [SX * 3, 0.5, 6.4], { id: 'legend', size: 0.28, color: '#ffffff', bg: '#000000aa' });
+      // ④ 2つの描き方
+      g.box({ id: 'mg', size: [1.9, 0.7, 1.5], pos: [SX * 4 + 3.9, 0.4, -2], color: '#2d2944', emissive: KIND.img, emissiveIntensity: 0.3, radius: 0.08, edgeColor: KIND.img,
+        label: 'Magick.NET\n画像→PNG', labelSize: 0.24, labelOffset: [0, 0.85, 0], labelBg: '#000000cc' });
+      g.box({ id: 'wv', size: [1.9, 0.7, 1.5], pos: [SX * 4 + 3.9, 0.4, 2.2], color: '#2d2944', emissive: KIND.txt, emissiveIntensity: 0.3, radius: 0.08, edgeColor: KIND.txt,
+        label: 'WebView2\n組版→撮影', labelSize: 0.24, labelOffset: [0, 0.85, 0], labelBg: '#000000cc' });
+      // ⑤ 本ごとのフォルダ(最初は .part、最後に改名)
+      var names = ['星をつむぐ舟', 'そらのさんぽ', 'はじめてのパンづくり'];
+      ROWS.forEach(function (z, r) {
+        g.plate({ id: 'fold' + r, size: [9.4, 3.2], pos: [SX * 5, 0.07, z], color: '#2b3a3a' });
+        g.label('S:\\PNG\\' + names[r] + '.part', [SX * 5, 0.4, z - 1.25], { id: 'fpart' + r, size: 0.26, color: '#ffd166', bg: '#000000aa' });
+        g.label('S:\\PNG\\' + names[r], [SX * 5, 0.4, z - 1.25], { id: 'fdone' + r, size: 0.26, color: '#5ee6a8', bg: '#000000aa' });
+      });
+      g.box({ id: 'tally', size: [5.6, 2.6, 0.3], pos: [SX * 5 + 8, 1.6, 0], color: '#2d2944', emissive: C.good, emissiveIntensity: 0.25, radius: 0.08, edgeColor: C.good,
+        label: '完了: 対象 5 冊\n変換 3 冊(11 枚)\nスキップ 1 / 失敗 1', labelSize: 0.34, labelOffset: [0, 2.2, 0], labelBg: '#000000cc' });
+
+      // 本のブロック
+      for (var i = 0; i < B.length; i++) {
+        books.push(g.box({ id: 'b' + i, size: [1.2, 0.36, 0.9], pos: BP(0, i), color: '#8a6cff', radius: 0.06, edgeColor: '#ffffff',
+          label: B[i].l, labelSize: 0.22, labelOffset: [0, 0.8, 0], labelBg: '#000000aa' }));
+        if (B[i].why) {
+          var w = BP(B[i].d, i);
+          g.label(B[i].why, [w[0] + 2.4, 1.2, w[2]], { id: 'why' + i, size: 0.24, color: B[i].bad === '#6b6788' ? '#c9c4e6' : B[i].bad, bg: '#000000cc' });
+        }
+      }
+      // ページのブロックと札
+      for (var p = 0; p < PG.length; p++) {
+        pages.push(g.box({ id: 'pg' + p, size: [0.8, 0.12, 1.05], pos: PP(3, p), color: KIND[PG[p].k], radius: 0.04, edgeColor: '#ffffff',
+          label: PG[p].l, labelSize: 0.2, labelOffset: [0, 0.55, 0], labelBg: '#000000aa' }));
+        pngTags.push(g.label('PNG', [0, 0, 0], { id: 'png' + p, size: 0.2, color: '#ffffff', bg: '#1d5c46dd' }));
+        var n = PG[p].j + 1;
+        nums.push(g.label(('000' + n).slice(-4), [0, 0, 0], { id: 'num' + p, size: 0.2, color: '#ffffff', bg: '#1d5c46dd' }));
+      }
+
+      // 文字のページの組版(縦書き)の図: body を段組みにすると、段が下へ並ぶ。1段 = 1ページ
+      g.group('cols', { pos: [SX * 4, 0, 14.6] }).scale.setScalar(0.7);
+      g.label('文字のページの中: body を段組みに(縦書きは段が下へ並ぶ)', [0, 0.5, -7.2], { id: 'cols-title', parent: 'cols', size: 0.42, color: '#ffffff', bg: '#000000aa' });
+      [9, 9, 4].forEach(function (lines, sgi) {
+        var z = -4.2 + sgi * 4.2;
+        g.plate({ id: 'cseg' + sgi, parent: 'cols', size: [4.2, 3.6], pos: [0, 0.05, z], color: '#f4f1ff', opacity: 0.95 });
+        for (var l = 0; l < lines; l++) {   // 縦の行。右から左へ
+          g.box({ parent: 'cols', size: [0.09, 0.03, 3.0], pos: [1.7 - l * 0.42, 0.12, z], color: '#3a3656', edges: false });
+        }
+        g.label((sgi + 1) + 'ページ目', [-3.3, 0.4, z], { id: 'cnum' + sgi, parent: 'cols', size: 0.36, color: '#ffffff', bg: '#000000aa' });
+      });
+      g.box({ id: 'colframe', parent: 'cols', size: [4.7, 0.25, 4.0], pos: [0, 0.2, -4.2], color: '#ffd166', opacity: 0.12, edgeColor: '#ffd166',
+        label: '撮る範囲(ページの大きさ)', labelSize: 0.34, labelOffset: [0, 0.6, -2.4], labelBg: '#000000cc' });
+      g.label('scrollTop を\nページの高さずつ', [3.9, 0.5, 0], { id: 'cscroll', parent: 'cols', size: 0.34, color: '#ffd166', bg: '#000000aa' });
+      for (var s2 = 0; s2 < 3; s2++) {
+        g.box({ id: 'cshot' + s2, parent: 'cols', size: [0.8, 0.12, 1.05], pos: [6.2 + s2 * 1.0, 0.2, 0], color: '#f4f1ff', radius: 0.04, edgeColor: '#ffffff',
+          label: 'PNG', labelSize: 0.3, labelOffset: [0, 0.6, 0], labelBg: '#1d5c46dd' });
+      }
+
+      // 速さ(最後のステップだけ見せる)。実測
+      g.group('chart', { pos: [SX * 2.5, 0, 34] });
+      var BARS = [['文字の本\n377 ページ', 52, '約 52 秒', C.data], ['挿絵入りの本\n2,452 ページ', 300, '約 5 分', C.good]];
+      BARS.forEach(function (b, j) {
+        var h = b[1] * 0.025;
+        g.box({ id: 'bar' + j, parent: 'chart', size: [2.2, h, 1.4], pos: [-3 + j * 6, h / 2, 0], color: b[3], emissive: b[3], emissiveIntensity: 0.25, radius: 0.06,
+          label: b[0] + '\n' + b[2], labelSize: 0.32, labelOffset: [0, h / 2 + 1.1, 0], labelBg: '#000000cc' });
+      });
+      g.label('変換にかかった時間(実測・文字のページは約 7 ページ/秒)', [0, 10.4, 0], { id: 'chart-title', parent: 'chart', size: 0.4, color: '#ffffff' });
+    },
+
+    steps: [
+      step(0, '全体の流れ',
+        '<p>EpubToPng の中では、本(EPUB)とページが次の順に流れます(紫のブロック=ダミーの本6冊、小さい板=ページ)。</p>' +
+        '<ol><li><b>変換元</b>(画面のリスト)</li><li><b>EPUBを集める</b></li><li><b>本を開く</b>(作業フォルダに展開して、ページの順番を読む)</li>' +
+        '<li><b>ページを振り分ける</b>(画像だけのページ / 文字のページ)</li><li><b>PNGにする</b>(画像は取り出す・文字は組版して撮る)</li><li><b>本ごとのフォルダへ</b> → <b>集計</b></li></ol>' +
+        '<p>本は<b>1冊ずつ順番に</b>変換します。ドラッグで回転、ホイールで拡大できます。各ステップでカメラがその工程へ寄ります。</p>' +
+        '<p class="gg-files">📄 <code>EpubConverter.cs</code> の <code>RunAsync</code></p>',
+        { camera: { pos: [27.5, 31, 35], target: [27.5, 0, 1] } }),
+      step(0, '⓪ 変換元',
+        '<p>画面の「変換元」に入れた<b>フォルダとファイル</b>が出発点です。ここではフォルダ2つ(<code>S:\\本\\小説</code> / <code>S:\\本\\レシピ</code>)と、ファイル2つ。</p>' +
+        '<p>変換開始を押すと、リストの中身・出力先・作り直すか・文字のページの大きさを <code>ConvertOptions</code>(組版の大きさは <code>RenderOptions</code>)にまとめて、<code>EpubConverter.RunAsync</code> に渡します。重い処理は別スレッドで動くので、画面は固まりません。</p>' +
+        '<p class="gg-files">📄 <code>MainWindow.xaml.cs</code> の <code>StartConvertAsync</code>、<code>EpubConverter.cs</code> の <code>ConvertOptions</code> / <code>RenderOptions</code></p>'),
+      step(1, '① EPUBを集める(PlanJobs)',
+        '<p><code>PlanJobs</code> が変換元を順に見て、<b>変換予定(BookJob)の一覧</b>を作ります。</p>' +
+        '<ul><li>フォルダは<b>自前でたどる</b>(読めないフォルダが1つあっても全体を止めず、失敗に積んで続ける)。名前順に並べる</li>' +
+        '<li>拡張子が <code>.epub</code>(大文字小文字は問わない)以外は外す → <code>メモ.txt</code> は<b>対象外</b></li>' +
+        '<li>同じファイルが2回出てきたら1回だけ</li>' +
+        '<li>別のフォルダにある同じ名前の本のように<b>出力先のフォルダがぶつかる</b>ときは、先の1冊だけを変換し、後の本は「出力先のフォルダ … が … の変換結果と重なるため変換しません」と失敗に数える</li></ul>' +
+        '<p>この間、件数をステータスバーに出します(<code>EPUBを探しています… 5 件</code>)。</p>' +
+        '<p class="gg-files">📄 <code>EpubConverter.cs</code> の <code>PlanJobs</code> / <code>EnumerateEpubFiles</code> / <code>IsEpub</code> / <code>GetBookFolder</code></p>'),
+      step(2, '② 本を開く(ExtractBook / EpubBook.Read)',
+        '<p>1冊ずつ <code>ConvertBookAsync</code> に渡します。最初に<b>出力先に同じ名前のフォルダがあるか</b>を見て、あって「作り直す」がOFFなら<b>何もしないでスキップ</b>(<code>灯台守の手紙</code>)。</p>' +
+        '<p>次に <code>ExtractBook</code> が、EPUB(中身は zip)を <code>%TEMP%\\EpubToPng\\&lt;番号&gt;</code> の作業フォルダに展開します。<code>../</code> で作業フォルダの外へ書かせようとする zip は受け付けません。</p>' +
+        '<p>展開の前に <code>EpubBook.Read</code> が<b>ページの順番</b>を読みます。</p>' +
+        '<ol><li><code>META-INF/container.xml</code> → 目次ファイル(<code>.opf</code>)の場所</li><li>.opf の <code>manifest</code>(中のファイルの一覧)と <code>spine</code>(読む順)</li></ol>' +
+        '<p>読めない本(<code>こわれた本</code>)は「EPUBではありません(META-INF/container.xml が読めません)」と<b>失敗</b>に数えて、次の本へ進みます。</p>' +
+        '<p class="gg-files">📄 <code>EpubConverter.cs</code> の <code>ConvertBookAsync</code> / <code>ExtractBook</code>、<code>EpubBook.cs</code> の <code>Read</code> / <code>FindPackagePath</code></p>'),
+      step(3, '③ ページを振り分ける(ClassifyPage)',
+        '<p>spine の1項目ずつを、<code>ClassifyPage</code> が3つの種類に分けます。</p>' +
+        '<table><tr><th>種類</th><th>どんなページ</th><th>どうする</th></tr>' +
+        '<tr><td><b style="color:#ffd166">Image</b></td><td>画像が<b>ちょうど1枚</b>で、文字がない(空白だけ)。読む順に画像ファイルが直接並んでいる本も</td><td>中の画像を<b>そのまま取り出す</b></td></tr>' +
+        '<tr><td><b style="color:#7ef0ff">Flowing</b></td><td>文字のあるページ(小説の本文など)</td><td>組版して<b>何枚にも</b>分けて撮る</td></tr>' +
+        '<tr><td><b style="color:#c77dff">Fixed</b></td><td>固定レイアウト(<code>rendition:layout</code> が <code>pre-paginated</code>)で、画像1枚だけではないページ</td><td>ページの大きさ(<code>viewport</code>)で<b>1枚</b>撮る</td></tr></table>' +
+        '<p>表紙や絵本のページは画像1枚だけなので Image、本文は Flowing です。動画・音声・<code>iframe</code> などがあるページは、取り出しでは足りないので描画に回します。</p>' +
+        '<p class="gg-files">📄 <code>EpubBook.cs</code> の <code>ClassifyPage</code> / <code>IsFixedLayoutBook</code> / <code>ReadViewport</code></p>'),
+      step(4, '④ 画像のページは、そのまま取り出す',
+        '<p>Image のページは、描かずに<b>中の画像ファイルを PNG にするだけ</b>です(元の解像度のまま)。</p>' +
+        '<ul><li><code>WriteImageAsPng</code> が Magick.NET で読み、<b>色のプロファイル(ICC)以外</b>のメタデータ(撮影情報など)を消してから PNG に書く</li>' +
+        '<li>PNG の圧縮レベルは <b>1</b>(既定の7だと遅いため)</li>' +
+        '<li>文字のページを描いている裏で、<b>最大4枚まで同時に</b>進める(<code>SemaphoreSlim</code>)</li>' +
+        '<li>ファイル名の番号は<b>読む順で先に決める</b>ので、終わる順がばらばらでも 0001.png, 0002.png… の順はくずれない</li></ul>' +
+        '<p class="gg-files">📄 <code>EpubConverter.cs</code> の <code>ConvertBookAsync</code>(<code>_imageParallelism</code>)/ <code>WriteImageAsPng</code></p>'),
+      step(5, '④ 文字のページは、組版して撮る',
+        '<p>Flowing のページは <b>WebView2(Edge)</b> で開き、<code>WebViewPageRenderer.RenderAsync</code> が撮ります。</p>' +
+        '<ol><li><code>Emulation.setDeviceMetricsOverride</code> で画面を<b>指定ピクセルちょうど</b>(既定 1200×1700)にする(DPI・窓の大きさに関係なし)</li>' +
+        '<li><code>BuildPaginateStyleScript</code> で本文(<code>body</code>)を<b>段組み</b>にする。段の幅=ページの中身の幅、段の間=余白2つ分 → <b>1段 = 1ページ</b>。段落の最初・最後を取り残さない設定(<code>orphans</code> / <code>widows</code>)は1に</li>' +
+        '<li><code>WaitForFontsAsync</code> で本の書体の読み込みを待つ(最大5秒)</li>' +
+        '<li><code>BuildCountPagesScript</code> で段組み全体の長さから<b>ページ数</b>を数える</li>' +
+        '<li><code>CaptureAsync</code>(<code>Page.captureScreenshot</code>)で撮る → <code>BuildScrollScript</code> で次のページへ送る、をくり返す。<b>縦書きは段が下へ並ぶので <code>scrollTop</code></b>、横書きは右へ並ぶので <code>scrollLeft</code></li></ol>' +
+        '<p>本のスクリプトは動かさず(<code>IsScriptEnabled = false</code>)、本の外(インターネット)への読み込みも止めます。本は仮のホスト名 <code>book.epubtopng.invalid</code> で見せるだけです。本文が2ページ分ある <code>はじめてのパンづくり</code> は、1項目から PNG が2枚できます。</p>' +
+        '<p class="gg-files">📄 <code>WebViewPageRenderer.cs</code> の <code>RenderAsync</code> / <code>BuildPaginateStyleScript</code> / <code>BuildCountPagesScript</code> / <code>BuildScrollScript</code> / <code>WaitForFontsAsync</code> / <code>CaptureAsync</code> / <code>Core_WebResourceRequested</code></p>',
+        { show: ['cols'] }),
+      step(6, '⑤ 「.part」に書いてから、名前を付け替える',
+        '<p>PNG は、出力先の <b><code>本の名前.part</code></b> フォルダに <code>0001.png</code> から順に書きます(<code>PartSuffix</code>)。1冊ぶん<b>ぜんぶ書き終わってから</b>、<code>本の名前</code> に改名します。</p>' +
+        '<ul><li>途中で中止・失敗したら <code>.part</code> を消すので、<b>中途半端なフォルダは残らない</b></li>' +
+        '<li>前回落ちたときの <code>.part</code> が残っていたら、消してから作り直す</li>' +
+        '<li>「作り直す」がONで前のフォルダがあるときは、前のフォルダを<b>ごみ箱へ</b>移してから改名する(<code>RemoveOldOutput</code> = <code>SendToRecycleBin</code>)</li>' +
+        '<li>最後に作業フォルダ(<code>%TEMP%</code> の中)を片付ける</li></ul>' +
+        '<p class="gg-files">📄 <code>EpubConverter.cs</code> の <code>ConvertBookAsync</code> / <code>GetPageFileName</code> / <code>RemoveOldOutput</code></p>'),
+      step(7, '⑥ 集計して画面へ',
+        '<p>1ページ書くごとに、進み具合を <code>IProgress&lt;ConvertProgress&gt;</code> で画面へ送ります(<code>変換中… 2 / 5 冊目  3 枚書き出し  …</code>)。</p>' +
+        '<p>全部終わると <code>ConvertResult</code>(対象・変換・枚数・スキップ・失敗の一覧・中止したか)が画面に戻り、本ごとに「何枚 → どのフォルダ」と、失敗した本の理由をログに出します。</p>' +
+        '<p>この例では <code>完了: 対象 5 冊 / 変換 3 冊(11 枚) / スキップ(フォルダあり) 1 冊 / 失敗 1 冊</code>(<code>メモ.txt</code> は最初から数えない)。失敗があったときだけ、知らせのダイアログも出ます。</p>' +
+        '<p class="gg-files">📄 <code>EpubConverter.cs</code> の <code>RunAsync</code> / <code>ConvertResult</code>、<code>MainWindow.xaml.cs</code> の <code>ShowProgress</code> / <code>ShowResult</code></p>',
+        { show: ['tally'] }),
+      step(7, 'おまけ: 速さ',
+        '<p>手元の本で測った時間です(いずれも失敗 0)。</p>' +
+        '<table><tr><th>本</th><th>ページ数</th><th>時間</th></tr>' +
+        '<tr><td>文字の本(縦書き)</td><td>377</td><td>約 52 秒</td></tr>' +
+        '<tr><td>挿絵入りの本(合本)</td><td>2,452</td><td>約 5 分</td></tr></table>' +
+        '<p>文字のページは <b>1秒に約7ページ</b>。ページを撮るのは1枚ずつですが、画像のページはその裏で同時に進みます。ウィンドウを最小化していても止まらず、通常どおりのときと同じ PNG になります。</p>' +
+        '<p class="gg-files">📄 <code>WebViewPageRenderer.cs</code>、<code>EpubConverter.cs</code> の <code>_imageParallelism</code></p>',
+        { show: ['chart'], camera: { pos: [SX * 2.5, 8, 56], target: [SX * 2.5, 4.6, 34] } }),
+    ],
+  });
+})();
+</script>
+</body>
+</html>
