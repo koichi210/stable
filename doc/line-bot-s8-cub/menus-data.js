@@ -280,7 +280,7 @@ window.CUB_MENUS = {
      "target": "parents"
     },
     {
-     "label": "📄 活動計画",
+     "label": "📄 活動内容",
      "color": "#DCEDC8",
      "kind": "switch",
      "target": "events"
@@ -295,7 +295,7 @@ window.CUB_MENUS = {
   ]
  },
  "events": {
-  "name": "s8-cub 活動計画サブメニュー",
+  "name": "s8-cub 活動内容サブメニュー",
   "rowHeight": null,
   "layout": [
    [
