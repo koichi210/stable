@@ -107,7 +107,7 @@ footer { margin-top: 32px; font-size: 12px; color: var(--muted); }
 
 <h2>3段階のしくみ</h2>
 <div class="nest n-admin">
-  <div class="head"><span class="lv">段階 3</span><span class="name">🔧 管理者</span><span class="how">メンバに「管理者」で登録された人。リッチメニューに「🔧 管理者用」が出る</span></div>
+  <div class="head"><span class="lv">段階 3</span><span class="name">🔧 管理者</span><span class="how">メンバに「管理者」で登録された人、または管理者のグループに入っている人。リッチメニューに「🔧 管理者用」が出る</span></div>
   <div class="add">＋ 管理者だけが使えるもの</div>
   <div class="chips">
     <span class="chip">👤 メンバ編集</span>
@@ -120,7 +120,7 @@ footer { margin-top: 32px; font-size: 12px; color: var(--muted); }
     <span class="chip">📄 カブ8通信・年プロの取り込み</span>
     <span class="chip">🗑️ 予定削除</span>
     <span class="chip">💬 グループの中での操作</span>
-    <span class="chip owner">👑 オーナーだけ: オーナーのグループの設定と宛先</span>
+    <span class="chip owner">👑 オーナーだけ: 管理者・オーナーのグループの設定</span>
   </div>
 
   <div class="nest n-user">
@@ -181,7 +181,7 @@ footer { margin-top: 32px; font-size: 12px; color: var(--muted); }
     <tr><td class="what"><b>出欠</b><span class="tag">1:1</span><span class="path">📄 活動内容 → ✅ 出欠 ／ 欠席・出席の記録</span></td><td class="c"><span class="dot off">－</span></td><td class="c"><span class="dot off">－</span></td><td class="c"><span class="dot admin">○</span></td></tr>
     <tr><td class="what"><b>予定の取り込み・削除</b><span class="path">📄 活動内容 → 活動編集 → カブ8取り込み / 年プロ取り込み / 予定削除</span></td><td class="c"><span class="dot off">－</span></td><td class="c"><span class="dot off">－</span></td><td class="c"><span class="dot admin">○</span></td></tr>
     <tr><td class="what"><b>グループの中での操作</b><span class="path">グループで @カブナビ8ちゃん をメンションしてコマンドを送る</span></td><td class="c"><span class="dot off">－</span></td><td class="c"><span class="dot off">－</span></td><td class="c"><span class="dot admin">○</span></td></tr>
-    <tr><td class="what"><b>オーナーのグループの設定と宛先</b><span class="path">「グループ追加 オーナー」と、オーナーのグループ宛のアナウンス（一覧・削除も）</span></td><td class="c"><span class="dot off">－</span></td><td class="c"><span class="dot off">－</span></td><td class="c"><span class="dot owner" title="オーナーだけ">👑</span></td></tr>
+    <tr><td class="what"><b>管理者・オーナーのグループの設定</b><span class="path">「グループ追加 管理者」「グループ追加 オーナー」（付け替え・削除も）と、オーナーのグループ宛のアナウンス</span></td><td class="c"><span class="dot off">－</span></td><td class="c"><span class="dot off">－</span></td><td class="c"><span class="dot owner" title="オーナーだけ">👑</span></td></tr>
   </tbody>
 </table>
 </div>
@@ -209,11 +209,14 @@ footer { margin-top: 32px; font-size: 12px; color: var(--muted); }
   </div>
   <div class="step s-admin">
     <h3>🔧 管理者になる</h3>
-    <ol>
-      <li>1:1 で「マイID」と送り、出てきた ID を管理者に伝える</li>
-      <li>管理者が 👤 メンバ編集 → メンバ追加 で「管理者」として登録する</li>
-      <li>その場でメニューが「🔧 管理者用」つきに切り替わる</li>
-    </ol>
+    <p style="margin:0 0 4px">次の<b>どちらか</b>でなれます。</p>
+    <ul>
+      <li><b>管理者に「管理者」で登録してもらう</b><br><span style="font-size:13px;color:var(--muted)">1:1 で「マイID」と送り、出てきた ID を管理者に伝える。管理者が 👤 メンバ編集 → メンバ追加 で登録すると、その場でメニューが「🔧 管理者用」つきに切り替わる</span></li>
+    </ul>
+    <div class="or" style="color:var(--admin)">または</div>
+    <ul>
+      <li><b>管理者のグループに入る</b><br><span style="font-size:13px;color:var(--muted)">オーナーが「グループ追加 管理者」で登録したグループ。人ごとの登録はいりません。あとから入った人にはすぐメニューが付き、もう入っていた人は、カブナビ8ちゃんに 1:1 で何か送る（「ヘルプ」など）と切り替わります</span></li>
+    </ul>
   </div>
 </div>
 
@@ -223,7 +226,8 @@ footer { margin-top: 32px; font-size: 12px; color: var(--muted); }
   <li><b>「オーナー」の役割のグループ</b>に入っているだけでは、ユーザーになりません（保護者・指導者のグループだけが対象）。</li>
   <li>グループの中で反応するのは、<b>管理者が @メンションしたとき</b>だけです。友だち・ユーザーがグループで話しかけても返事はしません（質問は指導者に直接どうぞ）。</li>
   <li>メニューのボタンでできることは、ボタンの名前をそのままチャットで送っても同じことができます。使えない段階の人が送ったときは、返事をしないか、登録の案内を返します。</li>
-  <li>管理者を外すと、その人のメニューはすぐに一般用に戻ります。</li>
+  <li>管理者を外すと、その人のメニューはすぐに一般用に戻ります。<b>管理者のグループ</b>を抜けたときも、すぐに戻ります（メンバの管理者でもある人は、そのまま）。</li>
+  <li><b>管理者のグループ</b>を作れる・役割を変えられる・外せるのは、<b>オーナーだけ</b>です。入っている人がみんな管理者になるので、だれを招待するかに気をつけてください。</li>
 </ul>
 
 <footer>カブナビ8ちゃん（line-bot-s8-cub）の 2026-12 時点の作りに合わせた早見表です。</footer>
