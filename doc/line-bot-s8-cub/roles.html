@@ -1,0 +1,232 @@
+<!doctype html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>だれが何を使える？ — カブナビ8ちゃん</title>
+<meta name="theme-color" content="#07040f">
+<style>
+:root {
+  --bg: #f6f5fb; --panel: #ffffff; --text: #22202c; --muted: #6b6880; --line: #dcd8ea;
+  --friend: #2e9e5b; --friend-bg: #e5f5eb; --friend-soft: #c9ebd5;
+  --user: #2f6fd6; --user-bg: #e6eefc; --user-soft: #c8d9f7;
+  --admin: #d86f12; --admin-bg: #fdefe1; --admin-soft: #f8d6b4;
+  --owner: #b08a00; --owner-bg: #fff6d1;
+  --off: #ebe9f2; --off-text: #a4a1b5;
+}
+@media (prefers-color-scheme: dark) {
+  :root {
+    --bg: #0f0e15; --panel: #1a1823; --text: #ece9f6; --muted: #a19db6; --line: #322e42;
+    --friend: #4fd08a; --friend-bg: #12271b; --friend-soft: #1d4430;
+    --user: #6ea3ff; --user-bg: #121c30; --user-soft: #213a63;
+    --admin: #ff9d4a; --admin-bg: #2c1a0b; --admin-soft: #5a3516;
+    --owner: #f2cc4a; --owner-bg: #2b2408;
+    --off: #23202f; --off-text: #5d5970;
+  }
+}
+* { box-sizing: border-box; }
+body { margin: 0; background: var(--bg); color: var(--text); font: 15px/1.7 system-ui, -apple-system, "Segoe UI", "Hiragino Sans", "Yu Gothic UI", Meiryo, sans-serif; }
+main { max-width: 980px; margin: 0 auto; padding: 20px 16px 48px; }
+a { color: var(--user); }
+.back { font-size: 13px; }
+h1 { font-size: 24px; margin: 8px 0 4px; }
+.lead { color: var(--muted); margin: 0 0 20px; }
+h2 { font-size: 19px; margin: 36px 0 12px; padding-left: 10px; border-left: 5px solid var(--text); }
+
+/* 3段階の入れ子ブロック */
+.nest { border-radius: 18px; padding: 14px 14px 14px; border: 3px solid; }
+.nest > .head { display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px 10px; margin-bottom: 8px; }
+.nest .lv { font-weight: 800; font-size: 13px; padding: 1px 10px; border-radius: 99px; color: #fff; }
+.nest .name { font-weight: 800; font-size: 18px; }
+.nest .how { font-size: 13px; color: var(--muted); flex-basis: 100%; }
+.nest .add { font-size: 12px; font-weight: 700; margin: 2px 0 6px; }
+.chips { display: flex; flex-wrap: wrap; gap: 6px; margin-bottom: 12px; }
+.chip { padding: 4px 10px; border-radius: 10px; font-size: 14px; background: var(--panel); border: 1px solid var(--line); }
+.chip small { color: var(--muted); font-size: 11px; margin-left: 4px; }
+.chip.owner { background: var(--owner-bg); border-color: var(--owner); }
+.n-admin { border-color: var(--admin); background: var(--admin-bg); }
+.n-admin .lv { background: var(--admin); } .n-admin .name, .n-admin .add { color: var(--admin); }
+.n-user { border-color: var(--user); background: var(--user-bg); }
+.n-user .lv { background: var(--user); } .n-user .name, .n-user .add { color: var(--user); }
+.n-friend { border-color: var(--friend); background: var(--friend-bg); margin-bottom: 0; }
+.n-friend .lv { background: var(--friend); } .n-friend .name, .n-friend .add { color: var(--friend); }
+.n-friend .chips { margin-bottom: 0; }
+.legend { font-size: 13px; color: var(--muted); margin-top: 10px; }
+.tag11 { display: inline-block; font-size: 11px; padding: 0 6px; border-radius: 6px; border: 1px solid var(--muted); }
+
+/* 早見表 */
+.table-wrap { overflow-x: auto; background: var(--panel); border: 1px solid var(--line); border-radius: 14px; }
+table { border-collapse: collapse; width: 100%; }
+th, td { padding: 8px 10px; border-bottom: 1px solid var(--line); text-align: left; vertical-align: middle; }
+thead th { position: sticky; top: 0; background: var(--panel); font-size: 13px; }
+thead th.t { text-align: center; width: 92px; }
+thead th.t span { display: block; font-size: 18px; }
+th.t-friend { color: var(--friend); } th.t-user { color: var(--user); } th.t-admin { color: var(--admin); }
+tr.group td { background: var(--off); font-weight: 700; font-size: 13px; padding: 5px 10px; }
+td.what b { display: inline; }
+td.what .path { display: block; font-size: 12px; color: var(--muted); }
+td.what .tag { display: inline-block; font-size: 11px; padding: 0 6px; border-radius: 6px; border: 1px solid var(--muted); color: var(--muted); margin-left: 6px; vertical-align: 1px; }
+td.c { text-align: center; padding: 6px; }
+.dot { display: inline-flex; align-items: center; justify-content: center; width: 30px; height: 30px; border-radius: 50%; font-weight: 800; font-size: 15px; }
+.dot.friend { background: var(--friend); color: #fff; }
+.dot.user { background: var(--user); color: #fff; }
+.dot.admin { background: var(--admin); color: #fff; }
+.dot.owner { background: var(--owner); color: #fff; }
+.dot.off { background: var(--off); color: var(--off-text); }
+
+@media (max-width: 560px) {
+  thead th.t { width: 48px; font-size: 11px; padding: 6px 2px; }
+  thead th.t span { font-size: 16px; }
+  td.c { padding: 4px 2px; }
+  .dot { width: 26px; height: 26px; font-size: 13px; }
+  th, td.what { padding-left: 8px; padding-right: 6px; }
+}
+
+/* なり方 */
+.steps { display: grid; grid-template-columns: repeat(auto-fit, minmax(250px, 1fr)); gap: 12px; }
+.step { border-radius: 14px; padding: 12px 14px; border-top: 6px solid; background: var(--panel); border-left: 1px solid var(--line); border-right: 1px solid var(--line); border-bottom: 1px solid var(--line); }
+.step h3 { margin: 0 0 6px; font-size: 16px; }
+.step ol, .step ul { margin: 0; padding-left: 1.3em; }
+.step li { margin: 2px 0; }
+.s-friend { border-top-color: var(--friend); } .s-friend h3 { color: var(--friend); }
+.s-user { border-top-color: var(--user); } .s-user h3 { color: var(--user); }
+.s-admin { border-top-color: var(--admin); } .s-admin h3 { color: var(--admin); }
+.or { font-weight: 800; color: var(--user); margin: 4px 0; }
+
+.notes { background: var(--panel); border: 1px solid var(--line); border-radius: 14px; padding: 12px 16px 12px 34px; margin: 0; }
+.notes li { margin: 4px 0; }
+code { background: var(--off); padding: 1px 6px; border-radius: 6px; font-size: 13px; }
+footer { margin-top: 32px; font-size: 12px; color: var(--muted); }
+</style>
+</head>
+<body>
+<main>
+<a class="back" href="index.html">← カブナビ8ちゃんの説明へ</a>
+<h1>🪜 だれが何を使える？</h1>
+<p class="lead">カブナビ8ちゃんで使えることは、<b>3段階</b>に分かれています。上の段の人は、下の段のものも全部使えます。</p>
+
+<h2>3段階のしくみ</h2>
+<div class="nest n-admin">
+  <div class="head"><span class="lv">段階 3</span><span class="name">🔧 管理者</span><span class="how">メンバに「管理者」で登録された人。リッチメニューに「🔧 管理者用」が出る</span></div>
+  <div class="add">＋ 管理者だけが使えるもの</div>
+  <div class="chips">
+    <span class="chip">👤 メンバ編集</span>
+    <span class="chip">👥 グループ編集</span>
+    <span class="chip">🏕️ 組編集<small>1:1</small></span>
+    <span class="chip">📣 アナウンス予約</span>
+    <span class="chip">📤 開催案内の送信</span>
+    <span class="chip">✏️ 案内文設定</span>
+    <span class="chip">✅ 出欠<small>1:1</small></span>
+    <span class="chip">📄 カブ8通信・年プロの取り込み</span>
+    <span class="chip">🗑️ 予定削除</span>
+    <span class="chip">💬 グループの中での操作</span>
+    <span class="chip owner">👑 オーナーだけ: オーナーのグループの設定と宛先</span>
+  </div>
+
+  <div class="nest n-user">
+    <div class="head"><span class="lv">段階 2</span><span class="name">👪 ユーザー（保護者・指導者）</span><span class="how">保護者・指導者の LINE グループに入っている人、またはメンバに「ユーザ」で登録された人</span></div>
+    <div class="add">＋ ユーザーから使えるもの</div>
+    <div class="chips">
+      <span class="chip">📋 予定一覧</span>
+      <span class="chip">📅 予定表</span>
+      <span class="chip">🏕️ 組編成<small>1:1</small></span>
+    </div>
+
+    <div class="nest n-friend">
+      <div class="head"><span class="lv">段階 1</span><span class="name">🌱 友だち登録だけ</span><span class="how">カブナビ8ちゃんを LINE の友だちに追加しただけの人</span></div>
+      <div class="add">だれでも使えるもの</div>
+      <div class="chips">
+        <span class="chip">🆔 マイID</span>
+        <span class="chip">📖 仕組み</span>
+        <span class="chip">❓ ヘルプ</span>
+        <span class="chip">📘 SNS</span>
+        <span class="chip">🧢 DLのお仕事</span>
+      </div>
+    </div>
+  </div>
+</div>
+<p class="legend"><span class="tag11">1:1</span> … 子どもの名前が出るので、カブナビ8ちゃんとの 1:1 トークでだけ使えます（グループの中では使えません）。</p>
+
+<h2>早見表</h2>
+<div class="table-wrap">
+<table>
+  <thead>
+    <tr>
+      <th>できること<br><span style="font-weight:400;color:var(--muted)">メニューのたどり方</span></th>
+      <th class="t t-friend"><span>🌱</span>友だち</th>
+      <th class="t t-user"><span>👪</span>ユーザー</th>
+      <th class="t t-admin"><span>🔧</span>管理者</th>
+    </tr>
+  </thead>
+  <tbody>
+    <tr class="group"><td colspan="4">🌱 だれでも</td></tr>
+    <tr><td class="what"><b>マイID</b><span class="path">その他 → 🆔 マイID ／ 自分のユーザーIDを見る（登録してもらうときに管理者へ伝える）</span></td><td class="c"><span class="dot friend">○</span></td><td class="c"><span class="dot user">○</span></td><td class="c"><span class="dot admin">○</span></td></tr>
+    <tr><td class="what"><b>仕組み</b><span class="path">その他 → 📖 仕組み ／ 使い方のデモを見る</span></td><td class="c"><span class="dot friend">○</span></td><td class="c"><span class="dot user">○</span></td><td class="c"><span class="dot admin">○</span></td></tr>
+    <tr><td class="what"><b>ヘルプ</b><span class="path">その他 → ヘルプ ／ その人が使えるコマンドだけを一覧で返す</span></td><td class="c"><span class="dot friend">○</span></td><td class="c"><span class="dot user">○</span></td><td class="c"><span class="dot admin">○</span></td></tr>
+    <tr><td class="what"><b>SNS</b><span class="path">トップ → SNS ／ カブ隊の Facebook グループ</span></td><td class="c"><span class="dot friend">○</span></td><td class="c"><span class="dot user">○</span></td><td class="c"><span class="dot admin">○</span></td></tr>
+    <tr><td class="what"><b>DLのお仕事</b><span class="path">トップ → DLのお仕事 ／ デンリーダーのお仕事の紹介</span></td><td class="c"><span class="dot friend">○</span></td><td class="c"><span class="dot user">○</span></td><td class="c"><span class="dot admin">○</span></td></tr>
+
+    <tr class="group"><td colspan="4">👪 ユーザーから</td></tr>
+    <tr><td class="what"><b>予定一覧</b><span class="path">活動予定 → 予定一覧 ／ これからの予定（日付と活動名）</span></td><td class="c"><span class="dot off">－</span></td><td class="c"><span class="dot user">○</span></td><td class="c"><span class="dot admin">○</span></td></tr>
+    <tr><td class="what"><b>予定表</b><span class="path">活動予定 → 予定表 ／ 集合・解散・場所・持ち物まで</span></td><td class="c"><span class="dot off">－</span></td><td class="c"><span class="dot user">○</span></td><td class="c"><span class="dot admin">○</span></td></tr>
+    <tr><td class="what"><b>組編成</b><span class="tag">1:1</span><span class="path">トップ → 組編成 ／ 各組のメンバー表</span></td><td class="c"><span class="dot off">－</span></td><td class="c"><span class="dot user">○</span></td><td class="c"><span class="dot admin">○</span></td></tr>
+
+    <tr class="group"><td colspan="4">🔧 管理者だけ（🔧 管理者用 の中）</td></tr>
+    <tr><td class="what"><b>メンバ編集</b><span class="path">👤 メンバ編集 → メンバ一覧 / メンバ追加 / メンバ削除 ／ 管理者・ユーザの登録と取り消し</span></td><td class="c"><span class="dot off">－</span></td><td class="c"><span class="dot off">－</span></td><td class="c"><span class="dot admin">○</span></td></tr>
+    <tr><td class="what"><b>グループ編集</b><span class="path">👥 グループ編集 → グループ追加 / 一覧 / 削除 ／ 追加はそのグループの中で @メンションして「グループ追加 保護者」など</span></td><td class="c"><span class="dot off">－</span></td><td class="c"><span class="dot off">－</span></td><td class="c"><span class="dot admin">○</span></td></tr>
+    <tr><td class="what"><b>組編集・組編成登録</b><span class="tag">1:1</span><span class="path">🏕️ 組編集 ／ 組のメンバーを1人ずつ、またはまとめて登録</span></td><td class="c"><span class="dot off">－</span></td><td class="c"><span class="dot off">－</span></td><td class="c"><span class="dot admin">○</span></td></tr>
+    <tr><td class="what"><b>アナウンス予約</b><span class="path">📣 保護者連絡 → アナウンス一覧 / 追加 / 削除 ／ 日時を決めて保護者のグループへ送る</span></td><td class="c"><span class="dot off">－</span></td><td class="c"><span class="dot off">－</span></td><td class="c"><span class="dot admin">○</span></td></tr>
+    <tr><td class="what"><b>開催案内のプレビュー・送信</b><span class="path">📣 保護者連絡 → 案内文プレビュー ／ チャットで「次回を送信」「次の次を送信」</span></td><td class="c"><span class="dot off">－</span></td><td class="c"><span class="dot off">－</span></td><td class="c"><span class="dot admin">○</span></td></tr>
+    <tr><td class="what"><b>案内文設定</b><span class="path">📣 保護者連絡 → ✏️ 案内文設定 → プレフィックス / ヘッダ / フッター / テンプレ設定</span></td><td class="c"><span class="dot off">－</span></td><td class="c"><span class="dot off">－</span></td><td class="c"><span class="dot admin">○</span></td></tr>
+    <tr><td class="what"><b>出欠</b><span class="tag">1:1</span><span class="path">📄 活動内容 → ✅ 出欠 ／ 欠席・出席の記録</span></td><td class="c"><span class="dot off">－</span></td><td class="c"><span class="dot off">－</span></td><td class="c"><span class="dot admin">○</span></td></tr>
+    <tr><td class="what"><b>予定の取り込み・削除</b><span class="path">📄 活動内容 → 活動編集 → カブ8取り込み / 年プロ取り込み / 予定削除</span></td><td class="c"><span class="dot off">－</span></td><td class="c"><span class="dot off">－</span></td><td class="c"><span class="dot admin">○</span></td></tr>
+    <tr><td class="what"><b>グループの中での操作</b><span class="path">グループで @カブナビ8ちゃん をメンションしてコマンドを送る</span></td><td class="c"><span class="dot off">－</span></td><td class="c"><span class="dot off">－</span></td><td class="c"><span class="dot admin">○</span></td></tr>
+    <tr><td class="what"><b>オーナーのグループの設定と宛先</b><span class="path">「グループ追加 オーナー」と、オーナーのグループ宛のアナウンス（一覧・削除も）</span></td><td class="c"><span class="dot off">－</span></td><td class="c"><span class="dot off">－</span></td><td class="c"><span class="dot owner" title="オーナーだけ">👑</span></td></tr>
+  </tbody>
+</table>
+</div>
+<p class="legend"><span class="dot owner" style="width:22px;height:22px;font-size:11px">👑</span> … 管理者の中でも<b>オーナー</b>（最初の管理者）だけ。オーナーはメンバから外せません。</p>
+
+<h2>どうすればその段階になる？</h2>
+<div class="steps">
+  <div class="step s-friend">
+    <h3>🌱 友だち登録だけ</h3>
+    <ol>
+      <li>LINE でカブナビ8ちゃんを友だちに追加する</li>
+    </ol>
+    <p style="margin:8px 0 0;font-size:13px;color:var(--muted)">「組編成」「活動予定」のボタンも見えますが、押すと「ユーザー登録しないと使えないよ」と返ってきます。</p>
+  </div>
+  <div class="step s-user">
+    <h3>👪 ユーザーになる</h3>
+    <p style="margin:0 0 4px">次の<b>どちらか</b>でなれます。</p>
+    <ul>
+      <li><b>保護者・指導者の LINE グループに入る</b><br><span style="font-size:13px;color:var(--muted)">管理者が「グループ追加 保護者」または「グループ追加 指導者」で登録したグループ。人ごとの登録はいりません</span></li>
+    </ul>
+    <div class="or">または</div>
+    <ul>
+      <li><b>管理者に「ユーザ」で登録してもらう</b><br><span style="font-size:13px;color:var(--muted)">1:1 で「マイID」と送り、出てきた ID を管理者に伝える</span></li>
+    </ul>
+  </div>
+  <div class="step s-admin">
+    <h3>🔧 管理者になる</h3>
+    <ol>
+      <li>1:1 で「マイID」と送り、出てきた ID を管理者に伝える</li>
+      <li>管理者が 👤 メンバ編集 → メンバ追加 で「管理者」として登録する</li>
+      <li>その場でメニューが「🔧 管理者用」つきに切り替わる</li>
+    </ol>
+  </div>
+</div>
+
+<h2>知っておくと安心</h2>
+<ul class="notes">
+  <li><b>グループを抜けると、自動で段階 1 に戻ります。</b>ただし確認した結果をしばらく覚えているので、最大 10 分ほど遅れることがあります。</li>
+  <li><b>「オーナー」の役割のグループ</b>に入っているだけでは、ユーザーになりません（保護者・指導者のグループだけが対象）。</li>
+  <li>グループの中で反応するのは、<b>管理者が @メンションしたとき</b>だけです。友だち・ユーザーがグループで話しかけても返事はしません（質問は指導者に直接どうぞ）。</li>
+  <li>メニューのボタンでできることは、ボタンの名前をそのままチャットで送っても同じことができます。使えない段階の人が送ったときは、返事をしないか、登録の案内を返します。</li>
+  <li>管理者を外すと、その人のメニューはすぐに一般用に戻ります。</li>
+</ul>
+
+<footer>カブナビ8ちゃん（line-bot-s8-cub）の 2026-12 時点の作りに合わせた早見表です。</footer>
+</main>
+</body>
+</html>
