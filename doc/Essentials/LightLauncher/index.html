@@ -1,0 +1,82 @@
+<!doctype html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>LightLauncher — stable</title>
+<meta name="theme-color" content="#07040f">
+<link rel="stylesheet" href="../../../portal/portal.css">
+<script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/controls/OrbitControls.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/shaders/CopyShader.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/shaders/LuminosityHighPassShader.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/postprocessing/EffectComposer.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/postprocessing/RenderPass.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/postprocessing/ShaderPass.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/postprocessing/UnrealBloomPass.js"></script>
+<script src="../../../portal/catalog.js"></script>
+<script src="../../../portal/magic.js"></script>
+<script src="../../../portal/toolpage.js"></script>
+</head>
+<body>
+<script>
+ToolPage.start({
+  root: '../../../',
+  id: 'LightLauncher',
+  caption: '右ボタンで円を描くと、マウスの所にランチャーが出る',
+  lead: 'タスクトレイに常駐して、<b>右ボタンを押しながら時計回りに円</b>を描くと、マウスの位置に出てくる軽いランチャーです（.NET 10 / WinForms）。' +
+        '登録データは <b>MagicLauncher（魔法陣ランチャー）・WPF 版 Launcher と共通の <code>launcher.json</code></b> をそのまま読み書きするので、どれで登録・並べ替えしても、ほかの2つにそのまま出ます。' +
+        '出すときの形は、<b>ジェスチャーを記録</b>して好きな形に変えられます。',
+  say: ['作業中の画面の上で、すぐにランチャーを出したい', '魔法陣ランチャーと同じ登録を、軽い窓でも使いたい', '常駐させても PC を重くしたくない', '円じゃなくて自分の決めた形で出したい'],
+  sayTitle: 'こんなときに',
+  shot: { src: 'img/main.png', title: '出てきた画面', cap: '実際の画面（図解用のダミー設定）' },
+  nodes: [
+    { id: 'user', type: 'person', label: '使う人', at: [-9, 0],
+      desc: '右ボタンを押しながら円を描く（ホットキー <code>Ctrl+Alt+Space</code>・トレイのアイコンでも出せる）。項目をクリックして起動する。' },
+    { id: 'hook', type: 'code', label: 'MouseHook', sub: 'WH_MOUSE_LL', at: [-5.5, -4],
+      desc: '画面全体のマウスを見る低レベルのフック。専用のスレッドで動かし、右ボタンの入力を <code>GestureTracker</code> に渡す。' },
+    { id: 'judge', type: 'code', label: '形の判定', sub: '円 / 記録した形', at: [-1.5, -5],
+      desc: '既定は <code>CircleRecognizer</code>（時計回りの円）。記録してあれば <code>StrokeTemplate</code>（32点に取り直して「ずれ」0.30 以下）。違えば右クリック・右ドラッグとしてアプリへ送り直す。' },
+    { id: 'tray', type: 'main', label: 'LightLauncher', sub: 'トレイ常駐', at: [-2, 0],
+      desc: '<code>TrayContext</code> がトレイのアイコン・フック・窓・二重起動からの「出して」「終了して」を束ねる。隠れている間は時計を止め、メモリを Windows に返す。' },
+    { id: 'win', type: 'screen', label: 'ランチャーの窓', sub: '魔法陣 → セクション → 項目', at: [2.5, 3.6], img: 'img/main.png',
+      desc: '1枚のコントロール（<code>LauncherView</code>）に自前で描く。何もない所を右クリック・Esc・ほかの窓のクリック・起動で隠れる。' },
+    { id: 'shared', type: 'code', label: 'ConfigService', sub: 'WPF 版と共有', at: [4.5, -2.5],
+      desc: 'WPF 版 Launcher の <code>ConfigService</code>・<code>JsJson</code>・<code>LaunchService</code> をソースのまま共有。書くたびにディスクから読み直して差分だけ当てる。' },
+    { id: 'json', type: 'store', label: 'launcher.json', sub: '3つのランチャーで共通', at: [8.8, -0.5],
+      desc: '場所は <code>%LOCALAPPDATA%\\MagicLauncher\\settings.json</code> の <code>configPath</code>。MagicLauncher・WPF 版と同じファイル。' },
+    { id: 'local', type: 'store', label: 'この PC の設定', sub: 'settings.json', at: [-5.5, 4.5],
+      desc: '<code>%LOCALAPPDATA%\\LightLauncher\\settings.json</code>。ジェスチャーの使う・使わない、記録した形、ホットキー、閉じたセクション、窓の大きさ。' },
+    { id: 'os', type: 'os', label: 'Windows', sub: 'exe・URL・フォルダ', at: [8.8, 4],
+      desc: '<code>LaunchService</code> が <code>UseShellExecute</code> で開いてもらう。exe はそのまま、URL はブラウザ、フォルダはエクスプローラー。' },
+  ],
+  links: [['user', 'hook'], ['hook', 'judge'], ['judge', 'tray'], ['tray', 'win'], ['user', 'win'],
+          ['win', 'shared'], ['shared', 'json'], ['win', 'os'], ['tray', 'local']],
+  steps: [
+    { by: 'tray', title: 'トレイに常駐する', flow: [['tray', 'local']],
+      text: '秘書さんの起動リストから <code>LightLauncher.exe --tray</code> で起こされ、窓を出さずにトレイに常駐する。もう動いていたら新しく起動せず、動いている方の窓を出す（<code>--exit</code> で終了）。',
+      note: '常駐して隠れている間はワーキングセット 約 7MB・放置中の CPU 0ms（作者の PC での実測）' },
+    { by: 'hook', title: '右ボタンを押しながら円を描く', flow: [['user', 'hook'], ['hook', 'judge']], shot: 'img/gesture-circle.png',
+      text: '右ボタンを押した瞬間はいったん止めて、線を集める。<b>時計回りの円</b>（または記録した形）なら、ほかのアプリには何も送らずにランチャーを出す。',
+      note: '動かさずに離したら右クリック、長押しなら押し下げ、円でない右ドラッグはそのまま送り直す。全画面のアプリ・除外したアプリの上では見ない' },
+    { by: 'win', title: 'マウスの所に出る', flow: [['judge', 'tray'], ['tray', 'win']], shot: 'img/main.png',
+      text: '描いた線の真ん中に窓が出る。魔法陣 → セクション（= タグ）→ 項目のチップの順に並ぶ（並べ方は MagicLauncher・WPF 版と同じ）。' },
+    { by: 'win', title: 'クリックで起動して隠れる', flow: [['user', 'win'], ['win', 'os']],
+      text: 'チップをクリックすると開いて、窓は隠れる（<code>Ctrl</code>+クリックなら隠れない）。間違って出したときは、何もない所を右クリック・Esc で隠れる。' },
+    { by: 'shared', title: 'ドラッグで並べ替え（共通の設定ファイルへ）', flow: [['win', 'shared'], ['shared', 'json']], shot: 'img/drag.png',
+      text: '魔法陣・セクション・項目をドラッグで入れ替え、セクションを別の魔法陣へ移す（MagicLauncher のドラッグと同じ4つ）。右クリックのメニューで追加・名前変更・削除・編集もできる。',
+      note: '書き込みは MagicLauncher の server.js と同じ手順・同じ結果（テストで1バイトずつ比べている）' },
+    { by: 'local', title: 'ジェスチャーを好きな形にする', flow: [['tray', 'local']], shot: 'img/gesture-record.png',
+      text: '「ジェスチャーを記録...」で同じ形を3回描いて保存すると、円の代わりにその形で出るようになる。「試すだけ」で出るかどうかと「ずれ」を確かめられる。' },
+  ],
+  pages: [
+    { href: 'usage.html', icon: '🖱️', title: '使い方', desc: '常駐 → 円を描いて出す → 起動・隠す → 右クリックで編集 → ドラッグで並べ替え → ≡ メニューと設定 → ジェスチャーの記録（全9ステップ）' },
+    { href: 'dataflow.html', icon: '🔀', title: 'データの流れ', desc: '右ボタンの入力がフックから判定・送り直し・窓へ流れる道と、launcher.json の読み込み・書き込み・自動の読み直し（全8ステップ）' },
+    { href: 'architecture.html', icon: '🧱', title: '内部設計', desc: '入口と常駐・ジェスチャー（フックのスレッド）・画面（自前描画）・WPF 版と共有する設定の読み書き・この PC の設定の5つの層と、軽さのための作り（全7ステップ）' },
+    { href: 'https://github.com/koichi210/Essentials/tree/main/LightLauncher/LightLauncher/bin/Release', icon: '📦', title: 'ビルド済み exe（Release フォルダ）', desc: 'ビルド済みの exe を置いている GitHub のフォルダ（いつも最新）。exe の横の dll なども一緒に置いて使う。動かすには .NET 10 ランタイムが要る' },
+  ],
+  note: 'ソースは <code>Essentials/LightLauncher</code>（設定ファイルの読み書きは <code>Essentials/Launcher/Launcher/Services</code> を共有）。図の中の画面は、図解用に作ったダミー設定（メモ帳・電卓・サンプルサイト）を読ませて、テストから描画したものです。円を描く絵だけは説明用の絵です。',
+});
+</script>
+</body>
+</html>

@@ -1,0 +1,205 @@
+<!doctype html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>LightLauncher 内部設計</title>
+<link rel="stylesheet" href="../lib/guide.css">
+<script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/controls/OrbitControls.js"></script>
+<script src="../lib/guide.js"></script>
+<script src="ll-common.js"></script>
+</head>
+<body>
+<script>
+(function () {
+  var C = LC.col;
+  // レイヤ(上から下へ依存する)。y は各レイヤの板の高さ
+  var Y = { entry: 12, view: 9, gesture: 6, config: 3, ext: 0 };
+  // クラスの座標 [x, レイヤ]
+  var K = {
+    program: [-6, 'entry'], tray: [3, 'entry'],
+    form: [-8.6, 'view'], lview: [-3, 'view'], vdata: [2.6, 'view'], dialogs: [8.2, 'view'],
+    hook: [-8.6, 'gesture'], tracker: [-3, 'gesture'], circle: [2.6, 'gesture'], stroke: [8.2, 'gesture'],
+    cs: [-8.6, 'config'], jsjson: [-3, 'config'], ls: [2.6, 'config'], local: [8.2, 'config'],
+    json: [-8.6, 'ext'], mset: [-3, 'ext'], lset: [2.6, 'ext'], win: [8.2, 'ext'],
+  };
+  function p(k, dz) { return [K[k][0], Y[K[k][1]] + 0.55, dz || 0]; }
+  function ids(list, arrows) { return list.concat((arrows || []).map(function (a) { return 'a-' + a; })); }
+  var LAYER = {
+    entry: ['entry-plate', ['program', 'tray']],
+    view: ['view-plate', ['form', 'lview', 'vdata', 'dialogs']],
+    gesture: ['gesture-plate', ['hook', 'tracker', 'circle', 'stroke']],
+    config: ['config-plate', ['cs', 'jsjson', 'ls', 'local']],
+    ext: ['ext-plate', ['json', 'mset', 'lset', 'win']],
+  };
+  function layerIds(name) { return [LAYER[name][0]].concat(LAYER[name][1]); }
+  var ARROWS = ['program-tray', 'tray-form', 'tray-hook', 'form-lview', 'lview-vdata', 'form-dialogs', 'hook-tracker', 'tracker-circle', 'tracker-stroke',
+    'form-cs', 'form-ls', 'form-local', 'cs-jsjson', 'cs-json', 'cs-mset', 'local-lset', 'ls-win', 'hook-win', 'dialogs-stroke'];
+  var WIDE = { pos: [17, 13, 26], target: [0, 5.5, 0] };
+
+  GameGuide.start({
+    title: 'LightLauncher 内部設計',
+    back: 'index.html',
+    subtitle: '入口・常駐 → 画面 → ジェスチャー → 設定の読み書き → 外部、の5段。実際のクラス名・ファイル名で',
+    camera: WIDE,
+    floor: false,
+
+    build: function (g) {
+      // ---- レイヤの板 ----
+      var plates = [
+        ['entry', '入口・常駐 (Program.cs / TrayContext.cs)', '#9b84ff'],
+        ['view', '画面 (WinForms・自前描画)', C.view],
+        ['gesture', 'ジェスチャー (Gesture/ ・フックは専用スレッド)', C.service],
+        ['config', '設定の読み書き (Shared/ は WPF 版のソースをリンク)', C.common],
+        ['ext', '外部 (ファイル・Windows)', '#8a8399'],
+      ];
+      plates.forEach(function (pl) {
+        g.box({ id: pl[0] + '-plate', size: [22.4, 0.2, 5.4], pos: [0, Y[pl[0]], 0], color: pl[2], opacity: 0.28, edges: true, edgeColor: pl[2], radius: 0.3 });
+        g.label(pl[1], [-5.4, 0.35, 3.1], { size: 0.34, bg: '#000000aa', color: '#ffffff', parent: pl[0] + '-plate' });
+      });
+
+      // ---- クラスの箱 ----
+      function cls(id, label, color, w) {
+        var k = K[id];
+        g.box({ id: id, size: [w || 4.8, 0.9, 2.0], pos: [k[0], Y[k[1]] + 0.55, 0], color: color, radius: 0.15, label: label, labelSize: 0.36, labelBg: '#000000aa', labelOffset: [0, 1.2, 0.4] });
+      }
+      cls('program', 'Program\n二重起動・--tray / --exit', '#9b84ff', 5.4);
+      cls('tray', 'TrayContext\nトレイ・フック・窓を束ねる', '#9b84ff', 5.4);
+      cls('form', 'LauncherForm\n出す・隠す・メニュー・編集', C.view);
+      cls('lview', 'LauncherView\n描く・当たり判定・ドラッグ', C.view);
+      cls('vdata', 'ViewData\n魔法陣→セクション→項目', C.view);
+      cls('dialogs', 'Dialogs /\nGestureRecordDialog', C.view);
+      cls('hook', 'MouseHook\nWH_MOUSE_LL・SendInput', C.service);
+      cls('tracker', 'GestureTracker\n通す / 止める / 送り直す', C.service);
+      cls('circle', 'CircleRecognizer\n時計回りの円', C.model);
+      cls('stroke', 'StrokeTemplate\n記録した形', C.model);
+      cls('cs', 'ConfigService\n(Launcher から共有)', C.common);
+      cls('jsjson', 'JsJson\n(Launcher から共有)', C.common);
+      cls('ls', 'LaunchService\n(Launcher から共有)', C.common);
+      cls('local', 'LocalSettings\nこの PC の設定', C.file);
+      cls('json', 'launcher.json', C.file);
+      cls('mset', 'MagicLauncher\\settings.json', C.file, 5.2);
+      cls('lset', 'LightLauncher\\settings.json', C.file, 5.2);
+      cls('win', 'Windows\nフック・入力・シェル', C.os);
+
+      // ---- 依存の矢印(id は 'a-' + 名前)。「使う側 → 使われる側」 ----
+      function A(name, from, to, color, lift, label) {
+        g.arrow(from, to, { id: 'a-' + name, color: color || '#ffd166', lift: lift == null ? 0.7 : lift, radius: 0.05, label: label, labelSize: 0.25, labelBg: '#000000bb' });
+      }
+      A('program-tray', p('program'), p('tray'), '#9b84ff', 1.0, 'Application.Run');
+      A('tray-form', p('tray', -0.5), p('form', -0.5), C.view, 0.5, 'ShowAt');
+      A('tray-hook', p('tray', 0.5), p('hook', 0.5), C.service, 0.5, 'Start / Stroke');
+      A('form-lview', p('form'), p('lview'), C.view, 0.9, 'SetContent');
+      A('lview-vdata', p('lview'), p('vdata'), C.view, 0.9, 'CircleView…');
+      A('form-dialogs', p('form', 0.6), p('dialogs', 0.6), C.view, 2.2, 'ShowDialog');
+      A('hook-tracker', p('hook'), p('tracker'), C.service, 0.9, 'OnRightDown…');
+      A('tracker-circle', p('tracker', -0.5), p('circle', -0.5), C.model, 0.9, null);
+      A('tracker-stroke', p('tracker', 0.5), p('stroke', 0.5), C.model, 2.0, 'Matches');
+      A('dialogs-stroke', p('dialogs', -0.6), p('stroke', -0.6), C.model, 0.4, '記録・試す');
+      A('form-cs', p('form', -0.6), p('cs', -0.6), C.common, 0.3, 'Load / Swap…');
+      A('form-ls', p('form', 0.6), p('ls', 0.6), C.common, 0.3, 'Launch');
+      A('form-local', p('form', 0.9), p('local', 0.9), C.file, 0.3, null);
+      A('cs-jsjson', p('cs'), p('jsjson'), C.common, 0.9, 'JS と同じ書き出し');
+      A('cs-json', p('cs', -0.4), p('json', -0.4), C.file, 0.4, null);
+      A('cs-mset', p('cs', 0.4), p('mset', 0.4), C.file, 0.4, 'configPath');
+      A('local-lset', p('local'), p('lset'), C.file, 0.4, null);
+      A('ls-win', p('ls'), p('win', -0.4), C.os, 0.4, 'ShellExecute');
+      A('hook-win', p('hook', -0.8), p('win', 0.6), C.os, 0.2, 'SetWindowsHookEx');
+    },
+
+    steps: [
+      {
+        title: '1. 全体の形',
+        camera: WIDE,
+        show: ARROWS.map(function (a) { return 'a-' + a; }),
+        html:
+          '<p>LightLauncher は <b>5段</b>でできています。上の段が下の段を使い、下から上へは呼ばない形です。</p>' +
+          '<table><tr><th>段</th><th>中身</th></tr>' +
+          '<tr><td>入口・常駐(紫)</td><td>二重起動の見張りと、トレイ・フック・窓の束ね役</td></tr>' +
+          '<tr><td>画面(青)</td><td>窓・自前で描くランチャー・ダイアログ</td></tr>' +
+          '<tr><td>ジェスチャー(オレンジ)</td><td>マウスのフックと、右ボタンの見張り役・形の判定</td></tr>' +
+          '<tr><td>設定の読み書き(薄紫)</td><td>WPF 版 Launcher と共有する <code>ConfigService</code> など、この PC の設定</td></tr>' +
+          '<tr><td>外部(灰)</td><td>設定ファイル3つと Windows</td></tr></table>' +
+          '<p class="gg-files">📄 <code>Essentials/LightLauncher/LightLauncher/</code>(.NET 10 / WinForms、NuGet パッケージなし)</p>',
+      },
+      {
+        title: '2. 入口と常駐',
+        camera: { pos: [-1, 17, 15], target: [-1, 11, 0] },
+        focus: ids(layerIds('entry').concat(['form', 'hook']), ['program-tray', 'tray-form', 'tray-hook']),
+        show: ['a-program-tray', 'a-tray-form', 'a-tray-hook'],
+        html:
+          '<ul><li><code>Program</code>: 名前付きの <code>Mutex</code>(<code>Local\\LightLauncher.Instance</code>)で二重起動を見張る。もう動いていたら、名前付きのイベント <code>Local\\LightLauncher.Show</code> を立てて、動いている方に「窓を出して」と頼んで終わる。<code>--exit</code> は <code>Local\\LightLauncher.Exit</code> を立てる</li>' +
+          '<li><code>TrayContext</code>(<code>ApplicationContext</code>): トレイのアイコン(その場で描く小さな魔法陣)・<code>MouseHook</code>・<code>LauncherForm</code> を作って束ねる。イベントを待つのはスレッドプールの <code>RegisterWaitForSingleObject</code> で、画面のスレッドへ <code>Post</code> する</li>' +
+          '<li>ジェスチャーの使う・使わない、記録した形を変えたら <code>ApplyGesture</code> でフックを付け外し・差し替え</li></ul>' +
+          '<p class="gg-files">📄 <code>Program.cs</code> / <code>TrayContext.cs</code></p>',
+      },
+      {
+        title: '3. ジェスチャー: フックは専用のスレッドで',
+        camera: { pos: [-5.5, 9.5, 11], target: [-5.5, 5.5, 0] },
+        focus: ids(layerIds('gesture').concat(['win']), ['hook-tracker', 'tracker-circle', 'tracker-stroke', 'hook-win']),
+        show: ['a-hook-tracker', 'a-tracker-circle', 'a-tracker-stroke', 'a-hook-win'],
+        html:
+          '<p>低レベルのマウスフック(<code>WH_MOUSE_LL</code>)は、フックを入れたスレッドのメッセージループで呼ばれます。画面のスレッドに入れると、設定ファイルの読み書きで画面が止まったときに <b>PC 全体のマウスがカクつく</b>ので、<code>MouseHook</code> は<b>専用のスレッド</b>を立てて、そこで <code>GetMessage</code> を回します。</p>' +
+          '<ul><li>判断は <code>GestureTracker</code> に分けてある(Windows に頼らない部分。テストで入力を直接流し込める)。返すのは「通す / 止める」と、あとですること(<code>ReplayClick</code> / <code>ReplayDown</code> / <code>ReplayDrag</code> / <code>Triggered</code>)</li>' +
+          '<li>あとですることはフックの外で行う(<code>SendInput</code> での送り直し、画面のスレッドへの <code>Post</code>)</li>' +
+          '<li>長押しを見張る時計(<code>SetTimer</code>)は、右ボタンを押している間だけ動かす</li></ul>' +
+          '<p class="gg-files">📄 <code>Gesture/MouseHook.cs</code> / <code>GestureTracker.cs</code>、<code>Native.cs</code></p>',
+      },
+      {
+        title: '4. 形の判定: 円と、記録した形',
+        camera: { pos: [5.5, 9.5, 11], target: [5.5, 5.5, 0] },
+        focus: ids(['tracker', 'circle', 'stroke', 'dialogs', 'local'], ['tracker-circle', 'tracker-stroke', 'dialogs-stroke']),
+        show: ['a-tracker-circle', 'a-tracker-stroke', 'a-dialogs-stroke'],
+        html:
+          '<table><tr><th>クラス</th><th>やり方</th></tr>' +
+          '<tr><td><code>CircleRecognizer</code></td><td>線の外枠の真ん中から見た向きの変化を足していき、<b>時計回りに 300 度以上</b>回っていれば円。小さすぎ・細長すぎ・反時計回りに戻った分が多い(行ったり来たり)線は円にしない</td></tr>' +
+          '<tr><td><code>StrokeTemplate</code></td><td>線を等間隔の<b>32点</b>に取り直し、重心を真ん中に、広がりを1にそろえる。記録した1〜3回分のどれかとの「ずれ」(同じ番号の点どうしの距離の平均)が <b>0.30 以下</b>なら一致。閉じた形は描き始めをずらしても比べる</td></tr></table>' +
+          '<p>記録の画面(<code>GestureRecordDialog</code>)も同じ <code>StrokeTemplate</code> で「試すだけ」の判定をするので、画面で ○ が出た線は、本番でも出ます。記録した形は <code>LocalSettings.GestureStroke</code> に <code>"x,y x,y …"</code> の1行ずつで書きます。</p>' +
+          '<p class="gg-files">📄 <code>Gesture/CircleRecognizer.cs</code> / <code>StrokeTemplate.cs</code>、<code>GestureRecordDialog.cs</code></p>',
+      },
+      {
+        title: '5. 画面: 1枚に自前で描く',
+        camera: { pos: [0, 15, 19], target: [0, 8.5, 0] },
+        focus: ids(layerIds('view'), ['form-lview', 'lview-vdata', 'form-dialogs']),
+        show: ['a-form-lview', 'a-lview-vdata', 'a-form-dialogs'],
+        html:
+          '<p>項目ごとにボタンを作ると、項目が増えるほど窓(ハンドル)とメモリが増えるので、<code>LauncherView</code>(<code>ScrollableControl</code> 1枚)に<b>自前で描きます</b>。</p>' +
+          '<ul><li><code>ViewData.Build</code>: launcher.json を魔法陣(<code>CircleView</code>)→ セクション(<code>SectionView</code>)→ 項目(<code>ItemView</code>)に組み立てる。並べ方は MagicLauncher・WPF 版と同じ</li>' +
+          '<li><code>BuildElements</code>: 幅に合わせてチップを横に流し、<code>Element</code>(種類と四角)の一覧を作る。<code>OnPaint</code> はそれを描くだけ、<code>HitTest</code> はそれを探すだけ。チップの<b>すき間が「何もない所」</b>(右クリックで隠れる)</li>' +
+          '<li>ドラッグで落としたときの操作は <code>DropKindFor</code>(つかんだ物 × 落とした先 → 入れ替え・移動・何もしない)。実際の書き込みは <code>LauncherForm.Drop</code></li>' +
+          '<li><code>LauncherForm</code>: 出す・隠す・ホットキー(<code>RegisterHotKey</code>)・右クリックのメニュー・ダイアログ・設定の読み書きの呼び出し</li></ul>' +
+          '<p class="gg-files">📄 <code>LauncherView.cs</code> / <code>ViewData.cs</code> / <code>LauncherForm.cs</code> / <code>Dialogs.cs</code></p>',
+      },
+      {
+        title: '6. 設定の読み書きは WPF 版と共有',
+        camera: { pos: [-1, 8.5, 18], target: [-1, 2, 0] },
+        focus: ids(layerIds('config').concat(layerIds('ext')), ['form-cs', 'form-ls', 'form-local', 'cs-jsjson', 'cs-json', 'cs-mset', 'local-lset', 'ls-win']),
+        show: ['a-form-cs', 'a-form-ls', 'a-form-local', 'a-cs-jsjson', 'a-cs-json', 'a-cs-mset', 'a-local-lset', 'a-ls-win'],
+        html:
+          '<p><code>ConfigService</code>・<code>JsJson</code>・<code>LaunchService</code> は、WPF 版 Launcher の <code>Launcher/Launcher/Services/</code> のファイルを <b>csproj のリンクでそのまま使っています</b>(コピーではない。直せば両方に効く)。</p>' +
+          '<ul><li>場所は MagicLauncher の <code>settings.json</code> の <code>configPath</code>(無ければ <code>%LOCALAPPDATA%\\LightLauncher\\launcher.json</code>)</li>' +
+          '<li>書くたびにディスクから読み直して差分だけ当てる・<code>.bak</code> に1世代・JavaScript と同じ書き出し(<code>JsJson</code>)・読めないファイルには書かない・使わない値も残す</li>' +
+          '<li>並べ替え4つ(<code>SetCircleOrder</code> / <code>SwapTags</code> / <code>MoveTagToCircle</code> / <code>SwapItems</code>)の正解は、MagicLauncher の <code>server.js</code> に実際に書かせたファイル。WPF 版の <code>Launcher.Tests</code> で1バイトずつ比べている</li>' +
+          '<li><code>LocalSettings</code> は LightLauncher だけの設定(ジェスチャー・記録した形・ホットキー・閉じたセクション・窓の大きさ)。共有の設定ファイルには書かない</li></ul>' +
+          '<p class="gg-files">📄 <code>LightLauncher.csproj</code> の <code>&lt;Compile Include="..\\..\\Launcher\\Launcher\\Services\\…" Link="Shared\\…"&gt;</code>、<code>LocalSettings.cs</code></p>',
+      },
+      {
+        title: '7. 軽さのための作りと、テスト',
+        camera: WIDE,
+        show: ARROWS.map(function (a) { return 'a-' + a; }),
+        html:
+          '<table><tr><th>作り</th><th>効き目</th></tr>' +
+          '<tr><td>画面は1枚に自前で描く</td><td>項目の数だけ窓を作らない</td></tr>' +
+          '<tr><td>隠れている間は時計を止め、<code>TrimMemory</code> で使っていないメモリを Windows に返す</td><td>放置中の CPU 0ms・ワーキングセット 約 7MB</td></tr>' +
+          '<tr><td>フックの時計は右ボタンを押している間だけ</td><td>マウスを動かしているだけでは何もしない</td></tr>' +
+          '<tr><td><code>InvariantGlobalization</code> / <code>ConcurrentGarbageCollection=false</code> / <code>TieredPGO=false</code></td><td>ICU(各国語の辞書)を読まない・裏の GC スレッドを持たない</td></tr></table>' +
+          '<p><b>テスト</b>(<code>Tests/LightLauncher.Tests</code>、MSTest): 円の判定、記録したジェスチャーの判定(13の形を手で描いたばらつき付きで総当たり、閉じた形の描き始め、保存と読み込み、記録の画面の流れ)、右ボタンの扱い(右クリック・長押し・右ドラッグの送り直し、見ない場所)、並べ方、ドラッグの組み合わせ、ホットキーの読み取り、この PC の設定。</p>' +
+          '<p class="gg-files">📄 <code>LightLauncher.csproj</code>、<code>LauncherForm.cs</code> の <code>TrimMemory</code>、<code>Tests/LightLauncher.Tests/</code></p>',
+      },
+    ],
+  });
+})();
+</script>
+</body>
+</html>

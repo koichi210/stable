@@ -1,0 +1,245 @@
+<!doctype html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>LightLauncher 使い方</title>
+<link rel="stylesheet" href="../lib/guide.css">
+<style>.gg-body td code, .gg-body li code { word-break: break-all; }</style>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/controls/OrbitControls.js"></script>
+<script src="../lib/guide.js"></script>
+<script src="img/shots-data.js"></script>
+<script src="ll-common.js"></script>
+</head>
+<body>
+<script>
+(function () {
+  var S = 0.012; // 画像1pxあたりのワールド長
+  // 写真: [キー, 幅, 高さ, 中心, 見出し]
+  var SHOTS = {
+    circle:  ['gesture-circle', 640, 400, [-10, 4.2, 0], '右ボタンで時計回りに円（説明用の絵）'],
+    main:    ['main', 420, 560, [0, 4.2, 0], '出てきた窓（ダミー設定）'],
+    drag:    ['drag', 420, 560, [6.4, 4.2, 0], 'チップのドラッグ（メモ帳 → 電卓）'],
+    dragsec: ['drag-section', 420, 560, [12.2, 4.2, 0], 'セクションのドラッグ（Web → 趣味）'],
+    record:  ['gesture-record', 576, 559, [19.6, 4.2, 0], 'ジェスチャーを記録'],
+    tray:    ['menu-tray', 400, 242, [-12, -2.4, 0], 'トレイのアイコンの右クリック'],
+    app:     ['menu-app', 400, 214, [-6.6, -2.4, 0], '≡ のメニュー'],
+    mitem:   ['menu-item', 171, 148, [-2.2, -2.4, 0], 'チップの右クリック'],
+    msec:    ['menu-section', 305, 164, [1.6, -2.4, 0], 'セクションの右クリック'],
+    mcirc:   ['menu-circle', 276, 98, [5.6, -2.1, 0], '魔法陣の右クリック'],
+    dlg:     ['dialog-item', 496, 209, [10.6, -2.4, 0], '項目の編集'],
+  };
+  function shot(k) { return SHOTS[k]; }
+  function F(g, id, k, r, color, label) {
+    var s = shot(k);
+    var f = LC.frame(g, id, s[3], s[1], s[2], S, r, color, label);
+    return f;
+  }
+  // 写真を正面から見るカメラ
+  function cam(k, dist, dx, dy) {
+    var c = shot(k)[3];
+    return { pos: [c[0] + (dx || 0), c[1] + (dy || 0) + 0.05, dist], target: [c[0] + (dx || 0), c[1] + (dy || 0), 0] };
+  }
+  function camAt(x, y, dist) { return { pos: [x, y + 0.05, dist], target: [x, y, 0] }; }
+  var WIDE = camAt(3.6, 1.2, 38);
+  var ALL = Object.keys(SHOTS).map(function (k) { return 'p-' + k; });
+
+  GameGuide.start({
+    title: 'LightLauncher 使い方',
+    back: 'index.html',
+    subtitle: '実際の画面（ダミー設定）で、常駐 → 円で出す → 起動 → 編集・並べ替え → ジェスチャーの記録、を1歩ずつ',
+    camera: WIDE,
+    floor: false,
+
+    build: function (g) {
+      Object.keys(SHOTS).forEach(function (k) {
+        var s = SHOTS[k];
+        LC.panel(g, 'p-' + k, s[0], s[1], s[2], s[3], S, s[4]);
+      });
+      // 画面の見かた(座標は main.png の上のピクセル)
+      F(g, 'f-head', 'main', [16, 35, 368, 59], '#b8b2d6', '設定ファイル');
+      F(g, 'f-menu', 'main', [372, 35, 404, 59], '#ffd166', '≡');
+      F(g, 'f-circle', 'main', [16, 67, 104, 93], '#c77dff', '魔法陣');
+      F(g, 'f-section', 'main', [22, 95, 114, 121], '#5ee6a8', 'セクション');
+      F(g, 'f-chips', 'main', [40, 121, 281, 147], '#4fa3ff', '項目のチップ');
+      F(g, 'f-closed', 'main', [22, 433, 110, 459], '#5ee6a8', '閉じたセクション');
+      F(g, 'f-empty', 'main', [16, 470, 404, 552], '#ff5f6d', '何もない所');
+      F(g, 'f-memo', 'main', [40, 121, 116, 147], '#ffd166', null);
+      // ドラッグ
+      F(g, 'f-d-src', 'drag', [40, 121, 116, 147], '#ffd166', 'つかんだ');
+      F(g, 'f-d-dst', 'drag', [122, 121, 192, 147], '#4fa3ff', '落とす先');
+      F(g, 'f-ds-src', 'dragsec', [22, 155, 112, 181], '#ffd166', 'つかんだ');
+      F(g, 'f-ds-dst', 'dragsec', [16, 345, 84, 371], '#4fa3ff', '落とす先');
+      // ≡ メニュー
+      F(g, 'f-a-gesture', 'app', [0, 0, 400, 46], '#c77dff', null);
+      F(g, 'f-a-hide', 'app', [0, 46, 400, 92], '#5ee6a8', null);
+      F(g, 'f-a-file', 'app', [0, 98, 400, 186], '#ffd166', null);
+      // ジェスチャーの記録(座標は gesture-record.png の上のピクセル)
+      F(g, 'f-r-now', 'record', [18, 108, 330, 130], '#b8b2d6', null);
+      F(g, 'f-r-try', 'record', [18, 133, 330, 153], '#5ee6a8', null);
+      F(g, 'f-r-canvas', 'record', [18, 155, 557, 456], '#c77dff', null);
+      F(g, 'f-r-result', 'record', [18, 458, 330, 478], '#5ee6a8', null);
+      F(g, 'f-r-buttons', 'record', [18, 510, 557, 541], '#ffd166', null);
+    },
+
+    steps: [
+      {
+        title: '全体の流れ',
+        camera: WIDE,
+        focus: ALL,
+        html:
+          '<p><b>LightLauncher</b> は、タスクトレイに常駐して、<b>右ボタンを押しながら時計回りに円</b>を描くとマウスの所に出てくる、軽いランチャーです。</p>' +
+          '<ol><li>PC の起動で秘書さんから起こされて、トレイに常駐</li><li>どの画面の上でも、右ボタンで円を描いて出す</li><li>チップをクリックして起動（窓は隠れる）</li><li>右クリックで追加・編集・削除、ドラッグで並べ替え</li><li>出す形は「ジェスチャーを記録」で好きな形に変えられる</li></ol>' +
+          '<p>登録データは <b>MagicLauncher・WPF 版 Launcher と共通の <code>launcher.json</code></b>。どれで登録・並べ替えしても、ほかの2つにそのまま出ます。</p>' +
+          '<p>写っているのは、このガイド用に作った<b>ダミーの設定</b>（メモ帳・電卓・サンプルサイト）を読ませて、テストから描画した実際の画面です。いちばん左の円の絵だけは説明用の絵です。</p>' +
+          '<div class="gg-note">3Dはドラッグで回転・ホイールで拡大縮小。上のボタンで好きなステップへ飛べます。</div>' +
+          '<p class="gg-files">📄 <code>Essentials/LightLauncher/README.md</code></p>',
+      },
+      {
+        title: '1. トレイに常駐する',
+        camera: cam('tray', 7.5),
+        focus: ['p-tray'],
+        html:
+          '<p>ふだんは窓を出さずに<b>タスクトレイ</b>にいます。トレイのアイコンは小さな魔法陣の絵です。</p>' +
+          '<table><tr><th>操作</th><th>結果</th></tr>' +
+          '<tr><td>アイコンを左クリック</td><td>窓を出す・隠す</td></tr>' +
+          '<tr><td>アイコンを右クリック</td><td>写真のメニュー（いちばん上の「表示」は、トレイのメニューにだけある。ほかは ≡ のメニューと同じ）</td></tr>' +
+          '<tr><td><code>Ctrl+Alt+Space</code></td><td>出す・隠す（ジェスチャーが届かない所用。変えられる）</td></tr>' +
+          '<tr><td>exe をもう一度起動</td><td>動いている方の窓が出る（二重には起動しない）</td></tr></table>' +
+          '<pre><code>LightLauncher.exe          常駐して窓を出す\nLightLauncher.exe --tray   窓を出さずに常駐だけ（PC 起動時用）\nLightLauncher.exe --exit   動いている LightLauncher を終了</code></pre>' +
+          '<p>PC の起動時は、Windows のスタートアップには入れず、<b>秘書さん</b>（SecretaryGadget）の <code>StartupLaunch</code> に <code>--tray</code> 付きで書きます（PC 起動 → 秘書さん → 各ツール、の1本にするため）。</p>' +
+          '<p class="gg-files">📄 <code>Program.cs</code> / <code>TrayContext.cs</code></p>',
+      },
+      {
+        title: '2. 右ボタンで円を描いて出す',
+        camera: cam('circle', 8.8),
+        focus: ['p-circle'],
+        html:
+          '<p>どのアプリの上でも、<b>右ボタンを押したまま時計回りに1周</b>して離すと、描いた円の真ん中にランチャーが出ます。ほかのアプリには何も届きません。</p>' +
+          '<p>ふだんの右クリックの邪魔をしないように、次のようにしています。</p>' +
+          '<table><tr><th>右ボタンの使い方</th><th>どうなるか</th></tr>' +
+          '<tr><td>動かさずに離す</td><td>ふつうの右クリックとして、そのアプリへ送り直す（少しだけ遅れる）</td></tr>' +
+          '<tr><td>動かさずに長押し（0.4 秒）</td><td>押し下げを送り直して、あとはアプリに任せる</td></tr>' +
+          '<tr><td>動かして離す（円でない）</td><td>押した所から離した所までの右ドラッグとして送り直す</td></tr></table>' +
+          '<ul><li>反時計回り・小さすぎる円・細長い形・行ったり来たりは円にしない</li>' +
+          '<li>LightLauncher 自身の窓の上、全画面のアプリ（ゲーム・動画）が前面のとき、「この PC の設定」の <code>gestureExcludeProcesses</code> に書いたアプリの上では見ない</li>' +
+          '<li>管理者として動いているアプリの上は、Windows の決まりでフックに届かない（ホットキーかトレイで出す）</li></ul>' +
+          '<p class="gg-files">📄 <code>Gesture/MouseHook.cs</code> / <code>GestureTracker.cs</code> / <code>CircleRecognizer.cs</code></p>',
+      },
+      {
+        title: '3. 窓の見かた',
+        camera: cam('main', 10, 0, 0.25),
+        focus: ['p-main'],
+        show: ['f-head', 'f-menu', 'f-circle', 'f-section', 'f-chips', 'f-closed'],
+        html:
+          '<table><tr><th>場所</th><th>中身</th></tr>' +
+          '<tr><td>いちばん上（灰）</td><td>使っている設定ファイルの名前。マウスを載せると場所が出る。まだ MagicLauncher と共有していないときは「既定の場所。魔法陣ランチャーとはまだ共有していません」</td></tr>' +
+          '<tr><td>≡（黄）</td><td>アプリのメニュー（手順7）</td></tr>' +
+          '<tr><td>魔法陣（紫）</td><td>MagicLauncher の魔法陣（<code>circles</code>）。最初の魔法陣 → <code>circles</code> の順</td></tr>' +
+          '<tr><td>セクション（緑）</td><td>タグ。色はタグの色、横の数字は件数。見出しのクリックで開く・閉じる（この PC だけで覚える）</td></tr>' +
+          '<tr><td>チップ（青）</td><td>登録した項目。項目は<b>先頭のタグ</b>のセクションに入る。タグなしは最初の魔法陣の「タグなし」</td></tr></table>' +
+          '<p>並べ方は MagicLauncher・WPF 版と同じです。<code>F5</code> で設定ファイルを読み直します（出ている間は 10 秒ごとにも自動で読み直す）。</p>' +
+          '<p class="gg-files">📄 <code>ViewData.cs</code> の <code>Build</code>、<code>LauncherView.cs</code> の <code>BuildElements</code> / <code>OnPaint</code></p>',
+      },
+      {
+        title: '4. クリックで起動して、隠れる',
+        camera: cam('main', 10, 0, 0.25),
+        focus: ['p-main'],
+        show: ['f-memo', 'f-empty'],
+        html:
+          '<p>チップを<b>クリック</b>すると開きます（exe はそのまま起動、URL はブラウザ、フォルダはエクスプローラー）。マウスを載せると、リンク先とメモが出ます。</p>' +
+          '<p>起動すると窓は隠れます。<code>Ctrl</code> を押しながらクリックすると隠れません（続けていくつも開くとき）。</p>' +
+          '<p><b>隠す</b>（終了はしない）方法:</p>' +
+          '<ul><li>窓の<b>何もない所（赤）を右クリック</b>（間違って出したとき用）</li><li><code>Esc</code>・窓の ×</li><li>ほかの窓をクリックする</li><li>項目を起動する</li></ul>' +
+          '<div class="gg-note">「ほかの窓をクリックしたら隠す」「起動したら隠す」は ≡ のメニューで切れます。終了はトレイか ≡ のメニューの「終了」。</div>' +
+          '<p class="gg-files">📄 <code>LauncherForm.cs</code> の <code>LaunchItem</code> / <code>HideToTray</code>、共有の <code>LaunchService.cs</code></p>',
+      },
+      {
+        title: '5. 右クリックで追加・編集・削除',
+        camera: camAt(5.6, -2.3, 19),
+        focus: ['p-mitem', 'p-msec', 'p-mcirc', 'p-dlg'],
+        html:
+          '<p>魔法陣・セクション・チップを<b>右クリック</b>すると、それぞれのメニューが出ます。</p>' +
+          '<table><tr><th>右クリックした所</th><th>メニュー</th></tr>' +
+          '<tr><td>チップ</td><td>開く / ファイルの場所を開く（URL のときは出ない）/ 編集... / 削除... / 前へ・後ろへ</td></tr>' +
+          '<tr><td>セクションの見出し</td><td>項目を追加... / 名前を変更... / 削除... / 上へ・下へ / 魔法陣へ移動</td></tr>' +
+          '<tr><td>魔法陣の見出し</td><td>セクションを追加... / 上へ・下へ（魔法陣の並びの入れ替え）</td></tr></table>' +
+          '<p>「編集...」「項目を追加...」では、右の写真のダイアログでタイトルとリンク先を入れます。</p>' +
+          '<ul><li>セクションの名前を変えると、付いている項目のタグもまとめて変わる（MagicLauncher の「タグの名前を変更」と同じ）</li>' +
+          '<li>セクションを削除すると、中の項目も削除される。ただし、ほかのタグも付いている項目は、そのタグのセクションへ移る（確認に件数が出る）</li>' +
+          '<li>削除は確認で「はい」を選んだときだけ。魔法陣ランチャーからも消える</li></ul>' +
+          '<p class="gg-files">📄 <code>LauncherForm.cs</code> の <code>BuildItemMenu</code> / <code>BuildSectionMenu</code> / <code>BuildCircleMenu</code>、<code>Dialogs.cs</code></p>',
+      },
+      {
+        title: '6. ドラッグで並べ替え',
+        camera: camAt(9.3, 4.2, 12.5),
+        focus: ['p-drag', 'p-dragsec'],
+        show: ['f-d-src', 'f-d-dst', 'f-ds-src', 'f-ds-dst'],
+        html:
+          '<p>MagicLauncher のドラッグと同じ<b>4つ</b>の並べ替えができます。落とせる先は青い枠で光ります。</p>' +
+          '<table><tr><th>ドラッグ</th><th>結果</th></tr>' +
+          '<tr><td>チップ → 同じセクションのチップ（左の写真）</td><td>項目どうしを入れ替える</td></tr>' +
+          '<tr><td>セクションの見出し → ほかのセクションの見出し</td><td>セクションどうしを入れ替える（別の魔法陣どうしなら置き場所も入れ替わる）</td></tr>' +
+          '<tr><td>セクションの見出し → ほかの魔法陣の見出し（右の写真）</td><td>そのセクションを、その魔法陣へ移す</td></tr>' +
+          '<tr><td>魔法陣の見出し → ほかの魔法陣の見出し</td><td>魔法陣どうしを入れ替える</td></tr></table>' +
+          '<p>右クリックのメニューの「上へ／下へ」「前へ／後ろへ」「魔法陣へ移動」でも同じことができます。</p>' +
+          '<div class="gg-note">書き込みは MagicLauncher の <code>server.js</code> と同じ手順・同じ結果です（テストで server.js が書いたファイルと1バイトずつ比べている）。「タグなし」は動かせません。</div>' +
+          '<p class="gg-files">📄 <code>LauncherView.cs</code> の <code>DropKindFor</code>、<code>LauncherForm.cs</code> の <code>Drop</code>、共有の <code>ConfigService</code> の <code>SwapItems</code> / <code>SwapTags</code> / <code>MoveTagToCircle</code> / <code>SetCircleOrder</code></p>',
+      },
+      {
+        title: '7. ≡ のメニューと、この PC の設定',
+        camera: cam('app', 7.2),
+        focus: ['p-app'],
+        show: ['f-a-gesture', 'f-a-hide', 'f-a-file'],
+        html:
+          '<table><tr><th>メニュー</th><th>中身</th></tr>' +
+          '<tr><td>マウスジェスチャー（紫）</td><td>外すとフックごと外す。「ジェスチャーを記録...」は手順8</td></tr>' +
+          '<tr><td>隠す・起動したら隠す（緑）</td><td>手順4の「ほかの窓をクリックしたら隠す」「起動したら隠す」のオン・オフ</td></tr>' +
+          '<tr><td>設定ファイル（黄）</td><td>再読み込み / 設定ファイルを開く / 設定ファイルの場所を変更... / この PC の設定を開く</td></tr></table>' +
+          '<p><b>設定ファイルの場所</b>は、MagicLauncher と同じ <code>%LOCALAPPDATA%\\MagicLauncher\\settings.json</code> の <code>configPath</code> で決まります。「設定ファイルの場所を変更...」で選ぶと <code>configPath</code> に書くので、MagicLauncher・WPF 版も同じファイルを使うようになります。</p>' +
+          '<p><b>この PC の設定</b>（<code>%LOCALAPPDATA%\\LightLauncher\\settings.json</code>。手で書き換えたら再起動）:</p>' +
+          '<table><tr><th>値</th><th>中身</th></tr>' +
+          '<tr><td><code>hotkey</code></td><td>出し入れのホットキー（既定 <code>Ctrl+Alt+Space</code>。空なら使わない）</td></tr>' +
+          '<tr><td><code>gestureExcludeProcesses</code></td><td>ジェスチャーを見ないアプリの exe 名（右ボタンを押しっぱなしで使うゲーム等）</td></tr>' +
+          '<tr><td><code>gestureStroke</code></td><td>記録したジェスチャー（手順8が書く）</td></tr>' +
+          '<tr><td><code>collapsed</code> / <code>width</code> / <code>height</code></td><td>閉じたセクション・窓の大きさ</td></tr></table>' +
+          '<p class="gg-files">📄 <code>LauncherForm.cs</code> の <code>CreateAppMenu</code>、<code>LocalSettings.cs</code></p>',
+      },
+      {
+        title: '8. ジェスチャーを記録する（出す形を変える）',
+        camera: cam('record', 9.6),
+        focus: ['p-record'],
+        show: ['f-r-now', 'f-r-try', 'f-r-canvas', 'f-r-result', 'f-r-buttons'],
+        html:
+          '<p>トレイか ≡ のメニューの「<b>ジェスチャーを記録...</b>」で、円の代わりに好きな形を出す合図にできます。</p>' +
+          '<ol><li>枠（紫）の中に、右ボタン（左でもよい）を押しながら出したい形を描く。<b>同じ形を3回</b>描くと判定が安定する（1回でも保存できる）</li>' +
+          '<li>前に描いた形と違いすぎる線は入れない。ほぼまっすぐな線は、ふつうの右ドラッグでも出てしまいやすいので注意が出る</li>' +
+          '<li>「試すだけ」（緑）にすると記録せずに、今の形で出るかどうかと「ずれ」を見られる。3回記録したあとに描いた線も試すだけになる</li>' +
+          '<li>「保存」ですぐ使える。「時計回りの円に戻す」で最初の形に戻る（黄）</li></ol>' +
+          '<p>写真は「M」の形を3回（紫）記録して、4回目に描いた線（緑）が「○ この線なら出ます（ずれ 0.02）」と出たところです。</p>' +
+          '<ul><li>線を等間隔の32点に取り直して、重心と広がりをそろえて比べる。<b>大きさ・場所は見ない。縦横の比・向き・描く順番は見る</b>（Z と逆から描いた Z は別の形）</li>' +
+          '<li>記録した形との「ずれ」が <b>0.30 以下</b>なら出す。手で描いたばらつきは 0.25 以下、違う形はほとんど 0.4 以上（テストで確かめている）</li>' +
+          '<li>○や□のような閉じた形は、どこから描き始めてもよい（回る向きは見る）</li>' +
+          '<li>四角と三角、左回りの四角とコの字は近すぎて見分けきれない</li></ul>' +
+          '<p class="gg-files">📄 <code>GestureRecordDialog.cs</code>、<code>Gesture/StrokeTemplate.cs</code></p>',
+      },
+      {
+        title: 'おまけ: 更新するとき・軽さのための作り',
+        camera: WIDE,
+        focus: ALL,
+        html:
+          '<p>常駐中は exe・dll がロックされてビルドで上書きできないので、更新は <code>Publish-LightLauncher.ps1</code> で（<code>--exit</code> で終了 → Release ビルド → <code>--tray</code> で常駐し直す）。</p>' +
+          '<p><b>軽さのための作り</b>:</p>' +
+          '<ul><li>画面は1枚のコントロールに自前で描く（ボタンを何十個も作らない）</li>' +
+          '<li>隠れている間は読み直しの時計を止め、使っていないメモリを Windows に返す。フックの時計も右ボタンを押している間だけ動かす</li>' +
+          '<li>ICU（各国語の辞書）を読まない（<code>InvariantGlobalization</code>）・裏の GC スレッドを持たない（<code>ConcurrentGarbageCollection=false</code>）</li></ul>' +
+          '<p>参考（作者の PC での実測。常駐して隠れている状態）: ワーキングセット 約 7MB・専用メモリ 約 13MB、放置中の CPU 時間 0ms。</p>' +
+          '<p class="gg-files">📄 <code>Publish-LightLauncher.ps1</code> / <code>LightLauncher.csproj</code> / <code>LauncherForm.cs</code> の <code>TrimMemory</code></p>',
+      },
+    ],
+  });
+})();
+</script>
+</body>
+</html>

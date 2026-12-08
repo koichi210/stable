@@ -1,0 +1,213 @@
+<!doctype html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>LightLauncher データの流れ</title>
+<link rel="stylesheet" href="../lib/guide.css">
+<script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/controls/OrbitControls.js"></script>
+<script src="../lib/guide.js"></script>
+<script src="ll-common.js"></script>
+</head>
+<body>
+<script>
+(function () {
+  var C = LC.col;
+  var H = 0.7; // 矢印の高さ(箱の上面あたり)
+
+  // ノードの座標 [x, z]
+  var N = {
+    app: [-17, -6], send: [-10.5, -6], user: [-17, 1], hook: [-10.5, 1], tracker: [-4, 1], judge: [-4, -6], local: [-4, 8],
+    tray: [2.5, 1], form: [9, 1], view: [9, 8], launch: [15.5, 8], os: [21.5, 8],
+    svc: [15.5, -4], json: [21.5, -4], mset: [21.5, -10],
+  };
+  function at(k, dz, dy) { return [N[k][0], dy == null ? H : dy, N[k][1] + (dz || 0)]; }
+  function ids(nodes, arrows) { return nodes.concat((arrows || []).map(function (a) { return 'a-' + a; })); }
+  var TOP = { pos: [4, 39, 28], target: [4, 0, 0] };
+
+  GameGuide.start({
+    title: 'LightLauncher データの流れ',
+    back: 'index.html',
+    subtitle: '右ボタンの入力 → 判定 → 送り直し / ランチャーを出す、と、launcher.json の読み書きを粒の動きで追います',
+    camera: TOP,
+
+    build: function (g) {
+      // ---- 箱 ----
+      LC.node(g, 'app', [N.app[0], 0, N.app[1]], [4.4, 1.2, 2.2], C.os, 'ほかのアプリ\n(下にある窓)', { labelSize: 0.34 });
+      LC.node(g, 'send', [N.send[0], 0, N.send[1]], [4.6, 1.2, 2.2], C.os, 'SendInput\n(印を付けて送り直す)', { labelSize: 0.34 });
+      LC.node(g, 'hook', [N.hook[0], 0, N.hook[1]], [4.6, 1.2, 2.4], C.service, 'MouseHook\nWH_MOUSE_LL(専用スレッド)', { labelSize: 0.34 });
+      LC.node(g, 'tracker', [N.tracker[0], 0, N.tracker[1]], [4.6, 1.2, 2.4], C.service, 'GestureTracker\n通す / 止める', { labelSize: 0.34 });
+      LC.node(g, 'judge', [N.judge[0], 0, N.judge[1]], [5.2, 1.2, 2.4], C.model, 'CircleRecognizer /\nStrokeTemplate', { labelSize: 0.34 });
+      LC.node(g, 'local', [N.local[0], 0, N.local[1]], [5.0, 1.2, 2.2], C.file, 'この PC の設定\n(gestureStroke など)', { labelSize: 0.34 });
+      LC.node(g, 'tray', [N.tray[0], 0, N.tray[1]], [4.6, 1.2, 2.4], C.view, 'TrayContext\n(画面のスレッドへ)', { labelSize: 0.34 });
+      LC.node(g, 'form', [N.form[0], 0, N.form[1]], [4.6, 1.2, 2.4], C.view, 'LauncherForm\nShowAt / LoadConfig', { labelSize: 0.34 });
+      LC.node(g, 'view', [N.view[0], 0, N.view[1]], [4.6, 1.2, 2.4], C.view, 'LauncherView\n(自前で描く1枚)', { labelSize: 0.34 });
+      LC.node(g, 'launch', [N.launch[0], 0, N.launch[1]], [4.6, 1.2, 2.2], C.common, 'LaunchService\n.Launch(path)', { labelSize: 0.34 });
+      LC.node(g, 'os', [N.os[0], 0, N.os[1]], [4.4, 1.2, 2.2], C.os, 'Windows\nShellExecute', { labelSize: 0.34 });
+      LC.node(g, 'svc', [N.svc[0], 0, N.svc[1]], [4.8, 1.2, 2.4], C.common, 'ConfigService\n(WPF 版と共有)', { labelSize: 0.34 });
+      LC.node(g, 'json', [N.json[0], 0, N.json[1]], [4.6, 1.2, 2.2], C.file, 'launcher.json\n(3つで共通)', { labelSize: 0.34 });
+      LC.node(g, 'mset', [N.mset[0], 0, N.mset[1]], [5.6, 1.2, 2.2], C.file, 'MagicLauncher の\nsettings.json(configPath)', { labelSize: 0.32 });
+
+      // 使う人(人の形)
+      g.group('user', { pos: [N.user[0], 0, N.user[1]] });
+      g.cylinder({ parent: 'user', radius: 0.55, height: 1.2, pos: [0, 0.6, 0], color: '#4fa3ff' });
+      g.sphere({ parent: 'user', radius: 0.4, pos: [0, 1.6, 0], color: '#4fa3ff' });
+      g.label('使う人', [0, 2.7, 0], { parent: 'user', size: 0.32, bg: '#00000088' });
+
+      // ---- 矢印(id は 'a-' + 名前) ----
+      function A(name, from, to, color, lift, label) { g.arrow(from, to, { id: 'a-' + name, color: color, lift: lift == null ? 1 : lift, radius: 0.05, label: label, labelSize: 0.26, labelBg: '#000000aa' }); }
+      A('user-hook', at('user'), at('hook'), '#ffd166', 0.8, '右ボタン・動き');
+      A('hook-tracker', at('hook'), at('tracker'), '#ffd166', 0.8, 'OnRightDown / OnMove / OnRightUp');
+      A('tracker-judge', at('tracker', -1), at('judge', 1), C.model, 0.6, '集めた線');
+      A('local-tracker', at('local', -1), at('tracker', 1), C.file, 0.6, 'Stroke');
+      A('tracker-send', at('tracker', -0.6), at('send', 0.6), '#ff9ecb', 1.4, 'Replay…(効果)');
+      A('send-app', at('send'), at('app'), '#ff9ecb', 0.8, '右クリック・右ドラッグ');
+      A('tracker-tray', at('tracker'), at('tray'), '#7ef0ff', 0.8, 'Triggered(真ん中)');
+      A('tray-form', at('tray'), at('form'), '#7ef0ff', 0.8, 'ShowAt');
+      A('form-svc', at('form', -0.6), at('svc', 0.6), C.data, 1.0, 'Load()');
+      A('svc-mset', at('svc', -0.8), at('mset', 0.4), C.file, 1.0, '場所を決める');
+      A('json-svc', at('json', 0.3), at('svc', 0.3), C.data, 0.8, 'JSON');
+      A('svc-form', at('svc', -0.2), at('form', -1.0), C.data, 2.2, 'ConfigSnapshot');
+      A('form-view', at('form', 1), at('view', -1), C.view, 0.6, 'ViewData.Build → SetContent');
+      A('user-view', at('user', 1), at('view', 0), '#ffd166', 3.0, 'クリック・右クリック・ドラッグ');
+      A('view-launch', at('view'), at('launch'), '#ffd166', 0.8, 'item.Path');
+      A('launch-os', at('launch'), at('os'), C.os, 0.7, 'UseShellExecute');
+      A('form-svc2', at('form', 0.2), at('svc', 1.0), '#ff9ecb', 2.6, 'SwapItems / AddItem …');
+      A('svc-json', at('svc', 1.0), at('json', 1.0), '#ff9ecb', 1.6, '書く(.bak に1世代)');
+      g.sphere({ id: 'x-broken', radius: 0.5, pos: [18.5, 2.2, -1.2], color: '#ff3b4a', emissive: '#ff3b4a', label: '✕ 読めない間は書かない', labelSize: 0.3 });
+
+      // ---- 粒 ----
+      [['pk1', '#ffd166'], ['pk2', '#7ef0ff'], ['pk3', '#ff9ecb'], ['pk4', '#7ef0ff']].forEach(function (p) {
+        g.sphere({ id: p[0], radius: 0.22, pos: [0, -50, 0], color: p[1], emissive: p[1] });
+      });
+    },
+
+    steps: [
+      {
+        title: '1. 全体像',
+        camera: TOP,
+        show: ['user-hook', 'hook-tracker', 'tracker-judge', 'local-tracker', 'tracker-send', 'send-app', 'tracker-tray', 'tray-form', 'form-svc', 'svc-mset', 'json-svc', 'svc-form', 'form-view', 'user-view', 'view-launch', 'launch-os', 'form-svc2', 'svc-json'].map(function (a) { return 'a-' + a; }),
+        html:
+          '<p>LightLauncher のデータの動きは、大きく<b>4本</b>です。</p>' +
+          '<table><tr><th>色</th><th>流れ</th></tr>' +
+          '<tr><td>黄色</td><td>右ボタンの入力(フック → 見張り役)と、窓での操作</td></tr>' +
+          '<tr><td>水色</td><td>ジェスチャーだった → 窓を出して、設定ファイルを読んで並べる</td></tr>' +
+          '<tr><td>ピンク</td><td>ジェスチャーでなかった → ほかのアプリへ送り直す / 並べ替え・編集を設定ファイルへ書く</td></tr>' +
+          '<tr><td>赤い箱へ</td><td>項目の起動(Windows に開いてもらう)</td></tr></table>' +
+          '<p>箱の色: 青=画面 / オレンジ=ジェスチャー / 緑=形の判定 / 紫=WPF 版と共有する部品 / 黄=ファイル / 赤=OS・ほかのアプリ。</p>',
+        update: function (g, t) {
+          LC.chain(g, 'pk1', ['user-hook', 'hook-tracker'], t, 1.1, 6.6);
+          LC.chain(g, 'pk2', ['tracker-tray', 'tray-form', 'form-svc'], t + 2.2 > 6.6 ? t : t + 2.2, 1.1, 6.6);
+        },
+      },
+      {
+        title: '2. 右ボタンを押した瞬間は止める',
+        camera: { pos: [-7, 14, 14], target: [-7, 0, 1] },
+        focus: ids(['user', 'hook', 'tracker'], ['user-hook', 'hook-tracker']),
+        show: ['a-user-hook', 'a-hook-tracker'],
+        html:
+          '<p><code>MouseHook</code> は <code>SetWindowsHookEx(WH_MOUSE_LL)</code> で画面全体のマウスを見ています。フックは<b>専用のスレッド</b>(自分のメッセージループを持つ)で動かすので、画面が設定ファイルの読み書きで止まっても、PC 全体のマウスはカクつきません。</p>' +
+          '<ol><li>右ボタンが押されたら、<code>GestureTracker.OnRightDown</code> に渡す。見てよい場所なら「止める」(<code>Swallow</code>)を返す = 下のアプリにはまだ届かない</li>' +
+          '<li>動きは止めない(カーソルが動かないと円を描けない)。8px より動いたら「線を描いている」になり、3px ごとに点を集める</li>' +
+          '<li>押している間だけ時計を回して、長押し(0.4 秒)を見張る</li></ol>' +
+          '<div class="gg-note">見ない場所(自分の窓・全画面のアプリ・<code>gestureExcludeProcesses</code> のアプリ)では、最初から「通す」(<code>Pass</code>)。ほかのアプリが送った入力(<code>LLMHF_INJECTED</code>)も見ない。</div>' +
+          '<p class="gg-files">📄 <code>Gesture/MouseHook.cs</code> の <code>Run</code> / <code>IsAllowed</code>、<code>GestureTracker.cs</code></p>',
+        update: function (g, t) { LC.chain(g, 'pk1', ['user-hook', 'hook-tracker'], t, 1.3, 3.2); },
+      },
+      {
+        title: '3. ジェスチャーでなければ、送り直す',
+        camera: { pos: [-10, 15, 8], target: [-10, 0, -3] },
+        focus: ids(['tracker', 'send', 'app'], ['tracker-send', 'send-app']),
+        show: ['a-tracker-send', 'a-send-app'],
+        html:
+          '<p>止めていた右ボタンは、ジェスチャーでなかったときに <code>SendInput</code> で<b>送り直します</b>。</p>' +
+          '<table><tr><th>右ボタンの使い方</th><th>送り直すもの</th></tr>' +
+          '<tr><td>動かさずに離した</td><td><code>ReplayClick</code>: その場で右クリック</td></tr>' +
+          '<tr><td>動かさずに 0.4 秒押した</td><td><code>ReplayDown</code>: 押し下げだけ(あとはアプリに任せて通す)</td></tr>' +
+          '<tr><td>動かしたが形が違った</td><td><code>ReplayDrag</code>: 押した所から離した所までの右ドラッグ</td></tr></table>' +
+          '<p>送り直す入力には<b>印</b>(<code>dwExtraInfo</code>)を付けておき、フックに戻ってきたときに「自分が送り直したもの」と見分けて、そのまま通します。</p>' +
+          '<p class="gg-files">📄 <code>MouseHook.cs</code> の <code>Execute</code> / <code>Send</code>、<code>GestureTracker.cs</code> の <code>OnRightUp</code> / <code>OnTick</code></p>',
+        update: function (g, t) { LC.chain(g, 'pk3', ['tracker-send', 'send-app'], t, 1.3, 3.2); },
+      },
+      {
+        title: '4. 形を判定する(円 / 記録した形)',
+        camera: { pos: [-4, 15, 12], target: [-4, 0, 1] },
+        focus: ids(['tracker', 'judge', 'local'], ['tracker-judge', 'local-tracker']),
+        show: ['a-tracker-judge', 'a-local-tracker'],
+        html:
+          '<p>動かして離したら、集めた線を判定にかけます。</p>' +
+          '<ul><li><b>記録した形が無い</b> → <code>CircleRecognizer.IsClockwiseCircle</code>: 時計回りの円か(反時計回り・小さすぎ・細長い・行ったり来たりは円にしない)</li>' +
+          '<li><b>記録した形がある</b> → <code>StrokeTemplate.Matches</code>: 32点に取り直し、重心と広がりをそろえて、記録した1〜3回分のどれかとの「ずれ」が 0.30 以下か</li></ul>' +
+          '<p>記録した形は、この PC の設定の <code>gestureStroke</code> から読んで、<code>TrayContext</code> がフックの <code>Stroke</code> に渡しています(保存したらすぐ差し替わる。<code>volatile</code> で画面のスレッドから入れ替える)。</p>' +
+          '<p class="gg-files">📄 <code>Gesture/CircleRecognizer.cs</code> / <code>StrokeTemplate.cs</code>、<code>LocalSettings.cs</code> の <code>GestureStroke</code>、<code>TrayContext.cs</code> の <code>ApplyGesture</code></p>',
+        update: function (g, t) { LC.chain(g, 'pk1', ['local-tracker', 'tracker-judge'], t, 1.3, 3.2); },
+      },
+      {
+        title: '5. ジェスチャーだったら、窓を出して並べる',
+        camera: { pos: [10, 22, 14], target: [10, 0, -1] },
+        focus: ids(['tracker', 'tray', 'form', 'svc', 'json', 'mset', 'view'], ['tracker-tray', 'tray-form', 'form-svc', 'svc-mset', 'json-svc', 'svc-form', 'form-view']),
+        show: ['a-tracker-tray', 'a-tray-form', 'a-form-svc', 'a-svc-mset', 'a-json-svc', 'a-svc-form', 'a-form-view'],
+        html:
+          '<ol><li>判定が通ると <code>Triggered(真ん中)</code>。フックのスレッドから画面のスレッドへ <code>SynchronizationContext.Post</code> で渡す</li>' +
+          '<li><code>LauncherForm.ShowAt</code>: 線の真ん中に窓を置く(モニターの作業領域からはみ出すなら寄せる)</li>' +
+          '<li>出す前に、設定ファイルが変わっていれば読み直す(<code>ReloadIfChanged</code>)</li>' +
+          '<li><code>ConfigService</code> が場所を決める: MagicLauncher の <code>settings.json</code> の <code>configPath</code>。無ければこのアプリの既定の <code>launcher.json</code></li>' +
+          '<li>読んだ JSON を <code>ViewData.Build</code> で魔法陣 → セクション → 項目に組み立てて、<code>LauncherView.SetContent</code> で描く</li></ol>' +
+          '<p class="gg-files">📄 <code>LauncherForm.cs</code> の <code>ShowAt</code> / <code>LoadConfig</code>、<code>ViewData.cs</code>、共有の <code>ConfigService.cs</code> の <code>GetLocation</code> / <code>Load</code></p>',
+        update: function (g, t) {
+          LC.chain(g, 'pk2', ['tracker-tray', 'tray-form', 'form-svc'], t, 1.0, 6);
+          LC.chain(g, 'pk4', ['json-svc', 'svc-form', 'form-view'], t + 3, 1.0, 6);
+        },
+      },
+      {
+        title: '6. クリックで起動する',
+        camera: { pos: [15, 14, 18], target: [15, 0, 6] },
+        focus: ids(['user', 'view', 'launch', 'os'], ['user-view', 'view-launch', 'launch-os']),
+        show: ['a-user-view', 'a-view-launch', 'a-launch-os'],
+        html:
+          '<p>チップのクリックで、項目のパスを <code>LaunchService.Launch</code> に渡します。<code>UseShellExecute = true</code> の <code>Process.Start</code> で、種類ごとの分け方はせずに Windows に「開いて」と頼むだけです(WPF 版と同じコード)。</p>' +
+          '<ul><li>起動に失敗したら「起動エラー」のメッセージ。アプリは落ちない</li><li>起動したら窓は隠れる(<code>Ctrl</code>+クリックなら隠れない)</li></ul>' +
+          '<p class="gg-files">📄 <code>LauncherView.cs</code> の <code>OnMouseUp</code>(<code>ItemActivated</code>)、<code>LauncherForm.cs</code> の <code>LaunchItem</code>、共有の <code>LaunchService.cs</code></p>',
+        update: function (g, t) { LC.chain(g, 'pk1', ['user-view', 'view-launch', 'launch-os'], t, 1.2, 4.2); },
+      },
+      {
+        title: '7. 並べ替え・編集を書き込む',
+        camera: { pos: [15, 16, 12], target: [15, 0, 0] },
+        focus: ids(['view', 'form', 'svc', 'json'], ['form-svc2', 'svc-json', 'json-svc', 'svc-form']),
+        show: ['a-form-svc2', 'a-svc-json', 'a-json-svc', 'a-svc-form'],
+        html:
+          '<p>ドラッグ・右クリックのメニューの操作は、<code>ConfigService</code> のメソッドで設定ファイルに書きます(書き方は MagicLauncher の <code>server.js</code> と同じ)。</p>' +
+          '<table><tr><th>操作</th><th>メソッド</th></tr>' +
+          '<tr><td>項目どうしの入れ替え</td><td><code>SwapItems</code></td></tr>' +
+          '<tr><td>セクションどうしの入れ替え</td><td><code>SwapTags</code></td></tr>' +
+          '<tr><td>セクションを別の魔法陣へ</td><td><code>MoveTagToCircle</code></td></tr>' +
+          '<tr><td>魔法陣どうしの入れ替え</td><td><code>SetCircleOrder</code></td></tr>' +
+          '<tr><td>追加・編集・削除・名前変更</td><td><code>AddItem</code> / <code>UpdateItem</code> / <code>DeleteItem</code> / <code>AddTag</code> / <code>RenameTag</code> / <code>DeleteTag</code></td></tr></table>' +
+          '<ul><li>書くたびに<b>ディスクから読み直して差分だけ当てる</b>(ほかのランチャーが書いた変更を消さない)。直前の内容は <code>.bak</code> に1世代</li>' +
+          '<li>書いたらすぐ読み直して、画面に出す(<code>RunChange</code> → <code>LoadConfig</code>)</li></ul>' +
+          '<p class="gg-files">📄 <code>LauncherForm.cs</code> の <code>Drop</code> / <code>RunChange</code>、共有の <code>ConfigService.cs</code></p>',
+        update: function (g, t) {
+          LC.chain(g, 'pk3', ['form-svc2', 'svc-json'], t, 1.2, 5);
+          LC.chain(g, 'pk4', ['json-svc', 'svc-form'], t + 2.6, 1.2, 5);
+        },
+      },
+      {
+        title: '8. 自動の読み直しと、読めないとき',
+        camera: { pos: [17, 15, 9], target: [17, 0, -3] },
+        focus: ids(['form', 'svc', 'json', 'x-broken'], ['json-svc', 'svc-form']),
+        show: ['a-json-svc', 'a-svc-form', 'x-broken'],
+        html:
+          '<ul><li>窓が出ている間は <b>10 秒ごと</b>に、設定ファイルが変わったか(<code>GetVersionToken</code>)を見て、変わっていたら読み直す。<code>F5</code> と ≡ の「再読み込み」でもすぐ読み直す</li>' +
+          '<li>隠れている間は時計を止める(出すときに1回だけ確かめる)</li>' +
+          '<li>手で編集している途中の書き間違いなどで<b>読めないとき</b>は、画面は最後に読めた内容のまま、上に警告を出す。<b>読めるまで書き込みは断る</b>(壊れたファイルを上書きして登録を消さないため)</li>' +
+          '<li>保存先(ネットワークドライブ・クラウド同期フォルダ等)に書けないときも、メッセージを出すだけでアプリは落ちない</li></ul>' +
+          '<p class="gg-files">📄 <code>LauncherForm.cs</code> の <code>ReloadIfChanged</code> / <code>LoadConfig</code> / <code>RunChange</code></p>',
+        update: function (g, t) { LC.chain(g, 'pk4', ['json-svc', 'svc-form'], t, 1.2, 3.2); },
+      },
+    ],
+  });
+})();
+</script>
+</body>
+</html>
