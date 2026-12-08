@@ -32,7 +32,7 @@ ToolPage.start({
   shot: { src: 'img/main.png', title: '出てきた画面', cap: '実際の画面（図解用のダミー設定）' },
   nodes: [
     { id: 'user', type: 'person', label: '使う人', at: [-9, 0],
-      desc: '右ボタンを押しながら円を描く（ホットキー <code>Ctrl+Alt+Space</code>・トレイのアイコンでも出せる）。項目をクリックして起動する。' },
+      desc: '右ボタンを押しながら円を描く（ホットキー <code>Ctrl+Alt+Space</code>・トレイのアイコンでも出せる。ホットキーはメニューから変えられる）。項目をクリックして起動する。' },
     { id: 'hook', type: 'code', label: 'MouseHook', sub: 'WH_MOUSE_LL', at: [-5.5, -4],
       desc: '画面全体のマウスを見る低レベルのフック。専用のスレッドで動かし、右ボタンの入力を <code>GestureTracker</code> に渡す。' },
     { id: 'judge', type: 'code', label: '形の判定', sub: '円 / 記録した形', at: [-1.5, -5],
@@ -70,7 +70,7 @@ ToolPage.start({
       text: '「ジェスチャーを記録...」で同じ形を3回描いて保存すると、円の代わりにその形で出るようになる。「試すだけ」で出るかどうかと「ずれ」を確かめられる。' },
   ],
   pages: [
-    { href: 'usage.html', icon: '🖱️', title: '使い方', desc: '常駐 → 円を描いて出す → 起動・隠す → 右クリックで編集 → ドラッグで並べ替え → ≡ メニューと設定 → ジェスチャーの記録（全9ステップ）' },
+    { href: 'usage.html', icon: '🖱️', title: '使い方', desc: '常駐 → 円を描いて出す → 起動・隠す → 右クリックで編集 → ドラッグで並べ替え → ≡ メニューと設定 → ホットキーの変更 → ジェスチャーの記録（全11ステップ）' },
     { href: 'dataflow.html', icon: '🔀', title: 'データの流れ', desc: '右ボタンの入力がフックから判定・送り直し・窓へ流れる道と、launcher.json の読み込み・書き込み・自動の読み直し（全8ステップ）' },
     { href: 'architecture.html', icon: '🧱', title: '内部設計', desc: '入口と常駐・ジェスチャー（フックのスレッド）・画面（自前描画）・WPF 版と共有する設定の読み書き・この PC の設定の5つの層と、軽さのための作り（全7ステップ）' },
     { href: 'https://github.com/koichi210/Essentials/tree/main/LightLauncher/LightLauncher/bin/Release', icon: '📦', title: 'ビルド済み exe（Release フォルダ）', desc: 'ビルド済みの exe を置いている GitHub のフォルダ（いつも最新）。exe の横の dll なども一緒に置いて使う。動かすには .NET 10 ランタイムが要る' },

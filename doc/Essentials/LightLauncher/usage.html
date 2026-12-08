@@ -23,12 +23,13 @@
     drag:    ['drag', 420, 560, [6.4, 4.2, 0], 'チップのドラッグ（メモ帳 → 電卓）'],
     dragsec: ['drag-section', 420, 560, [12.2, 4.2, 0], 'セクションのドラッグ（Web → 趣味）'],
     record:  ['gesture-record', 576, 559, [19.6, 4.2, 0], 'ジェスチャーを記録'],
-    tray:    ['menu-tray', 400, 242, [-12, -2.4, 0], 'トレイのアイコンの右クリック'],
-    app:     ['menu-app', 400, 214, [-6.6, -2.4, 0], '≡ のメニュー'],
+    tray:    ['menu-tray', 370, 264, [-12, -2.4, 0], 'トレイのアイコンの右クリック'],
+    app:     ['menu-app', 370, 236, [-6.6, -2.4, 0], '≡ のメニュー'],
     mitem:   ['menu-item', 171, 148, [-2.2, -2.4, 0], 'チップの右クリック'],
     msec:    ['menu-section', 305, 164, [1.6, -2.4, 0], 'セクションの右クリック'],
     mcirc:   ['menu-circle', 276, 98, [5.6, -2.1, 0], '魔法陣の右クリック'],
     dlg:     ['dialog-item', 496, 209, [10.6, -2.4, 0], '項目の編集'],
+    hotkey:  ['dialog-hotkey', 456, 199, [-6.6, -6.4, 0], 'ホットキーの変更'],
   };
   function shot(k) { return SHOTS[k]; }
   function F(g, id, k, r, color, label) {
@@ -48,7 +49,7 @@
   GameGuide.start({
     title: 'LightLauncher 使い方',
     back: 'index.html',
-    subtitle: '実際の画面（ダミー設定）で、常駐 → 円で出す → 起動 → 編集・並べ替え → ジェスチャーの記録、を1歩ずつ',
+    subtitle: '実際の画面（ダミー設定）で、常駐 → 円で出す → 起動 → 編集・並べ替え → ホットキーの変更 → ジェスチャーの記録、を1歩ずつ',
     camera: WIDE,
     floor: false,
 
@@ -72,9 +73,14 @@
       F(g, 'f-ds-src', 'dragsec', [22, 155, 112, 181], '#ffd166', 'つかんだ');
       F(g, 'f-ds-dst', 'dragsec', [16, 345, 84, 371], '#4fa3ff', '落とす先');
       // ≡ メニュー
-      F(g, 'f-a-gesture', 'app', [0, 0, 400, 46], '#c77dff', null);
-      F(g, 'f-a-hide', 'app', [0, 46, 400, 92], '#5ee6a8', null);
-      F(g, 'f-a-file', 'app', [0, 98, 400, 186], '#ffd166', null);
+      F(g, 'f-a-gesture', 'app', [0, 0, 370, 46], '#c77dff', null);
+      F(g, 'f-a-hide', 'app', [0, 46, 370, 90], '#5ee6a8', null);
+      F(g, 'f-a-hotkey', 'app', [0, 90, 370, 112], '#4fa3ff', null);
+      F(g, 'f-a-file', 'app', [0, 118, 370, 206], '#ffd166', null);
+      // ホットキーの変更(座標は dialog-hotkey.png の上のピクセル)
+      F(g, 'f-h-box', 'hotkey', [20, 87, 436, 116], '#4fa3ff', null);
+      F(g, 'f-h-extra', 'hotkey', [20, 156, 232, 184], '#b8b2d6', null);
+      F(g, 'f-h-ok', 'hotkey', [252, 156, 436, 184], '#5ee6a8', null);
       // ジェスチャーの記録(座標は gesture-record.png の上のピクセル)
       F(g, 'f-r-now', 'record', [18, 108, 330, 130], '#b8b2d6', null);
       F(g, 'f-r-try', 'record', [18, 133, 330, 153], '#5ee6a8', null);
@@ -105,7 +111,7 @@
           '<table><tr><th>操作</th><th>結果</th></tr>' +
           '<tr><td>アイコンを左クリック</td><td>窓を出す・隠す</td></tr>' +
           '<tr><td>アイコンを右クリック</td><td>写真のメニュー（いちばん上の「表示」は、トレイのメニューにだけある。ほかは ≡ のメニューと同じ）</td></tr>' +
-          '<tr><td><code>Ctrl+Alt+Space</code></td><td>出す・隠す（ジェスチャーが届かない所用。変えられる）</td></tr>' +
+          '<tr><td><code>Ctrl+Alt+Space</code></td><td>出す・隠す（ジェスチャーが届かない所用。手順8で変えられる）</td></tr>' +
           '<tr><td>exe をもう一度起動</td><td>動いている方の窓が出る（二重には起動しない）</td></tr></table>' +
           '<pre><code>LightLauncher.exe          常駐して窓を出す\nLightLauncher.exe --tray   窓を出さずに常駐だけ（PC 起動時用）\nLightLauncher.exe --exit   動いている LightLauncher を終了</code></pre>' +
           '<p>PC の起動時は、Windows のスタートアップには入れず、<b>秘書さん</b>（SecretaryGadget）の <code>StartupLaunch</code> に <code>--tray</code> 付きで書きます（PC 起動 → 秘書さん → 各ツール、の1本にするため）。</p>' +
@@ -191,23 +197,38 @@
         title: '7. ≡ のメニューと、この PC の設定',
         camera: cam('app', 7.2),
         focus: ['p-app'],
-        show: ['f-a-gesture', 'f-a-hide', 'f-a-file'],
+        show: ['f-a-gesture', 'f-a-hide', 'f-a-hotkey', 'f-a-file'],
         html:
           '<table><tr><th>メニュー</th><th>中身</th></tr>' +
-          '<tr><td>マウスジェスチャー（紫）</td><td>外すとフックごと外す。「ジェスチャーを記録...」は手順8</td></tr>' +
+          '<tr><td>マウスジェスチャー（紫）</td><td>外すとフックごと外す。「ジェスチャーを記録...」は手順9</td></tr>' +
           '<tr><td>隠す・起動したら隠す（緑）</td><td>手順4の「ほかの窓をクリックしたら隠す」「起動したら隠す」のオン・オフ</td></tr>' +
+          '<tr><td>ホットキーを変更...（青）</td><td>いまのホットキーが出ている。押すと手順8の画面</td></tr>' +
           '<tr><td>設定ファイル（黄）</td><td>再読み込み / 設定ファイルを開く / 設定ファイルの場所を変更... / この PC の設定を開く</td></tr></table>' +
           '<p><b>設定ファイルの場所</b>は、MagicLauncher と同じ <code>%LOCALAPPDATA%\\MagicLauncher\\settings.json</code> の <code>configPath</code> で決まります。「設定ファイルの場所を変更...」で選ぶと <code>configPath</code> に書くので、MagicLauncher・WPF 版も同じファイルを使うようになります。</p>' +
-          '<p><b>この PC の設定</b>（<code>%LOCALAPPDATA%\\LightLauncher\\settings.json</code>。手で書き換えたら再起動）:</p>' +
+          '<p><b>この PC の設定</b>（<code>%LOCALAPPDATA%\\LightLauncher\\settings.json</code>。手で書き換えたら再起動。メニューで変えたものはその場で効く）:</p>' +
           '<table><tr><th>値</th><th>中身</th></tr>' +
-          '<tr><td><code>hotkey</code></td><td>出し入れのホットキー（既定 <code>Ctrl+Alt+Space</code>。空なら使わない）</td></tr>' +
+          '<tr><td><code>hotkey</code></td><td>出し入れのホットキー（既定 <code>Ctrl+Alt+Space</code>。空なら使わない。手順8が書く）</td></tr>' +
           '<tr><td><code>gestureExcludeProcesses</code></td><td>ジェスチャーを見ないアプリの exe 名（右ボタンを押しっぱなしで使うゲーム等）</td></tr>' +
-          '<tr><td><code>gestureStroke</code></td><td>記録したジェスチャー（手順8が書く）</td></tr>' +
+          '<tr><td><code>gestureStroke</code></td><td>記録したジェスチャー（手順9が書く）</td></tr>' +
           '<tr><td><code>collapsed</code> / <code>width</code> / <code>height</code></td><td>閉じたセクション・窓の大きさ</td></tr></table>' +
           '<p class="gg-files">📄 <code>LauncherForm.cs</code> の <code>CreateAppMenu</code>、<code>LocalSettings.cs</code></p>',
       },
       {
-        title: '8. ジェスチャーを記録する（出す形を変える）',
+        title: '8. ホットキーを変える',
+        camera: cam('hotkey', 6.4),
+        focus: ['p-hotkey'],
+        show: ['f-h-box', 'f-h-extra', 'f-h-ok'],
+        html:
+          '<p>トレイか ≡ のメニューの「<b>ホットキーを変更...（いま: …）</b>」で、出し入れのホットキーを変えられます。再起動は要りません。</p>' +
+          '<ol><li>欄（青）の中で、使いたいキーを<b>そのまま押す</b>。<code>Ctrl</code>・<code>Alt</code>・<code>Shift</code>・<code>Win</code> のどれかと、ほかのキー1つ（例: <code>Ctrl+Alt+Space</code>、<code>Ctrl+Shift+F12</code>）</li>' +
+          '<li>「OK」（緑）で、その場で登録し直す。ほかのアプリや Windows がもう使っているキーは登録できないので、理由が出て、別のキーを選び直せる</li>' +
+          '<li>「使わない」でホットキーなし、「既定に戻す」で <code>Ctrl+Alt+Space</code>（灰）</li></ol>' +
+          '<ul><li>入れている間は今のホットキーを外しておく（押したキーが欄に届くように）。キャンセルしたら元に戻す</li>' +
+          '<li>ほかのアプリに取られて効いていないときは、メニューに「使えていません」と出る</li></ul>' +
+          '<p class="gg-files">📄 <code>HotkeyDialog.cs</code>、<code>LauncherForm.cs</code> の <code>ChangeHotkey</code></p>',
+      },
+      {
+        title: '9. ジェスチャーを記録する（出す形を変える）',
         camera: cam('record', 9.6),
         focus: ['p-record'],
         show: ['f-r-now', 'f-r-try', 'f-r-canvas', 'f-r-result', 'f-r-buttons'],
@@ -221,6 +242,7 @@
           '<ul><li>線を等間隔の32点に取り直して、重心と広がりをそろえて比べる。<b>大きさ・場所は見ない。縦横の比・向き・描く順番は見る</b>（Z と逆から描いた Z は別の形）</li>' +
           '<li>記録した形との「ずれ」が <b>0.30 以下</b>なら出す。手で描いたばらつきは 0.25 以下、違う形はほとんど 0.4 以上（テストで確かめている）</li>' +
           '<li>○や□のような閉じた形は、どこから描き始めてもよい（回る向きは見る）</li>' +
+          '<li><b>マウスを振る形</b>（右・左・右・左の往復、縦の上・下・上・下）も記録できる。ただし<b>振る回数は記録したときと同じに</b>（右左右左で記録したら右左右では出ない）。2往復くらいがおすすめ</li>' +
           '<li>四角と三角、左回りの四角とコの字は近すぎて見分けきれない</li></ul>' +
           '<p class="gg-files">📄 <code>GestureRecordDialog.cs</code>、<code>Gesture/StrokeTemplate.cs</code></p>',
       },

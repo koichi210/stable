@@ -168,7 +168,7 @@
           '<ul><li><code>ViewData.Build</code>: launcher.json を魔法陣(<code>CircleView</code>)→ セクション(<code>SectionView</code>)→ 項目(<code>ItemView</code>)に組み立てる。並べ方は MagicLauncher・WPF 版と同じ</li>' +
           '<li><code>BuildElements</code>: 幅に合わせてチップを横に流し、<code>Element</code>(種類と四角)の一覧を作る。<code>OnPaint</code> はそれを描くだけ、<code>HitTest</code> はそれを探すだけ。チップの<b>すき間が「何もない所」</b>(右クリックで隠れる)</li>' +
           '<li>ドラッグで落としたときの操作は <code>DropKindFor</code>(つかんだ物 × 落とした先 → 入れ替え・移動・何もしない)。実際の書き込みは <code>LauncherForm.Drop</code></li>' +
-          '<li><code>LauncherForm</code>: 出す・隠す・ホットキー(<code>RegisterHotKey</code>)・右クリックのメニュー・ダイアログ・設定の読み書きの呼び出し</li></ul>' +
+          '<li><code>LauncherForm</code>: 出す・隠す・ホットキー(<code>RegisterHotKey</code>。変えるときは <code>HotkeyDialog</code> で押したキーを受け取り、その場で登録し直す)・右クリックのメニュー・ダイアログ・設定の読み書きの呼び出し</li></ul>' +
           '<p class="gg-files">📄 <code>LauncherView.cs</code> / <code>ViewData.cs</code> / <code>LauncherForm.cs</code> / <code>Dialogs.cs</code></p>',
       },
       {
@@ -194,7 +194,7 @@
           '<tr><td>隠れている間は時計を止め、<code>TrimMemory</code> で使っていないメモリを Windows に返す</td><td>放置中の CPU 0ms・ワーキングセット 約 7MB</td></tr>' +
           '<tr><td>フックの時計は右ボタンを押している間だけ</td><td>マウスを動かしているだけでは何もしない</td></tr>' +
           '<tr><td><code>InvariantGlobalization</code> / <code>ConcurrentGarbageCollection=false</code> / <code>TieredPGO=false</code></td><td>ICU(各国語の辞書)を読まない・裏の GC スレッドを持たない</td></tr></table>' +
-          '<p><b>テスト</b>(<code>Tests/LightLauncher.Tests</code>、MSTest): 円の判定、記録したジェスチャーの判定(13の形を手で描いたばらつき付きで総当たり、閉じた形の描き始め、保存と読み込み、記録の画面の流れ)、右ボタンの扱い(右クリック・長押し・右ドラッグの送り直し、見ない場所)、並べ方、ドラッグの組み合わせ、ホットキーの読み取り、この PC の設定。</p>' +
+          '<p><b>テスト</b>(<code>Tests/LightLauncher.Tests</code>、MSTest): 円の判定、記録したジェスチャーの判定(振る形を含む16の形を手で描いたばらつき付きで総当たり、閉じた形の描き始め、保存と読み込み、記録の画面の流れ)、右ボタンの扱い(右クリック・長押し・右ドラッグの送り直し、見ない場所)、並べ方、ドラッグの組み合わせ、ホットキーの読み取り、この PC の設定。</p>' +
           '<p class="gg-files">📄 <code>LightLauncher.csproj</code>、<code>LauncherForm.cs</code> の <code>TrimMemory</code>、<code>Tests/LightLauncher.Tests/</code></p>',
       },
     ],
