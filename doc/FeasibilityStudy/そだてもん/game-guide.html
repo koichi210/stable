@@ -210,7 +210,7 @@
         label: 'sodatemon-magna.html（この1ファイルに全部入り）', labelOffset: [0, 0.4, -5.6], labelSize: 0.34 });
       g.box({ id: 'arch-css', size: [6.6, 0.4, 1.3], pos: [ARCH, 0.2, -4.4], color: '#4a4466', label: '<style>  見た目（ノート風の色）', labelSize: 0.3 });
       g.box({ id: 'arch-html', size: [6.6, 0.5, 1.5], pos: [ARCH, 0.25, -2.4], color: '#2f4a8a', label: 'HTML：6つの section\nラーニング・ガチャ・編成・バトル・キャラ・オプション', labelSize: 0.28 });
-      g.box({ id: 'arch-data', size: [2.9, 0.7, 2.0], pos: [ARCH - 1.85, 0.35, 0.3], color: '#2b9a6b', label: 'データ表（const）\nLEARNING_DATA 159問\nTERRITORIES 38・WARLORDS 24\nキャラ表・RARITIES', labelSize: 0.28 });
+      g.box({ id: 'arch-data', size: [2.9, 0.7, 2.0], pos: [ARCH - 1.85, 0.35, 0.3], color: '#2b9a6b', label: 'データ表（const）\nLEARNING_DATA 3282問\nTERRITORIES 38・WARLORDS 24\nキャラ表・RARITIES', labelSize: 0.28 });
       g.box({ id: 'arch-func', size: [2.9, 0.7, 2.0], pos: [ARCH + 1.85, 0.35, 0.3], color: '#7b5cff', label: '関数は window.xxx\nanswerQuestion()\ndoGacha()\nnextSengokuBattleTurn()…', labelSize: 0.28 });
       g.sphere({ id: 'arch-state', radius: 0.75, pos: [ARCH, 0.8, 3.4], color: '#ffd166', emissive: '#ffd166', emissiveIntensity: 0.25, label: 'window.gameState\n（ゲームの状態はぜんぶここ）', labelSize: 0.28 });
       g.cylinder({ id: 'arch-ls', radius: 1.0, height: 1.2, pos: [ARCH + 6.4, 0.6, 3.4], color: C.server, label: 'localStorage\nsodatemon_magna_save', labelSize: 0.28 });
@@ -295,7 +295,7 @@
       {
         title: 'ラーニング：正解でコイン・XP・キャラのレベル',
         html:
-          '<p>今の統合版のラーニングは、<b>小6・中1・中2・中3</b> の4つから学年を選んで解く（全部で159問）。</p>' +
+          '<p>今の統合版のラーニングは、まず <b>小6・中1・中2・中3・アニメ</b> から選び、その下の2段目で <b>全教科ミックス</b>（アニメなら <b>全アニメミックス</b>）か、教科（国語・算数/数学・理科・社会・英語）／作品を1つ選んで解く。学年×教科の20マスは<b>どれも155問以上</b>、全部で3282問（学校の教科3107＋アニメ175）。</p>' +
           '<table><tr><th>正解すると</th><th>増えるもの</th></tr>' +
           '<tr><td>プレイヤー</td><td>コイン +10、XP +2</td></tr>' +
           '<tr><td>選んでおいたキャラ</td><td>キャラXP +100 → <b>ちょうど Lv+1</b>（最大Lvまで）</td></tr></table>' +
