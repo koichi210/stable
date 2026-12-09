@@ -1,0 +1,216 @@
+<!doctype html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>ZipTool 使い方</title>
+<link rel="stylesheet" href="../lib/guide.css">
+<style>.gg-body td code, .gg-body li code { word-break: break-all; }</style>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/controls/OrbitControls.js"></script>
+<script src="../lib/guide.js"></script>
+<script src="shots-data.js"></script>
+<script src="zt-common.js"></script>
+</head>
+<body>
+<script>
+(function () {
+  var C = GameGuide.colors;
+  // 配置: 上の段 = 設定画面(左: 圧縮前 / 右: 圧縮したあと)、下の段 = 中身を見る画面(左: 一覧 / 右: サムネ)
+  var R1 = 7.6, R2 = 0.3;                      // 各段の下端の高さ
+  var X_S = -3.4, X_D = 3.4;                   // 設定画面2枚のx
+  var X_V = -5.2, X_P = 5.2;                   // 中身を見る画面2枚のx
+  var X_M = 13.6;                              // 右クリックメニューの図のx
+  var OVERVIEW = { pos: [0, 7.4, 25], target: [0, 7.4, 0] };
+
+  // 右クリックメニューの1行(3Dの小さな札)
+  function menuLine(g, id, text, y, color) {
+    g.label(text, [X_M, y, 0.4], { id: id, size: 0.34, color: color || '#fff', bg: '#2d2944ee', border: C.gold });
+  }
+
+  GameGuide.start({
+    title: 'ZipTool 使い方',
+    back: 'index.html',
+    subtitle: '実際の画面で、フォルダを zip にする → zip・rar を解凍する → 中身をのぞく、までを1歩ずつ',
+    camera: OVERVIEW,
+    floor: false,
+
+    build: function (g) {
+      ZT.panel(g, 'p-start', 'start', X_S, R1);
+      ZT.panel(g, 'p-done', 'done', X_D, R1);
+      ZT.panel(g, 'p-viewer', 'viewer', X_V, R2);
+      ZT.panel(g, 'p-preview', 'preview', X_P, R2);
+      g.label('① 対象を入れた状態', [X_S, R1 + 6.74 + 0.9, 0.3], { size: 0.38, color: '#fff' });
+      g.label('② 圧縮したあと', [X_D, R1 + 6.74 + 0.9, 0.3], { size: 0.38, color: '#fff' });
+      g.label('③ 中身を見る(ツリー・一覧)', [X_V, R2 + 4.98 + 0.8, 0.3], { size: 0.38, color: '#fff' });
+      g.label('④ 画像を選ぶとサムネイルが出る', [X_P, R2 + 4.98 + 0.8, 0.3], { size: 0.38, color: '#fff' });
+      g.arrow([X_S + 2.9, R1 + 3.4, 0.3], [X_D - 2.9, R1 + 3.4, 0.3], { color: C.gold, lift: 0.7, label: '圧縮する', labelSize: 0.3 });
+      g.arrow([X_V + 4.9, R2 + 2.4, 0.3], [X_P - 4.9, R2 + 2.4, 0.3], { color: C.gold, lift: 0.5, head: 0.22 });
+
+      // 右クリックメニューの図(旧メニュー)
+      g.label('フォルダを右クリック', [X_M, 14.4, 0.4], { id: 'm-t1', size: 0.34, color: C.gold });
+      menuLine(g, 'm-a1', 'ZipToolを使って圧縮', 13.4);
+      menuLine(g, 'm-a2', '個別に圧縮', 12.6);
+      menuLine(g, 'm-a3', 'まとめて1ファイルに圧縮', 11.8);
+      g.label('zip・rar を右クリック', [X_M, 9.8, 0.4], { id: 'm-t2', size: 0.34, color: C.gold });
+      menuLine(g, 'm-b1', 'ZipToolを使って解凍', 8.8);
+      menuLine(g, 'm-b2', 'ここに解凍', 8.0);
+
+      // 注目枠(ピクセルはスクショ上の座標)
+      ZT.hl(g, 'h-list', 'start', X_S, R1, 20, 62, 530, 148);
+      ZT.hl(g, 'h-level', 'start', X_S, R1, 24, 186, 232, 210);
+      ZT.hl(g, 'h-bundle', 'start', X_S, R1, 24, 213, 350, 257, C.good);
+      ZT.hl(g, 'h-place', 'start', X_S, R1, 24, 258, 462, 281);
+      ZT.hl(g, 'h-run', 'start', X_S, R1, 28, 287, 109, 315, C.good);
+      ZT.hl(g, 'h-log', 'done', X_D, R1, 18, 558, 540, 622);
+      ZT.hl(g, 'h-stat', 'done', X_D, R1, 468, 628, 545, 648, C.good);
+      ZT.hl(g, 'h-bar', 'done', X_D, R1, 18, 534, 484, 551);
+      ZT.hl(g, 'h-ext', 'start', X_S, R1, 20, 342, 540, 440);
+      ZT.hl(g, 'h-ctx', 'start', X_S, R1, 28, 471, 262, 491);
+      ZT.hl(g, 'h-close', 'start', X_S, R1, 28, 493, 330, 511, C.good);
+      ZT.hl(g, 'h-tree', 'viewer', X_V, R2, 8, 85, 218, 530);
+      ZT.hl(g, 'h-files', 'viewer', X_V, R2, 224, 85, 787, 530, C.good);
+      ZT.hl(g, 'h-tool', 'viewer', X_V, R2, 8, 33, 380, 54);
+      ZT.hl(g, 'h-set', 'viewer', X_V, R2, 1018, 34, 1064, 54, C.good);
+      ZT.hl(g, 'h-path', 'viewer', X_V, R2, 8, 61, 1064, 83, C.good);
+      ZT.hl(g, 'h-thumb', 'preview', X_P, R2, 797, 196, 1064, 378);
+      ZT.hl(g, 'h-info', 'preview', X_P, R2, 797, 488, 1064, 522, C.good);
+      ZT.hl(g, 'h-sel', 'preview', X_P, R2, 224, 105, 787, 128, C.good);
+    },
+
+    steps: [
+      {
+        title: '全体の流れ',
+        camera: OVERVIEW,
+        html:
+          '<p><b>ZipTool</b> は、フォルダを <b>zip に圧縮</b>し、<b>zip・rar を解凍</b>し、<b>zip・rar の中身をエクスプローラーのように見る</b> Windows アプリ(WPF)です。rar は<b>解凍(読む)だけ</b>で、rar を作る機能はありません。</p>' +
+          '<ol><li>エクスプローラーでフォルダを右クリック → <b>圧縮</b></li><li>zip・rar を右クリック → <b>解凍</b></li><li>zip・rar をダブルクリック → <b>中身を見る</b></li></ol>' +
+          '<p>設定画面を出して決めてもいいし、「個別に圧縮」「ここに解凍」のように、<b>画面を出さず前回の設定ですぐ</b>実行することもできます。写っているのは、このガイド用に作った<b>架空のフォルダと画像</b>(<code>S:\\写真</code> など)です。ドラッグで回転、ホイールで拡大できます。</p>' +
+          '<p class="gg-files">📄 <code>MainWindow.xaml(.cs)</code> / <code>ArchiveViewerWindow.xaml(.cs)</code> / <code>App.xaml.cs</code></p>',
+      },
+      {
+        title: '1. 圧縮したいものを入れる',
+        camera: ZT.cam('start', X_S, R1, 275, 105, 7.2),
+        show: ['h-list'],
+        html:
+          '<p>上の「対象」に、圧縮したい<b>フォルダ</b>(ファイルでも可)を入れます。エクスプローラーから<b>ウィンドウへドラッグ＆ドロップ</b>で、複数でもまとめて入ります。</p>' +
+          '<ul><li>行を選んで<b>右クリック →「リストから削除」</b>(または <code>Delete</code> キー)で外す。<b>フォルダ自体は消えません</b></li>' +
+          '<li>zip・rar を入れておくと、そのまま解凍の対象になる</li></ul>' +
+          '<p>右クリックメニューから開いたときは、選んでいたものが最初から入っています(複数選んでも、画面は1つにまとまります)。</p>' +
+          '<div class="gg-note">旧形式のメニューは、複数選ぶと選んだ数だけ exe が別々に起動されます。最初の1つが他の起動からパスを受け取って、画面を1つにまとめています。</div>' +
+          '<p class="gg-files">📄 <code>MainWindow.xaml.cs</code> の <code>AddTargets</code> / <code>Window_PreviewDrop</code> / <code>RemoveSelected</code>、<code>SingleInstance.cs</code> の <code>Collect</code></p>',
+      },
+      {
+        title: '2. 圧縮率・まとめ方・作る場所を決める',
+        camera: ZT.cam('start', X_S, R1, 275, 235, 8.4),
+        show: ['h-level', 'h-bundle', 'h-place', 'h-run'],
+        html:
+          '<table><tr><th>項目</th><th>選べるもの</th></tr>' +
+          '<tr><td>圧縮率</td><td><b>速い</b>(<code>Fastest</code>)/ <b>標準</b>(<code>Optimal</code>)/ <b>最大</b>(<code>SmallestSize</code>)。標準→最大の差は数%〜10%ほどで、そのぶん時間がかかる</td></tr>' +
+          '<tr><td>複数のとき</td><td><b>1つずつ別の zip にする</b> / <b>まとめて1つの zip にする</b>。まとめるときの zip 名は変えられる(既定は先頭の項目の名前)</td></tr>' +
+          '<tr><td>作る場所</td><td><b>元と同じ場所</b>(既定。まとめるときは最初の項目と同じ場所)/ <b>指定</b>したフォルダ</td></tr></table>' +
+          '<p><b>圧縮する</b>を押すと始まります。zip は<b>可逆圧縮</b>なので、解凍すれば元と同じ中身に戻ります。圧縮率で変わるのは、サイズと時間だけです。</p>' +
+          '<div class="gg-note">同じ名前の zip がもうあるときは<b>上書きせず</b>「 (2)」を付けます。1回の中で同じ名前になる対象(別フォルダの同名のフォルダ)も、別々の名前で作ります。</div>' +
+          '<p class="gg-files">📄 <code>ZipService.cs</code> の <code>Compress</code> / <code>ToCompressionLevel</code> / <code>UniquePath</code> / <code>DefaultBundleName</code>、<code>AppSettings.cs</code></p>',
+      },
+      {
+        title: '3. できあがりを確かめる',
+        camera: ZT.cam('done', X_D, R1, 280, 590, 8.4),
+        show: ['h-log', 'h-stat', 'h-bar'],
+        html:
+          '<p>終わると、下の<b>ログ</b>に「<code>→ S:\\写真\\旅行.zip</code>」のように、作った zip が1行ずつ出ます。右下の<b>「3 / 3 完了」</b>は、完了した数 / 全体の数です(複数のときに、いくつ終わったかが分かります)。上の帯は、中のファイルの数で進みます。</p>' +
+          '<ul><li><b>中止</b>を押すと、いま書いている zip を片付けて止まる(<b>途中の zip は残しません</b>)。終わった zip はそのまま</li>' +
+          '<li>失敗した項目があっても、残りは続けます(「失敗 1」のように数に出ます)</li>' +
+          '<li>zip の中にその zip 自身が入ることはありません(zip を作る場所が圧縮するフォルダの中でも大丈夫)</li></ul>' +
+          '<p>この例(「1つずつ別の zip」・元と同じ場所)では、<code>旅行.zip</code> / <code>夏祭り.zip</code> は <code>S:\\写真\\</code> に、<code>資料.zip</code> は <code>S:\\</code> にできます。</p>' +
+          '<p class="gg-files">📄 <code>MainWindow.xaml.cs</code> の <code>RunAsync</code> / <code>CancelButton_Click</code>、<code>ZipService.cs</code> の <code>CompressJob</code> / <code>AddDirectory</code> / <code>AddFile</code></p>',
+      },
+      {
+        title: '4. zip・rar を解凍する',
+        camera: ZT.cam('start', X_S, R1, 280, 392, 9.0),
+        show: ['h-ext'],
+        html:
+          '<p>zip と <b>rar</b>(RAR4・RAR5 とも)を解凍できます。rar は<b>読むだけ</b>で、WinRAR は要りません(純 C# の SharpCompress で読みます)。</p>' +
+          '<table><tr><th>項目</th><th>内容</th></tr>' +
+          '<tr><td>解凍先</td><td><b>zip と同じ場所</b>(既定)/ 指定したフォルダ</td></tr>' +
+          '<tr><td>zip名のフォルダを作って展開する</td><td>オンなら <code>AAA.zip</code> → <code>AAA\\</code>。zip の中身が<b>最初から1つのフォルダだけ</b>のときは、二重(<code>AAA\\AAA\\</code>)にならないようそのまま展開</td></tr></table>' +
+          '<ul><li>同じ名前のフォルダがあるときは「 (2)」を付けて、<b>上書きしません</b></li>' +
+          '<li><b>Shift_JIS</b>(昔の Windows)で日本語名が入った zip も、文字化けせず解凍できる</li>' +
+          '<li>zip の中に <code>..\\</code> で外を指す名前があっても、<b>展開先の外には書き出さない</b></li>' +
+          '<li>壊れた zip は失敗として数え、ほかの zip は続ける</li></ul>' +
+          '<p class="gg-files">📄 <code>ZipService.cs</code> の <code>Extract</code> / <code>ExtractOne</code> / <code>ExtractItem</code>、<code>ArchiveFile.cs</code> の <code>SingleTopFolder</code></p>',
+      },
+      {
+        title: '5. 右クリックメニューに入れる',
+        camera: { pos: [5.5, 10.6, 26], target: [5.5, 10.2, 0] },
+        show: ['h-ctx', 'h-close', 'm-t1', 'm-a1', 'm-a2', 'm-a3', 'm-t2', 'm-b1', 'm-b2'],
+        html:
+          '<p>設定画面の<b>「エクスプローラーの右クリックメニューに追加する」</b>にチェックを入れると、<b>旧形式のメニュー</b>(Windows 11 では「その他のオプションを確認」の中)に次が増えます。<b>HKEY_CURRENT_USER だけ</b>に書くので、管理者権限は要りません。チェックを外せば消えます。</p>' +
+          '<table><tr><th>右クリックしたもの</th><th>メニュー</th><th>動き</th></tr>' +
+          '<tr><td>フォルダ</td><td>ZipToolを使って圧縮</td><td>設定画面が開く(対象が入っている)</td></tr>' +
+          '<tr><td>フォルダ</td><td>個別に圧縮</td><td>画面で確認せず、<b>1つずつ別の zip</b> にすぐ圧縮</td></tr>' +
+          '<tr><td>フォルダ</td><td>まとめて1ファイルに圧縮</td><td>画面で確認せず、<b>まとめて1つの zip</b> にすぐ圧縮</td></tr>' +
+          '<tr><td>zip・rar</td><td>ZipToolを使って解凍</td><td>設定画面が開く</td></tr>' +
+          '<tr><td>zip・rar</td><td>ここに解凍</td><td>画面で確認せず、zip・rar と同じ場所へすぐ解凍</td></tr></table>' +
+          '<p>画面を出さない3つは、<b>圧縮率・作る場所・「zip名のフォルダを作る」</b>を、設定画面で前回決めたとおりに使います。「まとめる／個別」だけは、選んだメニューが優先で、設定は書き換えません。その下の<b>「成功したら自動で閉じる」</b>がオンなら、終わって少しすると画面も閉じます。</p>' +
+          '<div class="gg-note">メニューの名前に <code>ZipTool</code> と入れてあるのは、どのツールのメニューか分かるようにするためです(「ここに解凍」だけは、先頭が Zip だとキーボードのアクセスキーが重なって不便なので、あえて入れていません)。</div>' +
+          '<p class="gg-files">📄 <code>ContextMenuRegistrar.cs</code>(<code>Register</code> / <code>Unregister</code> / <code>NeedsRefresh</code>)、<code>App.xaml.cs</code> の動詞(<code>compress</code> / <code>compresseach</code> / <code>compressbundle</code> / <code>extract</code> / <code>extracthere</code>)</p>',
+      },
+      {
+        title: '6. 中身を見る(zip・rar をダブルクリック)',
+        camera: ZT.cam('viewer', X_V, R2, 520, 300, 11.6),
+        show: ['h-tree', 'h-files', 'h-path'],
+        html:
+          '<p>zip・rar をダブルクリックすると(Windows の「既定のアプリ」で <code>.zip</code> / <code>.rar</code> を ZipTool に関連付けたとき)、中身を<b>エクスプローラーのように</b>見る画面が開きます。<code>ZipTool.exe "パス"</code> でも開きます。</p>' +
+          '<ul><li>左: <b>フォルダのツリー</b>。右: 選んだフォルダの<b>一覧</b>(アイコンは Windows のエクスプローラーと同じもの。サイズ・圧縮後・更新日時・種類)</li>' +
+          '<li>列の見出しをクリックで<b>並べ替え</b>。フォルダをダブルクリックで中へ、<code>Backspace</code> / 「上へ」で一つ上へ</li>' +
+          '<li>上のパス欄に、<b>zip のフルパス + 中のフォルダ</b>(<code>S:\\春のアルバム.zip:/春のアルバム/お花見</code>)が出る</li>' +
+          '<li>ファイルをダブルクリック(<code>Enter</code>)すると、<b>一時フォルダに取り出して</b>関連付けのアプリで開く(画面を閉じると一時フォルダは消える)</li></ul>' +
+          '<p><b>キーボードだけでも使えます</b>: 開いた直後は<b>ツリー</b>にフォーカスがあり(<code>↑↓</code>で移動・<code>→</code>で開く・<code>←</code>で閉じる)、<code>Tab</code> で<b>ツリー → 一覧 → プレビュー → ツールバー</b>の順に移ります。何もない場所をクリックしても、そこにフォーカスが移ります。</p>' +
+          '<p class="gg-files">📄 <code>ArchiveViewerWindow.xaml.cs</code> の <code>LoadArchive</code> / <code>BuildTree</code> / <code>ShowDirectory</code> / <code>OpenSelected</code>、<code>ShellIcons.cs</code></p>',
+      },
+      {
+        title: '7. 画像はサムネイルで確かめる',
+        camera: ZT.cam('preview', X_P, R2, 620, 290, 14.5),
+        show: ['h-sel', 'h-thumb', 'h-info'],
+        html:
+          '<p>一覧で<b>画像を選ぶ</b>と、右の欄に<b>縮小したサムネイル</b>が出ます。下に「ファイル名 / 縮小後の大きさ(原寸の大きさ)/ サイズ」(例: <code>640×426(原寸 1200×800)  19.4 KB</code>)。</p>' +
+          '<ul><li>png / jpg / gif / bmp / ico / tiff。webp・heic は PC にコーデックがあれば</li>' +
+          '<li>画像は<b>ディスクには書き出さず</b>、メモリに読んで<b>長い辺が 640px 以内</b>に縮めて出す(別のスレッドで読むので、画面は固まらない)。<b>64MB を超える画像は出しません</b>。複数選んだときやフォルダのときは、メッセージだけ</li>' +
+          '<li>ツールバーの<b>「サムネ表示」</b>でオン・オフ(<b>設定に記憶</b>)。オフにすると右の欄が消えて、一覧が広くなる</li></ul>' +
+          '<p>選びなおすと、前の読み込みは取りやめて、いま選んでいるものだけを出します。</p>' +
+          '<p class="gg-files">📄 <code>ArchiveViewerWindow.xaml.cs</code> の <code>UpdatePreview</code> / <code>LoadThumbnail</code> / <code>ApplyPreviewVisibility</code>(<code>PreviewMaxBytes</code>)</p>',
+      },
+      {
+        title: '8. 取り出す・名前を変える・消す',
+        camera: ZT.cam('viewer', X_V, R2, 200, 44, 10.4),
+        show: ['h-tool', 'h-set'],
+        html:
+          '<table><tr><th>ボタン</th><th>できること</th></tr>' +
+          '<tr><td><b>開く</b></td><td>選んだファイルを、関連付けのアプリで開く</td></tr>' +
+          '<tr><td><b>取り出す…</b></td><td>選んだ項目<b>だけ</b>を、好きなフォルダへ取り出す(フォルダなら中身ごと)</td></tr>' +
+          '<tr><td><b>すべて解凍…</b></td><td>zip・rar の全部を、好きなフォルダへ</td></tr>' +
+          '<tr><td><b>名前を変更</b>(<code>F2</code>)</td><td><b>zip だけ</b>。zip の中の名前を変える。フォルダ名を変えると中身の位置も変わる。同じ名前があるときや、使えない文字は断る</td></tr>' +
+          '<tr><td><b>削除</b>(<code>Delete</code>)</td><td><b>zip だけ</b>。zip の中から消す(フォルダは中身ごと)</td></tr>' +
+          '<tr><td><b>サムネ表示</b></td><td>右のサムネイルのオン・オフ</td></tr>' +
+          '<tr><td><b>設定</b>(右端)</td><td>最初の設定画面を開く(右クリックメニューへの追加などはここ)</td></tr></table>' +
+          '<div class="gg-note">zip は項目をその場で書き換えられないので、名前の変更・削除は<b>同じフォルダに新しい zip を作って入れ替えます</b>。途中で失敗しても元の zip には触りません(中身は同じで、圧縮は標準で入れ直します)。<b>rar は読み取り専用</b>なので、この2つは使えません。</div>' +
+          '<p class="gg-files">📄 <code>ZipEditor.cs</code>(<code>Rename</code> / <code>Delete</code> / <code>ValidateName</code>)、<code>ArchiveViewerWindow.xaml.cs</code> の <code>ExtractButton_Click</code> / <code>EditArchive</code> / <code>SettingsButton_Click</code></p>',
+      },
+      {
+        title: 'おまけ: 前回の設定・ダブルクリックで開く・動かすのに要るもの',
+        camera: OVERVIEW,
+        html:
+          '<p>設定(圧縮率・まとめ方・作る場所・解凍先・自動で閉じる・サムネ表示)は、圧縮・解凍を実行するとき(サムネ表示は切り替えたとき)に <code>%LOCALAPPDATA%\\ZipTool\\settings.json</code> に覚えます。壊れていたら既定値で起動します。</p>' +
+          '<p><b>ダブルクリックで開く</b>には、Windows の「既定のアプリ」(または zip を右クリック →「プログラムから開く」→「別のプログラムを選択」)で、<code>.zip</code> / <code>.rar</code> を <code>ZipTool.exe</code> に関連付けます。既定のアプリは、アプリのほうからは勝手に変えられない(Windows が守っている)ので、ここだけは手作業です。</p>' +
+          '<p>動かすのに要るもの:</p>' +
+          '<ul><li>64bit の Windows と、<b>.NET 10 デスクトップ ランタイム</b></li>' +
+          '<li>exe と同じフォルダの dll(<code>SharpCompress.dll</code> など)</li></ul>' +
+          '<p class="gg-files">📄 <code>AppSettings.cs</code>、<code>ZipTool.csproj</code>、<code>_Common/UserDataLocation.cs</code></p>',
+      },
+    ],
+  });
+})();
+</script>
+</body>
+</html>

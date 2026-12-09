@@ -1,0 +1,287 @@
+<!doctype html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>ZipTool データの流れ</title>
+<link rel="stylesheet" href="../lib/guide.css">
+<style>.gg-body td code, .gg-body li code { word-break: break-all; }</style>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/controls/OrbitControls.js"></script>
+<script src="../lib/guide.js"></script>
+</head>
+<body>
+<script>
+(function () {
+  var T = THREE, C = GameGuide.colors;
+  var SX = 11;                                 // 工程どうしの間隔
+  var FOLDER = new T.Color('#ffd166');         // フォルダ
+  var ZIP = new T.Color('#8a6cff');            // zip
+  var OK = new T.Color('#5ee6a8');
+  var ZA = 0, ZB = 26, ZC = 52, ZD = 78;       // 4つの列(圧縮 / 解凍 / 中身を見る / 名前変更・削除)のz
+
+  // ---- ① 圧縮: ダミーのフォルダ3つ ----
+  var NAMES = ['旅行', '夏祭り', '資料'];
+  var ROW = [-4, 0, 4];
+  // 工程 s での i 番目のブロックの位置(工程 s の中心は x = SX*s)
+  function BP(s, i) {
+    switch (s) {
+      case 0: return [-3, 0.3, ROW[i]];
+      case 1: case 2: return [SX * s, 0.3, -2.2 + i * 2.2];
+      case 3: return [SX * 3 - 2, 0.3, ROW[i]];
+      case 4: return [SX * 4 - 1.5, 0.3, ROW[i]];
+      default: return [SX * 5 - 1.5, 0.3, ROW[i]];
+    }
+  }
+  var blocks = [], flabels = [], zlabels = [], chips = [];
+
+  function tickA(g, t, k) {                    // k = 0..5(圧縮の工程)
+    var ph = k === 0 ? 1 : g.phase(t, 0, 1.4);
+    for (var i = 0; i < 3; i++) {
+      var m = blocks[i];
+      g.lerpPos(m, BP(Math.max(k - 1, 0), i), BP(k, i), ph);
+      var col = FOLDER.clone();
+      var z = k > 3 ? 1 : k === 3 ? g.phase(t, 1.2, 0.8) : 0;
+      col.lerp(ZIP, z);
+      m.material.color.copy(col);
+      var fill = k > 4 ? 1 : k === 4 ? g.phase(t, 0.4 + i * 0.5, 1.6) : 0;
+      m.scale.set(1, 1 + 1.4 * fill, 1);
+      var p = m.position;
+      flabels[i].position.set(p.x, 1.0, p.z); flabels[i].visible = z < 0.5;
+      zlabels[i].position.set(p.x, 1.0 + 0.7 * fill, p.z); zlabels[i].visible = z >= 0.5;
+      // 圧縮中に、ファイルが zip へ入っていく
+      for (var c = 0; c < 2; c++) {
+        var ch = chips[i * 2 + c];
+        var q = k === 4 ? g.phase(t, 0.2 + i * 0.4 + c * 0.5, 0.9) : 0;
+        ch.visible = k === 4 && q > 0 && q < 1;
+        g.lerpPos(ch, [SX * 4 - 5.4, 0.45, ROW[i] + (c ? 0.5 : -0.5)], [p.x, 0.5, p.z], q);
+      }
+    }
+  }
+
+  // ---- ② 解凍 / ③ 中身を見る / ④ 書き換え: 1つのトークンが工程を進む ----
+  var tokB, tokC, tokD, itemsB = [], badB;
+  var ITEMS = ['はじめに.txt', '桜並木.png', 'お弁当.png', '校門.png'];
+  function tickB(g, t, k) {                    // k = 0..3
+    var ph = k === 0 ? 1 : g.phase(t, 0, 1.3);
+    var from = [SX * Math.max(k - 1, 0) - 2.2, 0.35, ZB], to = [SX * k - 2.2, 0.35, ZB];
+    g.lerpPos(tokB, from, to, ph);
+    for (var i = 0; i < ITEMS.length; i++) {
+      var m = itemsB[i];
+      var home = [SX * 1 - 2.0 + (i % 2) * 1.9, 0.9, ZB - 1.2 + Math.floor(i / 2) * 2.4];
+      var dest = [SX * 3 + 1.6 + (i % 2) * 1.9, 0.4, ZB - 1.2 + Math.floor(i / 2) * 2.4];
+      var at;
+      if (k < 1) { m.visible = false; continue; }
+      m.visible = true;
+      if (k === 1) at = home;
+      else if (k === 2) at = home;
+      else {
+        var q = g.phase(t, 0.3 + i * 0.5, 0.8);
+        at = [home[0] + (dest[0] - home[0]) * q, home[1] + (dest[1] - home[1]) * q, home[2] + (dest[2] - home[2]) * q];
+      }
+      m.position.set(at[0], at[1], at[2]);
+    }
+    // 展開先の外を指す名前: ゲートで止まる
+    badB.visible = k >= 2;
+    var bq = k === 3 ? Math.min(g.phase(t, 0.2, 1.0), 0.55) : 0;
+    badB.position.set(SX * 2 + 3.2 + bq * 6, 0.5, ZB + 3.6);
+  }
+  function tickC(g, t, k) {                    // k = 0..4(ビューア)
+    var ph = k === 0 ? 1 : g.phase(t, 0, 1.3);
+    g.lerpPos(tokC, [SX * Math.max(k - 1, 0) - 2.2, 0.35, ZC], [SX * k - 2.2, 0.35, ZC], ph);
+  }
+  function tickD(g, t, k) {                    // k = 0..3(書き換え)
+    var ph = k === 0 ? 1 : g.phase(t, 0, 1.3);
+    g.lerpPos(tokD, [SX * Math.max(k - 1, 0) - 2.2, 0.35, ZD], [SX * k - 2.2, 0.35, ZD], ph);
+    var col = ZIP.clone().lerp(OK, k >= 3 ? 1 : 0);
+    tokD.material.color.copy(col);
+  }
+
+  function lookA(k) { var x = SX * Math.min(k, 5); return { pos: [x, 15, 13.5], target: [x, 0.3, 0] }; }
+  function lookRow(z, x) { return { pos: [x, 15, z + 13.5], target: [x, 0.3, z] }; }
+
+  function stepA(k, title, html, opt) {
+    opt = opt || {};
+    return { title: title, html: html, camera: opt.camera || lookA(k), show: opt.show, update: function (g, t) { tickA(g, t, k); } };
+  }
+
+  GameGuide.start({
+    title: 'ZipTool データの流れ',
+    back: 'index.html',
+    subtitle: '右クリック → 1つにまとめる → 設定 → zip の名前 → 圧縮 → 集計。解凍・中身を見る・名前の変更も追う',
+    camera: { pos: [27.5, 112, 72], target: [27.5, 0, 38] },
+    floor: false,
+
+    build: function (g) {
+      g.scene.fog = null;
+      g.controls.maxDistance = 160;
+
+      function row(z, titles) {
+        titles.forEach(function (tt, s) {
+          g.plate({ id: 'st' + z + '-' + s, size: [10, 11], pos: [SX * s, 0.03, z], color: '#211e33', label: tt, labelSize: 0.46, labelOffset: [0, 0.3, -5.9], labelColor: '#ffffff' });
+          if (s < titles.length - 1) {
+            g.arrow([SX * s + 5.2, 0.4, z], [SX * (s + 1) - 5.2, 0.4, z], { id: 'ar' + z + '-' + s, color: C.gold, lift: 0.4, head: 0.35 });
+            g.flow([SX * s + 5.2, 0.4, z], [SX * (s + 1) - 5.2, 0.4, z], { id: 'fl' + z + '-' + s, color: C.data, lift: 0.4, count: 4, size: 0.1 });
+          }
+        });
+      }
+      function note(id, text, x, z, color) { g.label(text, [x, 0.5, z], { id: id, size: 0.28, color: color || '#c9c4e6', bg: '#000000aa' }); }
+
+      // ================= ① 圧縮 =================
+      row(ZA, ['⓪ 右クリックで起動', '① 1つにまとめる', '② 設定を読む', '③ zip の名前を決める', '④ 圧縮する', '⑤ 数えて知らせる']);
+      note('a0', 'フォルダを3つ選んで「個別に圧縮」\n選んだ数だけ exe が別々に起動される', SX * 0, 6.6);
+      note('a1', '最初の1つがまとめ役。\n他の起動からパスを受け取って、名前順に並べる', SX * 1, 6.6);
+      g.box({ id: 'cfg', size: [4.6, 1.5, 1.0], pos: [SX * 2, 0.8, -3.2], color: '#2d2944', emissive: C.server, emissiveIntensity: 0.3, radius: 0.08, edgeColor: C.server,
+        label: 'settings.json\n圧縮率=標準 / 場所=元と同じ', labelSize: 0.28, labelOffset: [0, 1.5, 0], labelBg: '#000000cc' });
+      g.box({ id: 'verb', size: [4.6, 1.5, 1.0], pos: [SX * 2, 0.8, 3.4], color: '#2d2944', emissive: C.gold, emissiveIntensity: 0.3, radius: 0.08, edgeColor: C.gold,
+        label: 'メニューの種類\ncompresseach=個別 / compressbundle=まとめ', labelSize: 0.28, labelOffset: [0, 1.5, 0], labelBg: '#000000cc' });
+      note('a3', '旅行.zip がもうあれば\n旅行 (2).zip にする(上書きしない)', SX * 3, 6.6, '#ffd166');
+      note('a4', '1ファイルずつ CreateEntry して中身を流し込む\n空フォルダも残す / リンクは飛ばす / zip 自身は入れない', SX * 4, 6.6);
+      g.box({ id: 'tallyA', size: [5.6, 2.2, 0.3], pos: [SX * 5 + 2.6, 1.4, 0], color: '#2d2944', emissive: C.good, emissiveIntensity: 0.25, radius: 0.08, edgeColor: C.good,
+        label: '3 / 3 完了\n成功 3 / 失敗 0', labelSize: 0.36, labelOffset: [0, 2.0, 0], labelBg: '#000000cc' });
+      NAMES.forEach(function (n, i) {
+        blocks.push(g.box({ id: 'ba' + i, size: [1.4, 0.36, 1.0], pos: BP(0, i), color: '#ffd166', radius: 0.06, edgeColor: '#ffffff' }));
+        flabels.push(g.label(n, [0, 0, 0], { id: 'fl' + i, size: 0.26, color: '#fff', bg: '#000000aa' }));
+        zlabels.push(g.label(n + '.zip', [0, 0, 0], { id: 'zl' + i, size: 0.26, color: '#fff', bg: '#3b2f63dd' }));
+      });
+      for (var c = 0; c < 6; c++) {
+        chips.push(g.box({ id: 'chip' + c, size: [0.45, 0.14, 0.55], pos: [0, 0.5, 0], color: '#7ef0ff', radius: 0.03, edges: false }));
+      }
+
+      // ================= ② 解凍 =================
+      row(ZB, ['⓪ zip を指す', '① 開いて、中身の一覧を作る', '② 出す場所を決める', '③ 1項目ずつ書き出す']);
+      tokB = g.box({ id: 'zipB', size: [1.6, 0.4, 1.2], pos: [-2.2, 0.35, ZB], color: '#8a6cff', radius: 0.06, edgeColor: '#ffffff',
+        label: '春のアルバム.zip', labelSize: 0.26, labelOffset: [0, 0.9, 0], labelBg: '#000000aa' });
+      note('b0', '「ここに解凍」の右クリック', SX * 0, ZB + 6.6);
+      note('b1', 'ZipArchive / SharpCompress(rar)を\n同じ形の ArchiveItem 一覧に\n(昔の日本語名は Shift_JIS で読む)', SX * 1, ZB + 6.6);
+      note('b2', '中が1つのフォルダだけなら そのまま\nそれ以外は zip 名のフォルダを作る\n(あれば「 (2)」)', SX * 2, ZB + 6.6, '#ffd166');
+      g.plate({ id: 'outfold', size: [8.6, 7.0], pos: [SX * 3 + 2.4, 0.07, ZB], color: '#2b3a3a', label: '春のアルバム\\', labelSize: 0.3, labelOffset: [0, 0.3, -2.9] });
+      ITEMS.forEach(function (n, i) {
+        itemsB.push(g.box({ id: 'ib' + i, size: [1.4, 0.18, 0.9], pos: [0, 0.9, ZB], color: n.indexOf('.png') > 0 ? '#ffd166' : '#b8b2d6', radius: 0.04, edgeColor: '#ffffff',
+          label: n, labelSize: 0.2, labelOffset: [0, 0.55, 0], labelBg: '#000000aa' }));
+      });
+      badB = g.box({ id: 'badB', size: [1.5, 0.18, 0.9], pos: [SX * 2 + 3.2, 0.5, ZB + 3.6], color: '#ff5f6d', radius: 0.04, edgeColor: '#ffffff',
+        label: '..\\悪い.txt', labelSize: 0.22, labelOffset: [0, 0.55, 0], labelBg: '#000000cc' });
+      g.box({ id: 'gateB', size: [0.25, 1.6, 2.0], pos: [SX * 2 + 8.4, 0.8, ZB + 3.6], color: '#ff5f6d', emissive: '#ff5f6d', emissiveIntensity: 0.4, radius: 0.04, edgeColor: '#ff5f6d',
+        label: '展開先の外を指す名前は\n書き出さずに飛ばす', labelSize: 0.26, labelOffset: [0, 1.5, 0], labelBg: '#000000cc' });
+
+      // ================= ③ 中身を見る =================
+      row(ZC, ['⓪ zip をダブルクリック', '① 開いてツリーを作る', '② 一覧に出す', '③ サムネイルを出す', '④ ファイルを開く']);
+      tokC = g.box({ id: 'zipC', size: [1.6, 0.4, 1.2], pos: [-2.2, 0.35, ZC], color: '#8a6cff', radius: 0.06, edgeColor: '#ffffff',
+        label: '春のアルバム.zip', labelSize: 0.26, labelOffset: [0, 0.9, 0], labelBg: '#000000aa' });
+      note('c0', 'ZipTool.exe "…zip"\n→ 中身を見る画面', SX * 0, ZC + 6.6);
+      note('c1', 'ArchiveFile.Open → BuildTree\n項目のあるフォルダを集めて\nツリーにする', SX * 1, ZC + 6.6);
+      note('c2', '選んだフォルダの項目を並べる\nアイコンは Windows の\nエクスプローラーと同じ(SHGetFileInfo)', SX * 2, ZC + 6.6);
+      note('c3', '画像を選ぶと、ディスクへ書かず\nメモリに読んで 640px 以内に縮める\n64MB 超は出さない', SX * 3, ZC + 6.6, '#7ef0ff');
+      note('c4', '一時フォルダに取り出して\n関連付けのアプリで開く\n(画面を閉じると一時フォルダを消す)', SX * 4, ZC + 6.6);
+
+      // ================= ④ 名前を変える・消す =================
+      row(ZD, ['⓪ 名前変更 / 削除', '① 付け替えを決める', '② 一時ファイルに書く', '③ 入れ替える']);
+      tokD = g.box({ id: 'zipD', size: [1.6, 0.4, 1.2], pos: [-2.2, 0.35, ZD], color: '#8a6cff', radius: 0.06, edgeColor: '#ffffff',
+        label: '春のアルバム.zip', labelSize: 0.26, labelOffset: [0, 0.9, 0], labelBg: '#000000aa' });
+      note('d0', '(zip だけ。rar は読み取り専用)', SX * 0, ZD + 6.6);
+      note('d1', '全項目の名前を map で付け替える\nフォルダなら中身の位置も\n同じ名前・使えない文字は断る', SX * 1, ZD + 6.6, '#ffd166');
+      note('d2', '.ziptool-….tmp に新しい zip を書く\n(元の zip は触らない・\n中身は同じで標準の圧縮)', SX * 2, ZD + 6.6);
+      note('d3', 'File.Replace で入れ替え\n途中で失敗したら一時ファイルを\n消して、元のまま', SX * 3, ZD + 6.6, '#5ee6a8');
+    },
+
+    steps: [
+      {
+        title: '全体の流れ',
+        camera: { pos: [27.5, 112, 72], target: [27.5, 0, 38] },
+        update: function (g, t) { tickA(g, t, 5); tickB(g, t, 3); tickC(g, t, 4); tickD(g, t, 3); },
+        html:
+          '<p>ZipTool の中では、フォルダや zip が次の4つの列を流れます(黄=フォルダ、紫=zip、水色=ファイル)。</p>' +
+          '<ol><li><b>圧縮</b>: 右クリック → 1つにまとめる → 設定 → zip の名前 → 圧縮 → 数える</li>' +
+          '<li><b>解凍</b>: zip を開く → 出す場所を決める → 1項目ずつ書き出す</li>' +
+          '<li><b>中身を見る</b>: 開く → ツリー → 一覧 → サムネイル → 開く</li>' +
+          '<li><b>名前変更・削除</b>: 新しい zip を一時ファイルに書いて入れ替える</li></ol>' +
+          '<p>各ステップでカメラがその工程へ寄ります。ドラッグで回転、ホイールで拡大できます。</p>' +
+          '<p class="gg-files">📄 <code>ZipService.cs</code> / <code>ArchiveFile.cs</code> / <code>ZipEditor.cs</code> / <code>ArchiveViewerWindow.xaml.cs</code></p>',
+      },
+      stepA(0, '⓪ 右クリックで起動(旧メニュー)',
+        '<p>フォルダを3つ選んで「個別に圧縮」を選んだところです。旧形式の右クリックメニューは、<b>選んだ数だけ exe を別々に起動</b>します(<code>ZipTool.exe compresseach "旅行"</code> / <code>"夏祭り"</code> / <code>"資料"</code>)。</p>' +
+        '<p>メニューは、設定画面の「右クリックメニューに追加する」で、<b>HKEY_CURRENT_USER</b> に登録したものです(<code>Directory\\shell\\MiraiZip.Compress…</code>)。メニュー項目の並びはキー名の順なので、「圧縮」の下に「個別に圧縮」「まとめて1ファイルに圧縮」が並びます。</p>' +
+        '<p class="gg-files">📄 <code>ContextMenuRegistrar.cs</code> の <code>Register</code> / <code>BuildCommand</code>、<code>App.xaml.cs</code> の <code>OnStartup</code></p>'),
+      stepA(1, '① 1つにまとめる(SingleInstance)',
+        '<p>3つの exe のうち、<b>最初に起動した1つ</b>(名前付き mutex を取れたもの)が「まとめ役」になります。ほかの2つは、自分のパスを<b>名前付きパイプ</b>でまとめ役へ送って、すぐ終了します。</p>' +
+        '<ul><li>まとめ役は、最後のパスを受け取ってから<b>700 ミリ秒</b>、新しい起動が来なければ「集め終わり」とする</li>' +
+        '<li>同じパスは1つにして、<b>名前順</b>に並べる</li>' +
+        '<li>動詞ごとに別の mutex・パイプなので、「圧縮」と「解凍」を同時に使っても混ざらない</li></ul>' +
+        '<p>これで、画面(や、画面を出さない実行)が<b>1つだけ</b>になります。</p>' +
+        '<p class="gg-files">📄 <code>SingleInstance.cs</code> の <code>Collect</code> / <code>SendToFirst</code> / <code>ReceiveFromOthers</code>(<code>QuietMilliseconds</code>)</p>'),
+      stepA(2, '② 設定を読む(メニューの種類が優先)',
+        '<p>画面を出さないメニュー(<code>compresseach</code> / <code>compressbundle</code>)は、ここで<b>前回の設定</b>を読みます。</p>' +
+        '<table><tr><th>どこから</th><th>何を</th></tr>' +
+        '<tr><td><code>settings.json</code></td><td>圧縮率(速い/標準/最大)・作る場所(元と同じ/指定)・自動で閉じるか</td></tr>' +
+        '<tr><td>メニューの種類</td><td><b>まとめる/個別</b>。設定の値より<b>こちらが優先</b>(設定は書き換えない)</td></tr></table>' +
+        '<p>「ZipToolを使って圧縮」だけは、設定画面を開いて、自分で決めてから「圧縮する」を押します。設定は <code>%LOCALAPPDATA%\\ZipTool\\</code>の <code>settings.json</code> に保存します。</p>' +
+        '<p class="gg-files">📄 <code>MainWindow.xaml.cs</code> の <code>CompressTargets</code>(<code>bundleOverride</code>)/ <code>CollectSettings</code>、<code>AppSettings.cs</code></p>'),
+      stepA(3, '③ zip の名前を決める(UniquePath)',
+        '<p>zip は作る<b>前に</b>名前を決めます。</p>' +
+        '<ul><li>個別なら、項目の名前 + <code>.zip</code>(<code>旅行.zip</code>)。まとめるなら、先頭の項目の名前(設定画面で変えた名前)</li>' +
+        '<li>使えない文字は <code>_</code> に置き換える(<code>SanitizeFileName</code>)。ドライブ直下(<code>D:\\</code>)は <code>D_drive</code></li>' +
+        '<li>同じ名前のファイル・フォルダが<b>もうあれば</b>、<code>旅行 (2).zip</code>、<code>旅行 (3).zip</code>…と番号を付ける(<b>上書きしない</b>)</li>' +
+        '<li>同じ回の中で決めた名前も「ふさがっている」と数える(別フォルダの同名のフォルダが2つあっても、別々の名前になる)</li></ul>' +
+        '<p>作る場所は、設定が「元と同じ場所」なら項目のある場所(まとめるときは先頭の項目の場所)、「指定」ならそのフォルダです。</p>' +
+        '<p class="gg-files">📄 <code>ZipService.cs</code> の <code>Compress</code> / <code>UniquePath</code> / <code>SanitizeFileName</code> / <code>ItemName</code> / <code>DefaultBundleName</code></p>'),
+      stepA(4, '④ 圧縮する(CompressJob)',
+        '<p>zip を<b>1つずつ</b>順に作ります(<code>CompressJob</code>)。フォルダは <code>AddDirectory</code> が中を深くたどり、ファイルは <code>AddFile</code> が <code>ZipArchive.CreateEntry(名前, 圧縮率)</code> して流し込みます。</p>' +
+        '<ul><li>圧縮率は .NET の <code>Fastest</code> / <code>Optimal</code> / <code>SmallestSize</code>。<b>可逆圧縮</b>なので、解凍すれば元と同じ中身</li>' +
+        '<li>ファイルの更新日時は残す(1980年より前は 1980/1/1)</li>' +
+        '<li>空フォルダも残す。ジャンクション・シンボリックリンクは<b>辿らない</b>(無限ループ・別ドライブの巻き込みを防ぐ)</li>' +
+        '<li>読めないファイルは「飛ばしました」とログに出して続ける。作っている最中の zip 自身は入れない</li>' +
+        '<li>コピーは 80KB ずつ。<b>中止</b>が押されたら、途中の zip を消して止まる</li></ul>' +
+        '<p class="gg-files">📄 <code>ZipService.cs</code> の <code>CompressJob</code> / <code>AddDirectory</code> / <code>AddFile</code> / <code>CopyWithCancel</code> / <code>TryDelete</code></p>'),
+      stepA(5, '⑤ 数えて知らせる',
+        '<p>1つ終わるごとに <code>JobProgress(完了数, 全体)</code> で画面へ知らせます(右下の「3 / 3 完了」)。中のファイルの数では <code>Progress</code> で上の帯が進みます。どちらも<b>別スレッドから呼ばれる</b>ので、画面側は <code>Dispatcher.BeginInvoke</code> で受けます。</p>' +
+        '<p>失敗した zip があれば、<code>ZipResult.Failed</code> に数え、ログに「失敗: …」と理由を出します(残りは続ける)。</p>' +
+        '<p>画面を出さないメニューで、失敗がなく、「成功したら自動で閉じる」がオンなら、約0.9秒後に画面を閉じます。</p>' +
+        '<p class="gg-files">📄 <code>ZipService.cs</code> の <code>ZipResult</code> / <code>JobProgress</code>、<code>MainWindow.xaml.cs</code> の <code>RunAsync</code></p>',
+        { show: ['tallyA'] }),
+      { title: '解凍(1) 開いて、出す場所を決める',
+        html:
+          '<p>zip や rar を右クリック →「ここに解凍」(または「ZipToolを使って解凍」)。1つずつ順に処理します(<code>ZipService.Extract</code> → <code>ExtractOne</code>)。</p>' +
+          '<ol><li><code>ArchiveFile.Open</code>: 拡張子で <code>ZipArchiveFile</code>(.NET)か <code>RarArchiveFile</code>(SharpCompress)を選び、どちらも<b>同じ形の <code>ArchiveItem</code> 一覧</b>にする。パスの区切りは <code>/</code> にそろえる</li>' +
+          '<li>zip は、名前に UTF-8 の印がなければ <b>Shift_JIS(コードページ 932)</b> で読む(<code>CodePagesEncodingProvider</code> を先に登録)。だから昔の日本語名も化けない</li>' +
+          '<li>出す場所を決める: 「zip名のフォルダを作る」がオンのとき、<b>中身が最初から1つのフォルダだけ</b>(<code>SingleTopFolder</code>)で、同じ名前がまだなければ、二重にならないようそのまま展開。それ以外は <code>AAA.zip</code> → <code>AAA\\</code>(あれば <code>AAA (2)\\</code>)</li></ol>' +
+          '<p class="gg-files">📄 <code>ZipService.cs</code> の <code>Extract</code> / <code>ExtractOne</code>、<code>ArchiveFile.cs</code> の <code>Open</code> / <code>SingleTopFolder</code> / <code>NormalizePath</code></p>',
+        camera: lookRow(ZB, SX * 1.5),
+        update: function (g, t) { tickB(g, t, 1); } },
+      { title: '解凍(2) 1項目ずつ書き出す(ExtractItem)',
+        html:
+          '<p>項目を1つずつ <code>ExtractItem</code> が書き出します。</p>' +
+          '<ul><li><b>展開先の外を指す名前を飛ばす</b>(zip slip 対策): 書き出す先のフルパスを求めて、展開先のフォルダの<b>内側</b>でなければ「展開先の外を指すため飛ばしました」とログに出して、書かない(<code>..\\悪い.txt</code>)</li>' +
+          '<li>フォルダなら作るだけ。ファイルは、親フォルダを作ってから、<code>CopyWithCancel</code> で流し込む(中止できる)</li>' +
+          '<li>zip の更新日時を、書いたファイルに付ける(付けられなくても中身は出せている)</li>' +
+          '<li>同じアーカイブを同時に読まないよう <code>lock(archive)</code>(<code>ZipArchive</code> は複数スレッドから読めないため。ビューアのプレビューとも共用)</li></ul>' +
+          '<p>壊れた zip は失敗に数えて、ほかの zip は続けます。中止すると、そこで止まります。</p>' +
+          '<p class="gg-files">📄 <code>ZipService.cs</code> の <code>ExtractItem</code> / <code>CopyWithCancel</code></p>',
+        camera: lookRow(ZB, SX * 2.6), show: ['badB', 'gateB'],
+        update: function (g, t) { tickB(g, t, 3); } },
+      { title: '中身を見る(ダブルクリック)',
+        html:
+          '<p>zip・rar をダブルクリック(<code>ZipTool.exe "パス"</code>)すると、設定画面ではなく <code>ArchiveViewerWindow</code> が開きます。<code>App.OnStartup</code> が、動詞ではなく zip・rar のパスだと見分けるからです。</p>' +
+          '<ol><li><code>LoadArchive</code> → <code>BuildTree</code>: 項目のあるフォルダ(途中のフォルダも)を集めて、左のツリーにする</li>' +
+          '<li><code>ShowDirectory</code>: 選んだフォルダの項目を一覧に並べる。アイコンは <code>SHGetFileInfo</code>(拡張子ごとにキャッシュ)で、Windows のエクスプローラーと同じ</li>' +
+          '<li><code>UpdatePreview</code>: 画像を選ぶと別スレッドで <code>LoadThumbnail</code>。<b>メモリに読んで</b>(ディスクには書かない)原寸を調べ、長い辺が 640px を超えれば縮めて読む。選びなおしたら、前の読み込みは取りやめる</li>' +
+          '<li>ダブルクリック(<code>Enter</code>)で <code>OpenSelected</code>: 一時フォルダに取り出して、関連付けのアプリで開く。画面を閉じると一時フォルダを消す</li></ol>' +
+          '<p class="gg-files">📄 <code>ArchiveViewerWindow.xaml.cs</code> の <code>LoadArchive</code> / <code>BuildTree</code> / <code>ShowDirectory</code> / <code>UpdatePreview</code> / <code>LoadThumbnail</code> / <code>OpenSelected</code>、<code>ShellIcons.cs</code></p>',
+        camera: lookRow(ZC, SX * 2),
+        update: function (g, t) { tickC(g, t, 3); } },
+      { title: '名前を変える・消す(zip だけ)',
+        html:
+          '<p>zip は、中の項目をその場で書き換えられません。だから <code>ZipEditor.Rewrite</code> が、<b>新しい zip を作って入れ替えます</b>。</p>' +
+          '<ol><li><code>map</code> で全項目の名前を付け替える(名前変更: 対象と、フォルダなら中身の位置。削除: 対象を落とす)。同じ場所に同じ名前ができるときは、書き始める前に断る(<code>InvalidOperationException</code>)。使えない文字(<code>/ \\ : * ? " &lt; &gt; |</code>)・前後の空白・末尾のピリオドも断る(<code>ValidateName</code>)</li>' +
+          '<li>同じフォルダの <code>.ziptool-&lt;GUID&gt;.tmp</code> に、新しい zip を書く(中身は同じ。圧縮は標準で入れ直し、フォルダは無圧縮、更新日時は残す)</li>' +
+          '<li><code>File.Replace</code> で元の zip と入れ替える。最後に、一時ファイルが残っていれば消す</li></ol>' +
+          '<p>途中で失敗しても、<b>元の zip には触りません</b>。rar は読み取り専用なので、この機能はありません。ビューアは入れ替えのあと、同じフォルダを開き直します。</p>' +
+          '<p class="gg-files">📄 <code>ZipEditor.cs</code> の <code>Rename</code> / <code>Delete</code> / <code>Rewrite</code> / <code>ValidateName</code>、<code>ArchiveViewerWindow.xaml.cs</code> の <code>EditArchive</code></p>',
+        camera: lookRow(ZD, SX * 1.5),
+        update: function (g, t) { tickD(g, t, 3); } },
+    ],
+  });
+})();
+</script>
+</body>
+</html>

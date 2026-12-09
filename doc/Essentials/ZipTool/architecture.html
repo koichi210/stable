@@ -1,0 +1,265 @@
+<!doctype html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>ZipTool 内部設計</title>
+<link rel="stylesheet" href="../lib/guide.css">
+<style>.gg-body td code, .gg-body li code { word-break: break-all; }</style>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/controls/OrbitControls.js"></script>
+<script src="../lib/guide.js"></script>
+</head>
+<body>
+<script>
+(function () {
+  var C = GameGuide.colors;
+  // 層の高さ(y)と色
+  var LAYER = {
+    ui:     { y: 18, color: C.third,   name: '画面層\n(WPF)' },
+    entry:  { y: 13, color: C.server,  name: '入口・設定層\n(右クリック登録・1つにまとめる・前回の設定)' },
+    core:   { y: 8,  color: C.good,    name: '処理層\n(ZipService / ZipEditor)' },
+    arch:   { y: 3,  color: C.gold,    name: '読み取り層\n(ArchiveFile)' },
+    common: { y: -2, color: C.data,    name: '共通部品\n(_Common)' },
+    ext:    { y: -7, color: C.neutral, name: '外部ライブラリ・OS' }
+  };
+  // 部品の配置。[id, 表示名, 層, x, z]
+  var CLS = [
+    ['app', 'App.xaml(.cs)\n(動詞か zip のパスかを見分ける)', 'ui', -11, -1.8],
+    ['main', 'MainWindow.xaml(.cs)\n(設定画面)\nCompressTargets / ExtractTargets\nRunAsync', 'ui', -3.5, -1.8],
+    ['viewer', 'ArchiveViewerWindow.xaml(.cs)\n(中身を見る)\nBuildTree / ShowDirectory\nUpdatePreview', 'ui', 4.5, -1.8],
+    ['input', 'InputDialog\n(名前を変更の入力)', 'ui', 12, -1.8],
+    ['icons', 'ShellIcons\n(SHGetFileInfo で\nエクスプローラーと同じ絵)', 'ui', -7.5, 2.2],
+    ['picker', 'FolderPicker\n(フォルダ選択)', 'ui', 0, 2.2],
+    ['row', 'ViewerRow\n(一覧の1行)', 'ui', 7.5, 2.2],
+
+    ['reg', 'ContextMenuRegistrar\nRegister / Unregister\nNeedsRefresh / Refresh', 'entry', -9, -1.8],
+    ['single', 'SingleInstance\nCollect\n(mutex + 名前付きパイプ)', 'entry', -1.5, -1.8],
+    ['settings', 'AppSettings / ZipLevel\n(settings.json)', 'entry', 6, -1.8],
+    ['location', 'UserDataLocation\n(保存先)', 'entry', 13, -1.8],
+
+    ['service', 'ZipService\nCompress / Extract\nExtractItem', 'core', -9, -2.2],
+    ['names', 'UniquePath / SanitizeFileName\nItemName / DefaultBundleName', 'core', -1.5, -2.2],
+    ['result', 'ZipResult\n(成功・失敗・出力)', 'core', 6, -2.2],
+    ['editor', 'ZipEditor\nRename / Delete\nRewrite / ValidateName', 'core', 13, -2.2],
+
+    ['af', 'ArchiveFile (abstract)\nOpen / IsSupported\nSingleTopFolder / NormalizePath', 'arch', -8, 0],
+    ['zipf', 'ZipArchiveFile\n(.NET・Shift_JIS)', 'arch', -0.5, 0],
+    ['rarf', 'RarArchiveFile\n(SharpCompress・読むだけ)', 'arch', 7, 0],
+    ['item', 'ArchiveItem\n(Path / IsDirectory / Size…)', 'arch', 14, 0],
+
+    ['guard', 'StcWpfExceptionGuard\n(想定外の例外を表示)', 'common', 0, 0],
+
+    ['zip', 'System.IO.Compression\n(ZipArchive・\nCompressionLevel)', 'ext', -11, 0],
+    ['sc', 'SharpCompress 0.50.12\n(RAR4・RAR5)', 'ext', -4, 0],
+    ['json', 'Newtonsoft.Json\n(設定)', 'ext', 3, 0],
+    ['win', 'Win32 / OS\n(Registry・SHGetFileInfo\nFolderBrowserDialog)', 'ext', 10.5, 0]
+  ];
+  var POS = {};
+  CLS.forEach(function (c) { POS[c[0]] = [c[3], LAYER[c[2]].y + 0.5, c[4]]; });
+  function top(id) { var p = POS[id]; return [p[0], p[1] + 0.45, p[2]]; }
+
+  // 依存の矢印 [from, to, 色]。「呼ぶ側 → 呼ばれる側」
+  var DEPS = [
+    ['app', 'single', C.gold], ['app', 'main', C.gold], ['app', 'viewer', C.gold], ['app', 'guard', '#7ef0ff'],
+    ['main', 'service', C.gold], ['main', 'settings', '#7ef0ff'], ['main', 'reg', '#7ef0ff'], ['main', 'picker', '#b8b2d6'],
+    ['viewer', 'service', C.gold], ['viewer', 'editor', C.gold], ['viewer', 'af', C.gold], ['viewer', 'icons', '#b8b2d6'], ['viewer', 'input', '#b8b2d6'], ['viewer', 'row', '#b8b2d6'],
+    ['settings', 'json', '#b8b2d6'], ['settings', 'location', '#7ef0ff'], ['reg', 'win', '#b8b2d6'], ['icons', 'win', '#b8b2d6'], ['picker', 'win', '#b8b2d6'],
+    ['service', 'names', '#5ee6a8'], ['service', 'result', '#5ee6a8'], ['service', 'af', '#5ee6a8'], ['service', 'zip', '#b8b2d6'],
+    ['editor', 'af', '#5ee6a8'], ['editor', 'zip', '#b8b2d6'],
+    ['af', 'zipf', '#ffd166'], ['af', 'rarf', '#ffd166'], ['zipf', 'item', '#ffd166'], ['rarf', 'item', '#ffd166'],
+    ['zipf', 'zip', '#b8b2d6'], ['rarf', 'sc', '#b8b2d6']
+  ];
+
+  GameGuide.start({
+    title: 'ZipTool 内部設計',
+    back: 'index.html',
+    subtitle: '層構造・クラスと関数の責務・依存の向き(実際の名前)',
+    camera: { pos: [2, 28, 46], target: [2, 5.5, 0] },
+    floor: false,
+
+    build: function (g) {
+      g.controls.maxDistance = 120;
+      Object.keys(LAYER).forEach(function (k) {
+        var L = LAYER[k];
+        g.plate({ id: 'L-' + k, size: [36, 7.4], pos: [2.5, L.y - 0.02, 0], color: '#2d2944', opacity: 0.55, emissive: L.color, emissiveIntensity: 0.12 });
+        g.label(L.name, [-18.2, L.y + 0.9, 0], { id: 'Ln-' + k, size: 0.34, bg: '#000000aa', color: L.color, border: L.color });
+      });
+      CLS.forEach(function (c) {
+        var L = LAYER[c[2]];
+        g.box({
+          id: c[0], size: [5.4, 0.9, 1.9], pos: [c[3], L.y + 0.45, c[4]], color: '#2d2944', emissive: L.color, emissiveIntensity: 0.32,
+          radius: 0.1, edgeColor: L.color, label: c[1], labelSize: 0.26, labelOffset: [0, 1.05, 0], labelBg: '#000000aa'
+        });
+      });
+      DEPS.forEach(function (d) {
+        g.arrow(top(d[0]), top(d[1]), { id: 'dep-' + d[0] + '-' + d[1], color: d[2], lift: 0.5, head: 0.22, radius: 0.03 });
+      });
+
+      // 画面を止めない工夫(手順2でだけ見せる)
+      g.flow(top('main'), top('service'), { id: 'thr-1', color: C.gold, lift: 2.4, count: 6, size: 0.12 });
+      g.flow(top('service'), top('main'), { id: 'thr-2', color: C.data, lift: 3.6, count: 6, size: 0.12 });
+      g.flow(top('viewer'), top('af'), { id: 'thr-3', color: '#ffd166', lift: 2.0, count: 6, size: 0.12 });
+      g.label('Task.Run で別スレッドへ\n(CancellationToken で中止)', [-8.5, 15.8, -2.4], { id: 'thr-l1', size: 0.32, color: C.gold, bg: '#000000cc' });
+      g.label('Progress / JobProgress は\nDispatcher.BeginInvoke で画面へ', [-3, 22.4, -3], { id: 'thr-l2', size: 0.32, color: C.data, bg: '#000000cc' });
+      g.label('サムネイル: 別スレッドで読む\n同じアーカイブは lock で1つずつ', [9.5, 6.0, 3.2], { id: 'thr-l3', size: 0.32, color: '#ffd166', bg: '#000000cc' });
+
+      // テスト(手順7でだけ見せる)
+      g.box({ id: 'tests', size: [6.4, 1.2, 2.6], pos: [25, 8.6, 0], color: '#2d2944', emissive: C.gold, emissiveIntensity: 0.35, radius: 0.1, edgeColor: C.gold,
+        label: 'ZipTool.Tests (MSTest 22件)\nZipServiceTests\n一時フォルダで本物の zip を作る\nrar は TestData の2つ', labelSize: 0.3, labelOffset: [0, 2.0, 0], labelBg: '#000000cc' });
+      g.arrow([21.7, 8.9, 0], [-6.5, 9.0, -2.2], { id: 'dep-tests', color: C.gold, lift: 3.6, head: 0.25, label: 'InternalsVisibleTo で直接呼ぶ', labelSize: 0.32 });
+    },
+
+    steps: [
+      {
+        title: '0. 全体像: 6つの層',
+        camera: { pos: [2, 28, 46], target: [2, 5.5, 0] },
+        update: function (g, t) { g.pulse('service', t, 0.04); },
+        html:
+          '<p>ZipTool は C# / WPF(.NET 10・x64)の小さなツールです。<b>画面</b>と<b>圧縮・解凍の本体</b>(<code>ZipService</code>)を分けてあり、本体は画面のことを知りません(進み具合は<b>コールバック</b>で知らせるだけ)。zip と rar は <code>ArchiveFile</code> という同じ形にして読むので、解凍もビューアも、どちらの形式か気にしません。</p>' +
+          '<table><tr><th>層</th><th>中身</th></tr>' +
+          '<tr><td>画面層</td><td><code>MainWindow</code>(設定画面)・<code>ArchiveViewerWindow</code>(中身を見る)・<code>App</code>。補助に <code>ShellIcons</code> / <code>FolderPicker</code> / <code>InputDialog</code></td></tr>' +
+          '<tr><td>入口・設定層</td><td>右クリックの登録(<code>ContextMenuRegistrar</code>)、複数起動を1つに(<code>SingleInstance</code>)、前回の設定(<code>AppSettings</code>)</td></tr>' +
+          '<tr><td>処理層</td><td><code>ZipService</code>(圧縮・解凍)・<code>ZipEditor</code>(zip の名前変更・削除)</td></tr>' +
+          '<tr><td>読み取り層</td><td><code>ArchiveFile</code> と、zip 用・rar 用の2つの実装、1項目を表す <code>ArchiveItem</code></td></tr>' +
+          '<tr><td>共通部品</td><td>Essentials の他のツールと共有する <code>_Common</code>(サブモジュール)</td></tr>' +
+          '<tr><td>外部</td><td>.NET の zip・SharpCompress(rar)・Newtonsoft.Json・Windows(レジストリ・アイコン・フォルダ選択)</td></tr></table>' +
+          '<p>矢印は「呼ぶ側 → 呼ばれる側」です。</p>',
+      },
+      {
+        title: '1. 画面層: MainWindow と ArchiveViewerWindow',
+        camera: { pos: [0, 25, 28], target: [0, 16.5, 0] },
+        focus: ['app', 'main', 'viewer', 'input', 'icons', 'picker', 'row', 'L-ui', 'Ln-ui'],
+        html:
+          '<p><b><code>App.OnStartup</code></b> が、起動の引数を見て画面を選びます。<code>compress</code> / <code>compresseach</code> / <code>compressbundle</code> / <code>extract</code> / <code>extracthere</code> なら、<code>SingleInstance.Collect</code> でパスを集めて <code>MainWindow</code>。zip・rar のパスなら <code>ArchiveViewerWindow</code>(複数でも1つずつ開く)。引数なしは設定画面だけ。小さな画面なので、描画は CPU(<code>RenderMode.SoftwareOnly</code>)にして、グラフィックドライバーを読み込ませない(メモリ削減)。</p>' +
+          '<p><b><code>MainWindow</code></b>(設定画面)</p>' +
+          '<ul><li><code>CompressTargets(bundleOverride)</code>: 画面を確かめて(作る場所の指定が空でないか)、<code>ZipService.Compress</code> を <code>RunAsync</code> に渡す。<code>bundleOverride</code> が null なら画面の「まとめる/個別」、<code>true/false</code> なら右クリックの専用メニューの選択が優先</li>' +
+          '<li><code>ExtractTargets(here)</code>: <code>here=true</code>(「ここに解凍」)は、解凍先の設定に関わらず zip と同じ場所へ</li>' +
+          '<li>画面を出さない動詞は <code>Loaded</code> で自動実行。成功して「自動で閉じる」がオンなら 0.9 秒後に <code>Close</code></li>' +
+          '<li>起動時に <code>ContextMenuRegistrar.NeedsRefresh</code> を見て、登録の exe が無い・名前が古い・項目が足りないときだけ登録し直す(別の場所の exe に登録を奪わせない)</li>' +
+          '<li><code>Esc</code> で閉じる(実行中は何もしない)。対象リストはドラッグ＆ドロップ・右クリック「リストから削除」・<code>Delete</code></li></ul>' +
+          '<p><b><code>ArchiveViewerWindow</code></b>: <code>BuildTree</code>(項目のあるフォルダを集めてツリーに)→ <code>ShowDirectory</code>(一覧。<code>ViewerRow</code> に <code>ShellIcons</code> の絵を付ける)→ <code>UpdatePreview</code>(サムネイル)。<code>Tab</code> の順(ツリー→一覧→プレビュー→ツールバー)と、空白クリックでのフォーカス移動も、ここで決めています。</p>' +
+          '<p class="gg-files">📄 <code>App.xaml.cs</code> / <code>MainWindow.xaml(.cs)</code> / <code>ArchiveViewerWindow.xaml(.cs)</code> / <code>ShellIcons.cs</code> / <code>FolderPicker.cs</code></p>',
+      },
+      {
+        title: '2. 画面を止めない工夫: スレッドとロック',
+        camera: { pos: [0, 19, 30], target: [0, 10.5, 0] },
+        show: ['thr-1', 'thr-2', 'thr-3', 'thr-l1', 'thr-l2', 'thr-l3'],
+        focus: ['main', 'viewer', 'service', 'af', 'thr-1', 'thr-2', 'thr-3', 'thr-l1', 'thr-l2', 'thr-l3'],
+        html:
+          '<p>圧縮・解凍は時間がかかるので、<b>別スレッド</b>で動かします。</p>' +
+          '<ol><li><code>MainWindow.RunAsync</code> が <code>await Task.Run(() =&gt; work(service, token))</code>。<code>ZipService</code> は画面を知らないので、<code>Log</code> / <code>Progress</code> / <code>JobProgress</code> という<b>コールバック</b>(<code>Action</code>)だけを持ち、画面側がそこに <code>Dispatcher.BeginInvoke</code> を入れておく</li>' +
+          '<li>中止は <code>CancellationToken</code>。80KB のコピーのたび・項目のたび・フォルダのたびに見る(<code>CopyWithCancel</code> / <code>ThrowIfCancellationRequested</code>)。圧縮の途中で中止したら、書きかけの zip は消す</li>' +
+          '<li>ビューアのサムネイルも <code>Task.Run</code> で別スレッドで読む。選びなおしたら前の読み込みの <code>CancellationTokenSource</code> を <code>Cancel</code> して捨てる</li>' +
+          '<li><b><code>lock(archive)</code></b>: <code>ZipArchive</code> は複数のスレッドから同時に読めないので、サムネイルの読み込み(<code>LoadThumbnail</code>)・取り出し(<code>ExtractItem</code>)は、同じアーカイブに対して1つずつにする</li>' +
+          '<li>画面を閉じるときは、読み込みの最中なら取りやめてから <code>ArchiveFile</code> を閉じる(<code>DisposeArchive</code>)</li></ol>' +
+          '<p class="gg-files">📄 <code>MainWindow.xaml.cs</code> の <code>RunAsync</code>、<code>ArchiveViewerWindow.xaml.cs</code> の <code>UpdatePreview</code> / <code>LoadThumbnail</code> / <code>DisposeArchive</code>、<code>ZipService.cs</code> の <code>ExtractItem</code></p>',
+      },
+      {
+        title: '3. 入口層: 右クリックの登録と、複数起動を1つに',
+        camera: { pos: [-2, 20, 26], target: [-2, 11.5, 0] },
+        focus: ['reg', 'single', 'win', 'app', 'L-entry', 'Ln-entry'],
+        html:
+          '<p><b><code>ContextMenuRegistrar</code></b> は、旧形式の右クリックメニューを <b>HKEY_CURRENT_USER だけ</b>に書きます(管理者権限は要らない)。</p>' +
+          '<ul><li>フォルダ: <code>Directory\\shell\\MiraiZip.Compress</code> / <code>…Compress1Each</code> / <code>…Compress2Bundle</code>。zip・rar: <code>SystemFileAssociations\\.zip|.rar\\shell\\MiraiZip.Extract</code> / <code>…ExtractHere</code></li>' +
+          '<li>メニューは<b>キー名の順</b>に並ぶので、キー名で「圧縮 → 個別 → まとめて」の順にしている</li>' +
+          '<li>コマンドは <code>"exe" 動詞 "%1"</code>(<code>BuildCommand</code>。パスは引用符で囲む)</li>' +
+          '<li><code>NeedsRefresh</code> / <code>Refresh</code>: 登録の exe が無くなった・メニュー名が古い・あとから増えた項目が足りない、のときだけ登録し直す。<b>別の場所の同じツールを起動しただけでは登録を奪わない</b>(変えたいときはチェックを入れ直す)</li></ul>' +
+          '<p><b><code>SingleInstance.Collect(verb, mine)</code></b>: 旧形式のメニューは複数選択で exe が選んだ数だけ起動します。動詞ごとの名前付き <code>Mutex</code>(<code>Local\\MiraiZipTool.Mutex.&lt;動詞&gt;</code>)を最初に取れた起動が「まとめ役」。ほかは名前付きパイプ(<code>MiraiZipTool.Pipe.&lt;動詞&gt;</code>)でまとめ役にパスを送って終了。まとめ役は最後の受け取りから 700ms 待って、重複を除き、名前順にして返します。</p>' +
+          '<div class="gg-note"><b>しないこと</b>: zip・rar の「既定のアプリ」の設定。Windows は既定のアプリの変更をアプリ側から勝手にさせない(<code>UserChoice</code> で守っている)ので、利用者が自分で選びます。</div>' +
+          '<p class="gg-files">📄 <code>ContextMenuRegistrar.cs</code> / <code>SingleInstance.cs</code></p>',
+      },
+      {
+        title: '4. 処理層: ZipService',
+        camera: { pos: [-1, 16, 24], target: [-1, 7.5, 0] },
+        focus: ['service', 'names', 'result', 'zip', 'L-core', 'Ln-core'],
+        html:
+          '<p><code>ZipService</code> は画面に依存しない圧縮・解凍の本体で、結果は <code>ZipResult</code>(成功数・失敗数・作った zip／展開先)で返します。</p>' +
+          '<table><tr><th>関数</th><th>役目</th></tr>' +
+          '<tr><td><code>Compress(items, bundle, bundleName, outputDir, level, ct)</code></td><td>まとめる/個別で「zip 名 → 入れる項目」の仕事の一覧を先に作り(<code>UniquePath</code>)、1つずつ <code>CompressJob</code>。<code>ToCompressionLevel</code> が 速い/標準/最大 を <code>Fastest</code>/<code>Optimal</code>/<code>SmallestSize</code> に</td></tr>' +
+          '<tr><td><code>AddDirectory</code> / <code>AddFile</code></td><td>フォルダを深くたどる(空フォルダは残す・リンクは辿らない・読めないものは飛ばす)。自分自身の zip は入れない。更新日時は残す</td></tr>' +
+          '<tr><td><code>Extract(zips, intoNamedFolder, outputDir, ct)</code></td><td>全アーカイブの項目数を先に数えて(進み具合のため)、<code>ExtractOne</code> を1つずつ。開けない zip は失敗に数えて続ける</td></tr>' +
+          '<tr><td><code>ExtractItem(archive, item, destRoot, ct)</code></td><td>1項目の書き出し。<b>展開先の外を指す名前は飛ばす</b>(zip slip)。ビューアの「取り出す」・「開く」も使う</td></tr>' +
+          '<tr><td><code>UniquePath(path, reserved)</code></td><td>あれば「 (2)」「 (3)」…を付ける。<code>reserved</code> は同じ回で決めた名前(同名の zip が2つにならない)</td></tr>' +
+          '<tr><td><code>SanitizeFileName</code> / <code>ItemName</code> / <code>DefaultBundleName</code> / <code>ParentOf</code></td><td>使えない文字は <code>_</code>、ドライブ直下は <code>D_drive</code>、まとめるときの名前の既定、親フォルダ</td></tr></table>' +
+          '<p>例外は「その zip の失敗」として <code>IOException</code> / <code>InvalidDataException</code> / <code>UnauthorizedAccessException</code> / <code>NotSupportedException</code> / <code>SharpCompressException</code> などだけを拾い、<code>OperationCanceledException</code> は通します(中止は失敗ではない)。</p>' +
+          '<p class="gg-files">📄 <code>ZipService.cs</code></p>',
+      },
+      {
+        title: '5. 読み取り層: zip と rar を同じ形で',
+        camera: { pos: [3, 12, 24], target: [3, 2.5, 0] },
+        focus: ['af', 'zipf', 'rarf', 'item', 'zip', 'sc', 'L-arch', 'Ln-arch'],
+        html:
+          '<p><code>ArchiveFile</code>(抽象クラス)は、中の項目の一覧(<code>Items</code>)と、1項目を読む <code>OpenItem</code> だけを約束します。</p>' +
+          '<ul><li><code>ZipArchiveFile</code>: <code>ZipFile.Open(path, Read, Shift_JIS)</code>。名前に UTF-8 の印がない古い zip は、<b>コードページ 932</b> で読む(<code>ArchiveFile</code> の静的コンストラクターで <code>CodePagesEncodingProvider</code> を登録しておく。<b>zip を開くより前</b>に済ませる必要があり、忘れると「No data is available for encoding 932」)。末尾が <code>/</code> か <code>\\</code> ならフォルダ</li>' +
+          '<li><code>RarArchiveFile</code>: SharpCompress の <code>RarArchive.OpenArchive</code>(RAR4・RAR5)。<b>読むだけ</b></li>' +
+          '<li><code>ArchiveItem</code>: <code>Path</code>(区切りは <code>/</code>、末尾の <code>/</code> なし)・<code>IsDirectory</code>・<code>Size</code>・<code>CompressedSize</code>・<code>LastWriteTime</code>。<code>NormalizePath</code> が <code>\\</code> を <code>/</code> にそろえる(Windows の PowerShell が作った zip も同じに見える)</li>' +
+          '<li><code>Open(path)</code>: 拡張子で2つを選ぶ。<code>IsSupported</code> は「実在する .zip / .rar」</li>' +
+          '<li><code>SingleTopFolder(items)</code>: 全項目が1つのフォルダの中だけにあるときその名前(解凍のときに二重のフォルダを作らないため)。ルート直下にファイルがあれば null</li></ul>' +
+          '<p class="gg-files">📄 <code>ArchiveFile.cs</code></p>',
+      },
+      {
+        title: '6. zip の名前変更・削除: ZipEditor',
+        camera: { pos: [6, 16, 24], target: [6, 7.5, 0] },
+        focus: ['editor', 'af', 'zip', 'input', 'viewer', 'L-core', 'Ln-core'],
+        html:
+          '<p>zip は、項目の名前をその場で書き換えられません。<code>ZipEditor</code> は <b>「新しい zip を書いて、入れ替える」</b>で実現します。rar には使いません(読み取り専用)。</p>' +
+          '<ol><li><code>ValidateName</code>: 空・使えない文字(<code>/ \\ : * ? " &lt; &gt; |</code>)・前後の空白・末尾のピリオドを断る。使えるなら null、だめなら理由の文章を返す(ビューアの <code>InputDialog</code> がその場で見せる)</li>' +
+          '<li><code>Rename(zipPath, itemPath, newName)</code> / <code>Delete(zipPath, paths)</code>: 名前をどう付け替えるか(<code>map</code>。<b>null を返すと入れない</b>=削除)を渡して <code>Rewrite</code> へ</li>' +
+          '<li><code>Rewrite</code>: 全項目に <code>map</code> をかけた一覧を先に作り、<b>同じ名前が2つになるなら書き始める前に断る</b>(<code>InvalidOperationException</code>)。同じフォルダの <code>.ziptool-&lt;GUID&gt;.tmp</code> に新しい zip を書き(中身は同じ・標準の圧縮・フォルダは無圧縮・更新日時は残す)、最後に <code>File.Replace</code> で元の zip と入れ替える。<code>finally</code> で一時ファイルを消す</li></ol>' +
+          '<p>だから、途中で失敗しても元の zip は無傷です。ビューアの <code>EditArchive</code> が、入れ替えのあと同じフォルダを開き直します。</p>' +
+          '<p class="gg-files">📄 <code>ZipEditor.cs</code>、<code>ArchiveViewerWindow.xaml.cs</code> の <code>RenameButton_Click</code> / <code>DeleteButton_Click</code> / <code>EditArchive</code> / <code>InputDialog</code></p>',
+      },
+      {
+        title: '7. 設定層: 前回の設定',
+        camera: { pos: [5, 20, 26], target: [5, 11.5, 0] },
+        focus: ['settings', 'location', 'json', 'main', 'viewer', 'L-entry', 'Ln-entry'],
+        html:
+          '<p><code>AppSettings</code> が持つ設定は9つ: 圧縮率(<code>ZipLevel</code>: <code>Fast</code>=0 / <code>Normal</code>=1 / <code>Max</code>=2)・まとめる(<code>Bundle</code>)・作る場所(<code>CompressToCustomFolder</code> + <code>CompressFolder</code>)・解凍先(<code>ExtractToCustomFolder</code> + <code>ExtractFolder</code>)・zip名のフォルダを作る・自動で閉じる・サムネ表示(<code>ShowPreview</code>)。</p>' +
+          '<ul><li><code>Load</code>: ファイルが無い・壊れている(<code>JsonException</code>)ときは既定値(Newtonsoft.Json)。<code>Save</code>: 整形した JSON で書く</li>' +
+          '<li>保存先は <code>UserDataLocation.GetUserDataFolder("ZipTool")</code>(Essentials の他のツールと共通の部品)で、既定は <code>%LOCALAPPDATA%\\ZipTool</code> の <code>settings.json</code></li>' +
+          '<li>保存するのは、圧縮・解凍を<b>実行するとき</b>(<code>RunAsync</code>)と、ビューアの「サムネ表示」を切り替えたとき。<b>設定画面はビューアで変えた <code>ShowPreview</code> を消さない</b>(<code>CollectSettings</code> は保存済みの設定から始めて、画面にある項目だけ上書きする)</li></ul>' +
+          '<p class="gg-files">📄 <code>AppSettings.cs</code>、<code>_Common/UserDataLocation.cs</code>、<code>MainWindow.xaml.cs</code> の <code>CollectSettings</code> / <code>SaveSettings</code></p>',
+      },
+      {
+        title: '8. テスト',
+        camera: { pos: [14, 17, 31], target: [12, 7.5, 0] },
+        show: ['tests', 'dep-tests'],
+        html:
+          '<p><code>Tests/ZipTool.Tests</code>(MSTest)の <code>ZipServiceTests</code> が、<code>InternalsVisibleTo</code> で <code>ZipService</code> / <code>ZipEditor</code> / <code>ArchiveFile</code> などを直接呼びます(22件)。</p>' +
+          '<ul><li><b>テスト用のフォルダ・zip は、一時フォルダの中でその場で作ります</b>(<code>SetUp</code> で作り、<code>TearDown</code> で消す)。本物のデータは使いません</li>' +
+          '<li>圧縮: 圧縮して解凍すると元と同じ中身 / 圧縮率は「最大 ≤ 標準」で標準は速い / 複数フォルダの個別・まとめ / 同名の zip は連番 / 同じ名前になる対象も別々 / zip 自身は入らない / 中止すると途中の zip を残さない</li>' +
+          '<li>解凍: 既定は zip と同じ場所に zip 名のフォルダ / 名前のフォルダを作らない設定 / <b>展開先の外を指すエントリは書かない</b> / <b>Shift_JIS の日本語名</b> / 壊れた zip は失敗として数えて続ける</li>' +
+          '<li>rar: <b>RAR5 と RAR4 を解凍</b>・中身を一覧(<code>TestData</code> の <code>sample4.rar</code> / <code>sample5.rar</code>。WinRAR で作った小さなもの)</li>' +
+          '<li>編集: zip の名前変更でも中身はそのまま / フォルダ名を変えると中身の位置も変わる / 同じ名前があれば断って zip は変わらない / 削除(フォルダは中身ごと) / 使えない文字は断る</li>' +
+          '<li>右クリック: コマンドのパスは引用符で囲む / メニュー名にツール名が入る</li></ul>' +
+          '<p>画面(WPF)は、ここでは試しません。画面は、実際に起動して UI オートメーションで操作して確かめます。</p>' +
+          '<p class="gg-files">📄 <code>Tests/ZipTool.Tests/ZipServiceTests.cs</code></p>',
+      },
+      {
+        title: '9. ファイル一覧',
+        camera: { pos: [2, 28, 46], target: [2, 5.5, 0] },
+        html:
+          '<table><tr><th>ファイル</th><th>役割</th></tr>' +
+          '<tr><td><code>ZipTool.csproj</code></td><td>SDK 形式・<code>net10.0-windows</code>・WPF(フォルダ選択のため WinForms も)。Newtonsoft.Json 13.0.3 / SharpCompress 0.50.12、<code>_Common</code> のファイル(<code>StcWpfExceptionGuard</code> / <code>UserDataLocation</code>)をリンク。アイコンは <code>ZipTool.ico</code></td></tr>' +
+          '<tr><td><code>App.xaml(.cs)</code></td><td>起動。動詞か zip のパスかを見分けて、画面を選ぶ。例外ガードを入れる</td></tr>' +
+          '<tr><td><code>MainWindow.xaml(.cs)</code></td><td>設定画面と、圧縮・解凍の実行(<code>CompressTargets</code> / <code>ExtractTargets</code> / <code>RunAsync</code>)</td></tr>' +
+          '<tr><td><code>ArchiveViewerWindow.xaml(.cs)</code></td><td>中身を見る画面(ツリー・一覧・サムネイル・取り出し・名前変更・削除)と、<code>InputDialog</code> / <code>ViewerRow</code></td></tr>' +
+          '<tr><td><code>ZipService.cs</code></td><td>圧縮・解凍の本体と名前まわり(<code>ZipResult</code> も)</td></tr>' +
+          '<tr><td><code>ArchiveFile.cs</code></td><td>zip・rar を同じ形で読む(<code>ArchiveItem</code> / <code>ZipArchiveFile</code> / <code>RarArchiveFile</code>)</td></tr>' +
+          '<tr><td><code>ZipEditor.cs</code></td><td>zip の名前変更・削除(新しい zip に書いて入れ替え)</td></tr>' +
+          '<tr><td><code>ContextMenuRegistrar.cs</code></td><td>右クリックメニューの登録・解除・登録しなおし(HKCU)</td></tr>' +
+          '<tr><td><code>SingleInstance.cs</code></td><td>複数起動を1つにまとめる(mutex + 名前付きパイプ)</td></tr>' +
+          '<tr><td><code>AppSettings.cs</code></td><td>前回の設定(<code>ZipLevel</code> も)</td></tr>' +
+          '<tr><td><code>ShellIcons.cs</code> / <code>FolderPicker.cs</code></td><td>エクスプローラーと同じアイコン / フォルダ選択</td></tr>' +
+          '<tr><td><code>Properties/AssemblyInfo.cs</code></td><td>バージョンなど。テストに internal を見せる</td></tr>' +
+          '<tr><td><code>Tools/make-icon.py</code></td><td>アイコン(黄色いフォルダの真ん中をジッパーが走る)を作る Python</td></tr>' +
+          '<tr><td><code>bin/Release/</code></td><td>ビルド済みの exe と dll(<code>SharpCompress.dll</code> なども一緒に置く)</td></tr></table>' +
+          '<p>ビルドは <code>dotnet build ZipTool\\ZipTool.csproj -c Release</code>、テストは <code>dotnet test Tests\\ZipTool.Tests\\ZipTool.Tests.csproj</code>。.NET 10 を使うのは、<code>CompressionLevel.SmallestSize</code>(「最大」)が .NET Framework に無いためです。</p>',
+      },
+    ],
+  });
+})();
+</script>
+</body>
+</html>
