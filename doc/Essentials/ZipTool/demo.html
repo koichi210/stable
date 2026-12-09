@@ -1,0 +1,245 @@
+<!doctype html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>ZipTool 機能デモ</title>
+<!--
+  ZipTool の機能ごとのデモ(1機能=1本の短い動画風ページ)。demo.html?f=compress のように機能を指定します。
+  ・実際のアプリ(Release の ZipTool.exe)を動かして撮ったスクショに、カーソル・ズーム・字幕を重ねています(アプリ本体は無改変)。
+  ・圧縮・解凍しているフォルダ・zip・画像は、すべてデモ用に作った架空のものです(実際の写真・個人名は使っていません)。
+    ドライブ文字は仮想ドライブ(S:)に見立てています。
+  ・エクスプローラーの右クリックメニューは実画面が撮れないため、「再現図」を描いて使っています(字幕にも明記)。
+  ・「…」で開くフォルダ選択画面は、PC内のフォルダ名が写るため撮っていません(字幕で説明)。
+  ・素材は demo-img/ (スクショ)と demo-pts.js (要素の座標。フレーム上の画素)。画面を変えたら撮り直してください。
+  ・再生部品は ../lib/demo-player.js(Essentials共通)。
+-->
+<script src="../lib/demo-player.js"></script>
+<script src="demo-pts.js"></script>
+</head>
+<body>
+<script>
+(function () {
+  var FW = window.ZT_FRAME.w, FH = window.ZT_FRAME.h; // 1066 x 657
+  var DUMMY = '※ 圧縮・解凍している中身は、すべてデモ用に作ったダミー(架空)です。';
+  var MENU = '※ エクスプローラーの右クリックメニューは、このガイド用に描いた再現図です。';
+
+  // ---- 台本の小道具(座標は demo-pts.js から) ----
+  function R(k) {
+    var r = window.ZT_PTS[k]; if (!r) throw new Error('座標なし: ' + k);
+    return { x: r.x, y: r.y, w: r.w, h: r.h, cx: r.x + r.w / 2, cy: r.y + r.h / 2 };
+  }
+  function U() {
+    var x1 = 1e9, y1 = 1e9, x2 = -1e9, y2 = -1e9;
+    for (var i = 0; i < arguments.length; i++) { var r = R(arguments[i]); x1 = Math.min(x1, r.x); y1 = Math.min(y1, r.y); x2 = Math.max(x2, r.x + r.w); y2 = Math.max(y2, r.y + r.h); }
+    return { x: x1, y: y1, w: x2 - x1, h: y2 - y1, cx: (x1 + x2) / 2, cy: (y1 + y2) / 2 };
+  }
+  function toR(d, r, o) { o = o || {}; d.cursor(r.cx + (o.dx || 0), r.cy + (o.dy || 0), { dur: o.dur }); }
+  function to(d, k, o) { toR(d, R(k), o); }
+  function tap(d, k, o) { to(d, k, o); d.wait(120); d.click(); }
+  function zoomR(d, r, o) {
+    o = o || {}; var pad = o.pad != null ? o.pad : 40, minW = o.minW || 560;
+    var w = Math.max(r.w + pad * 2, minW), h = w * FH / FW;
+    if (h < r.h + pad * 2) { h = r.h + pad * 2; w = h * FW / FH; }
+    if (w >= FW) { d.cam(null, { dur: o.dur }); return; }
+    var x = Math.min(Math.max(r.cx - w / 2, 0), FW - w), y = Math.min(Math.max(r.cy - h / 2, 0), FH - h);
+    d.cam({ x: x, y: y, w: w, h: h }, { dur: o.dur });
+  }
+  function zoom(d) { zoomR(d, U.apply(null, Array.prototype.slice.call(arguments, 1))); }
+  function markR(d, r, label, dur) { d.mark({ x: r.x - 6, y: r.y - 5, w: r.w + 12, h: r.h + 10 }, { label: label || '', dur: dur || 3200 }); }
+  function mark(d, k, label, dur) { markR(d, R(k), label, dur); }
+  function start(d, k, dx, dy) { var r = R(k); d.cursor(r.cx + (dx == null ? 200 : dx), r.cy + (dy == null ? 90 : dy), { dur: 0 }); }
+
+  var SCRIPTS = {};
+
+  // ---------- 圧縮する ----------
+  SCRIPTS.compress = function (d) {
+    d.chapter('対象と圧縮率'); d.scene('s-start.png'); start(d, 's_LevelNormal', 240, 120);
+    d.cap(DUMMY + '\nフォルダ(や、ファイル)を zip にするときの画面です。\n「対象」のリストに、圧縮したいものを入れます。エクスプローラーからのドラッグ＆ドロップでも追加できます。');
+    markR(d, R('s_TargetList'), '対象のリスト', 5200); d.wait(7200);
+    d.cap('圧縮率は、速い・標準・最大の3段階です。\n「速い」は短い時間で、「最大」は時間をかけて小さく。どれで作っても、解凍すれば元と同じ中身に戻ります(可逆圧縮)。');
+    zoom(d, 's_LevelFast', 's_LevelMax'); mark(d, 's_LevelNormal', '標準(初期値)', 3600); d.wait(5600);
+    to(d, 's_LevelMax', { dur: 900 }); d.wait(200); d.click(); d.scene('s-max.png', { fade: 150 }); mark(d, 's_LevelMax', '最大', 3000); d.wait(4600);
+    d.chapter('個別か、まとめるか');
+    d.cap('フォルダを複数入れたときは、「1つずつ別のzipにする」(初期値)か、「まとめて1つのzipにする」かを選びます。\n1つずつなら、夏祭り.zip・旅行.zip・資料.zip の3つができます。');
+    d.scene('s-start.png', { fade: 150 }); zoomR(d, U('s_IndividualRadio', 's_CompressSameRadio'), { minW: 620, pad: 30 }); markR(d, U('s_IndividualRadio', 's_BundleRadio'), '複数のとき', 4200); d.wait(7000);
+    to(d, 's_BundleRadio', { dur: 1000 }); d.wait(200); d.click(); d.scene('s-bundle-empty.png', { fade: 150 });
+    d.cap('「まとめて1つのzipにする」を選ぶと、すぐ下の「zip名」が書けるようになります。\n空のままなら、入れたものの名前から付けます。');
+    mark(d, 's_BundleNameBox', 'まとめたときのzip名', 4200); d.wait(6200);
+    to(d, 's_BundleNameBox', { dur: 800 }); d.wait(200); d.click(); d.scene('s-bundle.png', { fade: 200 });
+    d.cap('ここでは「夏の思い出」と入れました。\n3つのフォルダが、夏の思い出.zip の中にまとまります。');
+    mark(d, 's_BundleNameBox', '夏の思い出.zip', 4200); d.wait(6200);
+    d.chapter('作る場所');
+    d.cap('zip を作る場所は、「元と同じ場所」(初期値)か、「指定」したフォルダです。\n指定のときは、「…」でフォルダを選べます(フォルダ選択の画面は、PC内の名前が写るため省略しています)。');
+    zoomR(d, U('s_CompressSameRadio', 's_CompressBrowseButton'), { minW: 640, pad: 30 }); to(d, 's_CompressCustomRadio', { dur: 900 }); d.wait(200); d.click(); d.scene('s-custom.png', { fade: 150 });
+    markR(d, U('s_CompressCustomRadio', 's_CompressBrowseButton'), '作る場所を指定', 4200); d.wait(7000);
+    d.chapter('圧縮する');
+    d.cap('「圧縮する」を押すと、zip を作ります。同じ名前の zip があっても上書きせず、「 (2)」を付けて別の名前で作ります。');
+    d.cam(null, { dur: 500 }); d.scene('s-start.png', { fade: 200 }); tap(d, 's_CompressButton', { dur: 1200 }); d.wait(500);
+    d.scene('s-running.png', { fade: 300 }); d.wait(600);
+    zoomR(d, U('s_WorkProgressBar', 's_LogBox', 's_StatusText'), { minW: 560, pad: 20 }); markR(d, U('s_WorkProgressBar', 's_StatusText'), '進み具合と結果', 4400); d.wait(4600);
+    d.cap('終わると、できた zip のパスがログに並び、右下に「3 / 3 完了」と出ます。\n時間のかかる圧縮は別のスレッドで動くので、途中で「中止」もできます(作りかけの zip は消えます)。');
+    markR(d, R('s_LogBox'), 'できた zip', 4200); d.wait(6600);
+    d.cam(null, { dur: 400 }); d.scene('s-done-bundle.png', { fade: 300 });
+    d.cap('「まとめて」で作ったときの結果です。夏の思い出.zip がひとつだけできました。'); markR(d, R('s_LogBox'), '1つにまとまった', 4200); d.wait(6600);
+  };
+
+  // ---------- 解凍する ----------
+  SCRIPTS.extract = function (d) {
+    d.chapter('zip を入れる'); d.scene('x-start.png'); start(d, 'x_ExtractButton', 230, 120);
+    d.cap(DUMMY + '\nzip(や rar)は、同じ画面の「対象」に入れて解凍します。\nここでは春のアルバム.zip を入れました。zip や rar が入ると、「解凍する」が押せるようになります。');
+    markR(d, R('x_TargetList'), '対象に zip を入れる', 5000); d.wait(7200);
+    d.chapter('出す場所');
+    d.cap('解凍先は、「zipと同じ場所」(初期値)か、「指定」したフォルダです。\n「zip名のフォルダを作って展開する」(初期値はオン)なら、春のアルバム という名前のフォルダを作って、その中に出します。');
+    zoom(d, 'x_ExtractSameRadio', 'x_NamedFolderCheck', 'x_ExtractButton'); markR(d, U('x_ExtractSameRadio', 'x_ExtractCustomRadio'), '解凍先', 3600); d.wait(3800);
+    markR(d, R('x_NamedFolderCheck'), 'zip名のフォルダ', 3600); d.wait(5600);
+    d.cap('中身が最初から1つのフォルダだけのときは、フォルダが二重にならないように、そのまま出します。\nzip の外を指すような危ない名前(zip slip)や、ドライブ指定つきの名前は、飛ばして守ります。');
+    d.wait(7000);
+    d.chapter('解凍する');
+    d.cam(null, { dur: 400 }); tap(d, 'x_ExtractButton', { dur: 1100 }); d.wait(500); d.scene('x-done.png', { fade: 300 });
+    d.cap('終わると、できたフォルダがログに出て、「1 / 1 完了」と出ます。');
+    zoomR(d, U('x_WorkProgressBar', 'x_LogBox', 'x_StatusText'), { minW: 560, pad: 20 }); markR(d, U('x_WorkProgressBar', 'x_StatusText'), '解凍できた', 4000); d.wait(4600);
+    markR(d, R('x_LogBox'), 'できたフォルダ', 3800); d.wait(5400);
+    d.cap('日本語の昔の zip(Shift_JIS の名前)も、文字化けせずに読めます。rar は解凍(読むだけ)で、rar を作る機能はありません。'); d.wait(7000);
+  };
+
+  // ---------- 右クリックメニュー ----------
+  SCRIPTS.menu = function (d) {
+    var f = function (k) { return window.ZT_PTS['mf|' + k]; };
+    d.chapter('フォルダを右クリック'); d.scene('menu-f0.png');
+    d.cursor(120, 230, { dur: 0 });
+    d.cap(MENU + '\nフォルダを右クリックすると、ZipTool の項目が3つ出ます。\n設定画面のチェック「エクスプローラの右クリックメニューに追加する」で、登録・解除できます(管理者権限は要りません)。');
+    d.wait(6400);
+    d.mark({ x: f('ZipToolを使って圧縮').x, y: f('ZipToolを使って圧縮').y - 4, w: f('ZipToolを使って圧縮').w, h: f('ZipToolを使って圧縮').h * 3 + 8 }, { label: 'ZipTool の3項目', dur: 5000 }); d.wait(5200);
+    d.chapter('ZipToolを使って圧縮'); d.scene('menu-f1.png', { fade: 150 });
+    d.cursor(240, 285, { dur: 800 });
+    d.cap('「ZipToolを使って圧縮」: ZipTool の設定画面が、選んだフォルダが入った状態で開きます。圧縮率やまとめ方を確かめてから「圧縮する」を押します。');
+    d.wait(6400);
+    d.chapter('個別に圧縮'); d.scene('menu-f2.png', { fade: 150 }); d.cursor(240, 320, { dur: 600 });
+    d.cap('「個別に圧縮」: 画面で確認せず、保存してある圧縮率・作る場所で、すぐ圧縮を始めます。選んだものを、1つずつ別の zip にします。');
+    d.wait(6200);
+    d.chapter('まとめて1ファイルに圧縮'); d.scene('menu-f3.png', { fade: 150 }); d.cursor(260, 356, { dur: 600 });
+    d.cap('「まとめて1ファイルに圧縮」: こちらも画面なしですぐ圧縮して、複数を1つの zip にまとめます。\n画面の「まとめる／個別」の設定には関わらず、選んだほうで作ります(設定は書き換えません)。\nまとめるのは、複数のものを選んだときだけです。1つだけなら個別と同じです。');
+    d.wait(9000);
+    d.chapter('zip を右クリック'); d.scene('menu-z0.png', { fade: 250 }); d.cursor(120, 230, { dur: 0 });
+    d.cap(MENU + '\nzip(や rar)を右クリックすると、解凍の項目が2つ出ます。'); d.wait(5000);
+    d.scene('menu-z1.png', { fade: 150 }); d.cursor(240, 285, { dur: 800 });
+    d.cap('「ZipToolを使って解凍」: 設定画面が、zip が入った状態で開きます。解凍先を確かめてから「解凍する」。'); d.wait(6200);
+    d.scene('menu-z2.png', { fade: 150 }); d.cursor(240, 320, { dur: 600 });
+    d.cap('「ここに解凍」: 画面なしで、zip と同じ場所へ、すぐ解凍します。\n画面を出さない項目は、うまくいけば自動で閉じます(設定の「成功したら自動で閉じる」。オフにすると結果が残ります)。');
+    d.wait(8200);
+  };
+
+  // ---------- 中身を見る ----------
+  SCRIPTS.viewer = function (d) {
+    d.chapter('zip をダブルクリック'); d.scene('v-root.png'); start(d, 'v_FolderTree', 350, 160);
+    d.cap(DUMMY + '\nzip(や rar)をダブルクリックすると、解凍しないまま、エクスプローラーのように中身を見られる画面が開きます(「既定のアプリ」で .zip・.rar を ZipTool に関連付けた場合)。\n左がフォルダのツリー、真ん中が一覧、右がサムネイルです。');
+    markR(d, R('v_FolderTree'), 'ツリー', 3000); d.wait(3200); markR(d, R('v_ItemList'), '一覧', 3000); d.wait(3200); markR(d, R('v_PreviewPanel'), 'サムネイル', 3200); d.wait(3600);
+    d.chapter('フォルダをたどる');
+    d.cap('ツリーでフォルダを選ぶと、その中身が一覧に出ます。上の欄には、いまの場所(zip の中のパス)が出ます。');
+    toR(d, R('tree_album'), { dur: 1000 }); d.wait(200); d.click(); d.scene('v-folder.png', { fade: 200 });
+    markR(d, R('v1_PathBox'), 'いまの場所', 3800); d.wait(5400);
+    d.cap('名前・サイズ・圧縮後のサイズ・更新日時が並びます。アイコンは、エクスプローラーと同じものです。\nフォルダをダブルクリックでも、中に入れます。「⬆ 上へ」(Backspace)で戻れます。');
+    markR(d, R('v1_ItemList'), '一覧', 4000); d.wait(6600);
+    toR(d, R('tree_ohanami'), { dur: 1000 }); d.wait(200); d.click(); d.scene('v-ohanami.png', { fade: 250 }); d.wait(3200);
+    d.chapter('画像はサムネイルで');
+    d.cap('画像のファイルを選ぶと、解凍せずに、右にサムネイルが出ます。下には、ファイル名・大きさ(原寸)・サイズも出ます。');
+    toR(d, R('list_sakura'), { dur: 1000 }); d.wait(200); d.click(); d.scene('v-thumb.png', { fade: 250 }); d.wait(600);
+    markR(d, R('v2_PreviewPanel'), 'サムネイル', 4200); d.wait(6200);
+    d.cap('サムネイルは、メモリの中でだけ作ります(最大 640px まで縮小)。大きすぎる画像(64MB超)は、読み込まずに「大きすぎる」と知らせます。');
+    d.wait(6800);
+    d.chapter('サムネ表示のオン・オフ');
+    d.cap('ツールバーの「サムネ表示」で、右のサムネイルを消せます。オフにすると、一覧に「種類」の列が出て、広く使えます。この設定は覚えておきます。');
+    tap(d, 'v2_PreviewToggle', { dur: 1000 }); d.wait(300); d.scene('v-nothumb.png', { fade: 250 });
+    markR(d, R('v2_PreviewToggle'), 'サムネ表示', 3600); d.wait(7200);
+    d.chapter('キーボードでも');
+    d.cap('Tab でツリー → 一覧 → サムネイル → ツールバーの順に動けます。矢印キーで選び、Enter で開く、Backspace で上へ。\nマウスなしでも使えます。'); d.wait(7600);
+  };
+
+  // ---------- 取り出す・名前を変える・消す ----------
+  SCRIPTS.edit = function (d) {
+    d.chapter('取り出す・解凍する'); d.scene('v-thumb.png'); start(d, 'v2_ItemList', 260, 220);
+    d.cap(DUMMY + '\nツールバーの「取り出す…」は、選んだ項目だけを好きなフォルダへ出します。「すべて解凍…」は、zip の中身を全部出します(zip・rar どちらも)。\n(フォルダ選択の画面は、PC内の名前が写るため省略しています)');
+    markR(d, U('v2_ExtractButton', 'v2_ExtractAllButton'), '取り出す / すべて解凍', 5000); d.wait(8600);
+    d.chapter('名前を変更(zip だけ)');
+    d.cap('「名前を変更」(F2)は、zip の中の名前を変えます。rar は読む専用なので、変えられません。\n名前を変えたい項目を選んで押します。');
+    zoomR(d, R('v2_RenameButton'), { minW: 700, pad: 70 }); d.wait(1800);
+    d.cam(null, { dur: 500 }); tap(d, 'v2_RenameButton', { dur: 1000 }); d.wait(300); d.scene('v-rename.png', { fade: 200 });
+    d.cap('新しい名前を入れて OK。使えない文字(\\ / : * ? " < > |)や、前後の空白・末尾のピリオド、同じ場所に同じ名前ができるときは、書き始める前に断ります。\nフォルダなら、その中身の位置も付け替わります。');
+    d.wait(9500);
+    d.chapter('削除(zip だけ)');
+    d.cap('「削除」(Delete)は、zip の中から消します。フォルダなら中身ごとです。\n「zip ファイル自体が書き換わり、元に戻せません」と必ず確かめます。');
+    d.scene('v-delete.png', { fade: 250 }); d.wait(7800);
+    d.chapter('途中で失敗しても安全');
+    d.cap('zip は、中の項目をその場で書き換えられません。だから、新しい zip を一時ファイル(.ziptool-〇〇.tmp)に書いて、最後に File.Replace で入れ替えます。\n途中で失敗しても、元の zip には触りません。入れ替えたあと、ビューアは同じフォルダを開き直します。');
+    d.scene('v-thumb.png', { fade: 300 }); d.wait(10000);
+  };
+
+  // ---------- 設定は覚えられる ----------
+  SCRIPTS.settings = function (d) {
+    d.chapter('画面の下の設定'); d.scene('s-start.png'); start(d, 's_ContextMenuCheck', 200, -120);
+    d.cap(DUMMY + '\n画面の下の「設定」に、2つのチェックがあります。');
+    zoom(d, 's_ContextMenuCheck', 's_CloseWhenDoneCheck'); markR(d, R('s_ContextMenuCheck'), '右クリックメニューに追加', 5200); d.wait(5600);
+    d.cap('「エクスプローラの右クリックメニューに追加する」: オンで、フォルダ・zip を右クリックしたときの ZipTool の項目を登録します。オフで消します。\n自分のユーザー用の登録なので、管理者権限は要りません。');
+    d.wait(8200);
+    markR(d, R('s_CloseWhenDoneCheck'), '自動で閉じる', 5200);
+    d.cap('「右クリックから開いたときは、成功したら自動で閉じる」: 画面なしの項目(個別に圧縮・まとめて・ここに解凍)は、うまくいくと画面が閉じます。失敗したときは、結果が見えるように残ります。');
+    d.wait(9000);
+    d.chapter('前回の設定を覚える');
+    d.cam(null, { dur: 500 });
+    d.cap('圧縮率・まとめ方・作る場所・解凍先・サムネ表示などは、圧縮・解凍を実行したときや切り替えたときに、設定ファイル(settings.json)へ保存します。次に開くと、そのまま戻ります。\n壊れていたときは、既定の値で開きます。\n設定画面は、Esc キーでも閉じます(動作中を除く)。');
+    markR(d, U('s_LevelFast', 's_CompressBrowseButton'), '前回の設定が戻る', 5200); d.wait(11000);
+  };
+
+  // ---------- 全体紹介 ----------
+  SCRIPTS.overview = function (d) {
+    d.chapter('ZipTool とは'); d.scene('s-start.png'); start(d, 's_LevelNormal', 240, 120);
+    d.cap(DUMMY + '\nZipTool は、フォルダを zip に圧縮し、zip・rar を解凍し、zip・rar の中身をエクスプローラーのように見られる Windows アプリです。\nまずは、圧縮の画面から見ていきます。');
+    markR(d, R('s_TargetList'), '1. 対象を入れる', 4400); d.wait(5200);
+    markR(d, U('s_LevelFast', 's_CompressBrowseButton'), '2. 圧縮率・まとめ方・作る場所', 4600); d.wait(5600);
+    markR(d, R('s_CompressButton'), '3. 圧縮する', 3600); d.wait(1000);
+    tap(d, 's_CompressButton', { dur: 1200 }); d.wait(500); d.scene('s-done-each.png', { fade: 300 });
+    d.cap('「1つずつ別のzip」で圧縮しました。夏祭り.zip・旅行.zip・資料.zip ができて、「3 / 3 完了」と出ます。');
+    zoomR(d, U('s_WorkProgressBar', 's_LogBox', 's_StatusText'), { minW: 560, pad: 20 }); markR(d, R('s_LogBox'), 'できた zip', 4200); d.wait(7200);
+    d.cam(null, { dur: 400 });
+    d.chapter('右クリックですぐ');
+    d.cap(MENU + '\n右クリックのメニューからなら、設定画面を出さずに、すぐ圧縮・解凍できます。');
+    d.scene('menu-f0.png', { fade: 350 }); d.cursor(120, 230, { dur: 0 }); d.wait(1000);
+    d.scene('menu-f2.png', { fade: 150 }); d.cursor(240, 320, { dur: 900 }); d.wait(4600);
+    d.scene('menu-z2.png', { fade: 350 }); d.cursor(240, 320, { dur: 600 }); d.wait(4200);
+    d.chapter('解凍');
+    d.cap(DUMMY + '\n解凍は、zip を入れて「解凍する」。zip 名のフォルダを作って、その中に出します。');
+    d.scene('x-start.png', { fade: 350 }); start(d, 'x_ExtractButton', 230, 120); d.wait(1500);
+    tap(d, 'x_ExtractButton', { dur: 1100 }); d.wait(500); d.scene('x-done.png', { fade: 300 }); markR(d, R('x_LogBox'), 'できたフォルダ', 3800); d.wait(5400);
+    d.chapter('中身を見る');
+    d.cap('zip をダブルクリックすると、解凍しないまま、中身を見られます。画像はサムネイルつきです。');
+    d.scene('v-root.png', { fade: 350 }); d.cursor(350, 300, { dur: 0 }); d.wait(1500);
+    toR(d, R('tree_album'), { dur: 1000 }); d.wait(200); d.click(); d.scene('v-folder.png', { fade: 250 }); d.wait(1800);
+    toR(d, R('tree_ohanami'), { dur: 1000 }); d.wait(200); d.click(); d.scene('v-ohanami.png', { fade: 250 }); d.wait(1800);
+    toR(d, R('list_sakura'), { dur: 1000 }); d.wait(200); d.click(); d.scene('v-thumb.png', { fade: 250 }); d.wait(600);
+    markR(d, R('v2_PreviewPanel'), 'サムネイル', 4000); d.wait(5200);
+    d.chapter('名前変更・削除');
+    d.cap('zip の中の名前を変えたり、項目を消したりもできます(zip だけ。rar は読む専用)。\n新しい zip を一時ファイルに書いて入れ替えるので、途中で失敗しても元の zip は無事です。');
+    tap(d, 'v2_RenameButton', { dur: 1100 }); d.wait(300); d.scene('v-rename.png', { fade: 200 }); d.wait(5600);
+    d.scene('v-delete.png', { fade: 250 }); d.wait(5200);
+    d.cap('このほかの機能は、機能ごとの短いデモで見られます。'); d.scene('v-thumb.png', { fade: 300 }); d.wait(4200);
+  };
+
+  DesktopDemo.start({
+    title: 'ZipTool 機能デモ', icon: '🗜️', back: 'index.html', backLabel: '← ZipTool の図解にもどる',
+    lead: '最初に全体紹介(約1分)を見ると、ZipTool でできることがひととおり分かります。そのあと、気になる機能を1本ずつの短いデモで見られます。実際のアプリの画面を動かして撮ったスクショに、カーソルと字幕を重ねています(圧縮・解凍している中身はすべて架空のダミー。右クリックメニューだけは再現図です)。',
+    frame: { w: FW, h: FH, title: 'zip 圧縮・解凍 (ZipTool) ― ダミーのフォルダ・zip で動作' }, imgBase: 'demo-img/',
+    features: [
+      { id: 'overview', icon: '🎬', title: '全体紹介', desc: '圧縮 → 右クリックですぐ → 解凍 → 中身を見る → 名前変更・削除まで、主な使い方をひととおり。', sec: 'まずは全体を見る', script: SCRIPTS.overview },
+      { id: 'compress', icon: '🗜️', title: '圧縮する', desc: '対象・圧縮率・1つずつ／まとめて・作る場所。「圧縮する」から結果まで。', sec: '機能ごとのデモ', script: SCRIPTS.compress },
+      { id: 'extract', icon: '📦', title: '解凍する', desc: 'zip・rar を入れて、出す場所を決めて解凍。zip名のフォルダ、安全のための守り。', sec: '機能ごとのデモ', script: SCRIPTS.extract },
+      { id: 'menu', icon: '🖱️', title: '右クリックメニュー', desc: '個別に圧縮・まとめて1ファイルに圧縮・ここに解凍など、画面なしですぐ使える項目(再現図)。', sec: '機能ごとのデモ', script: SCRIPTS.menu },
+      { id: 'viewer', icon: '🔍', title: '中身を見る(サムネイル)', desc: 'zip・rar を解凍せずに、ツリーと一覧でのぞく。画像はサムネイルつき。キーボードでも。', sec: '機能ごとのデモ', script: SCRIPTS.viewer },
+      { id: 'edit', icon: '✏️', title: '取り出す・名前変更・削除', desc: '選んだ項目だけ取り出す。zip の中の名前を変える・消す(新しい zip に書いて入れ替える)。', sec: '機能ごとのデモ', script: SCRIPTS.edit },
+      { id: 'settings', icon: '⚙️', title: '設定を覚える', desc: '右クリックメニューの登録、自動で閉じる、前回の圧縮率・まとめ方・作る場所の保存。', sec: '機能ごとのデモ', script: SCRIPTS.settings }
+    ]
+  });
+})();
+</script>
+</body>
+</html>
