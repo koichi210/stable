@@ -1,0 +1,666 @@
+<!doctype html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>太平洋海戦 | 仕組み図解</title>
+<link rel="stylesheet" href="./guide.css">
+<script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/controls/OrbitControls.js"></script>
+<script src="./guide.js"></script>
+</head>
+<body>
+<script>
+(function () {
+  var T = THREE, C = GameGuide.colors;
+  var SQ3 = Math.sqrt(3);
+  var ME = '#4fa3ff', FOE = '#ff5f6d';
+
+  // ================================================================ 六角形の座標（src/logic/hexGrid.ts と同じ式）
+  var DIRS = [{ q: 1, r: 0 }, { q: 1, r: -1 }, { q: 0, r: -1 }, { q: -1, r: 0 }, { q: -1, r: 1 }, { q: 0, r: 1 }];
+  function nb(a) { return DIRS.map(function (d) { return { q: a.q + d.q, r: a.r + d.r }; }); }
+  function dist(a, b) { var dq = a.q - b.q, dr = a.r - b.r; return Math.max(Math.abs(dq), Math.abs(dr), Math.abs(dq + dr)); }
+  function eq(a, b) { return a.q === b.q && a.r === b.r; }
+  function key(a) { return a.q + ',' + a.r; }
+  function inRange(c, R) {
+    var out = [];
+    for (var dq = -R; dq <= R; dq++) {
+      for (var dr = Math.max(-R, -dq - R); dr <= Math.min(R, -dq + R); dr++) out.push({ q: c.q + dq, r: c.r + dr });
+    }
+    return out;
+  }
+  function rot120(a, times) {   // rotateAxial120
+    var x = a.q, z = a.r, y = -x - z, t;
+    for (var i = 0; i < times; i++) { t = [y, z, x]; x = t[0]; y = t[1]; z = t[2]; }
+    return { q: x, r: z };
+  }
+  function has(list, p) { return list.some(function (s) { return eq(s, p); }); }
+
+  // ================================================================ 戦域の地図（src/logic/mapData.ts・worldMapData.ts を写したもの）
+  var PCAP = { q: -4, r: 0 }, CCAP = { q: 4, r: 0 };
+  var RES = [{ q: -2, r: -2 }, { q: 2, r: -2 }, { q: -2, r: 2 }, { q: 2, r: 2 }, { q: 0, r: -4 }, { q: 0, r: 4 }];
+  var PAC_LAND = [{ q: 0, r: 0 }, { q: 1, r: -1 }, { q: -1, r: 1 }];
+  var EUR_CH = [{ q: -4, r: 2 }, { q: 3, r: 2 }];
+  var ASIA_CH = [{ q: -2, r: 0 }, { q: 2, r: 0 }];
+  var TERRAIN = {
+    pacific: function (p) { return has(PAC_LAND, p) ? 'land' : 'ocean'; },
+    asia: function (p) { return (p.q >= -1 && p.q <= 1) || has(ASIA_CH, p) ? 'ocean' : 'land'; },
+    europe: function (p) { return p.r >= 3 || has(EUR_CH, p) ? 'ocean' : 'land'; },
+    landlocked: function () { return 'land'; },
+    river: function (p) { return p.q >= -2 && p.q <= 2 ? 'ocean' : 'land'; },
+  };
+  function buildMap(id) {
+    var P_BASES = nb(PCAP), C_BASES = nb(CCAP);
+    return inRange({ q: 0, r: 0 }, 5).map(function (p) {
+      var t = { q: p.q, r: p.r, kind: TERRAIN[id](p) };
+      if (eq(p, PCAP)) { t.kind = 'capital'; t.owner = 'player'; }
+      else if (eq(p, CCAP)) { t.kind = 'capital'; t.owner = 'cpu'; }
+      else if (has(P_BASES, p)) { t.kind = 'base'; t.owner = 'player'; }
+      else if (has(C_BASES, p)) { t.kind = 'base'; t.owner = 'cpu'; }
+      else if (has(RES, p)) t.kind = 'resource';
+      return t;
+    });
+  }
+  var FACTIONS = ['asia', 'europe', 'americas'];
+  function rotFor(p, f) { return f === 'europe' ? rot120(p, 1) : f === 'americas' ? rot120(p, 2) : p; }
+  var W_CAP = {}, W_BASES = {};
+  FACTIONS.forEach(function (f) { W_CAP[f] = rotFor({ q: -6, r: 0 }, f); W_BASES[f] = nb(W_CAP[f]); });
+  var W_RES = [];
+  FACTIONS.forEach(function (f) { [{ q: -4, r: 2 }, { q: -2, r: 4 }].forEach(function (s) { W_RES.push(rotFor(s, f)); }); });
+  var W_CH = FACTIONS.map(function (f) { return rotFor({ q: -4, r: 0 }, f); });
+  function buildWorld() {
+    return inRange({ q: 0, r: 0 }, 7).map(function (p) {
+      var t = { q: p.q, r: p.r, kind: dist(p, { q: 0, r: 0 }) <= 3 || has(W_CH, p) ? 'ocean' : 'land' };
+      FACTIONS.forEach(function (f) {
+        if (eq(p, W_CAP[f])) { t.kind = 'capital'; t.owner = f; }
+        else if (has(W_BASES[f], p)) { t.kind = 'base'; t.owner = f; }
+      });
+      if (!t.owner && has(W_RES, p)) t.kind = 'resource';
+      return t;
+    });
+  }
+
+  // ================================================================ 3D の部品
+  var COL = { ocean: '#1d5d92', land: '#6c8f4e', resource: '#e1b441', world: { asia: '#c0392b', europe: '#2c3e8c', americas: '#27ae60' } };
+  // 六角形の柱。平頂(flat-top)にするため 30° まわす
+  function hexMesh(g, parent, x, z, rad, h, mat, y0) {
+    var m = new T.Mesh(new T.CylinderGeometry(rad, rad, h, 6), mat);
+    m.position.set(x, (y0 || 0) + h / 2, z);
+    m.rotation.y = Math.PI / 6;
+    g.add(null, m, parent);
+    return m;
+  }
+  function mat(color, extra) {
+    var o = { color: new T.Color(color), roughness: 0.6, metalness: 0.05 };
+    if (extra) for (var k in extra) o[k] = extra[k];
+    return new T.MeshStandardMaterial(o);
+  }
+  function xz(p, S) { return [1.5 * p.q * S, (SQ3 / 2 * p.q + SQ3 * p.r) * S]; }
+
+  // 地図1枚。グループ id+'-ocean' / '-land' / '-res' / '-p' / '-c'(1対1)、世界編は id+'-asia' など
+  var BOARDS = {};
+  function board(g, id, tiles, cx, cz, S, world) {
+    var groups = {};
+    function grp(name, color) {
+      if (!groups[name]) {
+        g.group(id + '-' + name, { pos: [cx, 0, cz] });
+        groups[name] = { id: id + '-' + name, mat: mat(color) };
+      }
+      return groups[name];
+    }
+    var pos = {};
+    tiles.forEach(function (t) {
+      var name, color, h = 0.14, y0 = 0;
+      if (t.kind === 'ocean') { name = 'ocean'; color = COL.ocean; h = 0.1; }
+      else if (t.kind === 'land') { name = 'land'; color = COL.land; h = 0.3; }
+      else if (t.kind === 'resource') { name = 'res'; color = COL.resource; h = 0.3; }
+      else {
+        var who = world ? t.owner : (t.owner === 'player' ? 'p' : 'c');
+        name = who; color = world ? COL.world[t.owner] : (t.owner === 'player' ? '#2f6fd6' : '#c8404f');
+        h = t.kind === 'capital' ? 0.75 : 0.42;
+      }
+      var gr = grp(name, color);
+      var c = xz(t, S);
+      hexMesh(g, gr.id, c[0], c[1], S * 0.94, h, gr.mat);
+      pos[key(t)] = [cx + c[0], h, cz + c[1]];
+    });
+    BOARDS[id] = { cx: cx, cz: cz, S: S, pos: pos, groups: groups };
+    return BOARDS[id];
+  }
+  function at(id, p, y) { var b = BOARDS[id].pos[key(p)]; return [b[0], (y == null ? b[1] : y), b[2]]; }
+  function boardIds(id, names) { return names.map(function (n) { return id + '-' + n; }); }
+
+  // 地図の上に置く平たい光る六角形（動ける範囲・撃てる範囲・建造できる場所）
+  function overlay(g, gid, boardId, list, color, opacity, y) {
+    g.group(gid, {});
+    var b = BOARDS[boardId], m = new T.MeshBasicMaterial({ color: new T.Color(color), transparent: true, opacity: opacity == null ? 0.55 : opacity, depthWrite: false });
+    list.forEach(function (p) {
+      var c = xz(p, b.S);
+      hexMesh(g, gid, b.cx + c[0], b.cz + c[1], b.S * 0.84, 0.04, m, y == null ? 0.78 : y);
+    });
+  }
+
+  // ユニットの駒（艦艇=箱、航空機=浮いた球、陸軍=円柱）
+  var UNIT_JP = { battleship: '戦艦', carrier: '空母', submarine: '潜水艦', reconnaissance: '偵察機', bomber: '爆撃機', infantry: '歩兵', tank: '戦車' };
+  var DOMAIN_OF = { battleship: 'sea', carrier: 'sea', submarine: 'sea', reconnaissance: 'air', bomber: 'air', infantry: 'land', tank: 'land' };
+  function unitObj(g, id, type, color, wp, o) {
+    o = o || {};
+    var d = DOMAIN_OF[type], sc = o.scale || 1;
+    g.group(id, { pos: [wp[0], 0, wp[2]], parent: o.parent });
+    var y = o.y == null ? 0.45 : o.y;
+    if (d === 'sea') g.box({ parent: id, size: [0.95 * sc, 0.28 * sc, 0.5 * sc], pos: [0, y + 0.14 * sc, 0], color: color, radius: 0.1, edges: false });
+    else if (d === 'air') g.sphere({ parent: id, radius: 0.26 * sc, pos: [0, y + 0.8, 0], color: color });
+    else g.cylinder({ parent: id, radius: 0.26 * sc, height: 0.5 * sc, pos: [0, y + 0.25 * sc, 0], color: color });
+    if (o.label) g.label(o.label, [0, y + (d === 'air' ? 1.5 : 0.95) * sc, 0], { parent: id, size: o.labelSize || 0.3, color: '#fff', bg: '#1b1830ee', border: color });
+    return id;
+  }
+
+  // 初期ユニットの位置（BaseGameState.spawnStartingUnits と同じ並べ方：王都に近い→中央に近い→q→r）
+  function startSpots(tiles, owner) {
+    var cap = owner === 'player' ? PCAP : CCAP, flip = owner === 'cpu';
+    function common(p) { return flip ? { q: -p.q, r: -p.r } : p; }
+    return inRange(cap, 3).filter(function (p) {
+      var t = tiles.filter(function (x) { return eq(x, p); })[0];
+      return t && t.kind === 'ocean';
+    }).sort(function (a, b) {
+      var fa = common(a), fb = common(b);
+      return dist(a, cap) - dist(b, cap) || dist(a, { q: 0, r: 0 }) - dist(b, { q: 0, r: 0 }) || fa.q - fb.q || fa.r - fb.r;
+    });
+  }
+
+  // 動ける範囲（reachableTiles + isBlocked + canStop の考え方）
+  function reach(tiles, start, move, domain, mover, others) {
+    function tileAt(p) { return tiles.filter(function (t) { return eq(t, p); })[0]; }
+    function blocked(p) {
+      var t = tileAt(p);
+      if (!t) return true;
+      if ((t.kind === 'base' || t.kind === 'capital') && t.owner && t.owner !== mover) return true;
+      if (domain === 'sea' && t.kind === 'land') return true;
+      return others.some(function (o) { return eq(o, p); });
+    }
+    var seen = {}, order = [start], steps = {};
+    seen[key(start)] = true; steps[key(start)] = 0;
+    for (var h = 0; h < order.length; h++) {
+      var cur = order[h], dd = steps[key(cur)];
+      if (dd >= move) continue;
+      nb(cur).forEach(function (n) {
+        if (seen[key(n)] || blocked(n)) return;
+        seen[key(n)] = true; steps[key(n)] = dd + 1; order.push(n);
+      });
+    }
+    return order.slice(1);
+  }
+
+  // 平たい説明箱（図の中の「部品」）
+  function part(g, id, label, pos, color, size, o) {
+    o = o || {};
+    return g.box({ id: id, size: size || [4.2, 0.5, 1.5], pos: pos, color: color, radius: 0.15, edges: false,
+      label: label, labelSize: o.labelSize || 0.36, labelColor: o.labelColor || '#111', labelOffset: [0, 0.65, 0] });
+  }
+  function note(g, id, text, pos, color, size, parent) {
+    return g.label(text, pos, { id: id, parent: parent, size: size || 0.3, color: color || '#fff', bg: '#1b1830ee', border: color || '#8a84b8' });
+  }
+
+  // ================================================================ 図の置き場（z 方向に縦に並べる）
+  var Z_MAIN = 0, Z_MAPS = -22, Z_WORLD = -44, Z_UNITS = -66, Z_DMG = -84, Z_CPU = -102, Z_LAN = -122, Z_ARCH = -148;
+  var S_MAIN = 0.62, S_MINI = 0.23, S_WORLD = 0.5;
+  function cam(x, z, h, back) { return { pos: [x, h, z + back], target: [x, 0, z] }; }
+  var CAM_MAIN = cam(0, Z_MAIN + 0.3, 13.5, 7.5);
+  var CAM_MAPS = cam(0, Z_MAPS, 25, 13);
+  var CAM_WORLD = cam(0, Z_WORLD + 0.5, 15.5, 9);
+  var CAM_UNITS = cam(0, Z_UNITS - 2.5, 23, 12);
+  var CAM_DMG = cam(2.5, Z_DMG + 1.5, 17, 10);
+  var CAM_CPU = cam(0, Z_CPU + 1.5, 24, 11);
+  var CAM_LAN = cam(0, Z_LAN + 1.5, 19, 10);
+  var CAM_ARCH = cam(0, Z_ARCH + 2.5, 27, 14);
+
+  var MAPLIST = [['pacific', '太平洋編'], ['asia', 'アジア編'], ['europe', 'ヨーロッパ編'], ['landlocked', '大陸編'], ['river', '大河編']];
+  var MAP_X = [-16, -8, 0, 8, 16];
+
+  var mainTiles = buildMap('pacific');
+  var sp1 = startSpots(mainTiles, 'player'), sp2 = startSpots(mainTiles, 'cpu');
+  // 自軍の戦艦（動く範囲の見本に使う）と、敵の潜水艦
+  var shipP = sp1[1], subP = sp1[0], shipC = sp2[1], subC = sp2[0];
+  var MAIN_DEST;
+
+  GameGuide.start({
+    title: '太平洋海戦',
+    back: '../index.html',
+    subtitle: '六角形のマスで海・空・陸の軍を動かして王都を落とすターン制ストラテジー（TypeScript＋Phaser 3＋Vite、LAN対戦は Node＋ws）',
+    camera: CAM_MAIN,
+    floor: false,
+
+    build: function (g) {
+      g.scene.fog.near = 500; g.scene.fog.far = 900; g.controls.maxDistance = 180;
+
+      // ---------- 1. 1対1の盤面（太平洋編） ----------
+      board(g, 'main', mainTiles, 0, Z_MAIN, S_MAIN, false);
+      var cp = at('main', PCAP), cc = at('main', CCAP);
+      g.group('tags', {});
+      g.label('自軍の王都', [cp[0], 1.9, cp[2] - 0.2], { id: 'l-pcap', parent: 'tags', size: 0.34, color: '#fff', bg: '#1b1830ee', border: ME });
+      g.label('CPU・相手の王都', [cc[0], 1.9, cc[2] - 0.2], { id: 'l-ccap', parent: 'tags', size: 0.34, color: '#fff', bg: '#1b1830ee', border: FOE });
+      unitObj(g, 'u-sub-p', 'submarine', ME, at('main', subP));
+      unitObj(g, 'u-ship-p', 'battleship', ME, at('main', shipP));
+      unitObj(g, 'u-sub-c', 'submarine', FOE, at('main', subC));
+      unitObj(g, 'u-ship-c', 'battleship', FOE, at('main', shipC));
+
+      // 2. 座標のラベル（王都とそのまわり）
+      g.group('ax', {});
+      note(g, 'ax-0', '王都\n(q,r)=(-4,0)', [cp[0] - 0.5, 2.6, cp[2] - 0.8], '#ffd166', 0.32, 'ax');
+      nb(PCAP).forEach(function (n, i) {
+        var p = at('main', n);
+        g.label(n.q + ',' + n.r, [p[0], 1.1, p[2]], { id: 'ax-n' + i, parent: 'ax', size: 0.34, color: '#ffd166', bg: '#1b1830cc' });
+      });
+      var cen = at('main', { q: 0, r: 0 });
+      note(g, 'ax-c', '(0,0)\n地図の中心', [cen[0], 1.7, cen[2]], '#7ef0ff', 0.3, 'ax');
+      var far = at('main', { q: 5, r: 0 });
+      note(g, 'ax-r', '半径5 → 91 マス', [far[0] - 0.4, 1.4, far[2] - 2.2], '#fff', 0.36, 'ax');
+
+      // ---------- 3. 戦域5つ ----------
+      MAPLIST.forEach(function (m, i) {
+        board(g, 'm-' + m[0], buildMap(m[0]), MAP_X[i], Z_MAPS, S_MINI, false);
+        g.label(m[1], [MAP_X[i], 0.4, Z_MAPS + 3.9], { id: 'm-' + m[0] + '-l', size: 0.7, color: '#fff' });
+      });
+      note(g, 'm-note', '王都・前線基地・資源マスの場所は、どの戦域も共通', [0, 0.4, Z_MAPS - 4.2], '#ffd166', 0.55);
+
+      // ---------- 4. 世界編 ----------
+      board(g, 'w', buildWorld(), 0, Z_WORLD, S_WORLD, true);
+      FACTIONS.forEach(function (f) {
+        var jp = { asia: 'アジア軍', europe: 'ヨーロッパ軍', americas: '南北アメリカ連合軍' }[f];
+        var p = at('w', W_CAP[f]);
+        g.label(jp, [p[0], 1.6, p[2] + (f === 'asia' ? 0 : f === 'europe' ? -0.8 : 0.8)], { id: 'w-l-' + f, size: 0.4, color: '#fff', bg: '#1b1830ee', border: COL.world[f] });
+      });
+      g.label('中央の海(半径3)', [0, 1.4, Z_WORLD + 2.4], { id: 'w-sea', size: 0.34, color: '#9fd0ff' });
+      g.label('turn の順: アジア → ヨーロッパ → 南北アメリカ', [0, 0.4, Z_WORLD + 7.3], { id: 'w-order', size: 0.36, color: '#ffd166' });
+      // ボス空母・ボスの爆撃機・無所属の軍（中立の軍の説明で見せる）
+      var wc = at('w', { q: 0, r: 0 });
+      g.group('w-neutral', {});
+      unitObj(g, 'w-boss', 'carrier', '#8e44ad', wc, { scale: 1.6, label: 'ボス空母 HP5000', parent: 'w-neutral' });
+      [[1, -1], [-1, 0]].forEach(function (d, i) {
+        var p = at('w', { q: d[0], r: d[1] });
+        unitObj(g, 'w-bomb' + i, 'bomber', '#8e44ad', p, { y: 0.1, parent: 'w-neutral' });
+      });
+      [[-2, 1, 'battleship'], [3, -2, 'submarine'], [2, 4, 'tank']].forEach(function (d, i) {
+        var p = at('w', { q: d[0], r: d[1] });
+        unitObj(g, 'w-raid' + i, d[2], '#9a9a9a', p, { label: i === 0 ? '無所属の軍' : null, parent: 'w-neutral' });
+      });
+
+      // ---------- 5. ユニット7種と三すくみ ----------
+      var UN = [
+        ['battleship', -9, 0, 2000, 2, 1, 500, 'land', 700, 30], ['carrier', -9, 1, 2500, 2, 2, 700, 'land', 900, 35], ['submarine', -9, 2, 1500, 3, 1, 400, 'land', 600, 20],
+        ['reconnaissance', 0, 0, 400, 5, 1, 300, 'sea', 500, 25], ['bomber', 0, 1, 1000, 3, 1, 700, 'sea', 1000, 40],
+        ['infantry', 9, 0, 1000, 2, 1, 400, 'air', 600, 20], ['tank', 9, 1, 2000, 2, 1, 600, 'air', 800, 35],
+      ];
+      var DJ = { sea: '海', air: '空', land: '陸' };
+      g.group('units-area', {});
+      [['sea', -9, '海 (艦艇)', '#2f6fd6'], ['air', 0, '空 (航空機)', '#9b84ff'], ['land', 9, '陸 (陸軍)', '#6c8f4e']].forEach(function (d) {
+        g.cylinder({ id: 'dom-' + d[0], radius: 2.2, height: 0.25, pos: [d[1], 0.12, Z_UNITS - 5.2], color: d[3], segments: 40,
+          label: d[2], labelSize: 0.6, labelOffset: [0, 1.0, 0], labelColor: '#fff' });
+      });
+      UN.forEach(function (u) {
+        var z = Z_UNITS - 2.0 + u[2] * 3.4, hpH = Math.max(0.3, u[3] / 1000 * 0.9);
+        g.box({ id: 'un-' + u[0], size: [2.2, hpH, 1.5], pos: [u[1], hpH / 2, z], color: { sea: '#3c7fe0', air: '#a48fff', land: '#7fa35c' }[DOMAIN_OF[u[0]]], radius: 0.18, edges: false });
+        g.label(UNIT_JP[u[0]] + '\nHP' + u[3] + '  移動' + u[4] + '  射程' + u[5] + '\n攻' + u[6] + ' / 対' + DJ[u[7]] + u[8] + '  費用' + u[9],
+          [u[1], hpH + 0.95, z + 0.2], { id: 'ul-' + u[0], size: 0.36, color: '#fff', bg: '#1b1830ee', border: '#8a84b8' });
+      });
+      // 三すくみの矢印: 空→海、海→陸、陸→空
+      g.arrow([-0.6, 0.9, Z_UNITS - 5.2], [-6.9, 0.9, Z_UNITS - 5.2], { id: 'tri-1', color: '#ffd166', lift: 1.4, label: '空は海に強い', labelSize: 0.36 });
+      g.arrow([-9, 0.9, Z_UNITS - 7.6], [9, 0.9, Z_UNITS - 7.6], { id: 'tri-2', color: '#ffd166', lift: 3.6, label: '海は陸に強い', labelSize: 0.36 });
+      g.arrow([6.9, 0.9, Z_UNITS - 5.2], [0.6, 0.9, Z_UNITS - 5.2], { id: 'tri-3', color: '#ffd166', lift: 1.4, label: '陸は空に強い', labelSize: 0.36 });
+
+      // ---------- 6. 自分の番：選ぶ→動く→撃つ（動ける範囲・撃てる範囲は盤面に重ねる） ----------
+      var mv = reach(mainTiles, shipP, 2, 'sea', 'player', [subP, subC, shipC]);
+      overlay(g, 'ov-move', 'main', mv, '#ffe066', 0.7, 0.8);
+      overlay(g, 'ov-atk', 'main', nb(shipP).filter(function (p) { return mainTiles.some(function (t) { return eq(t, p); }); }), '#ff5f6d', 0.6, 0.86);
+      overlay(g, 'ov-shot', 'main', [shipP], '#7ef0ff', 0.7, 0.9);
+      // 動く先の見本（動ける範囲のうち、いちばん敵に近いマス）
+      var dest = mv.slice().sort(function (a, b) { return dist(b, { q: -4, r: 0 }) - dist(a, { q: -4, r: 0 }); })[0];
+      MAIN_DEST = dest;
+      var sp0 = at('main', shipP);
+      g.label('戦艦(自軍)', [sp0[0] + 0.4, 2.2, sp0[2] + 0.2], { id: 'ov-ship-l', size: 0.34, color: '#fff', bg: '#1b1830ee', border: ME });
+      g.label('動ける範囲(移動2)', [sp0[0] + 3.4, 1.7, sp0[2] - 1.7], { id: 'ov-move-l', size: 0.34, color: '#ffd166', bg: '#1b1830ee', border: '#ffd166' });
+      g.label('撃てる範囲(射程1)', [sp0[0] + 2.4, 1.7, sp0[2] + 2.6], { id: 'ov-atk-l', size: 0.34, color: '#ff9aa4', bg: '#1b1830ee', border: '#ff5f6d' });
+
+      // ---------- 7. 攻撃とダメージ ----------
+      g.group('dmg', {});
+      var DX = -3, DZ = Z_DMG;
+      unitObj(g, 'dm-att', 'bomber', ME, [DX, 0, DZ], { scale: 1.9, y: 0.1 });
+      g.label('爆撃機(自軍)\n攻撃700 / 対海1000', [DX, 3.6, DZ], { id: 'dm-att-l', size: 0.34, color: '#fff', bg: '#1b1830ee', border: ME });
+      unitObj(g, 'dm-tgt', 'battleship', FOE, [DX + 9, 0, DZ], { scale: 1.9 });
+      g.label('戦艦(敵) HP2000', [DX + 9, 1.9, DZ], { id: 'dm-tgt-l', size: 0.34, color: '#fff', bg: '#1b1830ee', border: FOE });
+      g.arrow([DX + 0.8, 1.6, DZ], [DX + 7.8, 1.0, DZ], { id: 'dm-arrow', color: '#ffd166', lift: 1.4, label: 'damageAgainst → 1000', labelSize: 0.34 });
+      g.box({ id: 'dm-hp-bg', size: [4, 0.25, 0.5], pos: [DX + 9, 0.2, DZ + 2.4], color: '#2b2840', edges: false });
+      g.box({ id: 'dm-hp', size: [4, 0.3, 0.55], pos: [DX + 9, 0.22, DZ + 2.4], color: '#4caf50', edges: false });
+      g.label('HP バー', [DX + 9, 0.9, DZ + 2.4], { id: 'dm-hp-l', size: 0.28, color: '#cfe8cf' });
+      note(g, 'dm-f1', '対象の兵科 = counterDomain なら counterDamage\nそれ以外は attackDamage', [DX, 0.5, DZ + 4.4], '#ffd166', 0.36);
+      note(g, 'dm-f2', 'ダメージ = max(1, 攻撃力 + (-2〜+2))', [DX + 9, 0.5, DZ + 4.4], '#7ef0ff', 0.36);
+
+      // ---------- 8. 前線基地と王都（重ねて動かす部品） ----------
+      g.group('cap', {});
+      nb(PCAP).forEach(function (n, i) {
+        var p = at('main', n), c = new T.Mesh(new T.CylinderGeometry(S_MAIN * 0.9, S_MAIN * 0.9, 0.2, 6), mat('#2f6fd6'));
+        c.rotation.y = Math.PI / 6; c.position.set(p[0], 0.42 + 0.1, p[2]);
+        g.add('cap-b' + i, c, 'cap');
+        g.label('基地' + (i + 1), [p[0], 1.3, p[2]], { id: 'cap-bl' + i, parent: 'cap', size: 0.3, color: '#fff', bg: '#1b1830cc' });
+      });
+      var capm = new T.Mesh(new T.CylinderGeometry(S_MAIN * 0.9, S_MAIN * 0.9, 0.2, 6), mat('#2f6fd6'));
+      capm.rotation.y = Math.PI / 6; capm.position.set(cp[0], 0.75 + 0.1, cp[2]);
+      g.add('cap-main', capm, 'cap');
+      g.label('王都 HP3000\n(カギ付き)', [cp[0], 2.2, cp[2]], { id: 'cap-ml', parent: 'cap', size: 0.3, color: '#fff', bg: '#1b1830ee', border: ME });
+
+      // ---------- 9. 建造できる場所 ----------
+      overlay(g, 'ov-spawn', 'main', [PCAP].concat(nb(PCAP)), '#5ee6a8', 0.55, 0.8);
+      overlay(g, 'ov-res', 'main', RES, '#ffd166', 0.5, 0.8);
+      g.label('建造・出撃できる場所\n(王都＋生きている前線基地)', [cp[0] - 0.2, 2.6, cp[2] - 0.4], { id: 'ov-spawn-l', size: 0.3, color: '#bdf5dd', bg: '#1b1830ee', border: '#5ee6a8' });
+      g.label('資源マス ×6\n(+5/ターン)', [at('main', RES[5])[0], 1.7, at('main', RES[5])[2] + 0.2], { id: 'ov-res-l', size: 0.3, color: '#ffe08a', bg: '#1b1830ee', border: '#ffd166' });
+
+      // ---------- 10. CPU の番（流れ図） ----------
+      var CZ = Z_CPU;
+      g.group('cpu-area', {});
+      part(g, 'cb-buy', 'cpuBuy: 1体だけ買う', [-9, 0.25, CZ - 4.4], '#ffd166', [5.2, 0.5, 1.6]);
+      part(g, 'cb-use', 'usefulPurchaseStats\n攻められる兵種だけ', [-1.6, 0.25, CZ - 4.4], '#c8b6ff', [5.2, 0.5, 1.6]);
+      part(g, 'cb-pick', 'decideCpuPurchase\n買える中からランダム', [6, 0.25, CZ - 4.4], '#c8b6ff', [5.2, 0.5, 1.6]);
+      var CPUSTEP = [
+        ['cs1', '① ねらう相手\n道のりが短い相手\n(建物は3歩ぶん近い扱い)'],
+        ['cs2', '② 今の場所から\n撃てる？ → 動かず撃つ'],
+        ['cs3', '③ 撃てない → 近づく\n(reachableTiles)'],
+        ['cs4', '④ 動いたあと撃てれば撃つ\n近づけない → 留まって撃つ'],
+      ];
+      CPUSTEP.forEach(function (s, i) {
+        part(g, s[0], s[1], [-10.5 + i * 7, 0.25, CZ], '#7ef0ff', [6, 0.5, 2.4], { labelSize: 0.42 });
+        if (i > 0) g.flow([-10.5 + (i - 1) * 7 + 3.1, 0.6, CZ], [-10.5 + i * 7 - 3.1, 0.6, CZ], { color: '#ffd166', lift: 0.3, count: 4 });
+      });
+      g.arrow([-9, 0.8, CZ - 3.5], [-10.5, 0.8, CZ - 1.4], { color: '#ffd166', lift: 0.5, id: 'cpu-a1' });
+      part(g, 'cb-run', 'runUnitsTurn: 1体ずつ decideCpuAction\n動いたら 250ms・撃ったら 550ms 待つ', [3.5, 0.25, CZ + 4.6], '#ffd166', [14, 0.5, 2], { labelSize: 0.4 });
+      note(g, 'cb-end', 'そのあと endTurn() → 無所属の軍・ボス軍の番(runNeutralTurns)', [3.5, 0.3, CZ + 7.2], '#fff', 0.42);
+
+      // ---------- 11. LAN 対戦 ----------
+      var LZ = Z_LAN;
+      g.group('lan-area', {});
+      part(g, 'ln-host', 'ホスト（プレイヤー1 = player）\nルームを作った人', [-10, 0.3, LZ], ME, [6.4, 0.6, 2.4], { labelSize: 0.42 });
+      part(g, 'ln-srv', 'server.ts（Node＋ws）\n/ws ・ルーム4桁・盤面は見ない', [0, 0.3, LZ], '#ff9f43', [6.6, 0.6, 2.4], { labelSize: 0.42 });
+      part(g, 'ln-guest', 'ゲスト（プレイヤー2 = cpu）\nルームに参加した人', [10, 0.3, LZ], FOE, [6.4, 0.6, 2.4], { labelSize: 0.42 });
+      g.arrow([-7.1, 0.9, LZ - 0.6], [-3.3, 0.9, LZ - 0.6], { id: 'ln-a1', color: '#ffd166', lift: 0.6, label: 'create-room', labelSize: 0.28 });
+      g.arrow([6.9, 0.9, LZ - 0.6], [3.3, 0.9, LZ - 0.6], { id: 'ln-a2', color: '#ffd166', lift: 0.6, label: 'join-room', labelSize: 0.28 });
+      g.flow([-7.1, 0.9, LZ + 0.7], [-3.3, 0.9, LZ + 0.7], { id: 'ln-f1', color: '#7ef0ff', lift: 0.6, count: 5 });
+      g.flow([3.3, 0.9, LZ + 0.7], [7.1, 0.9, LZ + 0.7], { id: 'ln-f2', color: '#7ef0ff', lift: 0.6, count: 5 });
+      note(g, 'ln-snap', 'relay: { kind:"state", state: toSnapshot() }\n= tiles・units・resources・turn・turnNumber（盤面まるごと）', [0, 0.4, LZ + 4.2], '#7ef0ff', 0.44);
+      note(g, 'ln-who', '動かせるのは今の手番の人だけ（canAct）\n乱数を振るのも手番の人だけ → 2台がずれない', [0, 0.4, LZ - 4.2], '#ffd166', 0.44);
+      note(g, 'ln-room', 'game-start → 両方に届く\nopponent-left → 相手が抜けたら通知', [0, 0.4, LZ + 6.8], '#fff', 0.4);
+
+      // ---------- 12. プログラム全体の構成 ----------
+      var AZ = Z_ARCH, AX = 0;
+      g.group('arch', {});
+      var LAYERS = [
+        ['ar-scene', '画面 (Phaser のシーン)', -9, '#9b84ff', [['TitleScene\nCountrySelectScene\nLanLobbyScene', -11], ['GameScene\n(1対1)', -3.5], ['WorldGameScene\n(世界編)', 3.5], ['HudScene\nWorldHudScene', 11]]],
+        ['ar-ctrl', '共通の盤面操作', -4.2, '#ff9f43', [['BattleScene（抽象）\nクリック・CPUの番・LAN同期', -6], ['BaseHudScene\nターン・資源・建造ボタン', 5]]],
+        ['ar-rule', 'ルール（画面を知らない）', 0.6, '#4fa3ff', [['BaseGameState\n建造・移動・攻撃・収入', -10], ['GameState\n1対1', -3.2], ['WorldGameState\n世界編', 3.8], ['combat.ts\ncpu.ts\nhexGrid.ts', 11.5]]],
+        ['ar-data', 'データ・地図', 5.4, '#5ee6a8', [['units.json\n兵科7種', -11.5], ['countries.json', -3.8], ['mapData.ts\nworldMapData.ts', 4], ['countries.ts', 11.8]]],
+        ['ar-net', '見た目と通信', 10.2, '#ffd166', [['HexMapView\nFleetView', -9], ['LanClient\nLanProtocol', -1.5], ['server.ts\n(配信＋/ws)', 8]]],
+      ];
+      LAYERS.forEach(function (L) {
+        var z = AZ + L[2] + 0.2;
+        g.plate({ id: L[0], size: [34, 3.2], pos: [AX, 0.03, z], color: L[3], opacity: 0.22, label: L[1], labelSize: 0.5, labelOffset: [-12.5, 0.6, -2.3] });
+        L[4].forEach(function (it, i) {
+          part(g, L[0] + '-' + i, it[0], [AX + it[1], 0.3, z], L[3], [Math.min(6.6, 2 + it[0].split('\n').reduce(function (m, s) { return Math.max(m, s.length); }, 0) * 0.5), 0.55, 2.4], { labelSize: 0.34 });
+        });
+      });
+      g.label('GameState / WorldGameState は BaseGameState を継承\nGameScene / WorldGameScene は BattleScene を継承', [0, 0.5, AZ + 13.6], { id: 'ar-note', size: 0.36, color: '#ffd166', bg: '#1b1830ee', border: '#ffd166' });
+    },
+
+    steps: [
+      // ------------------------------------------------------------ 0
+      {
+        title: '全体像：六角形の盤面で、王都を落とし合う',
+        camera: CAM_MAIN,
+        show: ['tags'],
+        html:
+          '<p><b>太平洋海戦</b>は、六角形のマスの地図で<b>海軍・空軍・陸軍</b>を動かし、相手の<b>王都</b>を落とすターン制ストラテジー(TypeScript＋Phaser 3＋Vite)です。青が自軍、赤が CPU(または LAN の相手)。図は太平洋編の盤面で、<b>実際の座標・初期位置</b>のとおりに置いています。</p>' +
+          '<ul><li>モードは2つ。<b>1対1</b>(太平洋・アジア・ヨーロッパ・大陸・大河の5戦域)と<b>世界編</b>(3勢力)</li>' +
+          '<li>ルールは<b>1か所</b>(<code>BaseGameState.ts</code>)に書いて、2つのモードで共有している</li>' +
+          '<li>画面(Phaser)はルールを呼ぶだけ。勝ち負けは<b>王都の HP</b> だけで決まる</li>' +
+          '<li>LAN 対戦は、手番の人が<b>盤面まるごと</b>を相手に送る方式</li></ul>' +
+          '<div class="gg-note">次のステップから、座標 → 戦域 → 世界編 → ユニット → 手番 → ダメージ → 基地と王都 → 資源 → 中立の軍 → CPU → LAN → 全体構成の順に見ます。ドラッグで回せます。</div>' +
+          '<p class="gg-files">📄 <code>main.ts</code> / <code>logic/BaseGameState.ts</code> / <code>logic/GameState.ts</code> / <code>logic/mapData.ts</code></p>',
+      },
+      // ------------------------------------------------------------ 1
+      {
+        title: '六角形の座標（axial）',
+        camera: cam(0, Z_MAIN + 0.3, 12, 6.5),
+        focus: ['main-ocean', 'main-land', 'main-res', 'main-p', 'main-c', 'ax'],
+        show: ['ax'],
+        html:
+          '<p>マスは<b>軸座標 (q, r)</b> で表す<b>平頂(flat-top)</b>の六角形です。地図の中心が (0,0)、王都は左が (-4,0)・右が (4,0)。</p>' +
+          '<ul><li><code>axialNeighbors(a)</code>: となり 6 マス(<code>DIRECTIONS</code> の 6 方向を足すだけ)</li>' +
+          '<li><code>axialDistance(a,b)</code> = <code>max(|dq|, |dr|, |dq+dr|)</code>。射程の判定も、これで測る</li>' +
+          '<li><code>hexesInRadius(5)</code> = <b>91 マス</b>(1対1の地図の半径 <code>MAP_RADIUS = 5</code>)。世界編は半径7で 169 マス</li>' +
+          '<li><code>axialId(a) = q*2048 + r</code>: 座標を1つの数にして、<code>Map</code> のキーに使う(文字を作るより速い)</li>' +
+          '<li><code>stepsFrom()</code>: 幅優先探索。「動ける範囲」と CPU の「道のり」が同じ関数を使う</li></ul>' +
+          '<p class="gg-files">📄 <code>logic/hexGrid.ts</code>(<code>axialToPixel</code> の <code>HEX_SIZE = 42</code>)</p>',
+      },
+      // ------------------------------------------------------------ 2
+      {
+        title: '戦域5つ：海と陸の決まり方だけがちがう',
+        camera: CAM_MAPS,
+        focus: boardIds('m-pacific', ['ocean', 'land', 'res', 'p', 'c']).concat(boardIds('m-asia', ['ocean', 'land', 'res', 'p', 'c']), boardIds('m-europe', ['ocean', 'land', 'res', 'p', 'c']), boardIds('m-landlocked', ['ocean', 'land', 'res', 'p', 'c']), boardIds('m-river', ['ocean', 'land', 'res', 'p', 'c']), ['m-pacific-l', 'm-asia-l', 'm-europe-l', 'm-landlocked-l', 'm-river-l', 'm-note']),
+        html:
+          '<p>1対1の戦域は5つ。どれも<b>半径5の同じ盤</b>で、<code>TERRAIN</code> が「海か陸か」だけを決めます。王都・前線基地・資源マスは、そのあと<b>同じ場所に上書き</b>(<code>withStructuresAndResource</code>)します。</p>' +
+          '<table><tr><th>戦域</th><th>海と陸</th></tr>' +
+          '<tr><td>太平洋編</td><td>ほぼ全部が海。島は (0,0) (1,-1) (-1,1) の3マス</td></tr>' +
+          '<tr><td>アジア編</td><td>q が -1〜1 の南北の海峡と、水路2マスだけ海。陸軍が主役</td></tr>' +
+          '<tr><td>ヨーロッパ編</td><td>r が 3 以上の南の海と、水路 (-4,2) (3,2)</td></tr>' +
+          '<tr><td>大陸編</td><td>海が一切ない。陸軍だけで戦う</td></tr>' +
+          '<tr><td>大河編</td><td>q が -2〜2 の川が縦断。艦艇だけが渡れる</td></tr></table>' +
+          '<div class="gg-note">共通の置き場所: 王都 (-4,0) と (4,0)、王都を囲む基地 6 マス、資源マス 6 か所。水路は「基地の輪から海へ出られない」詰まりを防ぐために足してあります。</div>' +
+          '<p class="gg-files">📄 <code>logic/mapData.ts</code>(<code>TERRAIN</code> / <code>buildMap</code>)</p>',
+      },
+      // ------------------------------------------------------------ 3
+      {
+        title: '世界編：3勢力が正三角形に並ぶ',
+        camera: CAM_WORLD,
+        focus: boardIds('w', ['ocean', 'land', 'res', 'asia', 'europe', 'americas']).concat(['w-l-asia', 'w-l-europe', 'w-l-americas', 'w-sea', 'w-order']),
+        show: [],
+        html:
+          '<p><b>世界編</b>は半径7の地図(169 マス)に、アジア軍・ヨーロッパ軍・南北アメリカ連合軍の<b>3勢力</b>が入ります。アジア軍ぶんの座標だけを決めて、あとは <code>rotateAxial120</code> で <b>120°・240°回して</b>使い回します(立方体座標 (x,y,z)→(y,z,x) だけで回る性質)。</p>' +
+          '<ul><li>王都は中心から 6 マス(アジア軍は (-6,0))、まわりを基地 6 つが囲む</li>' +
+          '<li>中心から半径 3 は<b>中央の海</b>(艦艇・航空機の出番)。基地の輪のすぐ外には水路が 1 マス</li>' +
+          '<li>手番は <code>asia → europe → americas</code>。王都の HP が 0 になった陣営は、その場で<b>脱落</b>(ユニットは消え、領土は無所属に、資源は 0)</li>' +
+          '<li>最後の 1 陣営になったら勝ち(<code>winner()</code>)</li></ul>' +
+          '<div class="gg-note">初期ユニットは陸軍(歩兵・戦車)。選び方を「アジア軍の向きにそろえてから順番を決める」ので、3勢力とも同じ条件で始まります。</div>' +
+          '<p class="gg-files">📄 <code>logic/worldMapData.ts</code> / <code>logic/WorldGameState.ts</code>(<code>passTurn</code> / <code>checkEliminations</code>)</p>',
+      },
+      // ------------------------------------------------------------ 4
+      {
+        title: 'ユニット7種と「三すくみ」',
+        camera: CAM_UNITS,
+        focus: ['units-area', 'dom-sea', 'dom-air', 'dom-land', 'un-battleship', 'un-carrier', 'un-submarine', 'un-reconnaissance', 'un-bomber', 'un-infantry', 'un-tank',
+          'ul-battleship', 'ul-carrier', 'ul-submarine', 'ul-reconnaissance', 'ul-bomber', 'ul-infantry', 'ul-tank', 'tri-1', 'tri-2', 'tri-3'],
+        html:
+          '<p>兵科は<b>海・空・陸の3レイヤー</b>。数値はすべて <code>data/units.json</code> にあり、箱の高さは HP です。</p>' +
+          '<table><tr><th>兵種</th><th>HP</th><th>移動</th><th>射程</th><th>攻撃</th><th>特効</th><th>費用</th></tr>' +
+          '<tr><td>戦艦</td><td>2000</td><td>2</td><td>1</td><td>500</td><td>陸700</td><td>30</td></tr>' +
+          '<tr><td>空母</td><td>2500</td><td>2</td><td>2</td><td>700</td><td>陸900</td><td>35</td></tr>' +
+          '<tr><td>潜水艦</td><td>1500</td><td>3</td><td>1</td><td>400</td><td>陸600</td><td>20</td></tr>' +
+          '<tr><td>偵察機</td><td>400</td><td>5</td><td>1</td><td>300</td><td>海500</td><td>25</td></tr>' +
+          '<tr><td>爆撃機</td><td>1000</td><td>3</td><td>1</td><td>700</td><td>海1000</td><td>40</td></tr>' +
+          '<tr><td>歩兵</td><td>1000</td><td>2</td><td>1</td><td>400</td><td>空600</td><td>20</td></tr>' +
+          '<tr><td>戦車</td><td>2000</td><td>2</td><td>1</td><td>600</td><td>空800</td><td>35</td></tr></table>' +
+          '<ul><li><b>三すくみ</b>: 空→海、海→陸、陸→空に強い(<code>counterDomain</code> の相手には <code>counterDamage</code>)</li>' +
+          '<li>海と空は<b>別レイヤー</b>で、同じマスに重なれる。<code>unitAt(pos, domain)</code> は同じレイヤーだけを見る</li>' +
+          '<li>艦艇は陸地に入れない。陸軍は陸と資源マスの上だけ。航空機は上空をどこでも飛べる</li></ul>' +
+          '<p class="gg-files">📄 <code>data/units.json</code> / <code>types.ts</code>(<code>UnitStats</code>)/ <code>logic/BaseGameState.ts</code>(<code>isBlocked</code>)</p>',
+        update: function (g, t) {
+          ['tri-1', 'tri-2', 'tri-3'].forEach(function (id, i) { g.pulse(id, t + i, 0.03); });
+        },
+      },
+      // ------------------------------------------------------------ 5
+      {
+        title: '自分の番：選ぶ → 動く → 撃つ',
+        camera: cam(-1.2, Z_MAIN + 0.3, 11, 6),
+        focus: ['main-ocean', 'main-land', 'main-res', 'main-p', 'main-c', 'u-ship-p', 'u-sub-p', 'u-ship-c', 'u-sub-c', 'ov-move', 'ov-atk', 'ov-shot', 'ov-move-l', 'ov-atk-l', 'ov-ship-l'],
+        show: ['ov-move', 'ov-atk', 'ov-shot', 'ov-move-l', 'ov-atk-l', 'ov-ship-l'],
+        enter: function (g) { g.get('u-ship-p').position.set(at('main', shipP)[0], 0, at('main', shipP)[2]); },
+        update: function (g, t) {
+          // 戦艦が動ける範囲の端まで動く(2秒ごとにくり返し)
+          var k = (t % 5) / 5, f = k < 0.2 ? 0 : k < 0.5 ? (k - 0.2) / 0.3 : 1;
+          var a = at('main', shipP), b = at('main', MAIN_DEST);
+          g.get('u-ship-p').position.set(a[0] + (b[0] - a[0]) * f, 0, a[2] + (b[2] - a[2]) * f);
+          g.get('ov-shot').visible = f === 0;
+        },
+        html:
+          '<p>操作できるのは、<b>自分の番</b>で、勝負がついていないときだけ(<code>canAct()</code>)。</p>' +
+          '<ol><li><b>選ぶ</b>: 自分のユニットを押す(<code>onUnitClick</code>)。動ける範囲(黄)と撃てる範囲(赤)が出る(<code>showRanges</code>)</li>' +
+          '<li><b>動く</b>: 黄色のマスを押す(<code>onTileClick</code>)。<code>reachableTiles</code>(幅優先探索)の範囲だけ動ける</li>' +
+          '<li><b>撃つ</b>: 射程(<code>attackRange</code>)の敵を押す。<code>canAttack</code>: 敵どうしで、まだ撃っていなくて、<code>axialDistance ≤ 射程</code></li></ol>' +
+          '<ul><li>1体が1ターンにできるのは、<b>移動1回・攻撃1回</b>(<code>hasMoved</code> / <code>hasAttacked</code>)。順番は自由</li>' +
+          '<li>通れないマス: 地図の外、HP が残っている<b>敵の基地・王都</b>、陸地(艦艇)、<b>敵ユニット</b>のいるマス。味方の上は通りぬけられるが、止まれない(<code>canStop</code>)</li>' +
+          '<li><b>資源マス</b>は通った艦艇・航空機も奪える。陸地は陸軍だけ。一度奪った領土は、離れても自軍のまま(<code>captureTile</code>)</li></ul>' +
+          '<p class="gg-files">📄 <code>scenes/BattleScene.ts</code> / <code>logic/hexGrid.ts</code>(<code>reachableTiles</code>)/ <code>logic/combat.ts</code>(<code>canAttack</code>)</p>',
+      },
+      // ------------------------------------------------------------ 6
+      {
+        title: '攻撃とダメージ',
+        camera: CAM_DMG,
+        focus: ['dmg', 'dm-att', 'dm-att-l', 'dm-tgt', 'dm-tgt-l', 'dm-arrow', 'dm-hp-bg', 'dm-hp', 'dm-hp-l', 'dm-f1', 'dm-f2'],
+        update: function (g, t) {
+          // HP バーが2回の命中で減っていくようす(くり返し)
+          var k = (t % 6) / 6, hp = k < 0.25 ? 1 : k < 0.45 ? 1 - (k - 0.25) / 0.2 * 0.5 : k < 0.65 ? 0.5 : k < 0.85 ? 0.5 - (k - 0.65) / 0.2 * 0.5 : 0;
+          var bar = g.get('dm-hp');
+          bar.scale.x = Math.max(0.001, hp);
+          bar.position.x = (-3 + 9) - 2 * (1 - hp);
+          g.setColor('dm-hp', hp > 0.5 ? '#4caf50' : hp > 0.25 ? '#ffc107' : '#f44336');
+          g.get('dm-tgt').visible = hp > 0.001;
+        },
+        html:
+          '<p>ダメージは <code>combat.ts</code> の2つの関数で決まります。</p>' +
+          '<ol><li><code>damageAgainst(攻撃側, 対象の兵科)</code>: 対象が <b><code>counterDomain</code></b> なら <code>counterDamage</code>、そうでなければ <code>attackDamage</code></li>' +
+          '<li><code>resolveAttack</code>: そこに <b>-2〜+2 のばらつき</b>を足し、<b>最低でも 1</b>。残り HP は 0 で止める</li></ol>' +
+          '<ul><li>例: 爆撃機(攻撃700・対海1000)が戦艦(HP2000)を撃つと、約1000(±2)</li>' +
+          '<li>基地・王都には兵科がないので、いつも<b>通常の攻撃力</b></li>' +
+          '<li>HP が 0 になったユニットは消える(<code>attack</code>)。基地・王都の HP は <code>attackStructure</code> で減らす</li></ul>' +
+          '<div class="gg-note">ダメージのばらつきは小さい(±2)ので、数値は「何発で倒せるか」の目安になります。</div>' +
+          '<p class="gg-files">📄 <code>logic/combat.ts</code>(<code>damageAgainst</code> / <code>resolveAttack</code>)/ <code>logic/BaseGameState.ts</code>(<code>attack</code> / <code>attackStructure</code>)</p>',
+      },
+      // ------------------------------------------------------------ 7
+      {
+        title: '前線基地を崩して、王都を落とす',
+        camera: cam(-3.6, Z_MAIN, 8.5, 5),
+        focus: ['main-ocean', 'main-land', 'main-res', 'main-c', 'cap', 'cap-b0', 'cap-b1', 'cap-b2', 'cap-b3', 'cap-b4', 'cap-b5', 'cap-main'],
+        show: ['cap'],
+        enter: function (g) {
+          g.setVisible('main-p', false);
+        },
+        update: function (g, t) {
+          // 隣り合う基地2つ(1と2)が落ちると、王都のカギが開く(8秒でくり返し)
+          var k = (t % 9) / 9;
+          var a = Math.min(1, Math.max(0, (k - 0.15) / 0.12)), b = Math.min(1, Math.max(0, (k - 0.4) / 0.12));
+          var open = b >= 1 && k < 0.9;
+          for (var i = 0; i < 6; i++) {
+            var fallen = (i === 1 && a >= 1 && k < 0.95) || (i === 2 && b >= 1 && k < 0.95);
+            g.setColor('cap-b' + i, fallen ? '#555566' : '#2f6fd6');
+            g.get('cap-b' + i).scale.y = fallen ? 0.35 : 1;
+          }
+          g.setColor('cap-main', open ? '#ffd166' : '#2f6fd6');
+          g.pulse('cap-main', t, open ? 0.12 : 0);
+        },
+        html:
+          '<p>王都(HP <b>3000</b>)のまわりを<b>前線基地6つ</b>(各 HP <b>1500</b>)が囲みます。</p>' +
+          '<ul><li><b>隣り合う2つの基地</b>を落とすと、その隙間から王都を攻撃できる(<code>capitalAttackable</code>)。6つ全部は要らない</li>' +
+          '<li>HP が残っている敵の基地・王都には<b>入れない</b>(撃って落とすもの)。落ちた基地の跡は空き地になり、敵も通れる(<code>blocksMovement</code>)</li>' +
+          '<li>王都の HP が 0 で<b>負け</b>。1対1は <code>winner()</code> が王都の HP だけを見る(ユニットが全滅しても、収入で立て直せるので負けにならない)</li>' +
+          '<li>王都を落とした側が、敗れた側の<b>領土と残りの資源</b>をすべて手に入れる(<code>resolveConquest</code>)</li>' +
+          '<li>世界編は、王都が落ちた陣営がその場で脱落し、領土は誰でも奪える状態に戻る</li></ul>' +
+          '<p class="gg-files">📄 <code>logic/BaseGameState.ts</code>(<code>BASE_MAX_HP</code> / <code>CAPITAL_MAX_HP</code> / <code>capitalAttackable</code>)/ <code>logic/GameState.ts</code>(<code>winner</code> / <code>resolveConquest</code>)</p>',
+      },
+      // ------------------------------------------------------------ 8
+      {
+        title: '資源で建造し、領土で稼ぐ',
+        camera: cam(-1, Z_MAIN, 11.5, 6.5),
+        focus: ['main-ocean', 'main-land', 'main-res', 'main-p', 'main-c', 'ov-spawn', 'ov-res', 'ov-spawn-l', 'ov-res-l'],
+        show: ['ov-spawn', 'ov-res', 'ov-spawn-l', 'ov-res-l'],
+        update: function (g, t) { g.pulse('ov-spawn-l', t, 0.03); g.pulse('ov-res-l', t + 1, 0.03); },
+        html:
+          '<p>資源は <code>STARTING_RESOURCES = 40</code> から始まります。<b>ターンを終えるたび</b>(<code>endTurn</code>)に、次の収入が入ります。</p>' +
+          '<ul><li>基本 <b>+10</b></li><li>領有している<b>資源マス</b>1つにつき <b>+5</b></li><li>領有している<b>陸地マス</b>1つにつき <b>+8</b>(ユニットが離れても入る)</li></ul>' +
+          '<p>建造のしかたは兵種で変わります。</p>' +
+          '<ul><li><b>艦艇・航空機</b>(<code>buyUnit</code>): 王都か、<b>生きている前線基地</b>から出撃。航空機は自軍の<b>空母</b>がいる場所からも出せる(<code>spawnOptionsFor</code>)</li>' +
+          '<li><b>陸軍</b>(<code>deployArmy</code>): 自軍の王都から <b>5マス以内</b>(<code>DEPLOY_RADIUS</code>)の、空いている陸地へ直接配備</li>' +
+          '<li>費用は <code>units.json</code> の <code>cost</code>(潜水艦・歩兵 20 〜 爆撃機 40)。足りないときは建造できない</li></ul>' +
+          '<div class="gg-note">ターンを終えるとき(<code>endTurn</code>)の順番: 収入 → 無所属の軍が現れるか判定 → ボス軍の爆撃機を発艦 → 動いた・撃ったフラグを戻す → 次の陣営へ(<code>passTurn</code>)。1対1は player → cpu で、1周したらターン数を +1。</div>' +
+          '<p class="gg-files">📄 <code>logic/BaseGameState.ts</code>(<code>buyUnit</code> / <code>deployArmy</code> / <code>endTurn</code>)</p>',
+      },
+      // ------------------------------------------------------------ 9
+      {
+        title: '無所属の軍とボス軍（どの陣営でもない第三の存在）',
+        camera: CAM_WORLD,
+        focus: boardIds('w', ['ocean', 'land', 'res', 'asia', 'europe', 'americas']).concat(['w-neutral', 'w-boss', 'w-bomb0', 'w-bomb1', 'w-raid0', 'w-raid1', 'w-raid2']),
+        show: ['w-neutral'],
+        update: function (g, t) {
+          g.pulse('w-boss', t, 0.05);
+          ['w-raid0', 'w-raid1', 'w-raid2'].forEach(function (id, i) { g.pulse(id, t + i, 0.06); });
+        },
+        html:
+          '<p>陣営のほかに、地図には<b>陣営に属さない軍</b>が現れます。</p>' +
+          '<p><b>無所属の軍</b>(<code>owner: \'raider\'</code>)</p>' +
+          '<ul><li>ターンを終えるたび <b>25%</b> の確率で、空いている海マスか陸地マスに<b>1体</b>現れる(<code>spawnRaiderWave</code>)。同時に <b>3体まで</b></li>' +
+          '<li>海は戦艦・潜水艦・空母、陸は戦車・歩兵。見つけた相手を<b>誰でも</b>攻撃するが、建物は攻めない・領土も奪わない</li></ul>' +
+          '<p><b>ボス軍</b>(世界編だけ)</p>' +
+          '<ul><li>中央の海に<b>ボス空母</b>(HP <b>5000</b>)が1体。動かず、自分からは攻撃せず、毎ターン<b>爆撃機を最大2機</b>発艦させる(同時に2機まで)</li>' +
+          '<li>爆撃機は陣営のユニットを無差別に攻撃する(無所属の軍は対象外)</li>' +
+          '<li>ボス空母を倒した陣営は、<b>敵の前線基地を1つ即座に陥落</b>させるご褒美を選べる(<code>pendingBossReward</code> → <code>claimBossReward</code>)</li></ul>' +
+          '<div class="gg-note">どちらも、数に上限がないと全滅させて決着がつかなくなるので、上限(<code>RAIDER_MAX_ALIVE</code> / <code>BOSS_BOMBER_MAX_ALIVE</code>)があります。動かすのは <code>runNeutralTurns</code>。</div>' +
+          '<p class="gg-files">📄 <code>logic/BaseGameState.ts</code>(<code>spawnRaiderWave</code> / <code>spawnBossBombers</code>)/ <code>scenes/BattleScene.ts</code>(<code>runNeutralTurns</code> / <code>handleBossReward</code>)</p>',
+      },
+      // ------------------------------------------------------------ 10
+      {
+        title: 'CPU の番：1体買って、1体ずつ考える',
+        camera: CAM_CPU,
+        focus: ['cpu-area', 'cb-buy', 'cb-use', 'cb-pick', 'cs1', 'cs2', 'cs3', 'cs4', 'cb-run', 'cb-end', 'cpu-a1'],
+        update: function (g, t) { g.pulse('cs' + (1 + Math.floor((t * 0.7) % 4)), t, 0.04); },
+        html:
+          '<p>「ターン終了」を押すと CPU の番(<code>runCpuTurn</code>)。</p>' +
+          '<ol><li><b>1体だけ買う</b>(<code>cpuBuy</code>): <code>usefulPurchaseStats</code> が「作った場所から地形を通って敵の基地・王都を撃てる場所へ行ける兵種」だけに絞り、<code>decideCpuPurchase</code> が買える中から<b>ランダム</b>に1つ(アジア編の陸軍や大陸編の艦艇は、攻められないので買わない)</li>' +
+          '<li><b>自軍を1体ずつ</b>(<code>runUnitsTurn</code>): <code>decideCpuAction</code> が動き方を決め、プレイヤーと同じく<b>動いてから撃つ</b>。動いたら 250ms、撃ったら 550ms 待つので動きが見える</li></ol>' +
+          '<p><code>decideCpuAction</code> の考え方:</p>' +
+          '<ul><li>① <b>実際にたどりつける道のり</b>(<code>stepsFrom</code>)がいちばん短い相手をねらう。敵の基地・王都は <code>STRUCTURE_PRIORITY_STEPS = 3</code> 歩ぶん<b>近い</b>とみなす(目の前の敵ばかり撃って、基地を攻めない、を防ぐ)</li>' +
+          '<li>② ねらった相手を今の場所から撃てるなら、動かず撃つ</li>' +
+          '<li>③ 撃てなければ、行ける範囲でいちばん近づくマスへ</li>' +
+          '<li>④ 動いたあとで射程に入れば撃つ。<b>今より近づけない</b>ときは、その場に留まって撃てる相手を撃つ(行ったり来たりしない)</li></ul>' +
+          '<p class="gg-files">📄 <code>logic/cpu.ts</code>(<code>decideCpuAction</code> / <code>usefulPurchaseStats</code> / <code>decideCpuPurchase</code>)/ <code>scenes/BattleScene.ts</code>(<code>runCpuTurn</code> / <code>runUnitsTurn</code>)</p>',
+      },
+      // ------------------------------------------------------------ 11
+      {
+        title: 'LAN 対戦：盤面まるごとを中継',
+        camera: CAM_LAN,
+        focus: ['lan-area', 'ln-host', 'ln-srv', 'ln-guest', 'ln-a1', 'ln-a2', 'ln-f1', 'ln-f2', 'ln-snap', 'ln-who', 'ln-room'],
+        html:
+          '<p><code>みんなで遊ぶ（LAN対戦）.bat</code> は <code>node server.ts --lan</code>(80 番。ふだんは 5200 番)。<b>1つのサーバー</b>が、画面(<code>dist/</code>)の配信と、WebSocket(<code>/ws</code>)の中継をします。</p>' +
+          '<ol><li><b>ルーム</b>: <code>create-room</code> で <b>4桁</b>の番号ができる(作った人 = プレイヤー1 = <code>player</code>)。<code>join-room</code> で参加(プレイヤー2 = <code>cpu</code>)。2人そろうと両方に <code>game-start</code></li>' +
+          '<li><b>手番の人だけ</b>が動かし、動かすたびに<b>盤面まるごと</b>(<code>toSnapshot()</code>)を <code>relay</code> で送る</li>' +
+          '<li>相手は <code>applySnapshot</code> で<b>盤面を丸ごと置きかえる</b>。ユニットの通し番号(u1, u2, …)は、相手のものと被らないよう追いこす(<code>passOver</code>)</li></ol>' +
+          '<ul><li>乱数(ダメージのばらつきなど)を振るのは<b>手番の人だけ</b>なので、2台の盤面がずれない</li>' +
+          '<li>世界編は <code>world-init</code> / <code>world-state</code>。ホスト = アジア軍、ゲスト = ヨーロッパ軍で固定</li>' +
+          '<li>サーバーは盤面の中身を見ない。相手が抜けたら <code>opponent-left</code> で知らせる</li></ul>' +
+          '<div class="gg-note">盤面の改ざんチェックや、対戦中の再接続はありません。信頼できる相手どうしで遊ぶ前提の作りです。</div>' +
+          '<p class="gg-files">📄 <code>server.ts</code> / <code>net/LanProtocol.ts</code> / <code>net/LanClient.ts</code> / <code>scenes/BattleScene.ts</code>(<code>syncIfLan</code> / <code>onLanMessage</code>)</p>',
+      },
+      // ------------------------------------------------------------ 12
+      {
+        title: 'プログラム全体の構成',
+        camera: CAM_ARCH,
+        focus: ['arch', 'ar-scene', 'ar-ctrl', 'ar-rule', 'ar-data', 'ar-net', 'ar-note'].concat([0, 1, 2, 3].map(function (i) { return 'ar-scene-' + i; }), [0, 1].map(function (i) { return 'ar-ctrl-' + i; }), [0, 1, 2, 3].map(function (i) { return 'ar-rule-' + i; }), [0, 1, 2, 3].map(function (i) { return 'ar-data-' + i; }), [0, 1, 2].map(function (i) { return 'ar-net-' + i; })),
+        html:
+          '<p>画面とルールをはっきり分けています。<b>ルールは画面を知らない</b>ので、画面なしでテストできます。</p>' +
+          '<ul><li><b>ルール</b>: <code>BaseGameState</code> に共通のルール(建造・配備・移動・攻撃・収入・無所属の軍)を1つだけ書き、<code>GameState</code>(1対1)と <code>WorldGameState</code>(世界編)は<b>ちがうところだけ</b>(陣営の数・ターンの回し方・勝ち負け・初期配置)を書く</li>' +
+          '<li><b>部品</b>: <code>combat.ts</code>(ダメージ)・<code>cpu.ts</code>(CPU の頭)・<code>hexGrid.ts</code>(座標と探索)は、陣営の数を気にしない作りで、どちらのモードでも使い回せる</li>' +
+          '<li><b>画面</b>: <code>BattleScene</code> がクリック・CPU の番・LAN の同期を持ち、<code>GameScene</code> / <code>WorldGameScene</code> は初期化と終わり方だけ。地図は <code>HexMapView</code>、コマは <code>FleetView</code></li>' +
+          '<li><b>データ</b>: 兵科は <code>units.json</code>、地図は <code>mapData.ts</code> / <code>worldMapData.ts</code></li>' +
+          '<li><b>テスト</b>: <code>tests/</code> に、座標・ダメージ・CPU・ゲーム状態・世界編・データ・シーン・サーバー・ブラウザのテスト(<code>npm test</code>)</li></ul>' +
+          '<p class="gg-files">📄 <code>src/</code> 以下の全体 / <code>server.ts</code> / <code>tests/*.test.ts</code></p>',
+      },
+    ],
+  });
+})();
+</script>
+</body>
+</html>
