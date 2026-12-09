@@ -64,7 +64,7 @@ ToolPage.start({
     { by: 'cpu', title: 'CPU の番', flow: [['main', 'cpu'], ['cpu', 'main'], ['main', 'state']],
       text: '「ターン終了」で CPU の番。<code>cpu.ts</code> が 1 体ずつ「いちばん近い相手を撃つか、近づくか」を決め、資源があれば 1 体建造する。' },
     { by: 'state', title: '前線基地を崩して王都を落とす', flow: [['main', 'state']], focus: ['state', 'main', 'web'],
-      text: '王都（HP 60）のまわりを前線基地 6 つ（各 HP 30）が囲む。隣り合う 2 つを落とすと王都を攻撃できる。王都の HP が 0 になると負けで、領土と資源は勝った側に移る。',
+      text: '王都（HP3000）のまわりを前線基地 6 つ（各 HP 1500）が囲む。隣り合う 2 つを落とすと王都を攻撃できる。王都の HP が 0 になると負けで、領土と資源は勝った側に移る。',
       note: '世界編は 3 勢力。王都が落ちた陣営はその場で脱落する' },
     { by: 'server', title: 'LAN 対戦：盤面まるごとを中継', flow: [['web', 'server'], ['server', 'web']], focus: ['server', 'web', 'p1', 'p2'],
       text: '<code>みんなで遊ぶ（LAN対戦）.bat</code> は 80 番で起動（使えなければ 5200 番）。4 桁のルームで 2 人をつなぎ、操作した人が盤面まるごと（<code>toSnapshot()</code>）を送り、相手はそれで置き換える。',

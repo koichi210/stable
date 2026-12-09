@@ -289,8 +289,8 @@
       unit('u-pcar', 'carrier', PCOL, MP(2, 1));
       unit('u-pbomb', 'bomber', PCOL, MP(2, 0, AIR));
       g.group('hp12', {});
-      [3, 4].forEach(function (i) { var b = CBASES[i]; g.label('HP30', MP(b.q, b.r, 0.95), { id: 'hpb' + i, parent: 'hp12', size: 0.34, bg: '#000000cc' }); });
-      g.label('HP60', MP(4, 0, 1.55), { id: 'hpcap', parent: 'hp12', size: 0.34, color: '#ffe066', bg: '#000000cc' });
+      [3, 4].forEach(function (i) { var b = CBASES[i]; g.label('HP1500', MP(b.q, b.r, 0.95), { id: 'hpb' + i, parent: 'hp12', size: 0.34, bg: '#000000cc' }); });
+      g.label('HP3000', MP(4, 0, 1.55), { id: 'hpcap', parent: 'hp12', size: 0.34, color: '#ffe066', bg: '#000000cc' });
       g.label('🔒', MP(4, 0, 2.15), { id: 'lock', size: 0.5, bg: '#000000aa' });
       g.label('となり合う2つの基地を\nHP0にすると…', MP(1, 3, 1.4), { id: 'b-lbl1', size: 0.36, bg: '#000000bb' });
       g.label('王都を攻撃できる！\n（あいた隙間に入る／空母は2マス先から）', MP(3, -3, 1.4), { id: 'b-lbl2', size: 0.36, color: C.gold, bg: '#000000bb' });
@@ -362,8 +362,8 @@
         ['ocean', '海', '艦艇・航空機が\n通れる', KCOL.ocean],
         ['land', '島（陸地）', '陸軍・航空機\n取ると収入＋8', KCOL.land],
         ['resource', '資源マス', '艦艇・航空機\n取ると収入＋5', KCOL.resource],
-        ['base', '前線基地', 'HP30\n海軍・空軍の出撃場所', PBASE],
-        ['capital', '王都', 'HP60\n0になったら負け', PCOL],
+        ['base', '前線基地', 'HP1500\n海軍・空軍の出撃場所', PBASE],
+        ['capital', '王都', 'HP3000\n0になったら負け', PCOL],
       ];
       KINDS.forEach(function (k, i) {
         var x = GX - 6.4 + i * 3.2, h = KH[k[0]] * 2;
@@ -411,8 +411,8 @@
       unit('k-sub', 'submarine', CCOL, CP(SUBP), { parent: 'combat', scale: 1.35 });
       hpBar('k-hp-car', CP(CAR, 0.95), 1.2, 1, 'combat');
       hpBar('k-hp-sub', CP(SUBP, 0.95), 1.2, 1, 'combat');
-      g.label('空母（あなた）\n攻撃力9・射程2', CP(CAR, 1.8), { id: 'k-l-car', parent: 'combat', size: 0.36, color: PCOL, bg: '#000000cc' });
-      g.label('潜水艦（CPU）\nHP 14', CP(SUBP, 1.8), { id: 'k-l-sub', parent: 'combat', size: 0.36, color: CCOL, bg: '#000000cc' });
+      g.label('空母（あなた）\n攻撃力700・射程2', CP(CAR, 1.8), { id: 'k-l-car', parent: 'combat', size: 0.36, color: PCOL, bg: '#000000cc' });
+      g.label('潜水艦（CPU）\nHP 1500', CP(SUBP, 1.8), { id: 'k-l-sub', parent: 'combat', size: 0.36, color: CCOL, bg: '#000000cc' });
       g.sphere({ id: 'k-missile', parent: 'combat', radius: 0.14, pos: CP(CAR, 0.5), color: '#ffdd55', emissive: '#ffdd55', emissiveIntensity: 0.9 });
       g.sphere({ id: 'k-flash', parent: 'combat', radius: 0.4, pos: CP(SUBP, 0.4), color: '#ffaa33', emissive: '#ffaa33', emissiveIntensity: 0.8, opacity: 0.8 });
       g.label('ダメージ＝攻撃力 ±2（最低1）　反撃はないよ', [KX, 0.3, KZ + 4.0], { id: 'k-formula', parent: 'combat', size: 0.38, color: C.gold, bg: '#000000bb' });
@@ -480,7 +480,7 @@
         html:
           '<p>六角形（ヘクス）のマスでできた地図の上で、<b>海軍・空軍・陸軍</b> を動かして戦う、ターン制の陣取りゲームだよ。</p>' +
           '<ul><li><b>青＝あなた</b>（西側）、<b>赤＝CPU</b>（東側）</li>' +
-          '<li>どちらも <b>王都</b>（HP60）を1つ持っていて、まわりを <b>前線基地</b> 6つ（各HP30）が囲んでいる</li></ul>' +
+          '<li>どちらも <b>王都</b>（HP3000）を1つ持っていて、まわりを <b>前線基地</b> 6つ（各HP1500）が囲んでいる</li></ul>' +
           '<p><b>勝ち</b>：相手の王都のHPを0にする。<br><b>負け</b>：自分の王都のHPが0になる、または自分のユニットが1体もいなくなる。</p>' +
           '<p>金色の丸いしるしが <b>資源マス</b>、盛り上がった緑が <b>島</b>。ここを取ると収入が増えるよ。</p>' +
           '<div class="gg-note">このページは、ドラッグで回転・ホイールで拡大縮小できるよ。←→キーでもステップを進められる。</div>',
@@ -542,8 +542,8 @@
           '<tr><td>海</td><td>艦艇・航空機</td><td>艦艇の通り道</td></tr>' +
           '<tr><td>島（陸地）</td><td>陸軍・航空機</td><td>陸軍で取ると収入 <b>＋8</b></td></tr>' +
           '<tr><td>資源マス</td><td>艦艇・航空機</td><td>取ると収入 <b>＋5</b>（ゲームでは「資」と書いてある）</td></tr>' +
-          '<tr><td>前線基地</td><td>自分の艦艇・航空機</td><td>HP30。海軍・空軍が生まれる場所</td></tr>' +
-          '<tr><td>王都</td><td>自分の艦艇・航空機</td><td>HP60。0になったら負け</td></tr></table>' +
+          '<tr><td>前線基地</td><td>自分の艦艇・航空機</td><td>HP1500。海軍・空軍が生まれる場所</td></tr>' +
+          '<tr><td>王都</td><td>自分の艦艇・航空機</td><td>HP3000。0になったら負け</td></tr></table>' +
           '<ul><li><b>艦艇</b> は陸地に入れない</li>' +
           '<li><b>陸軍</b> は陸地から出られない（海・資源マス・基地には入れない。こわれた敵基地の跡だけは通れる）</li>' +
           '<li><b>航空機</b> はどのマスの上でも飛べる</li>' +
@@ -595,7 +595,7 @@
           '<li>守る側の種類は関係なし。<b>どのユニットでも、どの敵でも攻撃できる</b>（戦艦で飛行機を撃ってもOK）</li>' +
           '<li>HPが0になったユニットは消える。<b>反撃はない</b> から、先に撃ったほうが得</li>' +
           '<li>減ったHPは回復しないよ</li></ul>' +
-          '<p>この例：空母（攻撃力9）が、2マス先の潜水艦（HP14）を攻撃。9ダメージなら残りHPは <b>5</b>。</p>' +
+          '<p>この例：空母（攻撃力700）が、2マス先の潜水艦（HP1500）を攻撃。700ダメージなら残りHPは <b>800</b>。</p>' +
           '<div class="gg-note">ユニットの下のバーがHP。緑 → 黄 → 赤 の順に減っていくよ。基地・王都への攻撃も同じ計算。</div>',
         camera: { pos: [KX, 10, KZ + 12.5], target: [KX, 0.6, KZ + 0.4] },
         focus: ['combat'],
@@ -609,8 +609,8 @@
           g.get('k-flash').visible = tt > 2.0 && tt < 2.5;
           g.get('k-flash').scale.setScalar(1 + f * 1.5);
           var hit = tt > 2.0;
-          g.setHp('k-hp-sub', 1.2, hit ? 5 / 14 : 1);
-          g.setLabel('k-l-sub', hit ? '潜水艦（CPU）\nHP 14 → 5' : '潜水艦（CPU）\nHP 14', { size: 0.36, color: CCOL, bg: '#000000cc' });
+          g.setHp('k-hp-sub', 1.2, hit ? 800 / 1500 : 1);
+          g.setLabel('k-l-sub', hit ? '潜水艦（CPU）\nHP 1500 → 800' : '潜水艦（CPU）\nHP 1500', { size: 0.36, color: CCOL, bg: '#000000cc' });
           if (tt > 2.0 && tt < 3.0) g.pulse('k-sub', t * 3, 0.1);
         },
       },
@@ -618,13 +618,13 @@
         title: '海軍と空軍',
         html:
           '<table><tr><th></th><th>HP</th><th>移動</th><th>射程</th><th>攻撃</th><th>値段</th></tr>' +
-          '<tr><td>戦艦</td><td>30</td><td>2</td><td>1</td><td>12</td><td>30</td></tr>' +
-          '<tr><td>空母</td><td>22</td><td>2</td><td><b>2</b></td><td>9</td><td>35</td></tr>' +
-          '<tr><td>潜水艦</td><td>14</td><td>3</td><td>1</td><td>14</td><td>20</td></tr>' +
-          '<tr><td>偵察機</td><td>10</td><td><b>5</b></td><td>1</td><td>6</td><td>25</td></tr>' +
-          '<tr><td>爆撃機</td><td>16</td><td>3</td><td>1</td><td><b>17</b></td><td>40</td></tr></table>' +
-          '<ul><li><b>戦艦</b>：HPが高くてかたい。<b>空母</b>：2マス先まで撃てる。<b>潜水艦</b>：安くて速くて一撃が強い（HPは低い）</li>' +
-          '<li><b>偵察機</b>：いちばん速い（攻撃は弱い）。<b>爆撃機</b>：攻撃力がいちばん高い</li>' +
+          '<tr><td>戦艦</td><td>2000</td><td>2</td><td>1</td><td>500</td><td>30</td></tr>' +
+          '<tr><td>空母</td><td>2500</td><td>2</td><td><b>2</b></td><td>700</td><td>35</td></tr>' +
+          '<tr><td>潜水艦</td><td>1500</td><td>3</td><td>1</td><td>400</td><td>20</td></tr>' +
+          '<tr><td>偵察機</td><td>400</td><td><b>5</b></td><td>1</td><td>300</td><td>25</td></tr>' +
+          '<tr><td>爆撃機</td><td>1000</td><td>3</td><td>1</td><td><b>700</b></td><td>40</td></tr></table>' +
+          '<ul><li><b>戦艦</b>：HPが高くてかたい。<b>空母</b>：2マス先まで撃てる。<b>潜水艦</b>：安くて速い（HPは低め）</li>' +
+          '<li><b>偵察機</b>：いちばん速い（攻撃は弱い）。<b>爆撃機</b>：攻撃力がいちばん高い（海の相手には、さらに強い）</li>' +
           '<li>海軍は海と資源マスを進む。空軍は島や陸地の上も飛べる</li>' +
           '<li>艦艇と航空機は同じマスに重なれる（艦艇どうし・航空機どうしはダメ）</li>' +
           '<li>どちらも <b>王都か、HPが残っている自分の前線基地</b> で生まれるよ</li></ul>',
@@ -639,8 +639,8 @@
         title: '陸軍と配備',
         html:
           '<table><tr><th></th><th>HP</th><th>移動</th><th>射程</th><th>攻撃</th><th>値段</th></tr>' +
-          '<tr><td>歩兵</td><td>20</td><td>2</td><td>1</td><td>10</td><td>20</td></tr>' +
-          '<tr><td>戦車</td><td>28</td><td>2</td><td>1</td><td>15</td><td>35</td></tr></table>' +
+          '<tr><td>歩兵</td><td>1000</td><td>2</td><td>1</td><td>400</td><td>20</td></tr>' +
+          '<tr><td>戦車</td><td>2000</td><td>2</td><td>1</td><td>600</td><td>35</td></tr></table>' +
           '<ul><li>陸軍は王都では生まれず、<b>空いている陸地マスに直接配備</b> する。置けるのは <b>自分の王都から5マス以内</b>（ボタンを押すと緑に光る）</li>' +
           '<li>陸地マスの上しか動けない（海・資源マス・基地には入れない。こわれた敵基地の跡だけは通れる）</li>' +
           '<li>配備したり入ったりした陸地マスは <b>自分の領土</b>（収入＋8）</li>' +
@@ -706,9 +706,9 @@
       {
         title: '前線基地と王都（勝ち負け）',
         html:
-          '<ul><li>王都のまわりの6マスは、ぜんぶ <b>前線基地</b>（HP30）</li>' +
+          '<ul><li>王都のまわりの6マスは、ぜんぶ <b>前線基地</b>（HP1500）</li>' +
           '<li>王都には最初 <b>🔒</b> がついていて、攻撃できない。<b>となり合う2つの基地</b> をHP0にすると 🔒 が消えて、攻撃できるようになる（6つ全部こわさなくていい）</li>' +
-          '<li>王都（HP60）を0にしたら <b>勝ち！</b> 負けた側の領土と資源は、ぜんぶ勝った側のものになる</li>' +
+          '<li>王都（HP3000）を0にしたら <b>勝ち！</b> 負けた側の領土と資源は、ぜんぶ勝った側のものになる</li>' +
           '<li>こわれた基地からは、もうユニットを出せない。基地のHPは回復しない</li>' +
           '<li>自分のユニットが1体もいなくなっても負けだよ</li></ul>' +
           '<div class="gg-note">💡 HPが残っている敵の基地・王都のマスには入れない（クリックすると攻撃になる）。でも <b>こわした基地の跡は空き地になる</b>ので、となり合う2つをこわしたら、その隙間に入れば射程1のユニット（戦艦・潜水艦・爆撃機・陸軍など）でも王都を攻撃できるよ。空母なら2マス先から撃てる。CPUも同じルールだよ。</div>',
@@ -783,7 +783,7 @@
           '<li><b>資源マス</b>（艦艇・航空機）と <b>陸地</b>（陸軍）に止まって領土にし、収入アップ</li>' +
           '<li>資源でユニットを作る。海軍・空軍は王都か基地から、陸軍は陸地へ配備</li>' +
           '<li>敵の <b>となり合う基地2つ</b> をこわして、その隙間から王都を攻撃（空母なら2マス先から）</li>' +
-          '<li>王都のHP60を0にしたら勝ち！ 自分のユニットの全滅には気をつけてね</li></ol>' +
+          '<li>王都のHP3000を0にしたら勝ち！ 自分のユニットの全滅には気をつけてね</li></ol>' +
           '<p>それじゃあ、艦隊をひきいて出撃だよ！⚓</p>',
         camera: { pos: [0, 17, 13.5], target: [0, 0, 0.6] },
         focus: ['map', 'u-psub', 'u-pbb', 'u-csub', 'u-cbb', 'nm-pcap', 'nm-ccap'],
