@@ -27,7 +27,7 @@
       summary: 'LINEボット「ミライ」。構成と、立ち上げるときに触るサイトを立体図で。' },
     { id: 'line-bot-s8-cub', name: 'line-bot-s8-cub', emoji: '🏕️', group: 'line', href: 'doc/line-bot-s8-cub/',
       tech: 'LINEボット / Node.js / Vercel',
-      summary: 'カブ隊用LINEボット「カブナビ8ちゃん」。メニュー階層・アーキテクチャ・役割別の使い方。' },
+      summary: 'カブ隊用LINEボット「カブナビ8ちゃん」。だれが何を使える？／メニュー階層・アーキテクチャ・役割別の使い方。' },
 
     // ---- 試作ゲーム ----
     { id: 'FeasibilityStudy', name: 'FeasibilityStudy', emoji: '🔭', group: 'fs', href: 'doc/FeasibilityStudy/', center: true,
@@ -127,7 +127,7 @@
     { id: 'shubi', name: '戦国守備戦', emoji: '🗾', genre: 'board', href: FS + '戦国守備戦/',
       tech: '戦略ゲーム / TypeScript + Phaser 3 + Vite',
       summary: '県ごとの軍で日本を取り合い、出撃するとじゃんけん合戦で決着する戦略ゲーム。' },
-    { id: 'kingdom-game', name: '陣形と城壁（仮）', emoji: '🏯', genre: 'board', href: FS + '陣形と城壁/',
+    { id: 'kingdom-game', name: '陣形と城壁', emoji: '🏯', genre: 'board', href: FS + '陣形と城壁/',
       tech: '陣形バトル / 素の HTML/CSS/JavaScript',
       summary: '兵種の三すくみ×地形で戦う陣形バトルに、攻城戦と国盗りが付く。' },
     { id: 'slime-nation', name: 'スライム建国記', emoji: '🟢', genre: 'hex', href: FS + 'スライム建国記/',

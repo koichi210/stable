@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>陣形と城壁（仮） | 遊び方チュートリアル</title>
+<title>陣形と城壁 | 遊び方チュートリアル</title>
 <link rel="stylesheet" href="./guide.css">
 <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
 <script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/controls/OrbitControls.js"></script>
@@ -127,7 +127,7 @@
   function pdist(a, b, x, y) { return Math.abs(a - x) + Math.abs(b - y); }
 
   var CFG = {
-    title: '陣形と城壁（仮） 遊び方',
+    title: '陣形と城壁 遊び方',
     back: '../index.html',
     subtitle: '兵の相性と地形を読んで戦う、マス目の作戦バトル。はじめての人向けのチュートリアル',
     camera: { pos: [0, 9.5, 9.2], target: [0, 0, 0.3] },
@@ -195,7 +195,7 @@
 
       // ======================= タイトル画面 =======================
       g.plate({ id: 't-scr', size: [13, 9], pos: [TX, 0.02, 0], color: '#1d2433', opacity: 1 });
-      g.label('⚔️ 陣形と城壁（仮）', [TX - 2.3, 0.5, -3.7], { id: 't-title', size: 0.5, color: '#ffffff' });
+      g.label('⚔️ 陣形と城壁', [TX - 2.3, 0.5, -3.7], { id: 't-title', size: 0.5, color: '#ffffff' });
       var TB = [
         ['はじめる（中華編）', '#3a7bd5', 'ステージを順にクリア'],
         ['歴史編（日本合戦史）', '#3a7bd5', '有名な合戦10ステージ'],
@@ -755,7 +755,7 @@
 
   GameGuide.start(CFG);
   // guide.js はタイトルに「仕組み図解」と付けるので、このページ用に付け直す
-  document.addEventListener('DOMContentLoaded', function () { document.title = '陣形と城壁（仮） | 遊び方チュートリアル'; });
+  document.addEventListener('DOMContentLoaded', function () { document.title = '陣形と城壁 | 遊び方チュートリアル'; });
 })();
 </script>
 </body>

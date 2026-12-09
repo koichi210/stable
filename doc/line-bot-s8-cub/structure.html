@@ -3,12 +3,26 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>line-bot-s8-cub メニュー階層</title>
+<title>だれが何を使える？／メニュー階層 — カブナビ8ちゃん</title>
 <link rel="stylesheet" href="lib/guide.css">
 <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
 <script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/controls/OrbitControls.js"></script>
 <script src="lib/guide.js"></script>
 <script src="menus-data.js"></script>
+<style>
+.gg-body .tag11 { display: inline-block; font-size: 11px; padding: 0 6px; border-radius: 6px; border: 1px solid var(--muted); }
+.gg-body table.gg-perm th { text-align: center; }
+.gg-body table.gg-perm th:first-child { text-align: left; }
+.gg-body table.gg-perm th:not(:first-child) { width: 58px; font-size: 12px; white-space: nowrap; padding: 4px 2px; }
+.gg-body table.gg-perm td.c { text-align: center; width: 54px; font-weight: 800; }
+.gg-body table.gg-perm td.ok { color: var(--accent); }
+.gg-body table.gg-perm td.no { color: var(--muted); font-weight: 400; }
+.gg-body table.gg-perm tr.grp td { background: var(--panel-2); font-weight: 700; font-size: 12.5px; padding: 4px 7px; }
+.gg-body table.gg-perm .path { display: block; font-size: 11.5px; color: var(--muted); }
+.gg-body .gg-levels { list-style: none; padding-left: 0; }
+.gg-body .gg-levels li { margin: 0 0 6px; }
+.gg-body .lv-f { color: #2e9e5b; } .gg-body .lv-u { color: #2f6fd6; } .gg-body .lv-a { color: #d86f12; }
+</style>
 </head>
 <body>
 <script>
@@ -20,22 +34,27 @@
   // ---- メニューの定義(menus-data.js = rich-menu-config.js から自動生成)からツリーを作る ----
   // 「◀ 戻る」は階層の逆戻りなので省く。切り替え(switch)は枝、それ以外(画面・チャット)は葉。
   function strip(label) { return label.replace(/^[\p{Extended_Pictographic}️‍\s]+/u, ''); }
-  function walkMenu(menuId, depth, path) {
+  // friend=true は「友だち登録だけ」の人の見え方。同じメニューが出るが、組編成・活動予定(予定一覧・予定表)は
+  // 押すと「ユーザー登録してね」の案内が返るだけなので、🔒の印をつけて灰色にする
+  var NEED_USER = ['組編成', '活動予定'];
+  function walkMenu(menuId, depth, path, friend, parentLocked) {
     var kids = [];
     M[menuId].layout.forEach(function (row) {
       row.forEach(function (t) {
         if (/戻る/.test(t.label)) return;
         var id = path + '/' + strip(t.label);
-        var n = { id: id, label: t.label, name: strip(t.label), color: t.color, depth: depth, kind: t.kind, children: [] };
-        if (t.kind === 'switch') n.children = walkMenu(t.target, depth + 1, id);
+        var locked = !!(friend && (parentLocked || NEED_USER.indexOf(strip(t.label)) >= 0));
+        var n = { id: id, label: t.label + (locked ? ' 🔒' : ''), name: strip(t.label), color: locked ? '#8f8ba3' : t.color, depth: depth, kind: t.kind, locked: locked, children: [] };
+        if (t.kind === 'switch') n.children = walkMenu(t.target, depth + 1, id, friend, locked);
         kids.push(n);
       });
     });
     return kids;
   }
   var roots = [
-    { id: 'a', label: '🧑‍💼 管理者のメニュー', name: '管理者', color: C.me, depth: 0, kind: 'root', children: walkMenu('main-admin', 1, 'a') },
-    { id: 'm', label: '👪 一般(保護者)のメニュー', name: '一般', color: C.good, depth: 0, kind: 'root', children: walkMenu('main', 1, 'm') },
+    { id: 'a', label: '🔧 管理者のメニュー', name: '管理者', color: '#ff9d4a', depth: 0, kind: 'root', children: walkMenu('main-admin', 1, 'a') },
+    { id: 'm', label: '👪 ユーザー(保護者・指導者)のメニュー', name: 'ユーザー', color: '#6ea3ff', depth: 0, kind: 'root', children: walkMenu('main', 1, 'm') },
+    { id: 'f', label: '🌱 友だち登録だけの人のメニュー', name: '友だち登録だけ', color: '#4fd08a', depth: 0, kind: 'root', children: walkMenu('main', 1, 'f', true) },
   ];
 
   // 葉に縦の位置を割り当て、枝は子の真ん中に置く
@@ -62,6 +81,11 @@
     descendants(n).concat(ancestors(n)).forEach(function (x) { ids.push(x.id); if (x.parent) ids.push('e:' + x.id); });
     return ids;
   }
+  // 全体を見る位置(3人ぶんの木がちょうど収まる距離)
+  function overview() {
+    var c = camList(all), k = 0.93;
+    return { pos: [c.pos[0], c.target[1] + (c.pos[1] - c.target[1]) * k, c.target[2] + (c.pos[2] - c.target[2]) * k], target: c.target };
+  }
   function camFor(n) { return camList(descendants(n).concat(ancestors(n))); }
   function camList(list) {
     var xs = list.map(function (x) { return x.x; }), zs = list.map(function (x) { return x.z; });
@@ -69,6 +93,12 @@
     var ext = Math.max((Math.max.apply(null, xs) - Math.min.apply(null, xs)) / 1.7, Math.max.apply(null, zs) - Math.min.apply(null, zs)) + 9;
     var d = ext * 1.4;
     return { pos: [cx, d * 0.85, cz + d * 0.55], target: [cx, 0, cz] };
+  }
+
+  // 早見表の1行。f / u / a: 1=使える 0=使えない 2=オーナーだけ
+  function perm(name, path, f, u, a) {
+    function dot(v) { return v === 2 ? '<td class="c"><b>👑</b></td>' : v ? '<td class="c ok">○</td>' : '<td class="c no">－</td>'; }
+    return '<tr><td><b>' + name + '</b><span class="path">' + path + '</span></td>' + dot(f) + dot(u) + dot(a) + '</tr>';
   }
 
   // ---- 各ボタンの説明(ラベルから絵文字を除いたもので引く) ----
@@ -126,10 +156,12 @@
     g.label(n.label, [0, 4.7, 0], { id: n.id + ':label', parent: n.id, size: 0.62, color: '#ffffff', bg: '#1b1830ee', border: n.color });
   }
 
+  var OV = overview();
   GameGuide.start({
-    title: 'カブナビ8ちゃん メニュー階層',
-    subtitle: '管理者がどのボタンを、どの順番で押すと、何ができるか',
-    camera: camList(all),
+    title: 'カブナビ8ちゃん だれが何を使える？／メニュー階層',
+    back: 'index.html',
+    subtitle: '友だち登録だけ・ユーザー・管理者の3段階で、どのボタンをどの順番で押すと何ができるか',
+    camera: OV,
     build: function (g) {
       // 全体を引きで見るため、霧と最大ズームアウト距離を広げる(共通の初期値は 霧40〜90 / 距離60)
       g.scene.fog.near = 160; g.scene.fog.far = 400; g.controls.maxDistance = 160;
@@ -147,15 +179,63 @@
     },
     steps: [
       {
-        title: '全体像：メニューは階層になっています',
+        title: '全体像：3段階と、メニューの階層',
+        camera: OV,
         html:
-          '<p>カブナビ8ちゃんのリッチメニューは、<b>押すたびに1つ奥のメニューへ進む階層</b>になっています。左(根)から右(葉)へ、押す順番に並べました。</p>' +
-          '<p>たとえば、アナウンスを予約するには <b>管理者 → 管理者用 → 保護者連絡 → アナウンス追加</b> と進みます。</p>' +
+          '<p>カブナビ8ちゃんで使えることは、<b>3段階</b>に分かれています。上の段の人は、下の段のものも全部使えます。図では、段階ごとに<b>その人に出るメニュー</b>を、押す順番(左→右)で並べました。</p>' +
+          '<ul class="gg-levels">' +
+          '<li><b class="lv-f">🌱 友だち登録だけ</b>: カブナビ8ちゃんを LINE の友だちに追加しただけの人。<b>マイID・仕組み・ヘルプ・SNS・DLのお仕事</b>が使える</li>' +
+          '<li><b class="lv-u">👪 ユーザー</b>: 保護者・指導者の LINE グループに入っている人、またはメンバに「ユーザ」で登録された人。<b>＋予定一覧・予定表・組編成</b></li>' +
+          '<li><b class="lv-a">🔧 管理者</b>: メンバに「管理者」で登録された人、または管理者のグループに入っている人。<b>＋ 全部</b>(下の「管理者だけ」)</li></ul>' +
           LEGEND +
-          '<ul><li>箱の色は、<b>実際のメニューのボタンの色</b>と同じです。</li>' +
-          '<li>どのメニューにも<b>「◀ 戻る」</b>があり、1つ前に戻れます(図では省略)。</li>' +
-          '<li>管理者には「管理者のメニュー」(一般のメニューと同じ並び＋一番上に細長い「管理者用」)、そうでない人には「一般のメニュー(組編成・SNS・DLのお仕事・活動予定・その他)」が出ます。</li></ul>' +
-          '<p>次のステップから、<b>枝ごと</b>に見ていきます。ドラッグで回せます。</p>'
+          '<ul><li>箱の色は、<b>実際のメニューのボタンの色</b>と同じです。灰色の <b>🔒</b> は、友だち登録だけの人が押しても「ユーザー登録してね」の案内が返るだけのボタンです。</li>' +
+          '<li>どのメニューにも<b>「◀ 戻る」</b>があり、1つ前に戻れます(図では省略)。</li></ul>' +
+          '<p>次のステップから、<b>早見表</b> → <b>段階ごとのメニュー</b> → <b>管理者の枝ごと</b> → <b>その段階へのなり方</b>の順に見ていきます。ドラッグで回せます。</p>'
+      },
+      {
+        title: '早見表：だれが何を使える？',
+        camera: OV,
+        html:
+          '<p>○ = 使える　－ = 使えない(押すと登録の案内が返る・返事をしない)。<span class="tag11">1:1</span> = 子どもの名前が出るので、ボットとの 1:1 トークでだけ使えます。</p>' +
+          '<table class="gg-perm"><tr><th>できること</th><th>🌱<br>友だち</th><th>👪<br>ユーザー</th><th>🔧<br>管理者</th></tr>' +
+          '<tr class="grp"><td colspan="4">🌱 だれでも</td></tr>' +
+          perm('マイID', 'その他 → マイID', 1, 1, 1) + perm('仕組み', 'その他 → 仕組み', 1, 1, 1) + perm('ヘルプ', 'その他 → ヘルプ(その人が使えるコマンドだけを返す)', 1, 1, 1) +
+          perm('SNS', 'トップ → SNS', 1, 1, 1) + perm('DLのお仕事', 'トップ → DLのお仕事', 1, 1, 1) +
+          '<tr class="grp"><td colspan="4">👪 ユーザーから</td></tr>' +
+          perm('予定一覧', '活動予定 → 予定一覧', 0, 1, 1) + perm('予定表', '活動予定 → 予定表', 0, 1, 1) + perm('組編成 <span class="tag11">1:1</span>', 'トップ → 組編成', 0, 1, 1) +
+          '<tr class="grp"><td colspan="4">🔧 管理者だけ(管理者用 の中)</td></tr>' +
+          perm('メンバ編集', '管理者用 → メンバ編集', 0, 0, 1) + perm('グループ編集', '管理者用 → グループ編集', 0, 0, 1) +
+          perm('組編集・組編成登録 <span class="tag11">1:1</span>', '管理者用 → 組編集', 0, 0, 1) +
+          perm('アナウンス予約', '管理者用 → 保護者連絡 → アナウンス一覧/追加/削除', 0, 0, 1) +
+          perm('開催案内のプレビュー・送信', '保護者連絡 → 案内文プレビュー／「次回を送信」', 0, 0, 1) +
+          perm('案内文設定', '保護者連絡 → 案内文設定', 0, 0, 1) + perm('出欠 <span class="tag11">1:1</span>', '管理者用 → 活動内容 → 出欠', 0, 0, 1) +
+          perm('予定の取り込み・削除', '活動内容 → 活動編集', 0, 0, 1) + perm('グループの中での操作', 'グループで @カブナビ8ちゃん をメンション', 0, 0, 1) +
+          perm('管理者・オーナーのグループの設定', '「グループ追加 管理者／オーナー」(👑 オーナーだけ)', 0, 0, 2) +
+          '</table>' +
+          '<p class="gg-files">👑 … 管理者の中でも<b>オーナー</b>(最初の管理者)だけ。オーナーはメンバから外せません。</p>'
+      },
+      {
+        title: '🌱 友だち登録だけの人のメニュー',
+        focus: focusOf(find('f')),
+        camera: camFor(find('f')),
+        html:
+          '<p>LINE で友だちに追加しただけの人には、<b>ユーザーと同じ形のメニュー</b>が出ます(全員共通の初期メニューだから)。ただし、<b>ユーザー登録が要るボタン</b>は押しても使えません。</p>' +
+          '<table><tr><th>ボタン</th><th>押すと</th></tr>' +
+          '<tr><td>SNS</td><td>カブ隊の Facebook グループが開く</td></tr>' +
+          '<tr><td>DLのお仕事</td><td>デンリーダーのお仕事の紹介が開く</td></tr>' +
+          '<tr><td>その他 → マイID / 仕組み / ヘルプ</td><td>自分のユーザーID・解説ページ・登録なしで使えるコマンドの一覧と登録の案内</td></tr>' +
+          '<tr><td>🔒 組編成</td><td>「ユーザー登録しないと使えないよ」と案内が返る</td></tr>' +
+          '<tr><td>🔒 活動予定 → 予定一覧 / 予定表</td><td>同上(押す前の「活動予定」の先も同じ)</td></tr></table>' +
+          '<div class="gg-note">ユーザーになるには、保護者・指導者の LINE グループに入るか、「マイID」で出た ID を管理者に伝えて「ユーザ」で登録してもらいます(最後のステップ)。</div>'
+      },
+      {
+        title: '👪 ユーザー(保護者・指導者)のメニュー',
+        focus: focusOf(find('m')),
+        camera: camFor(find('m')),
+        html:
+          '<p>ユーザーになると、🔒だった<b>組編成</b>と<b>活動予定</b>(予定一覧・予定表)が使えるようになります。ボタンの並びは友だち登録だけの人と同じで、増えるのは中身だけです。<b>組編成</b>は各組のメンバー表、<b>活動予定</b>は取り込み済みの予定の一覧・表です。</p>' +
+          table(find('m')) +
+          '<div class="gg-note">保護者に届くお知らせ(開催案内・アナウンス)は、メニューではなく<b>LINEグループ</b>に届きます。仕組みは<a href="overview.html">アーキテクチャ</a>、手順は<a href="usecase.html">ユースケース</a>を見てください。</div>'
       },
       {
         title: '管理者のメニュー：入口は6つ',
@@ -179,12 +259,21 @@
       branchStep('a/活動予定', '活動予定(見るだけ)', '取り込み済みの予定を<b>見る</b>メニューで、一般の人と同じです。', '「管理者用 → 活動内容」は、出欠や、取り込み・削除(活動編集)もできる別のメニューです。'),
       branchStep('a/その他', 'その他', '管理者の機能に分類されない、小さな機能です。', '「マイID」は、管理者以外の人も1:1で使えます(メンバに登録してもらうときの、IDの確認用)。「仕組み」は、このドキュメントをブラウザで開きます。'),
       {
-        title: '一般(保護者)のメニュー',
-        focus: focusOf(find('m')),
-        camera: camFor(find('m')),
+        title: 'どうすればその段階になる？',
+        camera: OV,
         html:
-          '<p>管理者でない人には、<b>組編成</b>・<b>SNS</b>・<b>DLのお仕事</b>・<b>活動予定</b>・<b>その他</b>のメニューが出ます。<b>組編成</b>は各組のメンバー表で、<b>活動予定</b>と同じ人(保護者・指導者のグループに参加している人と、メンバに「ユーザ」で登録された人)だけが見られます。<b>活動予定</b>(予定一覧・予定表)を見られるのは、<b>保護者・指導者のグループに参加している人</b>と、管理者が<b>メンバに「ユーザ」で登録した人</b>だけです(グループの人は、人ごとの登録は要りません)。見られない人には「ユーザー登録しないと使えないよ。マイIDと送って、管理者にIDを伝えてね」と返ります。<b>SNS</b>は、カブ隊のFacebookグループを開くボタンで、<b>友だち追加しただけ(ユーザー登録なし)</b>でも使えます(チャットで「SNS」と送っても、URLが返ります。<b>仕組み</b>・<b>DLのお仕事</b>も同じで、チャットで送るとURLが返ります)。<b>その他</b>の<b>マイID</b>・<b>仕組み</b>・<b>ヘルプ</b>も、だれでも使えます。仕組みはこのドキュメントを開き、ヘルプは、登録済みの人には使えるコマンド、未登録の人には、登録なしで使えるコマンド(SNS・仕組み・DLのお仕事・マイID)と登録の案内が返ります。</p>' + LEGEND + table(find('m')) +
-          '<div class="gg-note">保護者に届くお知らせ(開催案内・アナウンス)は、メニューではなく<b>LINEグループ</b>に届きます。仕組みは<a href="overview.html">アーキテクチャ</a>、手順は<a href="usecase.html">ユースケース</a>を見てください。</div>' +
+          '<table><tr><th>なりたい段階</th><th>なり方</th></tr>' +
+          '<tr><td>🌱 友だち登録だけ</td><td>LINE でカブナビ8ちゃんを友だちに追加する</td></tr>' +
+          '<tr><td>👪 ユーザー</td><td>次の<b>どちらか</b>。<br>① <b>保護者・指導者の LINE グループに入る</b>(管理者が「グループ追加 保護者」「グループ追加 指導者」で登録したグループ。人ごとの登録はいりません)<br>② <b>管理者に「ユーザ」で登録してもらう</b>(1:1 で「マイID」と送り、出てきた ID を管理者に伝える)</td></tr>' +
+          '<tr><td>🔧 管理者</td><td>次の<b>どちらか</b>。<br>① <b>管理者に「管理者」で登録してもらう</b>(👤 メンバ編集 → メンバ追加。ID は「マイID」で調べる)<br>② <b>管理者のグループに入る</b>(オーナーが「グループ追加 管理者」で登録したグループ。人ごとの登録はいりません)</td></tr></table>' +
+          '<p><b>知っておくと安心</b></p>' +
+          '<ul>' +
+          '<li><b>グループを抜けると、自動で友だち登録だけに戻ります</b>。確認した結果をしばらく覚えているので、最大 10 分ほど遅れることがあります。</li>' +
+          '<li><b>「オーナー」の役割のグループ</b>に入っているだけでは、ユーザーになりません(保護者・指導者のグループだけが対象)。</li>' +
+          '<li>グループの中で反応するのは、<b>管理者が @メンションしたとき</b>だけです。友だち・ユーザーがグループで話しかけても返事はしません。</li>' +
+          '<li>メニューのボタンでできることは、ボタンの名前をそのままチャットで送っても同じです。使えない段階の人が送ったときは、返事をしないか、登録の案内を返します。</li>' +
+          '<li>管理者を外す、または<b>管理者のグループ</b>を抜けると、メニューはすぐに一般用に戻ります(メンバの管理者でもある人は、そのまま)。</li>' +
+          '<li><b>管理者のグループ</b>を作れる・役割を変えられる・外せるのは<b>オーナーだけ</b>です。入っている人がみんな管理者になるので、だれを招待するかに気をつけてください。</li></ul>' +
           '<p class="gg-files">この図は menus-data.js(rich-menu-config.js から自動生成)で組み立てています。メニューを変えたら <code>node scripts/build-tutorial-data.js</code> で作り直します。</p>'
       },
     ],
