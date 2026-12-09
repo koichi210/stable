@@ -200,9 +200,9 @@
           '<p class="gg-files">📄 <code>ZipService.cs</code> / <code>ArchiveFile.cs</code> / <code>ZipEditor.cs</code> / <code>ArchiveViewerWindow.xaml.cs</code></p>',
       },
       stepA(0, '⓪ 右クリックで起動(旧メニュー)',
-        '<p>フォルダを3つ選んで「個別に圧縮」を選んだところです。旧形式の右クリックメニューは、<b>選んだ数だけ exe を別々に起動</b>します(<code>ZipTool.exe compresseach "旅行"</code> / <code>"夏祭り"</code> / <code>"資料"</code>)。</p>' +
-        '<p>メニューは、設定画面の「右クリックメニューに追加する」で、<b>HKEY_CURRENT_USER</b> に登録したものです(<code>Directory\\shell\\MiraiZip.Compress…</code>)。メニュー項目の並びはキー名の順なので、「圧縮」の下に「個別に圧縮」「まとめて1ファイルに圧縮」が並びます。</p>' +
-        '<p class="gg-files">📄 <code>ContextMenuRegistrar.cs</code> の <code>Register</code> / <code>BuildCommand</code>、<code>App.xaml.cs</code> の <code>OnStartup</code></p>'),
+        '<p>フォルダを3つ選んで「個別に圧縮」を選んだところです。右クリックメニューは、選んだフォルダをまとめて <code>ZipTool.exe compresseach "旅行" "夏祭り" "資料"</code> のように渡して起動します(多すぎるときは分けて起動し、1つにまとまります)。</p>' +
+        '<p>メニューは、設定画面の「右クリックメニューに追加する」で、<b>HKEY_CURRENT_USER</b> に登録したシェル拡張(<code>ShellMenu.dll</code>。内容は <code>ShellMenu.json</code>)が出しています。フォルダを選ぶと「圧縮」「個別に圧縮」「まとめて1ファイルに圧縮」が並びます。</p>' +
+        '<p class="gg-files">📄 <code>ContextMenuRegistrar.cs</code> の <code>Register</code>、<code>ShellMenu.json</code>、<code>Essentials\\ShellMenu\\src\\ShellMenu.cpp</code>、<code>App.xaml.cs</code> の <code>OnStartup</code></p>'),
       stepA(1, '① 1つにまとめる(SingleInstance)',
         '<p>3つの exe のうち、<b>最初に起動した1つ</b>(名前付き mutex を取れたもの)が「まとめ役」になります。ほかの2つは、自分のパスを<b>名前付きパイプ</b>でまとめ役へ送って、すぐ終了します。</p>' +
         '<ul><li>まとめ役は、最後のパスを受け取ってから<b>700 ミリ秒</b>、新しい起動が来なければ「集め終わり」とする</li>' +

@@ -160,14 +160,14 @@
         camera: { pos: [-2, 20, 26], target: [-2, 11.5, 0] },
         focus: ['reg', 'single', 'win', 'app', 'L-entry', 'Ln-entry'],
         html:
-          '<p><b><code>ContextMenuRegistrar</code></b> は、旧形式の右クリックメニューを <b>HKEY_CURRENT_USER だけ</b>に書きます(管理者権限は要らない)。</p>' +
-          '<ul><li>フォルダ: <code>Directory\\shell\\MiraiZip.Compress</code> / <code>…Compress1Each</code> / <code>…Compress2Bundle</code>。zip・rar: <code>SystemFileAssociations\\.zip|.rar\\shell\\MiraiZip.Extract</code> / <code>…ExtractHere</code></li>' +
-          '<li>メニューは<b>キー名の順</b>に並ぶので、キー名で「圧縮 → 個別 → まとめて」の順にしている</li>' +
-          '<li>コマンドは <code>"exe" 動詞 "%1"</code>(<code>BuildCommand</code>。パスは引用符で囲む)</li>' +
-          '<li><code>NeedsRefresh</code> / <code>Refresh</code>: 登録の exe が無くなった・メニュー名が古い・あとから増えた項目が足りない、のときだけ登録し直す。<b>別の場所の同じツールを起動しただけでは登録を奪わない</b>(変えたいときはチェックを入れ直す)</li></ul>' +
-          '<p><b><code>SingleInstance.Collect(verb, mine)</code></b>: 旧形式のメニューは複数選択で exe が選んだ数だけ起動します。動詞ごとの名前付き <code>Mutex</code>(<code>Local\\MiraiZipTool.Mutex.&lt;動詞&gt;</code>)を最初に取れた起動が「まとめ役」。ほかは名前付きパイプ(<code>MiraiZipTool.Pipe.&lt;動詞&gt;</code>)でまとめ役にパスを送って終了。まとめ役は最後の受け取りから 700ms 待って、重複を除き、名前順にして返します。</p>' +
+          '<p><b><code>ContextMenuRegistrar</code></b> は、右クリックメニュー(共通の C++ シェル拡張 <code>ShellMenu.dll</code> と、メニューの設定 <code>ShellMenu.json</code>)を <b>HKEY_CURRENT_USER だけ</b>に登録します(管理者権限は要らない)。レジストリの verb 方式は<b>16個以上選ぶとメニューごと消える</b>ので、WinRAR・WinMerge と同じ COM のシェル拡張にしています。登録・解除そのものも DLL が持っていて、<code>ContextMenuRegistrar</code> は DLL を読み込んでそれを呼ぶだけです。</p>' +
+          '<ul><li>メニューの中身は <code>ShellMenu.json</code>(項目の文言・対象・引数)。選ばれたものがすべてフォルダなら圧縮系3つ、すべて zip・rar なら解凍系2つを出し、選んだパスを集めて <code>ZipTool.exe</code> を呼ぶだけ</li>' +
+          '<li>旧方式(verb)のキーが残っていたら、登録しなおすときに消す</li>' +
+          '<li>呼び出しは <code>"exe" 動詞 "パス" "パス"…</code>(長すぎるときは分けて起動し、<code>SingleInstance</code> でまとまる)</li>' +
+          '<li><code>NeedsRefresh</code> / <code>Refresh</code>: 登録先の DLL が無くなった・旧方式が残っている・ハンドラが足りない(json の変更など)、のときだけ登録し直す。<b>別の場所の同じツールを起動しただけでは登録を奪わない</b>(変えたいときはチェックを入れ直す)</li></ul>' +
+          '<p><b><code>SingleInstance.Collect(verb, mine)</code></b>: 複数選択のとき、起動が分かれて届くことがあります(長いコマンドラインを分けるとき・旧方式の名残)。動詞ごとの名前付き <code>Mutex</code>(<code>Local\\MiraiZipTool.Mutex.&lt;動詞&gt;</code>)を最初に取れた起動が「まとめ役」。ほかは名前付きパイプ(<code>MiraiZipTool.Pipe.&lt;動詞&gt;</code>)でまとめ役にパスを送って終了。まとめ役は最後の受け取りから 700ms 待って、重複を除き、名前順にして返します。</p>' +
           '<div class="gg-note"><b>しないこと</b>: zip・rar の「既定のアプリ」の設定。Windows は既定のアプリの変更をアプリ側から勝手にさせない(<code>UserChoice</code> で守っている)ので、利用者が自分で選びます。</div>' +
-          '<p class="gg-files">📄 <code>ContextMenuRegistrar.cs</code> / <code>SingleInstance.cs</code></p>',
+          '<p class="gg-files">📄 <code>ContextMenuRegistrar.cs</code> / <code>ShellMenu.json</code> / <code>Essentials\\ShellMenu\\src\\ShellMenu.cpp</code> / <code>SingleInstance.cs</code></p>',
       },
       {
         title: '4. 処理層: ZipService',
