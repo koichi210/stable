@@ -96,7 +96,7 @@
         focus: ALL,
         html:
           '<p><b>LightLauncher</b> は、タスクトレイに常駐して、<b>右ボタンを押しながら時計回りに円</b>を描くとマウスの所に出てくる、軽いランチャーです。</p>' +
-          '<ol><li>PC の起動で秘書さんから起こされて、トレイに常駐</li><li>どの画面の上でも、右ボタンで円を描いて出す</li><li>チップをクリックして起動（窓は隠れる）</li><li>右クリックで追加・編集・削除、ドラッグで並べ替え</li><li>出す形は「ジェスチャーを記録」で好きな形に変えられる</li></ol>' +
+          '<ol><li>PC の起動で自動的に起動して（メニューでチェックを入れたとき）、トレイに常駐</li><li>どの画面の上でも、右ボタンで円を描いて出す</li><li>チップをクリックして起動（窓は隠れる）</li><li>右クリックで追加・編集・削除、ドラッグで並べ替え</li><li>出す形は「ジェスチャーを記録」で好きな形に変えられる</li></ol>' +
           '<p>登録データは <b>MagicLauncher・WPF 版 Launcher と共通の <code>launcher.json</code></b>。どれで登録・並べ替えしても、ほかの2つにそのまま出ます。</p>' +
           '<p>写っているのは、このガイド用に作った<b>ダミーの設定</b>（メモ帳・電卓・サンプルサイト）を読ませて、テストから描画した実際の画面です。いちばん左の円の絵だけは説明用の絵です。</p>' +
           '<div class="gg-note">3Dはドラッグで回転・ホイールで拡大縮小。上のボタンで好きなステップへ飛べます。</div>' +
@@ -114,7 +114,7 @@
           '<tr><td><code>Ctrl+Alt+Space</code></td><td>出す・隠す（ジェスチャーが届かない所用。手順8で変えられる）</td></tr>' +
           '<tr><td>exe をもう一度起動</td><td>動いている方の窓が出る（二重には起動しない）</td></tr></table>' +
           '<pre><code>LightLauncher.exe          常駐して窓を出す\nLightLauncher.exe --tray   窓を出さずに常駐だけ（PC 起動時用）\nLightLauncher.exe --exit   動いている LightLauncher を終了</code></pre>' +
-          '<p>PC の起動時は、Windows のスタートアップには入れず、<b>秘書さん</b>（SecretaryGadget）の <code>StartupLaunch</code> に <code>--tray</code> 付きで書きます（PC 起動 → 秘書さん → 各ツール、の1本にするため）。</p>' +
+          '<p>PC の起動時に自動で起動したいときは、<code>≡</code> かトレイのメニューの「<b>PC 起動時に自動で起動する</b>」にチェックを入れます。Windows のスタートアップに <code>--tray</code> 付きで登録され、外せば解除されます（LightLauncher 単体で決められるので、秘書さんの <code>StartupLaunch</code> には書きません）。</p>' +
           '<p class="gg-files">📄 <code>Program.cs</code> / <code>TrayContext.cs</code></p>',
       },
       {

@@ -54,7 +54,7 @@ ToolPage.start({
           ['win', 'shared'], ['shared', 'json'], ['win', 'os'], ['tray', 'local']],
   steps: [
     { by: 'tray', title: 'トレイに常駐する', flow: [['tray', 'local']],
-      text: '秘書さんの起動リストから <code>LightLauncher.exe --tray</code> で起こされ、窓を出さずにトレイに常駐する。もう動いていたら新しく起動せず、動いている方の窓を出す（<code>--exit</code> で終了）。',
+      text: 'メニューの「PC 起動時に自動で起動する」にチェックを入れると、Windows のスタートアップから <code>LightLauncher.exe --tray</code> で起こされ、窓を出さずにトレイに常駐する。もう動いていたら新しく起動せず、動いている方の窓を出す（<code>--exit</code> で終了）。',
       note: '常駐して隠れている間はワーキングセット 約 7MB・放置中の CPU 0ms（作者の PC での実測）' },
     { by: 'hook', title: '右ボタンを押しながら円を描く', flow: [['user', 'hook'], ['hook', 'judge']], shot: 'img/gesture-circle.png',
       text: '右ボタンを押した瞬間はいったん止めて、線を集める。<b>時計回りの円</b>（または記録した形）なら、ほかのアプリには何も送らずにランチャーを出す。',
