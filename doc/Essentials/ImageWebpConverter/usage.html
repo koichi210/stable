@@ -1,0 +1,173 @@
+<!doctype html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>ImageWebpConverter 使い方</title>
+<link rel="stylesheet" href="../lib/guide.css">
+<style>.gg-body td code, .gg-body li code { word-break: break-all; }</style>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/controls/OrbitControls.js"></script>
+<script src="../lib/guide.js"></script>
+<script src="shots-data.js"></script>
+<script src="iw-common.js"></script>
+</head>
+<body>
+<script>
+(function () {
+  var C = GameGuide.colors;
+  var X0 = -5.6, X1 = 5.6, X2 = 16.8, XD = 26.4;    // スクショパネルの中心x(左から 起動直後 / 変換が終わったところ / WebP→PNG / 失敗の知らせ)
+  var OVERVIEW = { pos: [10.4, 4, 36], target: [10.4, 3.4, 0] };
+  var MENU = { x: X0, y: -3.6 };                      // 右クリックメニューの再現図
+
+  GameGuide.start({
+    title: 'ImageWebpConverter 使い方',
+    back: 'index.html',
+    subtitle: '実際の画面で、フォルダ・zip を入れる → 向きを選んで変換開始 → 結果を確かめる、までを1歩ずつ',
+    camera: OVERVIEW,
+    floor: false,
+
+    build: function (g) {
+      IW.panel(g, 'p-start', 'start', X0);
+      IW.panel(g, 'p-done', 'done', X1);
+      IW.panel(g, 'p-topng', 'topng', X2);
+      IW.panel(g, 'p-dialog', 'dialog', XD, 5.2, 4.2, 0.2);
+      g.label('① 起動直後\n(変換元を入れた状態)', [X0, IW.H + 1.5, 0.3], { size: 0.5, color: '#fff' });
+      g.label('② WebP にし終えたところ', [X1, IW.H + 1.5, 0.3], { size: 0.5, color: '#fff' });
+      g.label('③ 向きを「WebP → PNG」にした例', [X2, IW.H + 1.5, 0.3], { size: 0.5, color: '#fff' });
+      g.label('④ 失敗があったときの\n知らせ', [XD, 7.6, 0.3], { size: 0.42, color: '#fff' });
+      g.arrow([X0 + 3.9, 6.5, 0.3], [X1 - 4.1, 6.5, 0.3], { color: C.gold, lift: 0.9, label: '変換開始', labelSize: 0.3 });
+
+      // 右クリックメニューの再現図(手順6でだけ見せる)
+      g.box({ id: 'menu', size: [6.6, 3.6, 0.15], pos: [MENU.x, MENU.y, 0], color: '#2d2944', emissive: C.good, emissiveIntensity: 0.2, radius: 0.1, edgeColor: C.good });
+      g.label('ImageWebpConverter を開く', [MENU.x, MENU.y + 1.2, 0.2], { id: 'menu-1', size: 0.34, color: '#fff' });
+      g.label('─────────────', [MENU.x, MENU.y + 0.5, 0.2], { id: 'menu-sep', size: 0.3, color: '#8a86a8' });
+      g.label('webpへ変換', [MENU.x, MENU.y - 0.1, 0.2], { id: 'menu-2', size: 0.38, color: C.gold });
+      g.label('pngへ変換', [MENU.x, MENU.y - 0.9, 0.2], { id: 'menu-3', size: 0.38, color: C.gold });
+      g.label('右クリックメニューの再現図\n(フォルダ・zip を選んだとき。画像は変換できる向きだけ出る)', [MENU.x, MENU.y + 2.6, 0.3], { id: 'menu-cap', size: 0.3, color: '#fff', bg: '#000000aa' });
+      g.arrow([MENU.x + 3.5, MENU.y - 0.5, 0.3], [X1 - 4.1, 2.6, 0.3], { id: 'menu-ar', color: C.gold, lift: 0.8, head: 0.22, label: '画面が開いて\nすぐ変換', labelSize: 0.28 });
+
+      // ステップごとに出す注目枠（ピクセルはスクショ上の座標）
+      IW.hl(g, 'h-src', X0, 47, 36, 814, 162);
+      IW.hl(g, 'h-btns', X0, 814, 36, 920, 142, C.good);
+      IW.hl(g, 'h-mode', X0, 48, 165, 350, 187, C.good);
+      IW.hl(g, 'h-opts', X0, 48, 191, 868, 216);
+      IW.hl(g, 'h-run', X0, 48, 219, 202, 247, C.good);
+      IW.hl(g, 'h-note', X0, 48, 250, 920, 284);
+      IW.hl(g, 'h-ctx', X0, 48, 289, 330, 308, C.good);
+      IW.hl(g, 'h-log', X1, 10, 330, 916, 540);
+      IW.hl(g, 'h-sum', X1, 16, 360, 750, 374, C.good);
+      IW.hl(g, 'h-status', X1, 2, 550, 926, 571, C.good);
+      IW.hl(g, 'h-topng', X2, 48, 165, 350, 187, C.good);
+      IW.hl(g, 'h-grey', X2, 690, 191, 868, 216, C.enemy);
+      IW.hl(g, 'h-opts2', X2, 48, 191, 690, 216);
+      IW.hl(g, 'h-zipsrc', X0, 47, 76, 814, 96, C.good);
+    },
+
+    steps: [
+      {
+        title: '全体の流れ',
+        camera: OVERVIEW,
+        html:
+          '<p><b>ImageWebpConverter</b> は、<b>PNG / JPEG ⇄ WebP</b> を、フォルダ・zip ごとまとめて変換する Windows アプリ(WPF)です。</p>' +
+          '<ol><li>変換したいフォルダ・画像・zip を入れる</li><li>「変換の向き」とオプションを決める</li><li>「変換開始」</li><li>ログで結果を確かめる</li></ol>' +
+          '<p>画像ファイルは<b>元と同じフォルダに、同じ名前(拡張子だけ変わる)</b>で作り、<b>元はそのまま残します</b>。zip は<b>解凍せず</b>、中の画像だけ差し替えた新しい zip を元の名前で作り、元の zip は <code>名前_org.zip</code> に名前を変えて残します。</p>' +
+          '<p>写っているのは、このガイド用に作った<b>ダミーの画像フォルダ</b>(グラデーションの絵だけ)です。ドラッグで回転、ホイールで拡大できます。</p>' +
+          '<p class="gg-files">📄 <code>MainWindow.xaml</code> / <code>MainWindow.xaml.cs</code></p>',
+      },
+      {
+        title: '1. 変換元を入れる',
+        camera: IW.cam(X0, 430, 100, 8.8),
+        show: ['h-src', 'h-btns'],
+        html:
+          '<p>上の「変換元」に、変換したい<b>フォルダ</b>・<b>画像ファイル</b>・<b>zip</b> を登録します。混ぜて何件でも入れられます。</p>' +
+          '<ul><li><b>フォルダを追加…</b> / <b>ファイルを追加…</b>(ファイルは複数選べます。選べる種類は向きによって変わります)</li>' +
+          '<li>エクスプローラーから<b>ウィンドウへドラッグ＆ドロップ</b>(フォルダもファイルも、複数可)</li>' +
+          '<li><b>外す</b> / <code>Delete</code> キー / <b>すべて外す</b> でリストから外す(<b>ファイル自体は消えません</b>)</li></ul>' +
+          '<div class="gg-note">向きに合わないファイル(<code>.txt</code> など)を入れても、変換のときに飛ばすだけなので大丈夫です。同じファイルを2回入れても(フォルダとその中のファイル、など)1回だけ変換します。フォルダの中の <code>名前_org.zip</code> は、前回の元の zip なので対象にしません。</div>' +
+          '<p class="gg-files">📄 <code>MainWindow.xaml.cs</code> の <code>AddSources</code> / <code>Window_PreviewDrop</code> / <code>RemoveSelectedSources</code></p>',
+      },
+      {
+        title: '2. 向きとオプションを決める',
+        camera: IW.cam(X2, 470, 190, 11.5),
+        show: ['h-topng', 'h-opts2', 'h-grey'],
+        html:
+          '<p><b>変換の向き</b>(ラジオ): <b>PNG/JPEG → WebP</b>(既定)と <b>WebP → PNG</b>。WebP → PNG は PNG にだけ戻します(JPEG には戻しません)。向きを変えると、すぐ下の説明文も変わります。</p>' +
+          '<table><tr><th>項目</th><th>意味</th></tr>' +
+          '<tr><td>サブフォルダも含める</td><td>既定でON。フォルダの中のフォルダも全部たどる</td></tr>' +
+          '<tr><td>同じ名前の画像があれば上書きする</td><td>既定でOFF＝<b>変換後の画像(.webp / .png)がもうあるファイルは飛ばす</b>。途中で中止しても、もう一度押せば続きから再開できる。zip だけは、<code>名前_org.zip</code> がすでにあれば、この設定に関係なく必ず飛ばす(前回の元の zip を消さないため)</td></tr>' +
+          '<tr><td>日時を元ファイルに合わせる</td><td>既定でON。変換結果の作成日時・更新日時を元と同じにする(zip の中の画像は、いつでも元の日時のまま)</td></tr>' +
+          '<tr><td>並列数</td><td>1/2/4/8/16。同時に変換する画像の数。<b>4</b> が既定</td></tr>' +
+          '<tr><td>画質</td><td>WebP の画質 50〜100(既定 85)。WebP にするときだけ</td></tr>' +
+          '<tr><td>ロスレス(劣化なし)</td><td>オンにすると画質の指定は使わない。WebP にするときだけ。PNG にはよく効くが、JPEG だと元よりかなり大きくなることがある</td></tr></table>' +
+          '<p>右(③)の画面は向きを「WebP → PNG」にした例です。画質とロスレスが灰色(使えない)になっています。</p>' +
+          '<p class="gg-files">📄 <code>MainWindow.xaml.cs</code> の <code>ModeRadio_Changed</code> / <code>UpdateControlState</code> / <code>CollectSettings</code>、<code>ImageConverter.cs</code> の <code>ConvertOptions</code></p>',
+      },
+      {
+        title: '3. 変換開始(中止もできる)',
+        camera: IW.cam(X0, 400, 262, 9.8),
+        show: ['h-run', 'h-note'],
+        html:
+          '<p><b>変換開始</b> を押すと、別スレッド(<code>Task.Run</code>)で変換が走るので、画面は固まりません。まず画像と zip を探して件数を数え、それから変換します。進み具合は下のステータスバー(<code>変換中… 12 / 37</code>、zip のときは <code>(中の画像 5 / 24)</code> も)とプログレスバーに出ます。</p>' +
+          '<p><b>中止</b>を押すと、<b>いま変換中のファイルが終わったところで</b>止まります。書きかけの画像・zip は残しません(一時ファイル <code>.tmp</code> に書いてから置き換えるため。元の zip は変わりません)。</p>' +
+          '<div class="gg-note">変換中にウィンドウを閉じようとすると「中止して閉じますか？」と聞きます。「はい」なら中止を待ってから閉じます。</div>' +
+          '<p class="gg-files">📄 <code>MainWindow.xaml.cs</code> の <code>ConvertButton_Click</code> / <code>CancelButton_Click</code> / <code>Window_Closing</code></p>',
+      },
+      {
+        title: '4. 結果を確かめる',
+        camera: { pos: [15.6, 3.6, 19], target: [15.6, 3.4, 0] },
+        show: ['h-log', 'h-sum', 'h-status'],
+        html:
+          '<p>終わると<b>ログ</b>とステータスバーに結果が出ます。例(ダミー):</p>' +
+          '<p><code>完了: 対象 19 件 / 変換 19 件(画像 24 枚) / スキップ(変換済み・画像なし) 0 件 / 失敗・注意 0 件 / 画像サイズ 133.6MB → 28.9MB(22%)</code></p>' +
+          '<ul><li><b>対象</b> = 画像ファイルと zip の数。<b>変換</b>の括弧は、zip の中の分も含めた画像の枚数</li>' +
+          '<li><b>スキップ</b> = 変換後の画像がもうあった・zip に変換できる画像が1枚もなかった・<code>名前_org.zip</code> があった、もの</li>' +
+          '<li><b>失敗・注意</b> = 読めなかったもの(ログに1件ずつ、パスと理由。例: <code>画像として読めません(…)</code>)と、zip を飛ばした理由などの「注意」</li></ul>' +
+          '<p>失敗があったときだけ、右の<b>知らせ</b>が出ます。ログは選んで <code>Ctrl+C</code>、または右クリック →「選んだ行をコピー」でコピーできます。「ログを消去」で空にもできます。</p>' +
+          '<p class="gg-files">📄 <code>MainWindow.xaml.cs</code> の <code>ShowResult</code> / <code>CopySelectedLog</code></p>',
+      },
+      {
+        title: '5. zip はどうなる？',
+        camera: IW.cam(X0, 430, 120, 8.8),
+        show: ['h-zipsrc'],
+        html:
+          '<p>変換元に <b>zip</b>(<code>.zip</code>)を入れると、<b>解凍せずに</b>、中の画像だけを変換します。</p>' +
+          '<table><tr><th>元の zip</th><td><code>スケッチ集.zip</code> → <b><code>スケッチ集_org.zip</code></b> に名前が変わって残る</td></tr>' +
+          '<tr><th>新しい zip</th><td>中の PNG/JPEG だけ WebP に差し替えたものが、<b>元の名前 <code>スケッチ集.zip</code></b> で作られる</td></tr>' +
+          '<tr><th>それ以外</th><td>画像以外のファイル(<code>.txt</code> など)・フォルダ・並び順・更新日時は<b>そのまま</b>。日本語名の zip も読める</td></tr>' +
+          '<tr><th>変換できない画像</th><td>壊れた画像や、名前が重なる画像(<code>a.png</code> と <code>a.jpg</code> など)は<b>元のまま</b>新しい zip に入れて、理由をログに出す</td></tr>' +
+          '<tr><th>途中で止めたとき</th><td>元の zip は変わらない(一時ファイル <code>名前.zip.tmp</code> は消す)</td></tr></table>' +
+          '<div class="gg-note"><code>名前_org.zip</code> が<b>すでにある</b> zip は、上書きの設定に関係なく飛ばして「注意」を出します(前回の元の zip を消さないため)。要らなければ名前を変えるか消してから、もう一度押してください。</div>' +
+          '<p class="gg-files">📄 <code>ImageConverter.cs</code> の <code>ConvertZipFile</code> / <code>PlanEntries</code> / <code>GetBackupPath</code></p>',
+      },
+      {
+        title: '6. 右クリックから使う',
+        camera: { pos: [MENU.x + 4, 0.2, 24], target: [MENU.x + 4, 0.2, 0] },
+        show: ['menu', 'menu-1', 'menu-sep', 'menu-2', 'menu-3', 'menu-cap', 'menu-ar'],
+        html:
+          '<p>画面下の<b>「エクスプローラの右クリックメニューに追加する」</b>にチェックを入れると、フォルダ・zip・画像の右クリックに次の項目が出ます(<b>Windows 11 では「その他のオプションを確認」の中</b>)。チェックを外せば消えます。管理者権限は要りません。</p>' +
+          '<table><tr><th>項目</th><th>出る対象</th><th>動き</th></tr>' +
+          '<tr><td><b>ImageWebpConverter を開く</b></td><td>フォルダ・zip・png/jpg/jpeg/webp</td><td>画面を開いて、選んだものを変換元に並べるだけ(向きは渡した画像から決める)</td></tr>' +
+          '<tr><td><b>webpへ変換</b></td><td>フォルダ・zip・png/jpg/jpeg</td><td>画面を開いて、<b>確認なしですぐ</b>変換を始める</td></tr>' +
+          '<tr><td><b>pngへ変換</b></td><td>フォルダ・zip・webp</td><td>同上(WebP → PNG)</td></tr></table>' +
+          '<p>画像を右クリックしたときは、変換できる向きの項目だけが出ます。右クリックから開いたときの変換元は、選んだものだけになり、<b>前回のリストは閉じるときに元へ戻します</b>。たくさん選んでも(16個以上でも)メニューが消えず、画面は1つにまとまります。</p>' +
+          '<p class="gg-files">📄 <code>ShellMenu.json</code> / <code>ContextMenuRegistrar.cs</code> / <code>LaunchArguments.cs</code> / <code>SingleInstance.cs</code></p>',
+      },
+      {
+        title: 'おまけ: 前回の設定・ダークモード・動かすのに要るもの',
+        camera: OVERVIEW,
+        html:
+          '<p>終了時に、変換元のリストと各オプション(向き・画質・ロスレスも)を <code>settings.json</code> へ保存し、次回起動で復元します(壊れていたら既定値で起動)。</p>' +
+          '<p>保存先は既定で <code>%LOCALAPPDATA%\\ImageWebpConverter\\</code>。exe と同じフォルダの <code>DataFolder.txt</code>(1行目が保存先のパス)が指す場所を使います。タイトルバー左のアイコン(システムメニュー)から「データ保存先を変更」で別の場所へ引っ越せます(変換中はできません)。同じシステムメニューにダークモードの切り替えもあります(設定は Windows のレジストリ <code>HKCU\\Software\\StandardTemplate\\DarkMode</code>。他の Essentials ツールと共通)。</p>' +
+          '<p>動かすのに要るもの:</p>' +
+          '<ul><li>.NET Framework 4.8、64bit の Windows</li>' +
+          '<li>exe と同じフォルダの dll(<code>Magick.NET-Q8-x64.dll</code> / <code>Magick.NET.Core.dll</code> / <code>Magick.Native-Q8-x64.dll</code> など)。WebP を読み書きする部品はこの中に入っています</li>' +
+          '<li>右クリックメニューを使うなら、<code>ShellMenu.dll</code> と <code>ShellMenu.json</code>(exe と同じフォルダに一緒に置く)</li></ul>' +
+          '<p class="gg-files">📄 <code>AppSettings.cs</code>、<code>_Common/UserDataLocation.cs</code> / <code>DataFolderMenu.cs</code> / <code>Wpf/WpfDarkTheme.cs</code></p>',
+      },
+    ],
+  });
+})();
+</script>
+</body>
+</html>

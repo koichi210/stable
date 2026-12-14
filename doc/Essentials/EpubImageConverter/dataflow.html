@@ -173,7 +173,7 @@
         }
       }
       // ⓪ 変換元の4件
-      ['フォルダ  S:\\本\\小説', 'ファイル  S:\\本\\えほん\\そらのさんぽ.epub', 'フォルダ  S:\\本\\レシピ', 'ファイル  S:\\本\\こわれた本.epub'].forEach(function (t, j) {
+      ['フォルダ  L:\\本\\小説', 'ファイル  L:\\本\\えほん\\そらのさんぽ.epub', 'フォルダ  L:\\本\\レシピ', 'ファイル  L:\\本\\こわれた本.epub'].forEach(function (t, j) {
         g.plate({ id: 'src' + j, size: [9.4, 3.0], pos: [0, 0.07, SRC_Z[j]], color: '#3a3560', label: t, labelSize: 0.26, labelOffset: [0, 0.3, -1.25] });
       });
       // ② 展開先
@@ -189,8 +189,8 @@
       var names = ['星をつむぐ舟', 'そらのさんぽ', 'はじめてのパンづくり'];
       ROWS.forEach(function (z, r) {
         g.plate({ id: 'fold' + r, size: [9.4, 3.2], pos: [SX * 5, 0.07, z], color: '#2b3a3a' });
-        g.label('S:\\PNG\\' + names[r] + '.part', [SX * 5, 0.4, z - 1.25], { id: 'fpart' + r, size: 0.26, color: '#ffd166', bg: '#000000aa' });
-        g.label('S:\\PNG\\' + names[r], [SX * 5, 0.4, z - 1.25], { id: 'fdone' + r, size: 0.26, color: '#5ee6a8', bg: '#000000aa' });
+        g.label('L:\\PNG\\' + names[r] + '.part', [SX * 5, 0.4, z - 1.25], { id: 'fpart' + r, size: 0.26, color: '#ffd166', bg: '#000000aa' });
+        g.label('L:\\PNG\\' + names[r], [SX * 5, 0.4, z - 1.25], { id: 'fdone' + r, size: 0.26, color: '#5ee6a8', bg: '#000000aa' });
       });
       g.box({ id: 'tally', size: [5.6, 2.6, 0.3], pos: [SX * 5 + 8, 1.6, 0], color: '#2d2944', emissive: C.good, emissiveIntensity: 0.25, radius: 0.08, edgeColor: C.good,
         label: '完了: 対象 5 冊\n変換 3 冊(11 枚)\nスキップ 1 / 失敗 1', labelSize: 0.34, labelOffset: [0, 2.2, 0], labelBg: '#000000cc' });
@@ -252,7 +252,7 @@
         '<p class="gg-files">📄 <code>EpubConverter.cs</code> の <code>RunAsync</code></p>',
         { camera: { pos: [27.5, 31, 35], target: [27.5, 0, 1] } }),
       step(0, '⓪ 変換元',
-        '<p>画面の「変換元」に入れた<b>フォルダとファイル</b>が出発点です。ここではフォルダ2つ(<code>S:\\本\\小説</code> / <code>S:\\本\\レシピ</code>)と、ファイル2つ。</p>' +
+        '<p>画面の「変換元」に入れた<b>フォルダとファイル</b>が出発点です。ここではフォルダ2つ(<code>L:\\本\\小説</code> / <code>L:\\本\\レシピ</code>)と、ファイル2つ。</p>' +
         '<p>変換開始を押すと、リストの中身・出力先・作り直すか・文字のページの大きさを <code>ConvertOptions</code>(組版の大きさは <code>RenderOptions</code>)にまとめて、<code>EpubConverter.RunAsync</code> に渡します。重い処理は別スレッドで動くので、画面は固まりません。</p>' +
         '<p class="gg-files">📄 <code>MainWindow.xaml.cs</code> の <code>StartConvertAsync</code>、<code>EpubConverter.cs</code> の <code>ConvertOptions</code> / <code>RenderOptions</code></p>'),
       step(1, '① EPUBを集める(PlanJobs)',

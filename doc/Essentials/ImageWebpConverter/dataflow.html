@@ -1,0 +1,256 @@
+<!doctype html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>ImageWebpConverter データの流れ</title>
+<link rel="stylesheet" href="../lib/guide.css">
+<style>.gg-body td code, .gg-body li code { word-break: break-all; }</style>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/controls/OrbitControls.js"></script>
+<script src="../lib/guide.js"></script>
+</head>
+<body>
+<script>
+(function () {
+  var T = THREE, C = GameGuide.colors;
+  var SX = 11;                           // 工程どうしの間隔。ファイルのブロックがこの間を流れていく
+  var GREY = new T.Color('#4d4a63');
+  var DARK = new T.Color('#3a3656');     // 変換前の画像(中身はまだ読んでいない)
+
+  // ---- 説明用のファイル8個(ダミー)。c=読み込んだ画素の色、d=脱落する工程(99=最後まで残る)、why=脱落の理由 ----
+  var F = [
+    { l: 'IMG_0001\n.png', c: '#4fa3ff', d: 99 },
+    { l: 'IMG_0002\n.jpg(縦)', c: '#5ee6a8', d: 99 },
+    { l: 'IMG_0003\n.png', c: '#ffd166', d: 99 },
+    { l: 'IMG_0030\n.png', c: '#ff9f43', d: 2, why: '.webpあり\n→スキップ', bad: '#b8a46a' },
+    { l: 'IMG_0013\n_壊れ.png', c: '#ff5f6d', d: 3, why: '読めない\n→失敗', bad: '#ff5f6d' },
+    { l: 'メモ.txt', c: '#b8b2d6', d: 1, why: '画像ではない\n→対象外', bad: '#6b6788' },
+    { l: 'ロゴ.png', c: '#c77dff', d: 99 },
+    { l: 'IMG_0005\n.jpg', c: '#7ef0ff', d: 99 },
+  ];
+  var OK = [0, 1, 2, 6, 7];
+
+  // ---- 各工程での置き場所(工程内のローカル座標。工程 k の中心は x = SX*k) ----
+  var SRC = [[0, 1, 4, 5, 2], [3, 7], [6]];                  // 変換元 3件(フォルダ / フォルダ / ファイル)に入っているもの
+  var SRC_Z = [-4.6, 0.4, 4.4];
+  var LIST = [0, 1, 4, 5, 2, 3, 7, 6];                       // PlanJobs が集める順(フォルダごとに名前順)
+  var LANE_OF = { 0: 0, 1: 1, 4: 2, 2: 3, 3: 0, 7: 1, 6: 2 }; // 並列4の作業員(Parallel.ForEach)に配られる先
+  var QUEUE = { 0: 0, 1: 0, 4: 0, 2: 0, 3: 1, 7: 1, 6: 1 };  // その作業員の何番目か
+  var LANE_Z = [-5.1, -1.7, 1.7, 5.1];
+  var layout = [];
+  (function () {
+    var k;
+    for (k = 0; k <= 6; k++) layout[k] = [];
+    SRC.forEach(function (list, s) { list.forEach(function (id, j) { layout[0][id] = [-3.4 + j * 1.7, 0.3, SRC_Z[s]]; }); });
+    LIST.forEach(function (id, r) { layout[1][id] = [0, 0.3, -5.6 + r * 1.6]; });
+    layout[1][5] = [2.4, 0.3, -5.6 + 3 * 1.6];               // 画像でないファイルは列から外れる
+    for (k = 2; k <= 4; k++) Object.keys(LANE_OF).forEach(function (id) { layout[k][id] = [1.6 - QUEUE[id] * 3.2, 0.3, LANE_Z[LANE_OF[id]]]; });
+    OK.forEach(function (id, j) { layout[5][id] = [-2.6 + (j % 3) * 2.6, 0.3, -2.6 + Math.floor(j / 3) * 4.4]; });
+    OK.forEach(function (id) { layout[6][id] = layout[5][id]; });
+  })();
+  // 工程 k でのファイル i の位置(ワールド座標)。脱落したファイルは脱落した工程に残る
+  function P(k, i) {
+    var kk = Math.min(k, F[i].d);
+    var p = layout[kk][i] || layout[Math.min(kk, 4)][i] || layout[1][i];
+    var sx = Math.min(kk, 6);
+    if (kk >= 6) sx = 5;
+    return [p[0] + SX * sx, p[1], p[2]];
+  }
+
+  var files = [], tags = [];
+  var TAGS = [['GPS', C.enemy], ['EXIF', '#ff9f43'], ['XMP', '#ffd166'], ['ICC(色)', C.good]];
+
+  function look(k) {
+    var x = SX * k;
+    if (k === 5) return { pos: [SX * 5, 13, 13], target: [SX * 5, 0.3, 0] };
+    if (k === 6) return { pos: [SX * 5 + 3.6, 12, 15], target: [SX * 5 + 3.6, 0.8, 0] };
+    return { pos: [x, 15, 13.5], target: [x, 0.3, 0] };
+  }
+
+  // 工程 k の毎フレームの処理。位置・色・大きさは t から決める(途中のステップへ飛んでも壊れない)
+  function tick(g, t, k) {
+    var ph = k === 0 ? 1 : g.phase(t, 0, 1.8);
+    for (var i = 0; i < F.length; i++) {
+      var m = files[i];
+      var a = P(Math.max(k - 1, 0), i), b = P(k, i);
+      g.lerpPos(m, a, b, ph);
+      // 読み込み(③)で、中身の見えない薄い板 → 画素の厚い板 に変わる
+      var dec = F[i].d === 99 ? (k > 3 ? 1 : k === 3 ? g.phase(t, 1.8, 1.2) : 0) : 0;
+      m.scale.set(1 + 0.35 * dec, 1 + 1.6 * dec, 1 + 0.25 * dec);
+      m.position.y = 0.3 + 0.2 * dec;
+      var col = DARK.clone().lerp(new T.Color(F[i].c), dec);
+      // 脱落 = 理由の色になってその場に残る
+      var drop = k > F[i].d ? 1 : k === F[i].d ? g.phase(t, 1.6, 0.8) : 0;
+      if (F[i].d !== 99) col.lerp(new T.Color(F[i].bad), drop);
+      m.material.color.copy(col);
+      var why = g.objects['why' + i];
+      if (why) why.visible = drop > 0.5;
+      // ⑤で .webp に変わる
+      var lab = m.userData.label;
+      if (lab) {
+        lab.visible = !(F[i].d === 99 && k >= 5);
+        // ラベルは箱の子なので、箱の拡大で一緒に伸びないよう打ち消す
+        if (!lab.userData.base) lab.userData.base = lab.scale.clone();
+        lab.scale.set(lab.userData.base.x / m.scale.x, lab.userData.base.y / m.scale.y, 1);
+        lab.position.y = 0.75 / m.scale.y + 0.15 * dec;
+      }
+      var png = g.objects['png' + i];
+      if (png) png.visible = F[i].d === 99 && k >= 5 && (k > 5 || t > 2.2);
+      // 撮影情報のタグ(④で GPS / EXIF / XMP が飛んでいき、ICC だけ残る)
+      if (tags[i]) {
+        for (var j = 0; j < TAGS.length; j++) {
+          var tg = tags[i][j];
+          var show = k >= 3 && F[i].d === 99 && !(k === 3 && dec < 0.9);
+          var gone = j < 3 ? (k > 4 ? 1 : k === 4 ? g.phase(t, 0.6 + j * 0.35, 1.2) : 0) : 0;
+          tg.visible = show && gone < 1;
+          tg.position.set(m.position.x - 0.66 + j * 0.44, m.position.y + 0.55 + gone * 3, m.position.z + 0.9);
+          tg.material.opacity = 1 - gone;
+        }
+      }
+    }
+  }
+
+  function step(k, title, html, opt) {
+    opt = opt || {};
+    return {
+      title: title, html: html, camera: opt.camera || look(k), show: opt.show,
+      update: function (g, t) { tick(g, t, k); if (opt.extra) opt.extra(g, t); },
+    };
+  }
+
+  GameGuide.start({
+    title: 'ImageWebpConverter データの流れ',
+    back: 'index.html',
+    subtitle: '変換元 → 画像と zip を集める → 作業員に配る → 読み込み → 撮影情報を消す → WebPに書く → 集計。ブロックが流れていく',
+    camera: { pos: [30, 40, 44], target: [30, 0, 1] },
+    floor: false,
+
+    build: function (g) {
+      g.scene.fog = null;
+      g.controls.maxDistance = 120;
+      var titles = ['⓪ 変換元', '① 画像と zip を集める', '② 作業員に配る(並列4)', '③ 画像を読み込む', '④ 撮影情報を消す', '⑤ WebPに書く ⑥ 集計'];
+      for (var k = 0; k <= 5; k++) {
+        g.plate({ id: 'st' + k, size: [10, 14], pos: [SX * k, 0.03, 0], color: '#211e33', label: titles[k], labelSize: 0.5, labelOffset: [0, 0.3, -7.4], labelColor: '#ffffff' });
+        if (k < 5) {
+          g.arrow([SX * k + 5.2, 0.4, 0], [SX * (k + 1) - 5.2, 0.4, 0], { id: 'ar' + k, color: C.gold, lift: 0.4, head: 0.35 });
+          g.flow([SX * k + 5.2, 0.4, 0], [SX * (k + 1) - 5.2, 0.4, 0], { id: 'fl' + k, color: C.data, lift: 0.4, count: 4, size: 0.1 });
+        }
+      }
+      // ⓪ 変換元の3件
+      ['フォルダ  J:\\Pics\\春の遠足', 'フォルダ  J:\\Pics\\夏のキャンプ', 'ファイル  J:\\Pics\\ロゴ.png'].forEach(function (s, j) {
+        g.plate({ id: 'src' + j, size: [9, 2.6], pos: [0, 0.07, SRC_Z[j]], color: '#3a3560', label: s, labelSize: 0.3, labelOffset: [-1.2, 0.3, -1.6] });
+      });
+      // ② 作業員(並列4)のレーン
+      LANE_Z.forEach(function (z, j) {
+        g.plate({ id: 'lane' + j, size: [9, 2.4], pos: [SX * 2, 0.07, z], color: '#3a3560', label: '作業員 ' + (j + 1), labelSize: 0.3, labelOffset: [-3.6, 0.3, -1.5] });
+        g.plate({ id: 'laneD' + j, size: [9, 2.4], pos: [SX * 3, 0.07, z], color: '#2f2b4d' });
+        g.plate({ id: 'laneM' + j, size: [9, 2.4], pos: [SX * 4, 0.07, z], color: '#2f2b4d' });
+      });
+      // ⑤⑥ 出力先と集計
+      g.plate({ id: 'out', size: [9, 8.6], pos: [SX * 5, 0.07, 0], color: '#2b3a3a', label: '元と同じフォルダに IMG_xxxx.webp', labelSize: 0.3, labelOffset: [0, 0.3, 4.8] });
+      g.box({ id: 'tally', size: [5.2, 2.6, 0.3], pos: [SX * 5 + 7.6, 1.6, 0], color: '#2d2944', emissive: C.good, emissiveIntensity: 0.25, radius: 0.08, edgeColor: C.good,
+        label: '完了: 対象 7 件\n変換 5 / スキップ 1 / 失敗 1', labelSize: 0.34, labelOffset: [0, 2.0, 0], labelBg: '#000000cc' });
+
+      // ファイルのブロック
+      for (var i = 0; i < F.length; i++) {
+        var m = g.box({ id: 'f' + i, size: [1.2, 0.3, 0.9], pos: P(0, i), color: '#3a3656', radius: 0.06, edgeColor: '#ffffff',
+          label: F[i].l, labelSize: 0.22, labelOffset: [0, 0.75, 0], labelBg: '#000000aa' });
+        files.push(m);
+        if (F[i].why) {
+          var w = P(F[i].d, i);
+          g.label(F[i].why, [w[0], 2.1, w[2]], { id: 'why' + i, size: 0.24, color: F[i].bad === '#6b6788' ? '#c9c4e6' : F[i].bad, bg: '#000000cc' });
+        }
+        if (F[i].d === 99) {
+          var q = P(5, i);
+          g.label(F[i].l.split('\n')[0].replace(/\.(png|jpg)$/, '') + '.webp', [q[0], 1.9, q[2]], { id: 'png' + i, size: 0.26, color: '#ffffff', bg: '#1d5c46dd' });
+          var row = [];
+          for (var j = 0; j < TAGS.length; j++) {
+            var tg = g.box({ id: 'tag' + i + '-' + j, size: [0.4, 0.22, 0.06], pos: [0, 0, 0], color: TAGS[j][1], emissive: TAGS[j][1], emissiveIntensity: 0.4, opacity: 0.99, edges: false });
+            row.push(tg);
+          }
+          tags[i] = row;
+        }
+      }
+      g.label('タグ: 赤=GPS(撮影場所) / 橙=EXIF / 黄=XMP / 緑=ICC(色)', [SX * 4, 0.6, 7.6], { id: 'tag-legend', size: 0.3, color: '#ffffff', bg: '#000000aa' });
+
+      // 速さ比べ(最後のステップだけ見せる)。実写真40枚(4032x2268)の実測
+      var chart = g.group('chart', { pos: [SX * 2.5, 0, 30] });
+      function zb(id, x, z, w, label, col) {
+        g.box({ id: id, parent: 'chart', size: [w, 1.2, 1.6], pos: [x, 0.6, z], color: '#2d2944', emissive: col, emissiveIntensity: 0.3, radius: 0.08, edgeColor: col,
+          label: label, labelSize: 0.3, labelOffset: [0, 1.7, 0], labelBg: '#000000cc' });
+      }
+      zb('z-src', -9, 0, 5.4, '元の zip\nスケッチ集.zip\n説明.txt / 01.png / 02.png', '#b8b2d6');
+      zb('z-tmp', -0.5, 0, 6.2, '一時ファイル スケッチ集.zip.tmp\n説明.txt / 01.webp / 02.webp', C.data);
+      zb('z-org', 8.5, -3.2, 6.0, '元 → スケッチ集_org.zip\n(残る)', '#b8a46a');
+      zb('z-new', 8.5, 3.2, 6.0, '新 → スケッチ集.zip\n(元の名前になる)', C.good);
+      g.arrow([-6, 0.8, 0], [-3.6, 0.8, 0], { parent: 'chart', color: C.gold, lift: 0.5, head: 0.3, label: '解凍せず\n1枚ずつ', labelSize: 0.28 });
+      g.arrow([2.8, 0.8, -0.4], [5.4, 0.8, -3.0], { parent: 'chart', color: C.gold, lift: 0.5, head: 0.3 });
+      g.arrow([2.8, 0.8, 0.4], [5.4, 0.8, 3.0], { parent: 'chart', color: C.gold, lift: 0.5, head: 0.3 });
+      g.label('zip の変換(最後に名前を入れ替える)', [0, 5.4, 0], { id: 'chart-title', parent: 'chart', size: 0.4, color: '#ffffff' });
+    },
+
+    steps: [
+      step(0, '全体の流れ',
+        '<p>ImageWebpConverter の中では、ファイルが次の順に流れます(色つきブロック=ダミーのファイル8個。向きは PNG/JPEG → WebP の例)。</p>' +
+        '<ol><li><b>変換元</b>(画面のリスト)</li><li><b>画像と zip を集める</b>(サブフォルダをたどって、対象外を外す)</li><li><b>作業員に配る</b>(並列数のぶん同時に動く)</li>' +
+        '<li><b>画像を読み込む</b>(PNG/JPEG → 画素)</li><li><b>撮影情報を消す</b>(色のプロファイル以外)</li><li><b>WebPに書く</b> → <b>集計</b></li></ol>' +
+        '<p>zip だけは別扱いで、解凍せずに中の画像を1枚ずつ変換して新しい zip に詰め直します(最後のステップ)。</p>' +
+        '<p>ドラッグで回転、ホイールで拡大できます。各ステップでカメラがその工程へ寄ります。</p>' +
+        '<p class="gg-files">📄 <code>ImageConverter.cs</code> の <code>Run</code></p>',
+        { camera: { pos: [30, 40, 44], target: [30, 0, 1] } }),
+      step(0, '⓪ 変換元',
+        '<p>画面の「変換元」に入れた<b>フォルダ・画像・zip</b> が出発点です。ここではフォルダ2つ(<code>春の遠足</code> / <code>夏のキャンプ</code>)と、ファイル1つ(<code>ロゴ.png</code>)。</p>' +
+        '<p>変換開始を押すと、リストの中身・オプション(向き・画質・ロスレスを含む)を <code>ConvertOptions</code> にまとめて、<code>Task.Run</code> で別スレッドの <code>ImageConverter.Run</code> に渡します。画面のスレッドは待つだけなので固まりません。右クリックの「webpへ変換」「pngへ変換」から開いたときは、画面が開いたあとここまでが自動で進みます。</p>' +
+        '<p class="gg-files">📄 <code>MainWindow.xaml.cs</code> の <code>ConvertButton_Click</code>、<code>ImageConverter.cs</code> の <code>ConvertOptions</code></p>'),
+      step(1, '① 画像と zip を集める(PlanJobs)',
+        '<p><code>PlanJobs</code> が変換元を順に見て、<b>変換予定(ConvertJob)の一覧</b>を作ります。</p>' +
+        '<ul><li>フォルダは<b>自前でたどる</b>(読めないフォルダが1つあっても全体を止めず、ログに出して続ける)</li>' +
+        '<li>向きに合う拡張子(<code>.png</code> / <code>.jpg</code> / <code>.jpeg</code>。WebP → PNG のときは <code>.webp</code>)と <code>.zip</code> 以外は外す → <code>メモ.txt</code> は<b>対象外</b>。<code>名前_org.zip</code> もフォルダからは拾わない</li>' +
+        '<li>同じファイルが2回出てきたら1回だけ</li>' +
+        '<li>できあがりの名前がぶつかる(<code>x.png</code> と <code>x.jpg</code>)ときは、後の方に「重なる」印を付けておく</li></ul>' +
+        '<p>この間、件数をステータスバーに出します(<code>画像とzipを探しています… 37 件</code>)。</p>' +
+        '<p class="gg-files">📄 <code>ImageConverter.cs</code> の <code>PlanJobs</code> / <code>EnumerateTargetFiles</code> / <code>IsImage</code> / <code>IsZip</code></p>'),
+      step(2, '② 作業員に配る(Parallel.ForEach)',
+        '<p>集めた画像ファイルを <code>Parallel.ForEach</code> で<b>並列数(既定4)の作業員</b>に配ります。作業員はそれぞれ1枚ずつ、読み込み→書き出しまでを受け持ちます(zip は画像のあとで1つずつ)。</p>' +
+        '<p>作業員は最初に<b>出力先に変換後の画像(.webp)があるか</b>を見て、あって「上書き」がOFFなら<b>何もしないでスキップ</b>(<code>IMG_0030</code>)。中止して再開したとき、終わった分を飛ばせるのはこのためです。</p>' +
+        '<p>中止ボタンは <code>CancellationToken</code> で伝わり、<b>まだ配っていない分</b>を配らなくなります(作業中の1枚は最後まで終わらせる)。</p>' +
+        '<p class="gg-files">📄 <code>ImageConverter.cs</code> の <code>Run</code> / <code>ConvertImageFile</code>(冒頭のスキップ判定)</p>'),
+      step(3, '③ 画像を読み込む',
+        '<p><code>File.ReadAllBytes</code> で読んだバイト列から <code>new MagickImage(bytes)</code> で画素に戻します(薄い板 → 色のついた厚い板)。形式は<b>拡張子ではなく中身</b>で判断します。</p>' +
+        '<ul><li>WebP にするときは、まず<b>幅・高さが 16383px 以内か</b>確かめる(WebP の仕様の上限。超えたら <code>ConvertFailedException</code>)</li>' +
+        '<li>JPEG の向きは EXIF に入っていることがあるので、<b><code>AutoOrient</code> で画素そのものを回して</b>から次へ → 縦の写真(<code>IMG_0002</code>)も正しい向きになる</li>' +
+        '<li>読めないもの(<code>IMG_0013_壊れ</code>)は <code>MagickException</code> → 「画像として読めません」と<b>失敗</b>に数えて、次のファイルへ</li></ul>' +
+        '<p class="gg-files">📄 <code>ImageConverter.cs</code> の <code>ConvertImageBytes</code> / <code>DescribeFailure</code></p>'),
+      step(4, '④ 撮影情報を消す(色は残す)',
+        '<p>写真には<b>撮影情報</b>がついています。何もしないと変換後の画像にもついていくので、<code>RemoveMetadataExceptColor</code> で、<b>ICC(色のプロファイル)以外のプロファイルと属性を全部消し</b>ます(プロファイルを消しても <code>exif:GPSLatitude</code> などが属性として残ることがあるため、属性も全部)。</p>' +
+        '<table><tr><th>タグ</th><th>扱い</th></tr>' +
+        '<tr><td>GPS(撮影場所)・EXIF(機種・日時)・XMP</td><td>消す → 画像を人に渡しても撮影場所が伝わらない</td></tr>' +
+        '<tr><td>ICC(色のプロファイル)</td><td>残す → 色が変わらない</td></tr></table>' +
+        '<p class="gg-files">📄 <code>ImageConverter.cs</code> の <code>RemoveMetadataExceptColor</code></p>'),
+      step(5, '⑤ WebPに書く',
+        '<p>画質(1〜100、既定85)を <code>image.Quality</code> に、ロスレスなら <code>lossless=true</code> を設定して、<code>ToByteArray(MagickFormat.WebP)</code> でメモリ上に WebP を作ります。そのバイト列を <b><code>IMG_xxxx.webp.tmp</code> に書き切ってから、本物の名前に置き換え</b>ます(<code>AtomicFile.Write</code>)。中止やエラーで止まっても、<b>書きかけの画像が残りません</b>。</p>' +
+        '<p>「日時を元ファイルに合わせる」がONなら、最後に作成日時・更新日時を元の画像と同じにします。</p>' +
+        '<p>向きが WebP → PNG のときは、同じ流れで PNG を書きます(圧縮レベル1。元が JPEG でも PNG にだけ戻す)。画質・ロスレス・AutoOrient は使いません。</p>' +
+        '<p class="gg-files">📄 <code>ImageConverter.cs</code> の <code>ConvertImageFile</code> / <code>CopyTimestamps</code>、<code>_Common/AtomicFile.cs</code></p>'),
+      step(6, '⑥ 集計して画面へ',
+        '<p>作業員は1枚終わるごとに、<code>lock</code> / <code>Interlocked</code> で「済んだ件数」・変換前後のサイズ・失敗を記録します。進み具合は <code>IProgress&lt;ConvertProgress&gt;</code> で画面へ送りますが、<b>100ミリ秒に1回に間引き</b>ます(数千件で画面が詰まらないように)。</p>' +
+        '<p>全部終わると <code>ConvertResult</code>(対象・変換・スキップ・失敗の一覧・注意・画像の枚数とサイズ・中止したか)が画面に戻り、ログとステータスバーに出ます。失敗の一覧は、並列で終わった順ではなく<b>パス順</b>に並べ直します。</p>' +
+        '<p>この例では <code>完了: 対象 7 件 / 変換 5 / スキップ 1 / 失敗 1</code>(<code>メモ.txt</code> は最初から数えない)。</p>' +
+        '<p class="gg-files">📄 <code>ImageConverter.cs</code> の <code>Run</code> / <code>ConvertResult</code>、<code>MainWindow.xaml.cs</code> の <code>ShowProgress</code> / <code>ShowResult</code></p>',
+        { show: ['tally'] }),
+      step(6, 'おまけ: zip は解凍せず、名前を入れ替える',
+        '<p>zip は画像ファイルとは別の道を通ります(<code>ConvertZipFile</code>)。</p>' +
+        '<ol><li><code>名前_org.zip</code> がすでにあれば、<b>何もせずスキップ</b>して「注意」を出す(前回の元の zip を消さないため)</li>' +
+        '<li>元の zip を開き(名前は Shift_JIS も読める)、変換する画像のエントリと出力名(<code>01.png</code> → <code>01.webp</code>)を決める。画像が1枚も無ければ何も作らずスキップ</li>' +
+        '<li>解凍せず、<b>メモリ上で「並列数×2」枚ずつ</b>読んで並列に変換し、<b>元の順番のまま</b> <code>名前.zip.tmp</code> に書く。画像以外のエントリ(<code>説明.txt</code> やフォルダ)は日時ごとそのまま写す</li>' +
+        '<li>最後に、元を閉じてから<b>元 → <code>名前_org.zip</code>、新 → 元の名前</b>と入れ替える。途中で止まったときは <code>.tmp</code> を消すだけで、元の zip は無傷</li></ol>' +
+        '<p>変換できなかった画像と、名前が重なる画像は、<b>元のまま</b>新しい zip に入れて、ログに理由を出します。WebP・PNG はもう圧縮されているので、zip の圧縮はかけません。zip を並列にしないのは、巨大な zip を同時に開いてメモリを使い切らないためです。</p>' +
+        '<p class="gg-files">📄 <code>ImageConverter.cs</code> の <code>ConvertZipFile</code> / <code>PlanEntries</code> / <code>FlushImages</code> / <code>GetBackupPath</code></p>',
+        { show: ['chart'], camera: { pos: [SX * 2.5 + 3, 15, 55], target: [SX * 2.5 + 3, 1.5, 30] } }),
+    ],
+  });
+})();
+</script>
+</body>
+</html>

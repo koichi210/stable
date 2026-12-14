@@ -216,10 +216,11 @@
         camera: { pos: [1, 20, 26], target: [1, 11.5, 0] },
         focus: ['settings', 'location', 'folderMenu', 'json', 'main', 'L-set', 'Ln-set'],
         html:
-          '<p><code>AppSettings</code> は8つだけを持つクラスです: 変換元のリスト・サブフォルダ・出力先・作り直す・幅・高さ・文字の大きさ・余白(既定 1200 × 1700 / 36 / 72)。起動時に <code>Load</code>、閉じるときに <code>Save</code>(Newtonsoft.Json)。壊れていたら既定値で起動し、数値欄が正しくなければ既定値で保存します(<code>CollectSettings</code>)。<code>/autorun</code> のときは保存しません。</p>' +
+          '<p><code>AppSettings</code> は12個だけを持つクラスです: 変換の向き(<code>Direction</code>)・変換元と出力先(EPUB → PNG 用の <code>Sources</code> / <code>OutputFolder</code>、画像 → EPUB 用の <code>ImageSources</code> / <code>EpubOutputFolder</code>)・サブフォルダ・作り直す・読む向き(<code>RightToLeft</code>)・幅・高さ・文字の大きさ・余白(既定 1200 × 1700 / 36 / 72)。起動時に <code>Load</code>、閉じるときに <code>Save</code>(Newtonsoft.Json)。壊れていたら既定値で起動し、数値欄が正しくなければ既定値で保存します(<code>CollectSettings</code>)。<code>/autorun</code> のときは保存しません。</p>' +
           '<p>置き場所は Essentials の他のツールと同じ仕組み:</p>' +
           '<ul><li><code>UserDataLocation.GetUserDataFolder("EpubImageConverter")</code> が、exe の横の <b><code>DataFolder.txt</code>(案内板)</b>を読んで実際のフォルダを決める(既定 <code>%LOCALAPPDATA%\\EpubImageConverter</code>)</li>' +
           '<li><code>WpfDataFolderMenu.Attach</code> がタイトルバーの右クリックメニューに「データ保存先を変更」を足し、<code>DataFolderMenu.ChangeDataFolder</code> が引っ越しを受け持つ(<code>settings.json</code> 1つを移すか聞く。変換中は変更できない)</li></ul>' +
+          '<p>ウィンドウ左上のアイコンのシステムメニューには、<code>WpfDarkTheme.AttachSystemMenu</code> が「ダークモード」の切り替えを足す(設定はレジストリ <code>HKCU\\Software\\StandardTemplate\\DarkMode</code>、他の Essentials のツールと共通。起動時は <code>App</code> が <code>WpfDarkTheme.Install</code>)</p>' +
           '<p class="gg-files">📄 <code>AppSettings.cs</code>、<code>_Common/UserDataLocation.cs</code> / <code>DataFolderMenu.cs</code> / <code>DataFolderChooser.cs</code> / <code>Wpf/WpfDataFolderMenu.cs</code></p>',
       },
       {
