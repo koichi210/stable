@@ -154,7 +154,8 @@
         camera: OVERVIEW,
         html:
           '<p>終了時に、変換元・出力先・オプション・ページの大きさを <code>settings.json</code> へ保存し、次回起動で復元します(壊れていたら既定値で起動)。保存先は既定で <code>%LOCALAPPDATA%\\EpubImageConverter\\</code>。タイトルバーを右クリック →「データ保存先を変更」で別の場所へ引っ越せます(変換中はできません)。</p>' +
-          '<p>コマンドラインでも動かせます: <code>EpubImageConverter.exe [EPUBかフォルダ…] /out:出力先 /autorun /log:ログファイル</code>(<code>/autorun</code> は起動してすぐ変換し、終わったら閉じる。設定は保存しない)。画像 → EPUB にするときは <code>/toepub</code>(左から右は <code>/ltr</code> も)を付けます。exe に EPUB をドロップすると、それだけが変換元になります。</p>' +
+          '<p>コマンドラインでも動かせます: <code>EpubImageConverter.exe [EPUBかフォルダ…] /out:出力先 /autorun /log:ログファイル</code>(<code>/autorun</code> は起動してすぐ変換し、終わったら閉じる。設定は保存しない)。画像 → EPUB にするときは <code>/toepub</code>(左から右は <code>/ltr</code> も)を付けます。</p>' +
+          '<p><b>エクスプローラの右クリック</b>からも使えます。画面の下の「エクスプローラの右クリックメニューに追加する」にチェックを入れると(このPCのユーザー設定だけに登録。Windows 11 では「その他のオプションを確認」の中)、<b>EPUB</b>には「EPUBをPNGにする」、<b>画像のフォルダ・zip・cbz・画像ファイル</b>には「画像をEPUBにまとめる」、どれにも「EpubImageConverter を開く」が出ます。「PNGにする」「まとめる」は確認なしですぐ変換を始め、出力先は<b>選んだものの隣</b>(フォルダを選んだときの EPUB は、そのフォルダの親)です。「開く」は変換元に並べるだけで、出力先は自分で選びます。exe に EPUB をドロップすると、それだけが変換元になります。</p>' +
           '<p>動かすのに要るもの:</p>' +
           '<ul><li>.NET Framework 4.8、64bit の Windows</li>' +
           '<li><b>Microsoft Edge WebView2 ランタイム</b>(文字のページを描くのに使う。Windows 10/11 なら普通は入っています)。無いときは知らせが出て、画像だけの本は変換でき、文字のページがある本は失敗になります</li>' +

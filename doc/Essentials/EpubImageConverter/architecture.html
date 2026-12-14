@@ -113,7 +113,7 @@
 
       // テスト(手順7でだけ見せる)
       g.box({ id: 'tests', size: [6.4, 1.2, 2.6], pos: [25, 8.6, 0], color: '#2d2944', emissive: C.gold, emissiveIntensity: 0.35, radius: 0.1, edgeColor: C.gold,
-        label: 'EpubImageConverter.Tests (MSTest 39件)\nEpubConverterTests\nImageEpubConverterTests\nTestBook: EPUB をその場で作る\nFakeRenderer: 白いPNGを返す偽物', labelSize: 0.32, labelOffset: [0, 2.0, 0], labelBg: '#000000cc' });
+        label: 'EpubImageConverter.Tests (MSTest 50件)\nEpubConverterTests\nImageEpubConverterTests\nTestBook: EPUB をその場で作る\nFakeRenderer: 白いPNGを返す偽物', labelSize: 0.32, labelOffset: [0, 2.0, 0], labelBg: '#000000cc' });
       g.arrow([21.7, 8.9, 0], [15.5, 9.0, 2.2], { id: 'dep-tests', color: C.gold, lift: 1.6, head: 0.25, label: 'IPageRenderer を差し替え', labelSize: 0.32 });
     },
 
@@ -227,7 +227,7 @@
         camera: { pos: [15, 17, 31], target: [14, 7.5, 0] },
         show: ['tests', 'dep-tests'],
         html:
-          '<p><code>Tests/EpubImageConverter.Tests</code>(MSTest)の <code>EpubConverterTests</code> が、<code>InternalsVisibleTo</code> で <code>EpubBook</code> / <code>EpubConverter</code> を直接呼びます(EPUB → PNG は 16件)。逆向きの <code>ImageEpubConverterTests</code>(23件)は、フォルダ・zip から本を作る流れ、並び順、EPUB の中身(mimetype・OPF・各 XML)、作った EPUB を <code>EpubBook</code> で読み直す往復、中止・失敗で書きかけが残らないことを確かめます。</p>' +
+          '<p><code>Tests/EpubImageConverter.Tests</code>(MSTest)の <code>EpubConverterTests</code> が、<code>InternalsVisibleTo</code> で <code>EpubBook</code> / <code>EpubConverter</code> を直接呼びます(EPUB → PNG は 16件)。逆向きの <code>ContextMenuTests</code>(11件)は右クリックの設定と引数の決まりを、<code>ImageEpubConverterTests</code>(23件)は、フォルダ・zip から本を作る流れ、並び順、EPUB の中身(mimetype・OPF・各 XML)、作った EPUB を <code>EpubBook</code> で読み直す往復、中止・失敗で書きかけが残らないことを確かめます。</p>' +
           '<ul><li><b>テスト用の EPUB はコードの中で作ります</b>(<code>TestBook</code> が zip を組み立て、画像は Magick.NET で作った小さな単色の JPEG)。本物の本はリポジトリに入れていません</li>' +
           '<li><b>WebView2 は使いません</b>。<code>IPageRenderer</code> を <code>FakeRenderer</code>(1項目につき白い PNG を2枚返す偽物)に差し替えて、段取りだけを確かめる</li>' +
           '<li>振り分け: 画像・文字・固定レイアウト、本全体の固定レイアウト、Kindle 系の印、名前の <code>%</code> と大文字小文字の食い違い、無い画像・外の画像・<code>data:</code>、spine に画像が直接、EPUB でないファイル、<code>ResolvePath</code></li>' +
@@ -246,6 +246,7 @@
           '<tr><td><code>EpubConverter.cs</code></td><td>変換の段取り(<code>ConvertOptions</code> / <code>RenderOptions</code> / <code>ConvertProgress</code> / <code>ConvertResult</code> / <code>BookJob</code> / <code>IPageRenderer</code> / <code>RenderException</code> も)</td></tr>' +
           '<tr><td><code>ImageEpubConverter.cs</code></td><td>逆向き(画像 → EPUB)。変換元の集め方・ページの並び(<code>NaturalComparer</code>)・EPUB の XML(<code>EpubXml</code>)・書き出し</td></tr>' +
           '<tr><td><code>ZipFileWriter.cs</code></td><td>zip の書き出し。EPUB は先頭の <code>mimetype</code> を無圧縮にする決まりだが、.NET Framework の <code>ZipArchive</code> は無圧縮を選んでも Deflate にしてしまうので自前で書く</td></tr>' +
+          '<tr><td><code>ContextMenuRegistrar.cs</code> / <code>LaunchArguments.cs</code> / <code>SingleInstance.cs</code> / <code>ShellMenu.json</code></td><td>右クリックメニュー。メニューは <code>ShellMenu</code> の共通 DLL が出し、中身は <code>ShellMenu.json</code>。呼ばれたときの引数(<code>open</code> / <code>topng</code> / <code>toepub</code>)を読み、複数選択で分かれて起動されたときは最初の起動にパスを集める</td></tr>' +
           '<tr><td><code>EpubBook.cs</code></td><td>EPUB を読んでページを振り分ける(<code>PageKind</code> / <code>EpubPage</code>)</td></tr>' +
           '<tr><td><code>WebViewPageRenderer.cs</code></td><td>文字・固定レイアウトのページを WebView2 で撮る</td></tr>' +
           '<tr><td><code>AppSettings.cs</code></td><td>前回の入力</td></tr>' +
