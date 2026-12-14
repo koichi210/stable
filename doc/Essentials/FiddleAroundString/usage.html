@@ -64,6 +64,7 @@
       FAS.hl(g, 'h-f-opt', 'p-file', 46, 447, 194, 486, GOOD);
       FAS.hl(g, 'h-f-target', 'p-file', 564, 88, 794, 158);
       FAS.hl(g, 'h-f-run', 'p-file', 719, 495, 799, 523, RED);
+      FAS.hl(g, 'h-f-result', 'p-file', 16, 497, 300, 521, GOOD);
 
       FAS.hl(g, 'h-d-radio', 'p-dup', 34, 94, 152, 117);
       FAS.hl(g, 'h-d-src', 'p-dup', 265, 70, 510, 492);
@@ -124,7 +125,7 @@
         camera: FAS.cam('p-file', 408, 270, 10.4),
         show: ['h-f-menu', 'h-f-opt'],
         html:
-          '<p>まず「<b>指定文字を削除</b>」を選びます(起動直後は選ばれていません。選ばずに実行しても何も起きません)。</p>' +
+          '<p>メニューの「<b>指定文字を削除</b>」は<b>起動直後から選ばれています</b>(今のところ選べるメニューはこれ1つ)。</p>' +
           '<p>その下の欄に、消したい文字を<b>1行に1つずつ</b>書きます(空行は無視)。ここでは <code>【下書き】</code> と <code>(仮)</code>。</p>' +
           '<table><tr><th>チェック</th><th>意味</th></tr>' +
           '<tr><td>大文字小文字を区別</td><td>OFF(既定)なら <code>todo</code> で <code>TODO</code> も消える</td></tr>' +
@@ -134,16 +135,17 @@
       {
         title: '3. ファイル加工: 対象を決めて実行',
         camera: { pos: [-3.6, TOP + 3.2, 15.5], target: [-3.6, TOP + 3.1, 0] },
-        show: ['h-f-target', 'h-f-run', 'memo-before', 'memo-after', 'memo-arrow'],
+        show: ['h-f-target', 'h-f-run', 'h-f-result', 'memo-before', 'memo-after', 'memo-arrow'],
         html:
           '<p>右の「対象ファイル」で、どのファイルを書き換えるかを決めます。</p>' +
           '<ul><li><b>ディレクトリ</b>: 対象のフォルダ(フォルダをドラッグ＆ドロップしても入る)</li>' +
           '<li><b>ファイル</b>: ファイル名のパターン。<code>*</code> や <code>?</code> が使える。空欄なら全部のファイル</li>' +
           '<li><b>サブディレクトリも対象</b>: 既定で ON。中のフォルダもたどる</li></ul>' +
-          '<p><b>実行</b>を押すと、対象のファイルを <b>Shift_JIS</b> として読み、消した結果で<b>そのまま上書き</b>します。左は、ダミーのファイルでの実行前と実行後です(<code>*.txt</code> ではない <code>readme.md</code> は触らない)。</p>' +
-          '<div class="gg-note">⚠ <b>バックアップは作りません</b>。大事なファイルは先にコピーしておいてください。消す文字が1つも無かったファイルは書き戻さないので、そのままです。終わっても完了のメッセージは出ません。</div>' +
+          '<p><b>実行</b>を押すと、対象のファイルごとに<b>文字コードを判定</b>して読み(BOM付き UTF-8 / UTF-16 はBOMで、BOMなしは「UTF-8として読めるか」で見て、読めなければ Shift_JIS)、消した結果を<b>同じ文字コード(BOMの有無も同じ)でそのまま上書き</b>します。左は、ダミーのファイルでの実行前と実行後です(<code>*.txt</code> ではない <code>readme.md</code> は触らない)。</p>' +
+          '<div class="gg-note">⚠ <b>バックアップは作りません</b>。大事なファイルは先にコピーしておいてください。消す文字が1つも無かったファイルは書き戻さないので、そのままです。</div>' +
+          '<p>終わると、実行ボタンの左に<b>「N 個中 M 個のファイルを書き換えました」</b>と出ます(N=対象になったファイル数、M=実際に書き換えた数。ダイアログは出ません)。画面は、ダミーの <code>*.txt</code> 3つのうち、消す文字があった2つを書き換えたところです。読み取り専用・他で使用中などで書けないファイルがあっても残りは続けて、「(K 個は書き込めませんでした)」を付け足します。</p>' +
           '<p>ディレクトリが空欄・見つからないときは、メッセージを出して何もしません。</p>' +
-          '<p class="gg-files">📄 <code>ToyingFileView.xaml.cs</code> の <code>Execute</code> / <code>DeleteStringFromFiles</code>、<code>ToyingFileLogic.cs</code> の <code>ValidateDirectory</code> / <code>GetTargetFiles</code></p>',
+          '<p class="gg-files">📄 <code>ToyingFileView.xaml.cs</code> の <code>Execute</code> / <code>DeleteStringFromFiles</code>、<code>ToyingFileLogic.cs</code> の <code>ValidateDirectory</code> / <code>GetTargetFiles</code> / <code>ReadAllTextDetect</code> / <code>WriteAllTextWith</code></p>',
       },
       {
         title: '4. データ加工: 重複を削除',
@@ -195,7 +197,7 @@
           '<ul><li><code>◆りんご 3</code>: <code>A001,りんご,…,在庫あり</code>。<code>りんご(ふじ)</code> の行は <code>在庫なし</code> なので、共通ワードで外れる</li>' +
           '<li><code>◆メロン</code>: ヒットなし。見出しだけが出る</li>' +
           '<li>同じ行が2回ヒットしても、1回だけ出す</li></ul>' +
-          '<div class="gg-note">リファレンスファイルが見つからない(または中身が空の)ときは「リファレンスファイルが開けません。」と出ます。改行コードは CRLF / LF / CR のどれでも行に分けます。</div>' +
+          '<div class="gg-note">リファレンスファイルが見つからないときは「リファレンスファイルが開けません。」、あるけれど中身が空のときは「リファレンスファイルが空です。」と、パスつきで出ます。改行コードは CRLF / LF / CR のどれでも行に分けます。</div>' +
           '<p class="gg-files">📄 <code>TrimFileDataView.xaml.cs</code> の <code>ExecuteSearch</code>、<code>TrimFileDataLogic.cs</code> の <code>GetSearchData</code> / <code>GetHitLines</code></p>',
       },
       {
@@ -205,10 +207,10 @@
         html:
           '<ul><li><b>取得元</b>: HTML を取ってくるページの URL。1行に1つ(空行は無視)</li>' +
           '<li><b>検索文字先頭</b>: この文字を含む行を探す(行の中のどこにあってもヒット)。ここでは <code>class="price"</code></li>' +
-          '<li><b>取得行数</b>: ヒットした行から数えて何行取るか(ヒットした行を含む)。<b>空欄・0 は1行</b>。数字以外や負の数だと「取得行数は0以上の数字で入力してください。」と出て、取りに行きません</li>' +
+          '<li><b>取得行数</b>: ヒットした行から数えて何行取るか(ヒットした行を含む)。<b>空欄・0 は1行</b>。数字以外や負の数だと「取得行数は数字で入力してください（空欄と0は1行として扱います）。」と出て、取りに行きません</li>' +
           '<li><b>最初にヒットしたワードだけを抽出</b>: URL ごとに、最初にヒットした所だけ</li>' +
           '<li><b>大文字小文字を区別する</b>: OFF(既定)なら区別しない</li></ul>' +
-          '<div class="gg-note">元のツールにあった「検索文字終端」の欄は、元のツールと同じく<b>隠してあり、使っていません</b>(設定ファイルの互換のために残してあるだけ)。</div>' +
+          '<div class="gg-note">元のツールにあった、使っていない「検索文字終端」の欄は<b>廃止しました</b>。以前の設定ファイルにその値が残っていても、読み込むときに無視されます。</div>' +
           '<p class="gg-files">📄 <code>TrimHtmlDataView.xaml</code>、<code>TrimHtmlDataLogic.cs</code> の <code>TryGetTrimLine</code></p>',
       },
       {
@@ -256,7 +258,7 @@
         html:
           '<p>設定の保存先は既定で <code>%LOCALAPPDATA%\\FiddleAroundString\\</code>。その下に、タブごとに <code>TrimFileData\\</code> と <code>TrimHtmlData\\</code> のフォルダを分けて置きます。exe と同じフォルダの <code>DataFolder.txt</code>(1行目が保存先のパス)が指す場所を使い、タイトルバーを右クリック →「データ保存先を変更」で別の場所へ引っ越せます(再起動しなくても読み込み直します)。</p>' +
           '<p>初めて起動したときだけ、元の TrimFileData / TrimHtmlData の既定の保存先(<code>%LOCALAPPDATA%\\TrimFileData\\</code> など)にある設定(<code>*.json</code>)を<b>コピー</b>して取り込みます(元のファイルはそのまま)。</p>' +
-          '<div class="gg-note">隠し機能: HTML抽出タブの<b>余白をダブルクリック</b>するとデバッグモードが切り替わり(<code>IsDebug=True</code> と出る)、取ってきた HTML と抜き出した結果を、exe と同じフォルダに連番のファイル(<code>01_1_source.txt</code> など)で書き出します。</div>' +
+          '<div class="gg-note">隠し機能: HTML抽出タブの<b>余白をダブルクリック</b>するとデバッグモードが切り替わり(<code>IsDebug=True</code> と出る)、取ってきた HTML と抜き出した結果を、<b>データ保存先の <code>TrimHtmlData\\debug</code> フォルダ</b>に連番のファイル(<code>01_1_source.txt</code>、<code>02_2_search.txt</code> など。連番は実行ごとに1から)で書き出します。</div>' +
           '<p>動かすのに要るもの:</p>' +
           '<ul><li>.NET Framework 4.5 以上</li>' +
           '<li>exe と同じフォルダの dll(<code>Newtonsoft.Json.dll</code> / <code>Microsoft.WindowsAPICodePack.dll</code> / <code>Microsoft.WindowsAPICodePack.Shell.dll</code>)</li></ul>' +

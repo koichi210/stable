@@ -96,7 +96,7 @@
 
       // ================= 3 RenameDir: 変更後の名前 =================
       xs = evenX(5, 19);
-      var rst = ['入力', 'Logic.\nChangeWide2Narrow', 'Utils.\nGetNumberFromRear', 'Logic.\nToPaddedNumberString', '結合文字+番号前+番号+番号後'];
+      var rst = ['入力', 'Logic.\nChangeWide2Narrow', 'Logic.ExtractRear\nNumberString (自動)', 'Logic.\nToPaddedNumberString', '結合文字+プレフィックス\n+番号+サフィックス'];
       var rids = [];
       rst.forEach(function (t, k) { station('r-s' + k, t, xs[k], Z, k === 0 ? '#33405a' : '#4a2f5e', 4.4); rids.push('r-s' + k); });
       var rc = chips('r-c', ['第３話', '第3話', '3', '03', '作品A_第03話'], xs, Z, [C.folder, C.file, C.logic, C.logic, C.fresh], 2.5);
@@ -115,7 +115,7 @@
       FA.chip(g, { id: 'p-m1', text: '✗ 未決定', pos: [xs[1], 0.2, pz1], w: 2.2, color: C.tmp });
       FA.chip(g, { id: 'p-x0', text: '新作X_01.jpg', pos: [xs[0], 0.2, pz2], w: 2.6 });
       FA.chip(g, { id: 'p-x1', text: '✗ 候補に無い', pos: [xs[2], 0.2, pz2], w: 2.4, color: C.tmp });
-      FA.chip(g, { id: 'p-x2', text: '新作X01', pos: [xs[3] + 1.4, 0.2, pz2], w: 2.2, color: C.fresh });
+      FA.chip(g, { id: 'p-x2', text: '新作X_01', pos: [xs[3] + 1.4, 0.2, pz2], w: 2.4, color: C.fresh });
       FA.chip(g, { id: 'p-m2', text: '✗ 未決定', pos: [xs[1], 0.2, pz2], w: 2.2, color: C.tmp });
       S.partition = {
         ids: ['p-s0', 'p-s1', 'p-s2', 'p-s3', 'p-a0', 'p-a1', 'p-a2', 'p-m1', 'p-x0', 'p-x1', 'p-x2', 'p-m2'],
@@ -127,19 +127,19 @@
         ],
       };
 
-      // ================= 5 MoveDir: 2つの移動モード =================
+      // ================= 5 MoveDir: リストアップと表示階層 =================
       xs = [-9.5, -3.2, 3.2, 9.5];
-      station('m-s0', 'リストの選択項目', xs[0], Z, '#3a2f66');
-      station('m-s1', 'FileIO.\nGetFirst/GetLastPathName', xs[1], Z, '#4a2f5e', 5.2);
-      station('m-s2', '移動先パスを作る', xs[2], Z, '#4a2f5e');
-      station('m-s3', '格納先フォルダ', xs[3], Z, '#2a4a3c');
+      station('m-s0', 'フォルダ格納元\n(階層ごと・並列で読む)', xs[0], Z, '#33405a', 5.2);
+      station('m-s1', 'DirectoryScanner.\nGetFoldersWithFiles', xs[1], Z, '#4a2f5e', 5.2);
+      station('m-s2', '表示階層で切る\nLogic.GetNamesAtLevel', xs[2], Z, '#4a2f5e', 5.2);
+      station('m-s3', '一覧 (md_listBox_Listup)', xs[3], Z, '#3a2f66', 5.2);
       var mz1 = Z - 0.8, mz2 = Z + 0.9;
-      FA.chip(g, { id: 'm-a0', text: '旅行\\京都', pos: [xs[0], 0.2, mz1], color: C.folder, w: 2.4 });
-      FA.chip(g, { id: 'm-a1', text: 'トップ: 旅行', pos: [xs[1], 0.2, mz1], color: C.logic, w: 2.6 });
-      FA.chip(g, { id: 'm-a2', text: '旅行 (中の京都ごと)', pos: [xs[3], 0.2, mz1], color: C.fresh, w: 3.4 });
-      FA.chip(g, { id: 'm-b0', text: '旅行\\京都', pos: [xs[0], 0.2, mz2], color: C.folder, w: 2.4 });
-      FA.chip(g, { id: 'm-b1', text: 'サブ: 京都', pos: [xs[1], 0.2, mz2], color: C.logic, w: 2.6 });
-      FA.chip(g, { id: 'm-b2', text: '京都 (フォルダだけ)', pos: [xs[3], 0.2, mz2], color: C.fresh, w: 3.4 });
+      FA.chip(g, { id: 'm-a0', text: '旅行\\夏休み\\写真', pos: [xs[0], 0.2, mz1], color: C.folder, w: 2.9, size: 0.28 });
+      FA.chip(g, { id: 'm-a1', text: '直下にファイルあり', pos: [xs[1], 0.2, mz1], color: C.logic, w: 3.0, size: 0.28 });
+      FA.chip(g, { id: 'm-a2', text: '0番目: 旅行\\夏休み\\写真', pos: [xs[3], 0.2, mz1], color: C.fresh, w: 4.2, size: 0.28 });
+      FA.chip(g, { id: 'm-b0', text: '旅行\\夏休み\\写真', pos: [xs[0], 0.2, mz2], color: C.folder, w: 2.9, size: 0.28 });
+      FA.chip(g, { id: 'm-b1', text: '直下にファイルあり', pos: [xs[1], 0.2, mz2], color: C.logic, w: 3.0, size: 0.28 });
+      FA.chip(g, { id: 'm-b2', text: '1番目: 旅行\\夏休み', pos: [xs[3], 0.2, mz2], color: C.fresh, w: 3.8, size: 0.28 });
       S.movedir = {
         ids: ['m-s0', 'm-s1', 'm-s2', 'm-s3', 'm-a0', 'm-a1', 'm-a2', 'm-b0', 'm-b1', 'm-b2'],
         items: [
@@ -287,26 +287,31 @@
     '<li>入力フォルダが存在するか確認(<code>IsValidFolderPath</code>)</li>' +
     '<li>取得したフルパスから、基準フォルダの部分を取り除いた<b>表示名</b>にする(<code>GetDisplayName</code>)</li>' +
     '<li><code>Array.Sort</code> で昇順に並べる</li><li>一覧に入れ、件数を表示する</li></ol>' +
-    '<p>取得元は、MoveDir=サブフォルダも含むフォルダ(直下にファイルがあるもの)、MoveFile=<code>GetFiles</code>、SortFileName=<code>GetDirectories</code>、RenameDir=<code>GetDirectories</code>(行は <code>ListViewRow</code>)、PartitionFile=<code>GetFiles</code>(行は <code>ListViewRow</code>)。</p>' +
+    '<p>取得元は、MoveDir=サブフォルダも含むフォルダ(直下にファイルがあるもの。<code>ListupInto</code> ではなく専用の <code>DirectoryScanner</code>。次の「MoveDir」の段を参照)、MoveFile=<code>GetFiles</code>、SortFileName=<code>GetDirectories</code>、RenameDir=<code>GetDirectories</code>(行は <code>ListViewRow</code>)、PartitionFile=<code>GetFiles</code>(行は <code>ListViewRow</code>)。</p>' +
     '<p class="gg-files">MainWindow.xaml.cs の ListupInto / GetSortedDisplayNames</p>'));
   STEPS.push(mk('rename', 'RenameDir: 「変更後」の名前を組み立てる',
     '<p>行を選ぶたびに、<code>UpdateRenameDestNames</code> が選択行の「変更後」を作り直します(プレビュー)。</p><ol>' +
     '<li><code>Logic.ChangeWide2Narrow</code>: 全角の数字・英字・空白を半角へ</li>' +
-    '<li><code>GetNumberFromRear</code>: 末尾の数字を取り出す(検索の後部・検索長で調整)</li>' +
-    '<li><code>Logic.ToPaddedNumberString</code>: 1〜2桁なら2桁にゼロ埋め</li>' +
-    '<li>結合文字 + 番号前に追加 + 番号 + 番号後に追加 をつなぐ</li></ol>' +
+    '<li>番号を取り出す。ふつう(自動)は <code>Logic.ExtractRearNumberString</code> が、名前の中でいちばんうしろの数字のかたまりを桁のまま取ります(数字が無ければ <code>01</code>)。「番号を手動検索」ON のときは <code>GetNumberFromRear</code> が、後方・検索長の指定どおりに取ります</li>' +
+    '<li><code>Logic.ToPaddedNumberString</code>: 1桁なら2桁にゼロ埋め(自動の取り出しは中で済ませています)</li>' +
+    '<li>結合文字 + プレフィックス + 番号 + サフィックス をつなぐ</li></ol>' +
+    '<p>結合文字のプルダウンの絞り込みは、スペース区切りの<b>OR検索</b>です(<code>UpdateRenameComboBox</code> → <code>Logic.MatchesAnyWord</code>。どれか1語でも含む候補を残す)。候補の名前は「区切り」より前の部分です。</p>' +
     '<p>「リネーム実行」までは、実際のフォルダには何も起きません。</p>'));
   STEPS.push(mk('partition', 'PartitionFile: 振り分け先の名前を決める',
     '<p><code>UpdatePartitionFileList</code> は、選択した各ファイルについて<b>3段階</b>で振り分け先を探します。</p><ol>' +
     '<li><b>選択中の別の行</b>で、同じ区切り文字の前の名前が既に決まっていれば流用(<code>TryGetPartitionNameFromListView</code>)</li>' +
     '<li>無ければ<b>リファレンス候補(コンボ)</b>から検索(<code>TryGetPartitionNameFromComboBox</code>)</li>' +
     '<li>それも無く「フォルダを新規作成」がONなら、ファイル名から新しい名前(<code>CreatePartitionName</code>)</li></ol>' +
-    '<p>番号は <code>Logic.GetAddCount</code>(選択中で同じ名前の数)と <code>Logic.ReplaceRearNumber</code> で足されます。例: 作品A の2件が選ばれていると、<code>作品A_01</code> → <code>作品A_03</code>。</p>'));
-  STEPS.push(mk('movedir', 'MoveDir: トップ / サブ、2つの移動モード',
-    '<p><code>MoveSelectedDirectories(isMoveTopDir)</code> が、同じ選択項目から移動する対象を変えます。</p><ul>' +
-    '<li><b>トップ</b>: <code>GetFirstPathName</code> で格納元直下の最上位フォルダを取り、同じ名前で格納先へ(中の階層ごと)</li>' +
-    '<li><b>サブ</b>: 選んだフォルダを、<code>GetLastPathName</code> の末尾名だけで格納先の直下へ</li></ul>' +
-    '<p>親と子を両方選んだ場合は、親を動かした時点で子は無くなっているので<b>飛ばします</b>(<code>Directory.Exists</code> で確認)。移動後は一覧をリストアップし直します。</p>'));
+    '<p>番号は <code>Logic.GetAddCount</code>(選択中で同じ名前の数)と <code>Logic.ReplaceRearNumber</code> で足されます。元の数字は、ふつう(自動)は <code>Logic.ExtractRearNumber</code>(フォルダ名のうしろの数字のかたまり)、「番号を手動検索」ON なら <code>GetNumberFromRear</code>(後方・検索長の指定どおり)で取ります。例: 作品A の2件が選ばれていると、<code>作品A_01</code> → <code>作品A_03</code>。</p>' +
+    '<p>「フォルダ名を変更しない」が ON で、既存のフォルダが見つかったときは、<code>Logic.GetPartitionDestName</code> が番号を足さずに、そのフォルダ名のまま行き先にします(新しく作るフォルダは、これに関係なく番号付きの名前)。</p>'));
+  STEPS.push(mk('movedir', 'MoveDir: 速いリストアップと「表示階層」',
+    '<p>MoveDir のリストアップは、ほかのタブの <code>ListupInto</code> ではなく、専用の <code>DirectoryScanner.GetFoldersWithFiles</code> で行います。</p><ol>' +
+    '<li>各フォルダを <b>1回だけ</b>(<code>FindFirstFileEx</code>)読み、サブフォルダと「直下にファイルがあるか」を同時に調べる</li>' +
+    '<li>階層ごとに、最大16本で<b>並列</b>に読む(NASでも詰まらない程度)。ジャンクション・シンボリックリンクは、ループを避けるため中へ入らない。長いパス(<code>\\\\?\\</code>)にも対応</li>' +
+    '<li>直下にファイルがあるフォルダだけを、格納元からの相対名にして昇順に並べ、<code>_mdFolderNames</code> に覚える</li>' +
+    '<li><b>表示階層</b>(「最下層から N 番目」)の数字に従って、<code>Logic.GetNamesAtLevel</code> が名前の末尾を N 階層ぶん外して(同じ名前は1つにまとめて)一覧に出す。数字を変えても、覚えた名前から作り直すだけでディスクは読みません</li></ol>' +
+    '<p><code>MoveSelectedDirectories</code> は、選んだ名前の末尾(<code>GetLastPathName</code>)だけで格納先の直下へ移します(中の階層は持っていきません。「トップディレクトリを移動」は無くなりました)。親と子を両方選んだ場合は、親を動かした時点で子は無くなっているので<b>飛ばします</b>(<code>Directory.Exists</code> で確認)。</p>' +
+    '<p>移動・削除のあとは、<code>RemoveGoneFolders</code> が、実際に無くなったフォルダ(とその中)を覚えた名前から外すだけで、格納元を読み直しません(NAS では1フォルダ約8msかかり、数千件だと待たされるため)。失敗してまだ残っているフォルダは外しません。削除は <code>ConfirmDelete</code>(はい/いいえの確認)のあとで行います。</p>'));
   STEPS.push(mk('conflict', '実行: 同名があるときの重複回避',
     '<p>移動先に同名のファイル/フォルダがあるときは、<code>Utils</code> が名前を変えて上書きや失敗を避けます。</p><ul>' +
     '<li><code>AvoidFileNameConflict</code>: <b>拡張子の前</b>に <code>_Cnt番号_yyyy_MM_dd_HH_mm_ss</code> を付ける(<code>a_Cnt0_….jpg</code>)</li>' +

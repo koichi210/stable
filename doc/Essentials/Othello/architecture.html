@@ -31,7 +31,9 @@
     ['GameMaster', 'GameMaster\n+ StoneColor / KifuMove', 'logic', -8, 0],
     ['Kifu', 'Kifu\n(Kifu.cs)', 'logic', -1.5, 0],
     ['ComPlayer', 'ComPlayer\n(ComPlayer.cs)', 'logic', 5, 0],
+    ['StrongPlayer', 'StrongPlayer\n(StrongPlayer.cs)', 'logic', 11, 0],
     ['Guard', 'StcWpfExceptionGuard\n(_Common)', 'com', -6, 0],
+    ['Dark', 'WpfDarkTheme\n(_Common/Wpf)', 'com', 0.5, 0],
     ['GDI', 'System.Drawing\nBitmap / Graphics', 'os', -9, 0],
     ['WPF', 'WPF\nPresentationFramework / Core', 'os', -2.5, 0],
     ['User32', 'user32\nGetWindowRect / WM_SIZING', 'os', 4, 0],
@@ -55,6 +57,8 @@
     ['Kifu', 'GameMaster', '#5ee6a8', 'TryPut'],
     ['BoardRenderer', 'GameMaster', '#5ee6a8', 'BoardSize / StoneColor'],
     ['App', 'Guard', '#ffd166', 'Install'],
+    ['App', 'Dark', '#ffd166', 'Install'],
+    ['MainWindow', 'Dark', '#ffd166', 'AttachSystemMenu'],
     ['BoardRenderer', 'GDI', '#b8b2d6', ''],
     ['BoardImage', 'GDI', '#b8b2d6', ''],
     ['BoardImage', 'WPF', '#b8b2d6', ''],
@@ -66,9 +70,9 @@
   // 詳細ボックス(その手順でだけ見せる)。rows=[[文字,...],...] を、層の手前(z>0)に並べる
   var D = {};
   D.mw = { layer: 'ui', cx: 1, rows: [
-    ['状態: _playMode / _comLevel\n_timeLimitSeconds\n_blackTimeMs / _whiteTimeMs', '状態: _isTimedOut\n_isWaitingForStart\n_pressedButton', 'タイマー: _comMoveTimer(150ms)\n_countdownTimer(100ms)', 'ウィンドウ: WndProc(WM_SIZING)\n盤を正方形に保つ'],
-    ['入力: boardHost_MouseDown/Up\nHandleBoardClick', 'COM: IsComTurn\nMaybeTriggerComMove / DoComMove', '更新: RedrawBoard\nUpdateStatusLabel / UpdateTimeLabel', '対局: ResetGame\nResetTimeLimit / CountDown'],
-    ['メニュー: menuItem_Start / Undo / Redo / PlayMode / ComLevel / TimeLimit / KifuShow / KifuSave / KifuLoad _Click']
+    ['状態: _playMode / _comLevel\n_timeLimitSeconds\n_blackTimeMs / _whiteTimeMs', '状態: _isTimedOut / _phase\n(Ready・Playing・Paused)\n_isNotifying / _isThinking', 'タイマー: _comMoveTimer(150ms)\n_countdownTimer(100ms)', 'ウィンドウ: WndProc(WM_SIZING)\n盤を正方形に保つ'],
+    ['入力: boardHost_MouseDown/Up\nHandleBoardClick', 'COM: IsComTurn / MaybeTriggerComMove\nDoComMove / StartThinking\nFinishThinking(_thinkTicket)', '更新: RedrawBoard\nUpdateStatusLabel / UpdateTimeLabel', '対局: ResetGame / PauseForEdit\nResetTimeLimit / CountDown\nAfterMove / ShowPopup'],
+    ['メニュー: menuItem_Start / Stop / Reset / Undo / Redo / PlayMode / ComLevel / TimeLimit / KifuShow / KifuSave / KifuLoad _Click']
   ], color: C.third };
   D.view = { layer: 'view', cx: -2, rows: [
     ['BoardRenderer.Canvas\n(System.Drawing.Bitmap)', 'SetDrawArea / CreateCanvas\nDeleteCanvas', 'DrawField → InitField\nDrawStone / DrawNotice', 'TryGetCell(static)\nGetCellRangeX / Y'],
@@ -80,8 +84,12 @@
     ['他: Initialize / ResetBoardOnly', '他: Clone(仮置き用)', '他: CountStones / GetEnemyColor']
   ], color: C.good };
   D.com = { layer: 'logic', cx: 1, rows: [
-    ['入口: TryGetMove\n(gm, color, level)', 'GetCandidates\n(GetValidMoves から)', 'レベル1: SortByCenter\nレベル2: SortByPhase', 'レベル3: SortByOpenness\n(CalcOpenness)'],
+    ['入口: TryGetMove\n(gm, color, level)', 'GetCandidates\n(GetValidMoves から)', 'レベル1: SortByCenter\nレベル2: SortByPhase', 'レベル3: SortByOpenness\n(CalcOpenness)', 'レベル4・5(StrongMinLevel)\n→ StrongPlayer.TryGetMove'],
     ['DetermineLocation\n角 > 無難 > 星 > 次星', 'IsCorner / IsStar / IsNextStar\nWouldLetEnemyTakeCorner', 'CountEmptyNeighbors\nSortByKey(キーを先に計算)', 'static Random\n(序盤3手はランダム)']
+  ], color: C.third };
+  D.strong = { layer: 'logic', cx: 1, rows: [
+    ['StrongPlayer.TryGetMove\n(レベル4=深さ6 / 5=深さ10)', '盤: ulong 2つ(me / opp)\nビット番号 y*8+x', '探索: SearchRoot / Search\nαβ法の反復深化', '評価: Evaluate\n重み + 置ける手数 + 石差'],
+    ['終盤は完全読み\n(レベル4=空き8 / 5=空き12)', '制限時間(0.8秒 / 2.5秒)で\n読み終えた深さの結果を使う', 'GetMoves / GetFlips / Shift\n(ビット演算で合法手・反転)', '探索ごとに new\n(別スレッドから呼べる)']
   ], color: C.third };
   D.kifu = { layer: 'logic', cx: 1, rows: [
     ['Kifu.ToText\n(IList<KifuMove>)', 'Kifu.TryReplay\n(text, gm, out errorMessage)', '書式: 「手数 : 列.行 色」\n例 「 7 : F.3 黒」', '見出し: ***** 棋譜 *****\n(読込時は * 始まりを飛ばす)']
@@ -153,10 +161,10 @@
           '<table><tr><th>層</th><th>中身</th></tr>' +
           '<tr><td>UI層</td><td><code>App</code> と <code>MainWindow</code>(クリック・メニュー・タイマー・持ち時間)</td></tr>' +
           '<tr><td>描画層</td><td><code>BoardRenderer</code>(盤を Bitmap に描く)と <code>BoardImage</code>(WPF用に変換)</td></tr>' +
-          '<tr><td>ルール・思考・棋譜層</td><td><code>GameMaster</code>(盤・ルール・履歴)、<code>ComPlayer</code>(COM)、<code>Kifu</code>(棋譜)</td></tr>' +
-          '<tr><td>共通部品</td><td><code>Essentials/_Common</code> の <code>StcWpfExceptionGuard</code> だけ</td></tr>' +
+          '<tr><td>ルール・思考・棋譜層</td><td><code>GameMaster</code>(盤・ルール・履歴)、<code>ComPlayer</code>(COM)と <code>StrongPlayer</code>(強いCOM)、<code>Kifu</code>(棋譜)</td></tr>' +
+          '<tr><td>共通部品</td><td><code>Essentials/_Common</code> の <code>StcWpfExceptionGuard</code> と <code>WpfDarkTheme</code></td></tr>' +
           '<tr><td>OS・ライブラリ</td><td>GDI+(<code>System.Drawing</code>)、WPF、user32、標準ダイアログ</td></tr></table>' +
-          '<p>右端の黄色い箱は単体テスト(<code>Tests/Othello.Tests</code>)。全部で <b>7ファイル</b>の小さなアプリです。</p>' +
+          '<p>右端の黄色い箱は単体テスト(<code>Tests/Othello.Tests</code>)。全部で <b>8つのソース(.cs)と1つの XAML</b>の小さなアプリです。</p>' +
           '<div class="gg-note">元は C++(MFC)版の移植で、ソース中のコメントに対応するC++側の名前(<code>COthelloBase</code>、<code>CComProc</code> など)が残っています。</div>'
       },
       {
@@ -168,9 +176,10 @@
         html:
           '<table><tr><th>クラス / ファイル</th><th>責務</th></tr>' +
           '<tr><td><code>App</code> (App.xaml.cs)</td><td>起動時に <code>StcWpfExceptionGuard.Install</code> で、画面スレッドの未処理例外を共通のエラー通知へ</td></tr>' +
-          '<tr><td><code>MainWindow</code> (MainWindow.xaml / .xaml.cs 約800行)</td><td>メニュー・盤の枠・状態表示・ReStart。<b>状態を持つのは GameMaster だけ</b>で、ここは「いつ何を呼ぶか」を決める</td></tr></table>' +
-          '<ul><li><b>対局の外側の状態</b>: 対戦モード(<code>PlayMode</code> 列挙)、COMレベル、持ち時間と黒白の残り(ms)、時間切れ、棋譜読込後の「開始待ち」</li>' +
-          '<li><b>2つの <code>DispatcherTimer</code></b>: COMの手を150ms遅らせる用と、持ち時間を100msずつ減らす用</li>' +
+          '<tr><td><code>MainWindow</code> (MainWindow.xaml / .xaml.cs 約1000行)</td><td>メニュー(ゲーム・対戦モード・COMレベル・持ち時間・棋譜)・盤の枠と座標(A〜H / 1〜8)・状態表示と残り時間。盤の下のボタンは無く、やり直しはメニューの「リセット」。<b>状態を持つのは GameMaster だけ</b>で、ここは「いつ何を呼ぶか」を決める</td></tr></table>' +
+          '<ul><li><b>対局の外側の状態</b>: 対戦モード(<code>PlayMode</code> 列挙)、COMレベル、持ち時間と黒白の残り(ms)、時間切れ、対局の進み具合 <code>_phase</code>(<code>GamePhase</code>: <code>Ready</code> 開始前・棋譜読込後 / <code>Playing</code> / <code>Paused</code> ストップ中)、COMが考え中か(<code>_isThinking</code>)</li>' +
+          '<li><b>2つの <code>DispatcherTimer</code></b>: COMの手を150ms遅らせる用と、持ち時間を100msずつ減らす用。レベル4・5の先読みだけは <code>Task</code> で別スレッドに出し、結果は <code>Dispatcher.BeginInvoke</code> で受け取る</li>' +
+          '<li><b>ダークモード</b>: コンストラクタの <code>WpfDarkTheme.AttachSystemMenu(this)</code> が、ウィンドウ左上のシステムメニューに「ダークモード」を足す(設定は <code>HKCU\\Software\\StandardTemplate\\DarkMode</code>)</li>' +
           '<li><b>盤を正方形に保つ</b>: <code>WndProc</code> で <code>WM_SIZING</code> を横取りし、幅から高さを逆算(<code>AdjustResizingRectForSquareBoard</code>)</li>' +
           '<li>画面(xaml)は <code>MainWindow.xaml</code> 1つ。ダイアログは標準の <code>MessageBox</code> / <code>OpenFileDialog</code> / <code>SaveFileDialog</code> だけ</li></ul>'
       },
@@ -181,7 +190,7 @@
         show: DETAIL.view,
         html:
           '<table><tr><th>クラス</th><th>責務</th></tr>' +
-          '<tr><td><code>BoardRenderer</code></td><td>盤を <code>System.Drawing.Bitmap</code>(<code>Canvas</code>)に描く。緑の下地・罫線(<code>InitField</code>)、石(<code>DrawStone</code>)、置ける場所の灰色の小円(<code>DrawNotice</code>)。<b>描画先のサイズ(px)だけ</b>を受け取る</td></tr>' +
+          '<tr><td><code>BoardRenderer</code></td><td>盤を <code>System.Drawing.Bitmap</code>(<code>Canvas</code>)に描く。緑の下地・罫線(<code>InitField</code>)、石(<code>DrawStone</code>)、置ける場所の小円(<code>DrawNotice</code>。手番の石の色で黒/白)。<b>描画先のサイズ(px)だけ</b>を受け取る</td></tr>' +
           '<tr><td><code>BoardImage</code></td><td><code>Bitmap</code> → WPF の <code>BitmapSource</code> へ変換(<code>LockBits</code> で直接コピーして <code>Freeze</code>)</td></tr></table>' +
           '<ul><li>元の WinForms 版は <code>PictureBox</code> に直接描いていた。WPF には無いので、<b>自前の Bitmap に描いて Image に載せる</b>形にした</li>' +
           '<li>マス目の位置は「全体 × i / 8」(掛け算が先)。<code>InitField</code>・<code>GetCellRangeX/Y</code>・<code>TryGetCell</code>(クリック判定)が同じ式なので、どの大きさでも罫線・石・クリックがずれない</li>' +
@@ -212,12 +221,26 @@
         update: function (g, t) { g.pulse('ComPlayer', t, 0.05); },
         html:
           '<p><code>ComPlayer</code>(ComPlayer.cs)は <b>状態を持たない static クラス</b>。盤(<code>GameMaster</code>)を受け取って1手を返すだけです。</p>' +
-          '<ul><li><code>TryGetMove(gm, color, level, out x, out y)</code>: 候補が無ければ <code>false</code>。<code>TurnCount ≤ 2</code> の間は候補からランダム</li>' +
+          '<ul><li><code>TryGetMove(gm, color, level, out x, out y)</code>: 候補が無ければ <code>false</code>。<code>TurnCount ≤ 2</code> の間は(どのレベルでも)候補からランダム。レベル4以上(<code>StrongMinLevel</code>)は <code>StrongPlayer.TryGetMove</code> に渡す</li>' +
           '<li><b>レベル別の並べ替え</b>: L1 <code>SortByCenter</code> / L2 <code>SortByPhase</code>(序盤・中盤・終盤で基準が変わる)/ L3 <code>SortByOpenness</code></li>' +
           '<li><code>SortByKey</code> は比較のたびにキーを再計算しないよう、先に1回ずつ計算して並べる</li>' +
           '<li><code>DetermineLocation</code> が最終決定。<b>角 &gt; 無難 &gt; 星 &gt; 次星 &gt; 角を取られる手</b></li>' +
-          '<li><code>WouldLetEnemyTakeCorner</code> は <code>gm.Clone()</code> で複製した盤に仮に <code>TryPut</code> して調べる(本物の盤は変わらない)</li></ul>' +
+          '<li><code>WouldLetEnemyTakeCorner</code>(レベル1〜3)は <code>gm.Clone()</code> で複製した盤に仮に <code>TryPut</code> して調べる(本物の盤は変わらない)</li></ul>' +
           '<div class="gg-note">C++版にあった「相手を全滅させられるか」の判定(AllSteal)は元々無効化されていたため、移植版にも入れていません(ソース中コメント)。</div>'
+      },
+      {
+        title: '4b. 強いCOM(StrongPlayer)',
+        camera: DC(1, 4),
+        focus: ['L-logic', 'Ln-logic', 'StrongPlayer', 'ComPlayer', 'GameMaster'].concat(DETAIL.strong),
+        show: DETAIL.strong,
+        update: function (g, t) { g.pulse('StrongPlayer', t, 0.05); },
+        html:
+          '<p><code>StrongPlayer</code>(StrongPlayer.cs)は、COMレベル4・5で使う<b>先読み</b>の探索です。<code>ComPlayer.TryGetMove</code> が、最初の3手のランダムのあとに呼びます。</p>' +
+          '<ul><li><b>盤はビットボード</b>: 自分の石・相手の石を <code>ulong</code> 2つで持つ(ビット番号は <code>y*8+x</code>)。合法手(<code>GetMoves</code>)も反転(<code>GetFlips</code>)もビット演算</li>' +
+          '<li><b>探索</b>: αβ法の反復深化(<code>SearchRoot</code> / <code>Search</code>)。レベル4は深さ6・制限0.8秒、レベル5は深さ最大10・制限2.5秒。時間内に読み終えなければ、読み終えた深さまでの結果を使う</li>' +
+          '<li><b>評価</b>(<code>Evaluate</code>): マスの重み(角は大きく、角の隣は小さく)＋ 置ける手の数の差 ＋ 終盤は石数の差</li>' +
+          '<li><b>終盤の完全読み</b>: 空きマスがレベル4で8、レベル5で12以下になったら、最後まで全部読んで石数の差が最大の手を選ぶ</li>' +
+          '<li>探索ごとに <code>new StrongPlayer()</code>。状態をインスタンスに閉じ込めてあるので、<code>MainWindow</code> が別スレッドから呼んでも干渉しない(画面が固まらない)</li></ul>'
       },
       {
         title: '5. 棋譜(Kifu)',
@@ -249,9 +272,10 @@
         camera: { pos: [2, 8, 27], target: [2, -1.5, 0] },
         focus: ['L-com', 'Ln-com', 'L-os', 'Ln-os'].concat(ids('com')).concat(ids('os')),
         html:
-          '<p><code>Othello.csproj</code> が <code>..\\..\\_Common\\StcWpfExceptionGuard.cs</code> を<b>ファイルとして取り込み</b>(<code>Compile Include</code>)ます。DLLではなくソース共有です。</p>' +
+          '<p><code>Othello.csproj</code> が <code>_Common</code> の <code>StcWpfExceptionGuard.cs</code> と <code>Wpf\\WpfDarkTheme.cs</code> を<b>ファイルとして取り込み</b>(<code>Compile Include</code>)ます。DLLではなくソース共有です。</p>' +
           '<table><tr><th>部品</th><th>責務</th></tr>' +
           '<tr><td><code>StcWpfExceptionGuard</code></td><td>画面スレッド・全スレッドの未処理例外を共通形式で通知。起動直後で画面が1枚も無いときは、見えないプロセスが残らないよう終了</td></tr>' +
+          '<tr><td><code>WpfDarkTheme</code></td><td>ダークモード。システムメニュー(左上アイコン)に「ダークモード」を足し、配色を切り替える。設定はレジストリ(<code>HKCU\\Software\\StandardTemplate\\DarkMode</code>)に覚える</td></tr>' +
           '<tr><td><code>System.Drawing</code>(GDI+)</td><td><code>Bitmap</code> / <code>Graphics</code> で盤を描く</td></tr>' +
           '<tr><td>WPF</td><td><code>Window</code> / <code>DispatcherTimer</code> / <code>BitmapSource</code> / <code>Menu</code></td></tr>' +
           '<tr><td>user32(P/Invoke)</td><td><code>GetWindowRect</code> / <code>GetClientRect</code> と <code>WM_SIZING</code> で、盤を正方形に保つ</td></tr>' +

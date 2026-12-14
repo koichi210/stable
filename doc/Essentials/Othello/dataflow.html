@@ -53,7 +53,7 @@
     k3: ['SaveFileDialog →\nFile.WriteAllText', COL.hist],
     k4: ['OpenFileDialog →\nFile.ReadAllText', COL.hist],
     k5: ['Kifu.TryReplay\nInitialize → TryPut × N', COL.hist],
-    k6: ['_isWaitingForStart\n(「開始」を待つ)', COL.warn]
+    k6: ['_phase = Ready\n(「開始」を待つ)', COL.warn]
   };
   function P(id, dy) { return [N[id][0], 1.35 + (dy || 0), N[id][1]]; }
   function pts(ids) { return ids.map(function (id) { return P(id, 0.2); }); }
@@ -255,10 +255,10 @@
         update: function (g, t) { travel(g, t, pts(['click', 'hbc', 'put']), 1.6, ['盤面上で押して離した\n(DIP座標)', 'マス (5, 2)', '']); },
         html:
           '<p><code>boardHost_MouseDown</code> で押したボタンを覚え、<code>boardHost_MouseUp</code> で<b>同じボタンを離したときだけ</b>クリックとして <code>HandleBoardClick</code> に渡します(WinForms版の <code>MouseClick</code> 相当)。</p>' +
-          '<ol><li>開始待ち・時間切れ・終局・<b>COMの手番</b>なら、ここで無視(<code>false</code>)</li>' +
+          '<ol><li><b>ストップ中</b>・ポップアップ表示中・時間切れ/終局・<b>COMの手番</b>なら、ここで無視(<code>false</code>)。開始前(<code>GamePhase.Ready</code>)は受け付ける</li>' +
           '<li>クリック位置(DIP)を、盤の画像のピクセル座標に直す(<code>BoardRenderer.Width/Height</code> ÷ <code>boardHost.ActualWidth/Height</code>。DPI倍率はこの比に含まれる)</li>' +
           '<li><code>BoardRenderer.TryGetCell</code> で <code>x = pixelX * 8 / 幅</code>, <code>y = pixelY * 8 / 高さ</code> を求める</li>' +
-          '<li><code>GameMaster.TryPut(x, y)</code> を呼ぶ。置けたら <code>RedrawBoard()</code></li></ol>' +
+          '<li><code>GameMaster.TryPut(x, y)</code> を呼ぶ。置けたら <code>_phase = Playing</code>(開始前ならここで対局開始)にして <code>AfterMove</code>(→ <code>RedrawBoard()</code>、パス・終局ならポップアップ)</li></ol>' +
           '<p class="gg-files">先に「1マスの幅」を割ると端数が最後のマスに溜まるため、罫線の描画(<code>InitField</code>)と同じく掛け算を先にしています。</p>'
       },
       {
@@ -387,11 +387,11 @@
         camera: CAMN(4.5, -11, 36),
         focus: ['redraw', 'd1', 'd2', 'd3', 'd4', 'a-redraw-d1', 'a-d1-d2', 'a-d2-d3', 'a-d3-d4', 'fl-redraw-d1', 'fl-d1-d2', 'fl-d2-d3', 'fl-d3-d4', 'pkt', 'a-hist-redraw'],
         show: ['d1', 'd2', 'd3', 'd4', 'a-redraw-d1', 'a-d1-d2', 'a-d2-d3', 'a-d3-d4', 'fl-redraw-d1', 'fl-d1-d2', 'fl-d2-d3', 'fl-d3-d4'],
-        update: function (g, t) { travel(g, t, pts(['redraw', 'd1', 'd2', 'd3', 'd4']), 1.5, ['盤面 + 手番', '置ける場所(今の手番の人にだけ)', 'Bitmap(Canvas)に石を描く', 'BitmapSource(Freeze済み)', '']); },
+        update: function (g, t) { travel(g, t, pts(['redraw', 'd1', 'd2', 'd3', 'd4']), 1.5, ['盤面 + 手番', '置ける場所(手番の色で)', 'Bitmap(Canvas)に石を描く', 'BitmapSource(Freeze済み)', '']); },
         html:
           '<p>盤が変わるたびに <code>RedrawBoard</code> が全体を描き直します(差分更新はしません)。</p>' +
-          '<ol><li><b>置ける場所のマーク</b>は、開始待ち・時間切れ・終局・<b>COMの手番</b>のいずれでもないときだけ <code>GetValidMoves</code> で作る(<code>validMoves = null</code> なら出さない)</li>' +
-          '<li><code>BoardRenderer.DrawField</code>: <code>InitField</code>(緑の下地と罫線)→ 64マスに <code>DrawStone</code>、置ける場所に <code>DrawNotice</code>(灰色の小円)</li>' +
+          '<ol><li><b>置ける場所のマーク</b>は、<b>ストップ中</b>と終局・時間切れのとき以外、<code>GetValidMoves(CurrentTurn)</code> で作る(<code>validMoves = null</code> なら出さない)。人の番でもCOMの番でも出る</li>' +
+          '<li><code>BoardRenderer.DrawField</code>: <code>InitField</code>(緑の下地と罫線)→ 64マスに <code>DrawStone</code>、置ける場所に <code>DrawNotice</code>(手番の石の色の小円。黒番は黒、白番は白)。盤の外の座標 A〜H / 1〜8 は XAML の <code>TextBlock</code> で、盤の幅・高さの8等分に合わせて並ぶ</li>' +
           '<li><code>BoardImage.ToBitmapSource</code>: <code>System.Drawing.Bitmap</code> を <code>LockBits</code> で直接コピーして WPF の <code>BitmapSource</code> に(GDIハンドルの解放忘れを避ける)</li>' +
           '<li><code>pictureBoxField.Source</code> に代入。続けて状態表示・持ち時間表示・「一手戻す/進める」メニューの有効/無効を更新</li>' +
           '<li>最後に <code>MaybeTriggerComMove</code>(次がCOMの番ならタイマーを始める)</li></ol>' +
@@ -406,11 +406,12 @@
         html:
           '<p>人のクリックと同じ <code>TryPut</code> に、COMは次の道筋で届きます。</p>' +
           '<ol><li><code>RedrawBoard</code> の最後の <code>MaybeTriggerComMove</code> が、COMの番なら <code>_comMoveTimer</code>(<b>150ms</b>)を始める。人間と同じ速さで即打つと何が起きたか分かりにくいため</li>' +
-          '<li>Tick で <code>DoComMove</code>。開始待ち・時間切れ・終局・人の番なら何もしない</li>' +
-          '<li><code>ComPlayer.TryGetMove(gm, 色, レベル, out x, out y)</code> で1手を決める</li>' +
+          '<li>Tick で <code>DoComMove</code>。開始前・ストップ中・ポップアップ中・時間切れ/終局・人の番なら何もしない(<code>_phase == Playing</code> のときだけ打つ)</li>' +
+          '<li>レベル1〜3は <code>ComPlayer.TryGetMove(gm, 色, レベル, out x, out y)</code> をその場で呼んで1手を決める。<b>レベル4・5</b>(<code>ComPlayer.StrongMinLevel</code> 以上)は考えるのに時間がかかるので <code>StartThinking</code> が盤の写し(<code>Clone</code>)を別スレッド(<code>Task</code>)に渡し、状態表示を「[COM考え中…]」にして、決まったら <code>FinishThinking</code> が画面のスレッドで打つ</li>' +
           '<li><code>GameMaster.TryPut(x, y)</code> → <code>RedrawBoard</code> → また次の番を調べる(COM vs COM はこれの繰り返し)</li></ol>' +
           '<ul><li>候補が無ければ <code>false</code>(通常はパス済みなので来ない)</li>' +
           '<li><code>TurnCount ≤ 2</code> の間は、候補からランダムに選ぶ(序盤の展開をばらけさせる)</li>' +
+          '<li>考えている間にストップ・リセット・一手戻す等で局面が変わったら、<code>_thinkTicket</code> が合わないので結果は捨てる(再開すると改めて考え直す)</li>' +
           '<li>レベルは <code>menuItem_ComLevel_Click</code> が <code>_comLevel</code> を書き換えるだけ。対局は壊れません</li></ul>'
       },
       {
@@ -442,7 +443,8 @@
           '<li><code>DetermineLocation</code>: 並べた順に見て、手を <b>角 / 角を取られる / 星 / 次星 / 無難</b> に分類し、<br><b>角 &gt; 無難 &gt; 星 &gt; 次星 &gt; 角を取られる手</b> の優先順で、各分類の先頭を選ぶ</li></ol>' +
           '<ul><li><b>開放度</b> = 置く石と、裏返る石すべての「周囲8マスの空きマス数」の合計。小さいほど相手に付け入られにくい手(<code>CalcOpenness</code>)</li>' +
           '<li>「角を取られる手」は <code>Clone</code> した盤に仮に置き、相手の <code>GetValidMoves</code> に角が出るかで判定(実際の盤は触らない)</li>' +
-          '<li>先読みの木探索はせず、<b>1手先の評価だけ</b>の軽い思考です</li></ul>'
+          '<li>ここまでのレベル1〜3は、先読みの木探索はせず<b>1手先の評価だけ</b>の軽い思考です</li>' +
+          '<li><b>レベル4・5</b>は <code>StrongPlayer</code>(<code>ComPlayer.TryGetMove</code> が最初の3手のランダムのあとに呼ぶ)。盤を <code>ulong</code> 2つのビットボード(自分の石・相手の石、ビット番号 <code>y*8+x</code>)にして、<b>αβ法の反復深化</b>で読む。評価は「マスの重み(角は大きく、角の隣は小さく)＋ 置ける手の数の差 ＋ 終盤は石数の差」。レベル4は深さ6・空き8マスから完全読み(制限0.8秒)、レベル5は深さ最大10・空き12マスから完全読み(制限2.5秒)で、時間内に読み終わらなければ読み終えた深さの結果を使う。探索ごとに <code>StrongPlayer</code> のインスタンスを作るので、別スレッドから呼んでも干渉しない</li></ul>'
       },
       {
         title: '9. 一手戻す / 進める(履歴を頭から再生)',
@@ -464,12 +466,12 @@
         },
         html:
           '<p>「一手戻す」は、<b>ひっくり返した石を逆算しません</b>。代わりに「最初から履歴を1手少なく再生し直す」方式です。</p>' +
-          '<ol><li><code>menuItem_Undo_Click</code>: COMのタイマーを止め、<code>GameMaster.Undo()</code></li>' +
+          '<ol><li><code>menuItem_Undo_Click</code>: 時間切れでなければ <code>GameMaster.Undo()</code>。成功したら <code>PauseForEdit</code>(COMのタイマーを止め、考え中の結果を <code>_thinkTicket++</code> で捨て、対局中なら<b>ストップ</b>にする)</li>' +
           '<li><code>ReplayHistory(TurnCount - 1)</code>: <code>ResetBoardOnly</code> で初期配置・黒番・手数0に戻す</li>' +
           '<li><code>History</code> の先頭から、指定の手数だけ <code>ApplyMove</code> を繰り返す(<code>History</code> 自体は書き換えない)</li>' +
           '<li><code>TurnCount</code> を指定値にして、<code>RedrawBoard</code></li></ol>' +
           '<ul><li>「一手進める」は <code>ReplayHistory(TurnCount + 1)</code>。同じ道具で逆向きに動く</li>' +
-          '<li>戻した結果が<b>COMの番</b>なら、<code>RedrawBoard</code> の <code>MaybeTriggerComMove</code> でCOMがすぐ打ち直す</li>' +
+          '<li>戻した後はストップなので、COMの番でもすぐには打たない。「ゲーム → 再開」(<code>menuItem_Start_Click</code>)で続きから(「一手進める」も同じ)</li>' +
           '<li>パスや終局の判定も <code>ApplyMove</code> 内の <code>AdvanceTurn</code> がやり直すので、戻した盤の手番が狂わない</li></ul>'
       },
       {
@@ -480,14 +482,14 @@
         update: function (g, t) {
           var half = Math.floor(t / 6) % 2;
           if (half === 0) travel(g, t % 6, pts(['k1', 'k2', 'k3']), 1.6, ['History(7手)', ' 7 : F.3 黒', '']);
-          else travel(g, t % 6, pts(['k4', 'k5', 'k6']), 1.6, ['テキスト', 'TryPut × N', '開始待ち']);
+          else travel(g, t % 6, pts(['k4', 'k5', 'k6']), 1.6, ['テキスト', 'TryPut × N', '開始待ち(Ready)']);
         },
         html:
           '<p>棋譜は <code>Kifu</code>(静的クラス)が、<code>History</code> とテキストを相互に変換します。</p>' +
           '<ul><li><b>保存</b>: <code>Kifu.ToText(History)</code> が1手1行の <code>「 7 : F.3 黒」</code>(列 = A〜H = <code>x</code>、行 = <code>y+1</code>)を作り、<code>File.WriteAllText</code>。書き込み失敗(<code>IOException</code> など)はメッセージで知らせ、アプリは落ちない</li>' +
           '<li><b>読込</b>: <code>Kifu.TryReplay</code> が <code>gm.Initialize()</code> してから、各行を解釈して <b><code>TryPut</code> を1手ずつ</b>呼ぶ。見出し行・空行は読み飛ばし、<b>置けない手</b>があればそこで打ち切る(それまでの手は残る)</li>' +
-          '<li>読込後は <code>_isWaitingForStart = true</code>。「開始」を押すまでCOMも人も打たず、持ち時間も減らない</li>' +
-          '<li>「開始」は、読み込んだ局面が終局でなければ、その局面から続きを始める(<code>menuItem_Start_Click</code>)</li></ul>' +
+          '<li>読込後は <code>_phase = GamePhase.Ready</code>(<code>LoadKifuText</code>)。「開始」を押すか、人の番なら盤をクリックするまで、COMは打たず、持ち時間も減らない</li>' +
+          '<li>「開始」(<code>menuItem_Start_Click</code>)は、読み込んだ局面が終局でなければ、その局面から続きを始める(<code>_phase = Playing</code>)</li></ul>' +
           '<div class="gg-note">棋譜の再生にも専用のルールは無く、人の着手と同じ <code>TryPut</code> を使うので、ルールの修正が棋譜読込にも自動で反映されます。</div>'
       }
     ]

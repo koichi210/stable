@@ -21,7 +21,7 @@
   // ---- タブごとのレーン(z)と工程(x = SX * 番号) ----
   var LANES = {
     A: { z: -10.5, color: C.me,     name: 'ファイル加工',
-         st: ['画面の入力\n(消す文字・フォルダ)', 'GetTargetFiles\n(ファイルを集める)', 'LoadFile\n(Shift_JISで読む)', 'DeleteStringFromContent\n(行に分けて消す)', 'SaveFile\n(変わった物だけ上書き)'] },
+         st: ['画面の入力\n(消す文字・フォルダ)', 'GetTargetFiles\n(ファイルを集める)', 'ReadAllTextDetect\n(文字コードを判定して読む)', 'DeleteStringFromContent\n(行に分けて消す)', 'WriteAllTextWith\n(同じ文字コードで上書き)'] },
     B: { z: -3.5,  color: C.good,   name: 'データ加工',
          st: ['変更前データ', 'ChangeStrLinear2Array\n(行に分ける・空行は捨てる)', 'TrimDuplication /\nApplyWide2Narrow', '変更後データ\n+ クリップボード'] },
     C: { z: 3.5,   color: C.gold,   name: 'ファイル抽出',
@@ -157,7 +157,7 @@
 
       // ファイル加工: 読む・書く相手のファイル / HTML抽出: 取りに行く Web ページ
       g.box({ id: 'disk', size: [3.2, 1.4, 2], pos: [SX * 3, 0.7, LANES.A.z - 5], color: '#2d2944', emissive: C.me, emissiveIntensity: 0.25, radius: 0.1, edgeColor: C.me,
-        label: '対象のファイル\n(Shift_JIS)', labelSize: 0.28, labelOffset: [0, 1.4, 0], labelBg: '#000000aa' });
+        label: '対象のファイル\n(UTF-8 / UTF-16 / Shift_JIS)', labelSize: 0.28, labelOffset: [0, 1.4, 0], labelBg: '#000000aa' });
       g.flow([SX * 2, 0.6, LANES.A.z - 4], [SX * 2, 0.6, LANES.A.z - 2.2], { id: 'fl-read', color: C.data, lift: 0.8, count: 4 });
       g.flow([SX * 4, 0.6, LANES.A.z - 2.2], [SX * 4, 0.6, LANES.A.z - 4], { id: 'fl-write', color: C.enemy, lift: 0.8, count: 4 });
       g.line([[SX * 2, 0.6, LANES.A.z - 4], [SX * 3 - 1.6, 0.6, LANES.A.z - 5]], { id: 'ln-read', color: C.data, dashed: true });
@@ -218,19 +218,20 @@
         '<p class="gg-files">📄 <code>ToyingFileView.xaml.cs</code> の <code>Execute</code>、<code>ToyingFileLogic.cs</code> の <code>ValidateDirectory</code> / <code>GetTargetFiles</code></p>',
         laneCam('A', 0, 1)),
       step(2, '2. ファイル加工: 読んで、行に分けて消す',
-        '<p>1ファイルずつ、<code>StcFileInputOutput.LoadFile</code> で <b>Shift_JIS</b> として中身を読みます。</p>' +
+        '<p>1ファイルずつ、<code>ToyingFileLogic.ReadAllTextDetect</code> で<b>文字コードを判定して</b>中身を読みます。先頭のBOMが <code>EF BB BF</code> なら BOM付き UTF-8、<code>FF FE</code> / <code>FE FF</code> なら UTF-16。BOMが無ければ「UTF-8 として厳密に読めるか」を試し、読めなければ Shift_JIS(従来の既定)とします。読んだ文字コードは、あとで書き戻すために取っておきます。</p>' +
         '<p><code>DeleteStringFromContent</code> が中身を<b>行に分けます</b>。<code>Regex.Split(fileData, "(\\r\\n|\\n|\\r)")</code> で、区切りの改行コードも一緒に取っておくので、CRLF / LF / CR が混ざっていても<b>元の改行コードのまま</b>つなぎ直せます。</p>' +
         '<ul><li>空の行は調べない</li>' +
         '<li>消す文字(<code>【下書き】</code> / <code>(仮)</code>)を含む行だけを書き換える</li>' +
         '<li>大文字小文字を区別するなら <code>String.Replace</code>、しないなら <code>Regex.Replace</code>(<code>RegexOptions.IgnoreCase</code>。最初に1回だけ作る)</li>' +
         '<li>「行を削除」なら、その行を空文字にする(行は詰めない)</li></ul>' +
-        '<p class="gg-files">📄 <code>ToyingFileLogic.cs</code> の <code>DeleteStringFromContent</code>、<code>ToyingFileView.xaml.cs</code> の <code>DeleteStringFromFiles</code></p>',
+        '<p class="gg-files">📄 <code>ToyingFileLogic.cs</code> の <code>DeleteStringFromContent</code> / <code>ReadAllTextDetect</code>、<code>ToyingFileView.xaml.cs</code> の <code>DeleteStringFromFiles</code></p>',
         laneCam('A', 2, 3), ['disk', 'fl-read', 'ln-read']),
       step(3, '3. ファイル加工: 変わったファイルだけ上書き',
         '<p>消した結果が<b>元の中身と同じなら書き戻しません</b>(<code>resultData == fileData</code> なら <code>continue</code>)。</p>' +
-        '<p>変わったファイルだけ、<code>SaveFile</code> で <b>Shift_JIS</b> で<b>同じファイルに上書き</b>します。バックアップは作りません。</p>' +
-        '<div class="gg-note">以前は対象の全ファイルを Shift_JIS で書き直していたため、一致しなかった UTF-8 のテキストや画像まで化けて壊れていました。それを防ぐための「変わった物だけ」です。ただし、消した所があるファイルは Shift_JIS で書き戻すので、対象は Shift_JIS のテキストにしておくのが安全です。</div>' +
-        '<p class="gg-files">📄 <code>ToyingFileView.xaml.cs</code> の <code>DeleteStringFromFiles</code>、<code>_Common/StandardTemplateClass.cs</code> の <code>StcFileInputOutput.SaveFile</code></p>',
+        '<p>変わったファイルだけ、<code>WriteAllTextWith</code>(<code>File.WriteAllText</code>)で、読んだときと<b>同じ文字コード(BOMの有無も同じ)</b>で<b>同じファイルに上書き</b>します。バックアップは作りません。</p>' +
+        '<p>読み取り専用・他で使用中などで書けない(<code>IOException</code> / <code>UnauthorizedAccessException</code>)ファイルがあっても、数だけ数えて<b>残りのファイルを続けます</b>。最後に「N 個中 M 個のファイルを書き換えました(K 個は書き込めませんでした)」を、実行ボタンの左の欄(<code>textBlock_Result</code>)に出します。</p>' +
+        '<div class="gg-note">以前は対象の全ファイルを Shift_JIS で書き直していたため、一致しなかった UTF-8 のテキストや画像まで化けて壊れていました。今は「変わった物だけ」を「元の文字コードのまま」書き戻します。ただし、画像などのバイナリを対象にすると文字として読んで書くので壊れます。ファイル名のパターンで、テキストだけを対象にしてください。</div>' +
+        '<p class="gg-files">📄 <code>ToyingFileView.xaml.cs</code> の <code>DeleteStringFromFiles</code>、<code>ToyingFileLogic.cs</code> の <code>ReadAllTextDetect</code> / <code>WriteAllTextWith</code></p>',
         laneCam('A', 3, 4), ['disk', 'fl-write', 'ln-write']),
       step(4, '4. データ加工: 行に分けて、変えて、戻す',
         '<ol><li><code>ChangeStrLinear2Array</code> が「変更前データ」を CRLF で行に分ける(<code>RemoveEmptyEntries</code> なので<b>空行は捨てる</b>)</li>' +
@@ -241,7 +242,7 @@
         '<p class="gg-files">📄 <code>ToyingDataView.xaml.cs</code> の <code>Execute</code> / <code>ChangeWide2Narrow</code>、<code>ToyingDataLogic.cs</code></p>',
         laneCam('B', 0, 3), ['clip-B']),
       step(5, '5. ファイル抽出: 行に分けて、検索ワードを取り出す',
-        '<p><code>ExecuteSearch</code> はまず結果欄を空にして、リファレンスファイルを <code>LoadFile</code>(Shift_JIS)で読みます。空文字が返ってきたら「開けません」で終わり。</p>' +
+        '<p><code>ExecuteSearch</code> はまず結果欄を空にして、リファレンスファイルを <code>LoadFile</code>(Shift_JIS)で読みます。空文字が返ってきたら、ファイルが無ければ「開けません」、あるのに空なら「空です」と出して終わり。</p>' +
         '<p>検索ワード欄とリファレンスの中身を、どちらも <code>SplitLines</code> で行に分けます(CRLF / LF / CR を問わず、空行は捨てる)。</p>' +
         '<p>検索ワード欄の1行ごとに、<code>ExtractSearchWord</code> が<b>先頭から、最後の半角スペースの手前まで</b>を取り出します。</p>' +
         '<ul><li><code>りんご 3</code> → <code>りんご</code></li><li><code>みかん</code> → <code>みかん</code>(スペースが無ければ行全体)</li></ul>' +
@@ -271,7 +272,7 @@
         '<li>ヒットしたら、その行から<b>取得行数ぶん</b>を足す(この例は2 → <code>&lt;td class="price"&gt;</code> と <code>120円</code>)。最後の行を越えるときは、ある分だけ</li>' +
         '<li>「最初にヒット」なら、そこで打ち切る。そうでなければ空行を入れて次のヒットを探す</li></ul>' +
         '<p>URL ごとに <code>◆</code> + URL の見出しを付けて <code>StringBuilder</code> にため、<b>全部の URL が終わってから</b>1回だけ取得値欄に入れ、クリップボードへコピーします。</p>' +
-        '<div class="gg-note">デバッグモードのときは、ここで取ってきた HTML(<code>_1_source</code>)と抜き出した結果(<code>_2_search</code>)を <code>StcDebug.WriteDataInNewFile</code> で連番のファイルに書き出します。</div>' +
+        '<div class="gg-note">デバッグモードのときは、ここで取ってきた HTML(<code>_1_source</code>)と抜き出した結果(<code>_2_search</code>)を、<code>WriteDebugFile</code> が データ保存先の <code>TrimHtmlData\\debug\\</code> に連番のファイル(<code>01_1_source.txt</code> …、Shift_JIS)で書き出します。</div>' +
         '<p class="gg-files">📄 <code>TrimHtmlDataLogic.cs</code> の <code>GetSearchString</code>、<code>TrimHtmlDataView.xaml.cs</code> の <code>ExecuteTrimAsync</code></p>',
         laneCam('D', 1, 3)),
       {
