@@ -135,7 +135,9 @@
           '<p><b>OthelloDlg</b>(<code>CDialog</code> 継承)は、画面と操作のすべてを受け持つクラスです。</p>' +
           '<ul><li><b>持っているもの</b>: <code>GameManager game_</code>、<code>ComPlayer com_</code>、<code>cell_size_</code>(1マスのpx)、<code>time_limit_sec_</code>、<code>black_remain_ms_</code> / <code>white_remain_ms_</code>、<code>pressed_cell_</code></li>' +
           '<li><b>メッセージマップ</b>(<code>BEGIN_MESSAGE_MAP</code>): <code>ON_WM_PAINT</code> / <code>ON_WM_SIZE</code> / <code>ON_WM_TIMER</code> / <code>ON_WM_LBUTTONDOWN・UP</code> と、メニュー項目ごとの <code>ON_COMMAND</code>。プレイモード・COMレベル・制限時間は <code>ON_COMMAND_RANGE</code> でまとめて受ける</li>' +
-          '<li><b>タイマ</b>: COM用(10ms、<code>kComTimerId</code>)と、黒/白の持ち時間用(100ms)。<code>OnTimer</code> で振り分け</li>' +
+          '<li><b>タイマ</b>: COM用(10ms、<code>kComTimerId</code>)と、黒/白の持ち時間用(100ms)。<code>OnTimer</code> で振り分け。COM用は<b>COMの番で対局中のときだけ</b> <code>UpdateComTimer</code> が動かす(<code>com_timer_active_</code>)</li>' +
+          '<li><b>ダークモード</b>: <code>mfc_dark_theme::DarkTheme dark_</code>(<code>_CppCommon/mfc_dark_theme.h</code>)。<code>OnInitDialog</code> で <code>dark_.Attach</code>、<code>WindowProc</code> を上書きして色付けを差し込み、システムメニューに「ダークモード」を足す</li>' +
+          '<li><b>描画</b>: <code>OnPaint</code> がメモリ上のビットマップに盤を描いて1回で転送(<code>OnEraseBkgnd</code> は何もしない。ちらつき防止)</li>' +
           '<li><b>対局の進行</b>: <code>StartGame</code> / <code>PlayMove</code> / <code>PlayComTurn</code> / <code>ChangeTurn</code> / <code>EndGame</code></li>' +
           '<li><b>描画</b>: <code>DrawBoard</code> / <code>DrawStone</code> / <code>DrawMovableMarks</code>。レイアウトは <code>UpdateLayout</code></li></ul>' +
           '<p>ルールの判断は持たず、<code>game_</code> と <code>com_</code> に聞いて、結果を画面とメニューの状態(有効/無効・チェック)に反映します。</p>' +
@@ -208,6 +210,7 @@
           '<tr><td>MFC(静的リンク)</td><td><code>CWinApp</code> / <code>CDialog</code> / <code>CDC</code>(描画) / <code>CFileDialog</code>・<code>CStdioFile</code>(棋譜) / <code>AfxMessageBox</code></td></tr>' +
           '<tr><td>Win32 タイマ</td><td><code>SetTimer</code> / <code>KillTimer</code> / <code>WM_TIMER</code>(COM・持ち時間)</td></tr>' +
           '<tr><td>リソース</td><td><code>othello.rc</code>(ダイアログ・メニュー、Shift-JIS) / <code>resource.h</code>(ID) / <code>res/othello.ico</code></td></tr>' +
+          '<tr><td>ダークモード部品</td><td><code>_CppCommon/mfc_dark_theme.h</code>(ヘッダだけの共通部品。設定は <code>HKCU\\Software\\StandardTemplate\\DarkMode</code>)</td></tr>' +
           '<tr><td>STL</td><td><code>std::array</code> / <code>std::vector</code> / <code>std::mt19937</code> / <code>std::accumulate</code></td></tr>' +
           '<tr><td>プリコンパイル済みヘッダ</td><td><code>StdAfx.h</code>(MFCと上のSTLをまとめて取り込む)/ <code>StdAfx.cpp</code></td></tr></table>' +
           '<p><b>ビルド設定</b>(<code>OthelloMfc.vcxproj</code>): <code>x64</code>、<code>v142</code>、C++17(<code>stdcpp17</code>)、MFCは静的リンク、文字セットはマルチバイト。ソースはUTF-8(BOM付き)ですが、<code>/source-charset:utf-8 /execution-charset:.932</code> で、実行時の文字列は日本語のコードページ(Shift-JIS)になります。</p>' +

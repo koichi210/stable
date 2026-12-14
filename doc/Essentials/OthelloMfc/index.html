@@ -45,7 +45,7 @@ ToolPage.start({
     { id: 'com', type: 'code', label: 'ComPlayer', sub: 'Think', at: [2.6, -4.4],
       desc: '入口は <code>Think(board, color, level, move_count, result)</code> だけ。盤面をコピーして考え、打つ座標を返す。' },
     { id: 'timer', type: 'os', label: 'Win32 タイマ', sub: 'COM 10ms・持ち時間 100ms', at: [-4.6, 3.4],
-      desc: '<code>SetTimer</code> / <code>WM_TIMER</code>。COM 用（10ms）と、黒・白の持ち時間用（100ms）。<code>OnTimer</code> で振り分ける。' },
+      desc: '<code>SetTimer</code> / <code>WM_TIMER</code>。COM 用（10ms。COM の番で対局中のときだけ <code>UpdateComTimer</code> が動かす）と、黒・白の持ち時間用（100ms）。<code>OnTimer</code> で振り分ける。' },
     { id: 'rkf', type: 'file', label: '棋譜ファイル', sub: '.rkf', at: [3.4, 4.4],
       desc: '「手番号 : 列.行 色」（例 <code>3 : C.4 黒</code>）のテキスト。<code>GameManager::SaveKifu</code> が書き、<code>LoadKifu</code> が読む。' },
   ],

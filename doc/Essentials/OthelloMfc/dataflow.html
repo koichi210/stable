@@ -401,7 +401,7 @@
         '<p class="gg-files">📄 <code>board.cc</code> の <code>GetNextTurn</code> / <code>HasMovablePosition</code>、<code>othello_dlg.cc</code> の <code>ChangeTurn</code></p>',
         { pos: [-3.9, 12.5, 11], target: [-3.9, 0, -0.5] }, ['gn0', 'gn1', 'gn2', 'gnl0', 'gnl1', 'gnl2', 'gnt', 'gnr']),
       step(5, '⑤ COMが考える(ComPlayer::Think)',
-        '<p>COMの番になると、10msごとのタイマ(<code>kComTimerId</code>)で <code>PlayComTurn</code> が呼ばれ、<code>ComPlayer::Think(board, color, level, move_count, result)</code> が<b>打つ座標</b>を返します。あとは人の手と同じ <code>PlayMove</code> へ。</p>' +
+        '<p>COMの番で対局中になると、<code>UpdateComTimer</code> が10msごとのタイマ(<code>kComTimerId</code>)を動かし(人の番・一時停止・終局では止める。<code>com_timer_active_</code> で二重に動かさない)、<code>PlayComTurn</code> が呼ばれ、<code>ComPlayer::Think(board, color, level, move_count, result)</code> が<b>打つ座標</b>を返します。あとは人の手と同じ <code>PlayMove</code> へ。</p>' +
         '<ul><li><b>候補を作る</b>(レベルで違う): レベル3は <code>GetOpennessCandidates</code>。「置くマスと、裏返る石それぞれの<b>周りの空きマス</b>の合計」= 開放度が小さい順に並べる(相手に打てる場所を増やさない手)</li>' +
         '<li><b>候補から1手選ぶ</b>(<code>ChooseFrom</code>): 並び順に見て、<b>角 &gt; 無難 &gt; 星(角の斜め隣) &gt; 角の隣 &gt; 相手に角を与える手</b> の分類ごとに最初の候補を取り、優先度の高い分類から採用</li>' +
         '<li>手数が2以下の序盤は、候補からランダムに選ぶ</li></ul>' +

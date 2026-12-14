@@ -86,7 +86,8 @@
           '<p>小さなダイアログが1つだけ出ます(ウィンドウ名は <code>LoginHistory</code>)。</p>' +
           '<ul><li><b>ログ出力先</b>: 書き込むログファイルのパス。起動のたびに <code>C:\\Alive.log</code> が入ります</li>' +
           '<li><b>ロギング実行</b>: 今の日時を1行追記する</li>' +
-          '<li><b>OK</b>: アプリを閉じる(ログには何も書かない)</li></ul>' +
+          '<li><b>OK</b>: アプリを閉じる(ログには何も書かない)</li>' +
+          '<li><b>ダークモード</b>: タイトルバー左上のアイコン(システムメニュー)を開いて「ダークモード」を選ぶと切り替わります。オン・オフは <code>HKCU\\Software\\StandardTemplate\\DarkMode</code> に覚えるので、次回起動もそのままです(出力先の欄は保存されません)</li></ul>' +
           '<div class="gg-note">出力先の入力は<b>保存されません</b>。次に起動すると、また <code>C:\\Alive.log</code> に戻ります。</div>' +
           '<p class="gg-files">📄 <code>LoginHistory.rc</code>(<code>IDD_LOGINHISTORY_DIALOG</code>)、<code>login_history_dlg.cc</code> の <code>OnInitDialog</code></p>',
       },
@@ -95,7 +96,7 @@
         camera: LH_.cam(X1, 556, 208, 8.6),
         show: ['h-edit1'],
         html:
-          '<p>「ログ出力先」の欄に、書き込みたいログファイルの<b>フルパス</b>を入れます。ガイドの撮影では <code>D:\\Temp\\LHDemo\\Alive.log</code> のダミーを指定しました。</p>' +
+          '<p>「ログ出力先」の欄に、書き込みたいログファイルの<b>フルパス</b>を入れます。ガイドの撮影では <code>B:\\Shots3\\lh\\Alive.log</code> のダミーを指定しました。</p>' +
           '<ul><li>ファイルが<b>無ければ新しく作ります</b>。あれば末尾に追記します</li>' +
           '<li>ただし<b>フォルダは作りません</b>。フォルダが無いと、ファイルを作れず何も書かれません(エラー表示も出ません)</li></ul>' +
           '<div class="gg-note">出力先は画面で指定するしくみで、ソース上は記憶しません。毎回 <code>C:\\Alive.log</code> 以外へ書きたいときは、そのたびに入力が必要です。</div>' +

@@ -166,7 +166,9 @@
           '<ul><li>設定は保存しません(COMレベルやモードは起動のたびに既定へ戻る)</li>' +
           '<li>Enterキーでダイアログは閉じません(<code>OnOK</code> を空にしてある)</li>' +
           '<li>ウィンドウの大きさを変えるたびに盤を描き直します(<code>OnSize</code> → <code>UpdateLayout</code> → <code>Invalidate</code>)</li>' +
-          '<li>COMの打つ手は、レベル1〜3で考え方が違います(「内部設計」ページ)</li></ul>' +
+          '<li>COMの打つ手は、レベル1〜3で考え方が違います(「内部設計」ページ)</li>' +
+          '<li>システムメニュー(ウィンドウ左上のアイコン)の「ダークモード」で暗い配色に切り替えられます(設定は <code>HKCU\\Software\\StandardTemplate\\DarkMode</code> に覚える。座標の文字色もそれに合わせる)</li>' +
+          '<li>描画はメモリ上に1枚描いてから転送(<code>OnPaint</code> / <code>OnEraseBkgnd</code>)するので、ちらつきません</li></ul>' +
           '<p class="gg-files">📄 <code>othello_dlg.cc</code> / <code>com_player.cc</code></p>',
       },
     ],

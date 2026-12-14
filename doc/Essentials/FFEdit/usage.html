@@ -58,7 +58,7 @@
       FFE.hl(g, 'h-tabs-t', T, 13, 203, 189, 224, C.good);
       FFE.hl(g, 'h-date', T, 21, 255, 248, 303);
       FFE.hl(g, 'h-interval', T, 21, 318, 248, 360, C.good);
-      FFE.hl(g, 'h-tsel', T, 23, 385, 248, 468, C.enemy);
+      FFE.hl(g, 'h-tsel', T, 23, 372, 248, 476, C.enemy);
       FFE.hl(g, 'h-fn-radio', F, 21, 232, 170, 290);
       FFE.hl(g, 'h-fn-dir', F, 35, 290, 248, 332, C.good);
       FFE.hl(g, 'h-savebtn', L, 259, 499, 339, 522, C.good);
@@ -82,10 +82,10 @@
           '<p>画面上の「対象フォルダ」にパスを入れて<b>リストアップ</b>を押すと、右の一覧にそのフォルダの中身が出ます。</p>' +
           '<ul><li>パスは<b>手入力</b>のほか、フォルダ(ファイルでも、その親フォルダ)を<b>ドラッグ＆ドロップ</b>で入れられます(入れただけでは一覧は変わらないので、このあと「リストアップ」)</li>' +
           '<li>以前入れたパスは<b>履歴</b>としてコンボボックスに残ります(「設定保存」を押したぶん)</li>' +
-          '<li>欄で <code>Enter</code> を押すと、そのフォルダを<b>エクスプローラーで開きます</b></li>' +
+          '<li>欄で <code>Enter</code> を押すと<b>リストアップ</b>(「リストアップ」ボタンと同じ)、<code>Ctrl+Enter</code> を押すとそのフォルダを<b>エクスプローラーで開きます</b>(履歴のプルダウンが開いている間の <code>Enter</code> は、項目の確定に使われます)</li>' +
           '<li>一覧は<b>自然順</b>。<code>IMG_2</code> が <code>IMG_10</code> より先に並びます</li></ul>' +
           '<p>一覧には、対象フォルダからの<b>相対パス</b>が出ます(サブフォルダ内のファイルなら <code>sub\\a.jpg</code> のように)。</p>' +
-          '<p class="gg-files">📄 <code>MainWindow.xaml.cs</code> の <code>UpdateListBox</code>、<code>_Common\\Wpf\\WpfPathDropControls.cs</code> の <code>ComboBoxEx</code>、<code>_Common\\NaturalStringComparer.cs</code></p>',
+          '<p class="gg-files">📄 <code>MainWindow.xaml.cs</code> の <code>UpdateListBox</code> / <code>comboBox_TargetDir_PreviewKeyDown</code>、<code>_Common\\Wpf\\WpfPathDropControls.cs</code> の <code>ComboBoxEx</code>、<code>_Common\\NaturalStringComparer.cs</code></p>',
       },
       {
         title: '2. 「対象」の条件',
@@ -105,10 +105,10 @@
         camera: FFE.cam(XS[0], 246, 290, 9.2),
         show: ['h-list', 'h-status'],
         html:
-          '<p>一覧では複数選択(<code>Extended</code>)ができ、下のステータスバーに「総数=8 選択数=0」のように件数が出ます。</p>' +
+          '<p>一覧(共通部品の <code>ListBoxEx</code>)では複数選択(<code>Extended</code>)ができ、下のステータスバーに「総数=8 選択数=0」のように件数が出ます。マウスの<b>ドラッグで範囲選択</b>でき、<code>Ctrl</code> を押しながらドラッグすると選択済みの行を保ったまま範囲を足せます。一覧の上下の外までドラッグすると、自動でスクロールしながら選択が広がります。</p>' +
           '<ul><li><code>Ctrl+A</code>: 全選択</li><li><code>Ctrl+C</code>: 選んだ名前をクリップボードへ</li><li><code>Ctrl+Shift+C</code>: <b>フルパス</b>でクリップボードへ</li></ul>' +
           '<div class="gg-note"><b>注意</b>: 一覧で <code>Delete</code> キーを押すと、確認(はい/いいえ)のあと、選んだファイル・フォルダを<b>ごみ箱を通さずに完全削除</b>します。「復元」でも戻せません。このガイドの撮影では押していません。</div>' +
-          '<p class="gg-files">📄 <code>MainWindow.xaml.cs</code> の <code>listBox_PreviewKeyDown</code> / <code>UpdateStatusBar</code></p>',
+          '<p class="gg-files">📄 <code>MainWindow.xaml.cs</code> の <code>listBox_PreviewKeyDown</code> / <code>UpdateStatusBar</code>、<code>_Common\\Wpf\\WpfListBoxEx.cs</code> の <code>ListBoxEx</code></p>',
       },
       {
         title: '4. 名称変換: 通し番号',
@@ -128,14 +128,14 @@
         camera: FFE.cam(XS[2], 246, 265, 9),
         show: ['h-done-list', 'h-exec', 'h-restore'],
         html:
-          '<p><b>実行</b>を押すと、一覧の全件(「選択項目のみ」なら選択分)が一気にリネームされ、一覧が更新されます。③では <code>001.jpg</code>〜<code>008.jpg</code> になりました。</p>' +
+          '<p><b>実行</b>を押す(名称変換の入力欄で <code>Ctrl+Enter</code> でも同じ)と、一覧の全件(「選択項目のみ」なら選択分)が一気にリネームされ、一覧が更新されます。③では <code>001.jpg</code>〜<code>008.jpg</code> になりました。</p>' +
           '<p>うまく変えられなかった項目があれば、「いくつかの処理が失敗しました。」のダイアログに <code>Src=…</code> / <code>Dst=…</code> で一覧表示されます(他の項目は処理されたまま)。</p>' +
           '<p><b>復元</b>を押すと、<b>直前の操作1回分</b>が元の名前に戻ります。続けて押せば、さらに前の操作へ戻れます。もう戻せないときは「これ以上復元できません」。</p>' +
           '<div class="gg-note">復元は<b>このアプリを開いている間だけ</b>有効です(記録はメモリ上)。閉じると戻せません。また、復元の対象は<b>名称変換</b>と<b>機能(移動)</b>のタブの操作で、タイムスタンプやコピー・空フォルダ削除は戻せません。</div>' +
           '<p class="gg-files">📄 <code>MainWindow.xaml.cs</code> の <code>button_Execute_Click</code> / <code>button_Restore_Click</code>、<code>FileMng.cs</code> の <code>RestoreAll</code></p>',
       },
       {
-        title: '6. ほかの変換(7種類)',
+        title: '6. ほかの変換(全9種類)',
         camera: FFE.cam(XS[1], 246, 265, 9),
         show: ['h-modes', 'h-str'],
         html:
@@ -146,22 +146,24 @@
           '<tr><td>拡張子変更</td><td>新しい拡張子。<code>.jpg</code> と点付きで入れてもOK。空欄だと実行前にメッセージ</td></tr>' +
           '<tr><td>指定文字の削除</td><td>入れた文字列を名前から消す</td></tr>' +
           '<tr><td>文字の追加</td><td>「先頭に追加」「後方に追加」(後方は拡張子の前)</td></tr>' +
-          '<tr><td>文字の置換</td><td>「置換前」→「置換後」</td></tr></table>' +
+          '<tr><td>文字の置換</td><td>「置換前」→「置換後」</td></tr>' +
+          '<tr><td>漢数字→数字</td><td>名前の漢数字を算用数字にする(<code>第十二話</code> → <code>第12話</code>、<code>二〇二四</code> → <code>2024</code>、<code>百二十三</code> → <code>123</code>)。単独の百・千・万・億・兆(千葉・百合など)は熟語とみなして残す。<b>「一緒」「統一」のような熟語の中の漢数字も変わる</b>ので、実行前に一覧で確認を</td></tr>' +
+          '<tr><td>数字の0埋め</td><td>名前の中の数字を指定の桁数に0埋めする(<code>AAA1BBB</code> → <code>AAA01BBB</code>)。入力欄の「何番目」は 空欄・1=先頭、2=2番目、<code>-1</code>=最後、<code>0</code>=すべての数字。「桁数」は1以上の整数(どちらも違うと実行前にメッセージ)。ファイルは拡張子(<code>.mp4</code> の4など)を対象にしない</td></tr></table>' +
           '<p>下の2つの入力欄(ラベルが「先頭から/後方から」「置換前/置換後」…と<b>モードごとに変わる</b>)は履歴つきで、「設定保存」で残せます。削る文字数が数字でない・名前より長いなどの<b>その1件だけ</b>がエラー一覧に出て、他は処理されます。</p>' +
-          '<p class="gg-files">📄 <code>Rename.cs</code> の <code>ChangeType</code> / <code>GetChangedName</code>、<code>MainWindow.xaml.cs</code> の <code>SetNameChangeControlLabel</code> / <code>UpdateNameChangeControl</code></p>',
+          '<p class="gg-files">📄 <code>Rename.cs</code> の <code>ChangeType</code> / <code>GetChangedName</code>、<code>MainWindow.xaml.cs</code> の <code>SetNameChangeControlLabel</code> / <code>UpdateNameChangeControl</code>、<code>NameConverter.cs</code> の <code>ConvertKanjiNumerals</code> / <code>PadNumber</code></p>',
       },
       {
         title: '7. タイムスタンプの更新',
         camera: FFE.cam(XS[3], 246, 265, 9),
         show: ['h-tabs-t', 'h-date', 'h-interval', 'h-tsel'],
         html:
-          '<p>「タイムスタンプ」タブは、対象の<b>作成・更新・アクセス日時</b>を書き換えます。④は「2024/05/03 9:00:00 から<b>1分ずつ</b>」にしたところ。</p>' +
+          '<p>「タイムスタンプ」タブは、対象の<b>作成・更新・アクセス日時</b>(と、JPEGの<b>撮影日時</b>)を書き換えます。④は「2024/05/03 9:00:00 から<b>1分ずつ</b>」にしたところ。</p>' +
           '<ul><li><b>基準日</b>と下の<b>時刻</b>(<code>H:mm:ss</code>。▲▼ボタン・<code>↑↓</code>キーで、<b>カーソルのある欄(時/分/秒)</b>だけ増減。桁上がりはしない)が<b>1件目</b>の日時</li>' +
           '<li><b>加算間隔</b>(無し/秒/分/時間/日)を<b>1件ごとに足す</b>。「無し」なら全件が同じ日時</li>' +
-          '<li><b>更新対象</b>: 作成日時・更新日時・アクセス日時のチェックしたものだけ</li></ul>' +
+          '<li><b>更新対象</b>: 作成日時・更新日時・アクセス日時のチェックしたものだけ。さらに<b>撮影日時(JPEGのEXIF)</b>にチェックすると、写真に埋め込まれた撮影日時(EXIFの撮影日時・デジタル化日時・変更日時の欄)も書き換えます。画像は再圧縮せず、日時の文字列(19バイト)だけを上書きするので画質は変わりません。JPEG以外や、EXIFに日時の欄が無いファイルはエラー一覧に出て、書き換わりません(初期値はOFF)</li></ul>' +
           '<p>ダミーでは、8個が <code>9:00</code>、<code>9:01</code>、…、<code>9:07</code> になりました(実行して確認済み)。写真の並びを撮影順に見せたいときなどに使えます。</p>' +
           '<div class="gg-note">タイムスタンプの更新は「復元」で戻せません。</div>' +
-          '<p class="gg-files">📄 <code>TimeStamp.cs</code>、<code>TimeText.cs</code>、<code>MainWindow.xaml.cs</code> の <code>ChangeTimeStamp</code> / <code>GetTickTime</code></p>',
+          '<p class="gg-files">📄 <code>TimeStamp.cs</code>、<code>ExifDate.cs</code>、<code>TimeText.cs</code>、<code>MainWindow.xaml.cs</code> の <code>ChangeTimeStamp</code> / <code>GetTickTime</code></p>',
       },
       {
         title: '8. 機能: 移動・コピー・空フォルダの削除',
@@ -183,10 +185,11 @@
         camera: FFE.cam(XS[0], 246, 380, 9),
         show: ['h-savebtn'],
         html:
-          '<p><b>設定保存</b>ボタン(または <code>Ctrl+S</code>)で、対象フォルダの履歴・下の2つの入力欄の履歴・フィルターを <code>FFEdit.json</code> に保存し、次回起動で復元します(押したときだけ保存。選んだモードやチェックは保存しません)。</p>' +
+          '<p><b>設定保存</b>ボタン(または <code>Ctrl+S</code>)で、対象フォルダ・下の2つの入力欄の履歴と、最後に入力していた文字列、フィルターを <code>FFEdit.json</code> に保存し、次回起動で復元します(押したときだけ保存。選んだモードやチェックは保存しません)。</p>' +
           '<ul><li>既定の保存先は <code>%LOCALAPPDATA%\\FFEdit\\</code>。exeと同じ場所の <code>DataFolder.txt</code>(1行目が保存先のパス)で場所を変えられます</li>' +
           '<li>タイトルバーを右クリック → <b>データ保存先を変更</b> でフォルダを選ぶと、設定ファイルを新しい場所へ引っ越せます。完了後は再起動せず、その場で新しい場所の設定を読み込みます(無ければ空っぽの初期状態)</li>' +
-          '<li>ファイルが無い・壊れていても既定値で起動します</li></ul>' +
+          '<li>ファイルが無い・壊れていても既定値で起動します</li>' +
+          '<li>タイトルバー左上のアイコン(システムメニュー)の <b>ダークモード</b> で、画面を暗い配色にできます(設定は <code>HKCU\\Software\\StandardTemplate\\DarkMode</code> に保存。次回起動でも続きます)</li></ul>' +
           '<p class="gg-files">📄 <code>MainWindow.xaml.cs</code> の <code>SaveSetting</code> / <code>LoadProc</code> / <code>MoveSettingFile</code>、<code>_Common\\UserDataLocation.cs</code></p>',
       },
     ],

@@ -39,14 +39,14 @@
       // 2. 魔法陣の見かた
       ML.ring(g, 'r-hub', 'main', 304, 393, 50, C.data);
       ML.ring(g, 'r-junc', 'main', 309, 290, 13, C.good);
-      ML.ring(g, 'r-item', 'main', 241, 252, 27);
-      ML.hl(g, 'h-miss', 'main', 96, 436, 206, 457, C.enemy);
+      ML.ring(g, 'r-item', 'main', 215, 263, 27);
+      ML.hl(g, 'h-miss', 'main', 96, 406, 206, 427, C.enemy);
       ML.note(g, 'n-hub', 'main', '中心 = 魔法陣の名前と件数', 300, 502, C.data);
       ML.note(g, 'n-junc', 'main', '分岐点 = タグ', 470, 322, C.good);
       ML.note(g, 'n-item', 'main', '小さな円 = 登録した項目', 140, 165);
-      ML.note(g, 'n-miss', 'main', '⚠ この PC に見つからない', 125, 362, C.enemy);
+      ML.note(g, 'n-miss', 'main', '⚠ この PC に見つからない', 125, 335, C.enemy);
       // 3. クリックで開く
-      ML.ring(g, 'r-open', 'open', 523, 395, 30);
+      ML.ring(g, 'r-open', 'open', 521, 409, 30);
       ML.hl(g, 'h-toast', 'open', 404, 654, 796, 690, C.good);
       // 4. 編集
       ML.hl(g, 'h-e-path', 'edit', 311, 221, 889, 256, C.data);
@@ -59,14 +59,14 @@
       ML.hl(g, 'h-a-name', 'add', 311, 303, 889, 338, C.good);
       ML.hl(g, 'h-a-tags', 'add', 311, 367, 889, 431);
       // 6. ドラッグ
-      ML.ring(g, 'r-d-hole', 'drag', 459, 482, 22, C.third);
-      ML.hl(g, 'h-d-orb', 'drag', 448, 376, 716, 454);
-      ML.note(g, 'n-d-hole', 'drag', '持ち上げた跡(穴)', 459, 540, C.third);
+      ML.ring(g, 'r-d-hole', 'drag', 462, 471, 22, C.third);
+      ML.hl(g, 'h-d-orb', 'drag', 446, 390, 714, 468);
+      ML.note(g, 'n-d-hole', 'drag', '持ち上げた跡(穴)', 462, 529, C.third);
       // 7. タグで絞り込み
       ML.hl(g, 'h-t-chip', 'tag', 188, 51, 259, 78);
       ML.hl(g, 'h-t-count', 'tag', 824, 13, 880, 38, C.data);
-      ML.ring(g, 'r-t-junc', 'tag', 556, 479, 20, C.third);
-      ML.ring(g, 'r-t-item', 'tag', 792, 176, 36, C.data);
+      ML.ring(g, 'r-t-junc', 'tag', 552, 476, 20, C.third);
+      ML.ring(g, 'r-t-item', 'tag', 800, 176, 36, C.data);
       ML.note(g, 'n-t-dash', 'tag', '2つ目のタグの点線', 430, 330, C.third);
       // 8. 検索
       ML.hl(g, 'h-s-q', 'search', 270, 8, 918, 46, C.data);
@@ -97,7 +97,7 @@
         html:
           '<p><b>MagicLauncher</b> は、よく開く Web ページ・フォルダ・ファイルを、ブラウザの中の<b>光る魔法陣</b>の上に円として並べ、クリックで Windows の既定のアプリで開く個人用ランチャーです。</p>' +
           '<ol><li><code>start.bat</code> で起動(ブラウザで開く)</li><li>円をクリックして開く</li><li>右クリックで登録・編集、ドラッグで並べ替え</li><li>キーを打って検索・タグで絞り込み</li><li>⚙ 設定で、設定ファイルの場所・並べ方・待機中の動き・色</li></ol>' +
-          '<p>写っているのは、このガイド用に作った<b>ダミーの登録データ</b>(架空の名前・<code>example.com</code>・確認用の <code>T:</code> ドライブのフォルダ)です。確認用のモード(<code>MAGIC_LAUNCHER_DRY_RUN=1</code>)で動かしているので、タイトルに「DRY RUN」と出ていて、クリックしても実際には開きません。</p>' +
+          '<p>写っているのは、このガイド用に作った<b>ダミーの登録データ</b>(架空の名前・<code>example.com</code>・確認用に作ったダミーのフォルダ)です。確認用のモード(<code>MAGIC_LAUNCHER_DRY_RUN=1</code>)で動かしているので、タイトルに「DRY RUN」と出ていて、クリックしても実際には開きません。</p>' +
           '<div class="gg-note">3Dはドラッグで回転・ホイールで拡大縮小。「1〜15」のボタンで好きなステップへ飛べます。</div>' +
           '<p class="gg-files">📄 <code>public/index.html</code> / <code>public/launcher.js</code> / <code>server.js</code></p>',
       },
@@ -124,7 +124,7 @@
         show: ['r-hub', 'r-junc', 'r-item', 'h-miss', 'n-hub', 'n-junc', 'n-item', 'n-miss'],
         update: function (g, t) { ML.beat(g, ['r-hub', 'r-junc', 'r-item'], t); },
         html:
-          '<p>中心の結晶から<b>タグ = 分岐点</b>へ回路のような線(幹)が伸び、その先に<b>登録した項目 = 小さな魔法陣</b>が、八方向の折れ線(枝)でぶら下がります。枝には光の粒が流れます。</p>' +
+          '<p>中心の結晶から<b>タグ = 分岐点</b>へ回路のような線(幹)が伸び、その先に<b>登録した項目 = 小さな魔法陣</b>が、八方向の直線(枝)でぶら下がります。同じタグの円が多いときは、分岐点と円のあいだに小さなノード(枝が分かれる所)が入り、<b>分岐点 → ノード → 円</b>の順につながります(1つのノードにつなぐ円は4つまで。円が1つだけなら分岐点から直接)。枝には光の粒が流れます。</p>' +
           '<ul><li>項目の<b>先頭のタグ</b>が、円の色と置き場所を決める。2つ目以降のタグの分岐点からは、選んだときだけ光る点線が伸びる(手順7)</li>' +
           '<li>中心の下は魔法陣の名前と件数。タグに魔法陣の名前を付けると、魔法陣が分かれて横に並ぶ(写真は「仕事」と「くらし」の2つ。手順10)</li>' +
           '<li>名前の札の頭の絵文字は、登録で決めていなければ種類で決まる: 🌐 Web / 🔗 そのほかの URL(<code>vscode://</code>・<code>onenote:</code> など)/ 📁 フォルダ / 📄 ファイル / ❔ 確かめられない(ネットワークの場所が 1.5 秒で答えない)</li>' +
@@ -234,7 +234,7 @@
           '<tr><td>魔法陣の色(紫)</td><td>色を選ぶ。変えたあとは「自動の色に戻す」で、名前から決まる色へ戻せる</td></tr>' +
           '<tr><td>タグの色と、置く魔法陣</td><td>タグの色と、そのタグを置く魔法陣の名前(手順10)</td></tr></table>' +
           '<p>「設定ファイルの場所」だけは PC ごとの設定で、<code>%LOCALAPPDATA%\\MagicLauncher\\settings.json</code> に覚えます。ほかはすべて設定ファイル(<code>launcher.json</code>)の中に書きます。</p>' +
-          '<div class="gg-note">写真の「いま使っている場所」は、このガイド用のダミー(<code>T:\\Users\\demo\\OneDrive\\launcher.json</code>)です。枠の外(暗い所)をクリックするか、「閉じる」か Esc で閉じます。</div>' +
+          '<div class="gg-note">写真の「いま使っている場所」は、このガイド用のダミー(<code>B:\\Shots3\\Users\\demo\\OneDrive\\launcher.json</code>)です。枠の外(暗い所)をクリックするか、「閉じる」か Esc で閉じます。</div>' +
           '<p class="gg-files">📄 <code>launcher.js</code> の <code>renderSettings</code> / <code>bindSettings</code>、<code>server.js</code> の <code>/api/config</code> / <code>/api/layout</code> / <code>/api/circle</code> / <code>/api/tag</code></p>',
       },
       {
@@ -259,10 +259,10 @@
         html:
           '<p>マウスがページの外へ出て <b>1 秒</b>たつと、魔法陣がゆっくり動き出します。マウスを戻すと約 1 秒で、魔法陣が全部窓に入る全体表示へ戻ります。</p>' +
           '<table><tr><th>動き</th><th>中身</th></tr>' +
-          '<tr><td>反時計回りに回る(既定)</td><td>全体の中心のまわりを 90 秒で 1 周。20 秒で 1 往復、外へ離れてまたくっつき、離れた隙間に合わせて少し大きくなる</td></tr>' +
+          '<tr><td>反時計回りに回る(既定)</td><td>全体の中心のまわりを 90 秒で 1 周。そのうえで、<b>魔法陣ごとにバラバラのリズム</b>(動き出すたびに乱数で決まる)で、画面の中央からまっすぐ外へ離れたり近づいたりし、大きさも ×0.5〜×1.5 でゆっくり変わる(1 回の周期は 30 秒〜70 秒ほど)。ほかの魔法陣にぶつかりそう・窓の円からはみ出しそうなときは、押し合わずに<b>縮んでよける</b></td></tr>' +
           '<tr><td>ふわふわ漂う</td><td>窓の中を不規則に漂い、大きさも魔法陣ごとに 0.7〜1.3 倍で変わる(窓からははみ出さない)</td></tr>' +
           '<tr><td>動かさない</td><td>止まったまま</td></tr></table>' +
-          '<ul><li>マウスが上にある間・キー操作中・ダイアログ中・ドラッグ中は動かない。タグを選んで寄っていても、マウスが外れたら動き出す</li>' +
+          '<ul><li>マウスが上にある間・キー操作中・ダイアログ中・ドラッグ中は動かない。タグや検索で<b>絞り込んで円に寄っている間も</b>、マウスが外れたら動き出す</li>' +
           '<li>魔法陣が 1 つだけなら、「回る」でも漂う</li>' +
           '<li>魔法陣をまたぐ点線は、動いている間は消える</li></ul>' +
           '<p>写真は、マウスが外にいる状態で開いて、回り始めたところです。</p>' +
@@ -278,7 +278,7 @@
           '<p><b>🍃 Light</b>(右の写真)は、three.js を読み込まない<b>文字の一覧と検索だけ</b>の版です。</p>' +
           '<ul><li>登録・編集・設定・開くはそのまま使える(登録は一覧の何もない所を右クリック)。☰ 一覧は使えない</li><li>オンのときは 🍃 Light のボタン全体が緑に光る</li>' +
           '<li>オン/オフは、ブラウザの <code>localStorage</code>(<code>magic-launcher-lite</code>)に覚える。設定ファイルには書かない。切り替えるとページを読み直す</li>' +
-          '<li>Light 版では 10 秒ごとの変更チェックはしない</li>' +
+          '<li>Light 版では 10 秒ごとの変更チェックはしない(<b>ほかの PC での変更は、ページを読み込み直すまで出ません</b>)</li>' +
           '<li>WebGL が使えない環境では、Light でなくても同じ一覧で表示する(「WebGL が使えないため、一覧で表示しています」)</li></ul>' +
           '<p class="gg-files">📄 <code>launcher.js</code> の <code>startList</code> / <code>listHtml</code> / <code>renderLists</code> / <code>readLite</code> / <code>writeLite</code></p>',
       },

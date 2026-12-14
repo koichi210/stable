@@ -1,0 +1,210 @@
+<!doctype html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>EpubImageConverter 使い方</title>
+<link rel="stylesheet" href="../lib/guide.css">
+<style>.gg-body td code, .gg-body li code { word-break: break-all; }</style>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/controls/OrbitControls.js"></script>
+<script src="../lib/guide.js"></script>
+<script src="shots-data.js"></script>
+<script src="ep-common.js"></script>
+</head>
+<body>
+<script>
+(function () {
+  var C = GameGuide.colors;
+  var X0 = -5.6, X1 = 5.6, XP = 16.8, XT = 28.0, XC = 39.2;   // スクショパネルの中心x(変換前 / 変換が終わったところ / できあがった PNG / 画像→EPUB / 右クリックから)
+  var RY = EP.BOTTOM + EP.H + 3.6;                              // 「変換中」パネルの下端の高さ(変換前パネルの上)
+  var OVERVIEW = { pos: [16.8, 8.5, 62], target: [16.8, 7.6, 0] };
+
+  GameGuide.start({
+    title: 'EpubImageConverter 使い方',
+    back: 'index.html',
+    subtitle: '実際の画面で、EPUB を入れる → 出力先を選ぶ → 変換開始 → PNG を確かめる、と、逆向きの画像 → EPUB、右クリックからの使い方まで',
+    camera: OVERVIEW,
+    floor: false,
+
+    build: function (g) {
+      EP.panel(g, 'p-start', 'start', X0);
+      EP.panel(g, 'p-run', 'running', X0, null, RY);
+      EP.panel(g, 'p-done', 'done', X1);
+      EP.panel(g, 'p-pages', 'pages', XP);
+      EP.panel(g, 'p-dialog', 'dialog', XP, 4.2, 8.0, 0.3);
+      EP.panel(g, 'p-toepub', 'toepub', XT);
+      EP.panel(g, 'p-ctx', 'ctx', XC);
+      g.label('① 変換元と出力先を\n入れた状態', [X0, EP.H + 1.4, 0.3], { size: 0.38, color: '#fff' });
+      g.label('変換中(プレビューに文字のページが映る)', [X0, RY + EP.H + 0.9, 0.3], { size: 0.34, color: '#fff' });
+      g.label('② 変換が終わったところ', [X1 - 2.2, EP.H + 1.0, 0.3], { size: 0.38, color: '#fff' });
+      g.label('③ できあがった PNG', [XP, EP.H + 1.0, 0.3], { size: 0.38, color: '#fff' });
+      g.label('失敗があったときの知らせ', [XP, 12.6, 0.4], { size: 0.3, color: '#fff' });
+      g.label('④ 逆向き: 画像 → EPUB', [XT, EP.H + 1.0, 0.3], { size: 0.38, color: '#fff' });
+      g.label('⑤ 右クリックから変換したところ', [XC, EP.H + 1.0, 0.3], { size: 0.38, color: '#fff' });
+      g.arrow([X0 + 3.9, 6.0, 0.3], [X1 - 4.1, 6.0, 0.3], { color: C.gold, lift: 0.9, label: '変換開始', labelSize: 0.3 });
+      g.arrow([X1 + 4.0, 3.0, 0.3], [XP - 4.1, 3.0, 0.3], { color: C.gold, lift: 0.6, head: 0.22 });
+
+      // ステップごとに出す注目枠（ピクセルは「タイトルバーを除いた画面内」の座標。demo-pts.js と同じ）
+      EP.hl(g, 'h-src', X0, 70, 8, 653, 128);
+      EP.hl(g, 'h-btns', X0, 659, 8, 759, 108, C.good);
+      EP.hl(g, 'h-dir', X0, 4, 133, 330, 153, C.good);
+      EP.hl(g, 'h-out', X0, 4, 159, 653, 183);
+      EP.hl(g, 'h-browse', X0, 659, 159, 759, 183, C.good);
+      EP.hl(g, 'h-opts', X0, 70, 188, 394, 207);
+      EP.hl(g, 'h-size', X0, 4, 210, 567, 234, C.good);
+      EP.hl(g, 'h-run', X0, 70, 238, 218, 264, C.good);
+      EP.hl(g, 'h-note', X0, 70, 268, 759, 286);
+      EP.hl(g, 'h-ctx', X0, 70, 292, 300, 309, C.good);
+      EP.hl(g, 'h-preview', X0, 767, 8, 1017, 611, C.gold, RY);
+      EP.hl(g, 'h-rstatus', X0, 3, 621, 580, 639, C.good, RY);
+      EP.hl(g, 'h-books', X1, 15, 354, 700, 434, C.good);
+      EP.hl(g, 'h-sum', X1, 15, 434, 700, 454);
+      EP.hl(g, 'h-status', X1, 3, 621, 580, 639, C.good);
+      EP.hl(g, 'h-t-src', XT, 70, 8, 911, 128);
+      EP.hl(g, 'h-t-dir', XT, 4, 133, 330, 153, C.good);
+      EP.hl(g, 'h-t-rtl', XT, 4, 211, 372, 231, C.good);
+      EP.hl(g, 'h-t-note', XT, 70, 266, 1017, 300);
+      EP.hl(g, 'h-t-ctx', XT, 70, 306, 300, 323, C.gold);
+      EP.hl(g, 'h-c-src', XC, 70, 8, 911, 50);
+      EP.hl(g, 'h-c-log', XC, 15, 348, 1011, 428, C.good);
+      EP.hl(g, 'h-c-out', XC, 4, 159, 911, 183, C.gold);
+    },
+
+    steps: [
+      {
+        title: '全体の流れ',
+        camera: OVERVIEW,
+        html:
+          '<p><b>EpubImageConverter</b> は、<b>EPUB</b>(電子書籍)の各ページを、本ごとのフォルダに <b>1ページ1枚の PNG</b> で書き出す Windows アプリ(WPF)です。逆向きに、画像のフォルダを <b>1ファイルの EPUB</b> にまとめることもできます(④)。エクスプローラの右クリックからも使えます(⑤)。</p>' +
+          '<ol><li>変換したい EPUB・フォルダを入れる</li><li>変換の向きと出力先のフォルダを選ぶ</li><li>オプションとページの大きさを決める</li><li>「変換開始」</li><li>ログとできあがった PNG を確かめる</li></ol>' +
+          '<p>写っているのは、このガイド用に作った<b>架空の本・画像</b>(<code>L:\\本</code> や <code>L:\\画像</code>。文章も絵もデモ用の作り話)です。ドラッグで回転、ホイールで拡大できます。</p>' +
+          '<p class="gg-files">📄 <code>MainWindow.xaml</code> / <code>MainWindow.xaml.cs</code></p>',
+      },
+      {
+        title: '1. 変換元を入れる',
+        camera: EP.cam(X0, 400, 70, 8.2),
+        show: ['h-src', 'h-btns'],
+        html:
+          '<p>上の「変換元」に、変換したい <b>EPUB</b> や、EPUB の入った<b>フォルダ</b>を登録します。混ぜて何件でも入れられます。</p>' +
+          '<ul><li><b>フォルダを追加…</b> / <b>ファイルを追加…</b>(ファイルは複数選べます)</li>' +
+          '<li>エクスプローラーから<b>ウィンドウへドラッグ＆ドロップ</b>(フォルダもファイルも、複数可)</li>' +
+          '<li><b>外す</b> / <code>Delete</code> キー / <b>すべて外す</b> でリストから外す(<b>EPUB 自体は消えません</b>)</li></ul>' +
+          '<div class="gg-note">EPUB 以外のファイルを入れても、変換のときに飛ばすだけなので大丈夫です。同じ本を2回入れても(フォルダとその中のファイル、など)1回だけ変換します。</div>' +
+          '<p class="gg-files">📄 <code>MainWindow.xaml.cs</code> の <code>AddSources</code> / <code>Window_PreviewDrop</code> / <code>RemoveSelectedSources</code></p>',
+      },
+      {
+        title: '2. 変換の向きと出力先',
+        camera: EP.cam(X0, 380, 147, 9.6),
+        show: ['h-dir', 'h-out', 'h-browse'],
+        html:
+          '<p>「変換の向き」は <b>EPUB → PNG</b>(最初の状態)と <b>画像(PNG/JPEG) → EPUB</b> の2つ。ここでは前者です(後者は ④)。向きごとに、変換元の一覧と出力先は別々に覚えます。</p>' +
+          '<p>「出力先」に、PNG を書き出すフォルダを入れます。<b>参照…</b> で選ぶか、エクスプローラーから<b>この欄へフォルダをドラッグ＆ドロップ</b>します(EPUB ファイルを落とすと、それが入っているフォルダになります)。出力先の下に、<b>本ごとのフォルダ</b>(EPUB のファイル名)を作ります。</p>' +
+          '<p><code>L:\\本\\小説\\星をつむぐ舟.epub</code> → <code>L:\\PNG\\星をつむぐ舟\\0001.png</code>、<code>0002.png</code>…</p>' +
+          '<div class="gg-note">出力先のフォルダが無ければ、変換開始のときに作ります。<code>D:\\…</code> のような完全なパスで入れてください。</div>' +
+          '<p class="gg-files">📄 <code>MainWindow.xaml.cs</code> の <code>SetDirection</code> / <code>BrowseOutputButton_Click</code> / <code>SetOutputFolderFromDrop</code></p>',
+      },
+      {
+        title: '3. オプションとページの大きさ',
+        camera: EP.cam(X0, 330, 210, 8.0),
+        show: ['h-opts', 'h-size'],
+        html:
+          '<table><tr><th>項目</th><th>意味</th></tr>' +
+          '<tr><td>サブフォルダも含める</td><td>既定でON。フォルダの中のフォルダも全部たどる</td></tr>' +
+          '<tr><td>同じ名前のフォルダがあれば作り直す</td><td>既定でOFF＝<b>出力先にもうフォルダがある本は飛ばす</b>(途中で中止しても、もう一度押せば続きから)。ONなら前のフォルダを<b>ごみ箱へ移して</b>作り直す</td></tr>' +
+          '<tr><td>文字のページ: 幅 × 高さ</td><td>文字のページを撮る大きさ(px)。既定 <b>1200 × 1700</b>。200〜8000</td></tr>' +
+          '<tr><td>文字の大きさ</td><td>本文の文字の大きさ(px)。既定 <b>36</b>。8〜200</td></tr>' +
+          '<tr><td>余白</td><td>ページの上下左右の余白(px)。既定 <b>72</b>。本文が100px以上残る大きさまで</td></tr></table>' +
+          '<div class="gg-note">ページの大きさ・文字・余白が効くのは<b>文字のページだけ</b>です(この3つは EPUB → PNG のときだけ出ます)。画像だけのページ(表紙・挿絵・絵本)は、中の画像の大きさのまま取り出します。</div>' +
+          '<p class="gg-files">📄 <code>MainWindow.xaml.cs</code> の <code>ReadRenderOptions</code>、<code>EpubConverter.cs</code> の <code>RenderOptions</code></p>',
+      },
+      {
+        title: '4. 変換開始(中止もできる)',
+        camera: EP.cam(X0, 400, 262, 9.4),
+        show: ['h-run', 'h-note'],
+        html:
+          '<p><b>変換開始</b> を押すと、まず EPUB を探して件数を数え、それから<b>1冊ずつ</b>変換します。待ち(<code>await</code>)で進めるので画面は固まりません。ステータスバーに <code>変換中… 3 / 4 冊目  4 枚書き出し  星をつむぐ舟.epub</code> のように出ます(その間、ほかの操作はできず、押せるのは「中止」だけ)。</p>' +
+          '<p><b>中止</b>を押すと、書き出し中のページが終わったところで止まります。<b>書きかけの本のフォルダは残しません</b>(<code>本の名前.part</code> に書いていて、それを片付けるため)。終わった本はそのまま残ります。</p>' +
+          '<div class="gg-note">変換中にウィンドウを閉じようとすると「中止して閉じますか？」と聞きます。「はい」なら中止と片付けを待ってから閉じます。</div>' +
+          '<p class="gg-files">📄 <code>MainWindow.xaml.cs</code> の <code>StartConvertAsync</code> / <code>ShowProgress</code> / <code>CancelButton_Click</code> / <code>Window_Closing</code></p>',
+      },
+      {
+        title: '5. 変換中のプレビュー',
+        camera: { pos: [X0 + 2.6, RY + 3.2, 14.5], target: [X0 + 2.6, RY + 3.0, 0] },
+        show: ['h-preview', 'h-rstatus'],
+        html:
+          '<p>変換中は、右の<b>プレビュー</b>に、いま組版している<b>文字のページ(の左上)</b>が等倍で映ります。縦書きの小説は縦書きのままです。画像だけのページは描かずに取り出すので、プレビューには映りません。</p>' +
+          '<p>下のステータスバーには「何冊目か」と「何枚書き出したか」、右の細い帯は全体の進み具合です。</p>' +
+          '<div class="gg-note">プレビューは文字のページを撮る WebView2 の画面をそのまま見せているので、変換が終わると消えます。逆向き(画像 → EPUB)にすると、プレビューの欄は出ません(画像は描き直さないため)。</div>' +
+          '<p class="gg-files">📄 <code>MainWindow.xaml.cs</code> の <code>ShowProgress</code>、<code>WebViewPageRenderer.cs</code></p>',
+      },
+      {
+        title: '6. 結果を確かめる',
+        camera: { pos: [X1 + 0.8, 5.0, 14.5], target: [X1 + 0.8, 4.0, 0] },
+        show: ['h-books', 'h-sum', 'h-status'],
+        html:
+          '<p>終わると<b>ログ</b>に、本ごとの「何枚 → どのフォルダ」と、最後に結果が出ます。例(架空の本):</p>' +
+          '<p><code>完了: 対象 4 冊 / 変換 4 冊(25 枚) / スキップ(フォルダあり) 0 冊 / 失敗 0 冊</code></p>' +
+          '<ul><li><b>スキップ</b> = 出力先に同じ名前のフォルダがもうあったので飛ばした本</li>' +
+          '<li><b>失敗</b> = 開けなかった本。ログに1冊ずつ、パスと理由が出ます(例: 中身が EPUB ではないファイルは、zip を開くときの理由が出ます)</li></ul>' +
+          '<p>失敗があったときだけ、上の<b>知らせ</b>が出ます。ログは選んで <code>Ctrl+C</code>、または右クリック →「選んだ行をコピー」でコピーできます。「ログを消去」で空にもできます。</p>' +
+          '<p class="gg-files">📄 <code>MainWindow.xaml.cs</code> の <code>ShowResult</code> / <code>CopySelectedLog</code></p>',
+      },
+      {
+        title: '7. できあがる PNG',
+        camera: { pos: [XP, 3.4, 11.5], target: [XP, 3.3, 0] },
+        html:
+          '<table><tr><th>どこに</th><td>出力先の下の<b>本ごとのフォルダ</b>に、読む順で <code>0001.png</code>、<code>0002.png</code>…</td></tr>' +
+          '<tr><th>画像のページ</th><td>表紙・挿絵・絵本は、<b>中の画像を元の解像度のまま</b> PNG に(絵本 <code>そらのさんぽ</code> は 1000×1400 のまま)。撮影情報などは入れず、色のプロファイルだけ残す</td></tr>' +
+          '<tr><th>文字のページ</th><td>決めた大きさ(既定 1200×1700)で組版して撮る。<b>縦書きの本は縦書きのまま</b>、右から左へ読む向きでページに分ける。横書きの本(<code>はじめてのパンづくり</code>)は横書きのまま</td></tr>' +
+          '<tr><th>章の区切り</th><td>本の中のファイル(章)が変わるところで、新しいページから始まる</td></tr>' +
+          '<tr><th>元の EPUB</th><td><b>そのまま残す</b>(消したり、書き換えたりしない)</td></tr></table>' +
+          '<div class="gg-note">別のフォルダに<b>同じ名前の本</b>があって出力先のフォルダがぶつかるときは、先の1冊だけ変換し、もう一方は「…の変換結果と重なるため変換しません」とログに出します。</div>' +
+          '<p class="gg-files">📄 <code>EpubConverter.cs</code> の <code>GetBookFolder</code> / <code>GetPageFileName</code> / <code>WriteImageAsPng</code> / <code>PlanJobs</code></p>',
+      },
+      {
+        title: '8. 逆向き: 画像(PNG/JPEG) → EPUB にまとめる',
+        camera: EP.cam(XT, 500, 150, 11.5),
+        show: ['h-t-src', 'h-t-dir', 'h-t-rtl', 'h-t-note'],
+        html:
+          '<p>「変換の向き」を <b>画像(PNG/JPEG) → EPUB</b> に切り替えると、変換元には<b>ページ画像の入ったフォルダ</b>、または <b>zip・cbz</b> を登録します。プレビューと「文字のページ」の欄は消え、代わりに<b>読む向き</b>(右から左(縦書き・漫画) / 左から右(横書き))が出ます。向きごとに変換元の一覧と出力先は別々に覚えます。</p>' +
+          '<ul><li>画像の入ったフォルダ <b>1つが1冊</b>(サブフォルダも含めるなら、その中の画像のフォルダも1冊ずつ)。zip・cbz も <b>1つが1冊</b></li>' +
+          '<li>画像ファイルを入れると、それが入っているフォルダを追加します</li>' +
+          '<li>ページは<b>ファイル名の順</b>(数字は数の大きさで並べるので <code>2.png</code> は <code>10.png</code> より前)</li>' +
+          '<li>出力は <code>出力先\\本の名前.epub</code>。同じ名前があれば飛ばし、「作り直す」ならごみ箱へ移してから作り直します</li></ul>' +
+          '<p>PNG・JPEG・GIF は<b>作り直さずそのまま</b>入れるので、画質は変わらず、サイズもほぼ同じです(WebP だけ EPUB で使えないので PNG にします)。中身は固定レイアウトの EPUB 3 で、表紙は1ページ目の画像です。画像が1枚でも読めないと、その本は EPUB を作らずに失敗にします(書きかけは残りません)。</p>' +
+          '<p class="gg-files">📄 <code>ImageEpubConverter.cs</code> / <code>ZipFileWriter.cs</code>、<code>MainWindow.xaml.cs</code> の <code>SetDirection</code></p>',
+      },
+      {
+        title: '9. エクスプローラの右クリックから使う',
+        camera: { pos: [(XT + XC) / 2, 4.6, 24], target: [(XT + XC) / 2, 3.6, 0] },
+        show: ['h-t-ctx', 'h-c-out', 'h-c-log'],
+        html:
+          '<p>画面の下の「<b>エクスプローラの右クリックメニューに追加する</b>」にチェックを入れると(このPCのユーザー設定だけに登録。Windows 11 では「その他のオプションを確認」の中)、右クリックのメニューにこの3つが出ます。</p>' +
+          '<table><tr><th>選んだもの</th><th>メニュー</th></tr>' +
+          '<tr><td><b>EPUB</b>、フォルダ</td><td>「EPUBをPNGにする」</td></tr>' +
+          '<tr><td><b>画像のフォルダ・zip・cbz・画像ファイル</b></td><td>「画像をEPUBにまとめる」</td></tr>' +
+          '<tr><td>どれでも</td><td>「EpubImageConverter を開く」</td></tr></table>' +
+          '<p>「PNGにする」「まとめる」は<b>確認なしですぐ変換を始め</b>、出力先は<b>選んだものの隣</b>です(フォルダを選んだときの EPUB は、そのフォルダの親)。右の画面は、フォルダ「ゆきのひ」とzip「うみのおと」を選んで「まとめる」を押したところで、出力先が選んだものと同じ <code>L:\\画像</code> になっています。「開く」は変換元に並べるだけで、出力先は自分で選びます。複数選んでも、1つのウィンドウに集めます。</p>' +
+          '<div class="gg-note">メニューを出すのは、共通の部品 <b>ShellMenu</b>(シェル拡張の DLL)です。exe と同じフォルダに <code>ShellMenu.dll</code> と <code>ShellMenu.json</code> を置きます。チェックを外すと登録を消します。</div>' +
+          '<p class="gg-files">📄 <code>ContextMenuRegistrar.cs</code> / <code>LaunchArguments.cs</code> / <code>SingleInstance.cs</code> / <code>ShellMenu.json</code></p>',
+      },
+      {
+        title: 'おまけ: 前回の設定・コマンドライン・ダークモード・動かすのに要るもの',
+        camera: OVERVIEW,
+        html:
+          '<p>終了時に、変換元・出力先・オプション・ページの大きさ・読む向きを <code>settings.json</code> へ保存し、次回起動で復元します(壊れていたら既定値で起動)。保存先は既定で <code>%LOCALAPPDATA%\\EpubImageConverter\\</code>。タイトルバーを右クリック →「データ保存先を変更」で別の場所へ引っ越せます(変換中はできません)。</p>' +
+          '<p>コマンドラインでも動かせます: <code>EpubImageConverter.exe [EPUBかフォルダ…] /out:出力先 /autorun /log:ログファイル</code>(<code>/autorun</code> は起動してすぐ変換し、終わったら閉じる。設定は保存しない)。画像 → EPUB にするときは <code>/toepub</code>(左から右は <code>/ltr</code> も)を付けます。exe に EPUB をドロップすると、それだけが変換元になります。</p>' +
+          '<p><b>ダークモード</b>: ウィンドウ左上のアイコンをクリックして出るシステムメニューから、ダークモードに切り替えられます(設定は <code>HKCU\\Software\\StandardTemplate\\DarkMode</code>。他の Essentials のツールと共通)。</p>' +
+          '<p>動かすのに要るもの:</p>' +
+          '<ul><li>.NET Framework 4.8、64bit の Windows</li>' +
+          '<li><b>Microsoft Edge WebView2 ランタイム</b>(文字のページを描くのに使う。Windows 10/11 なら普通は入っています)。無いときは知らせが出て、画像だけの本は変換でき、文字のページがある本は失敗になります</li>' +
+          '<li>exe と同じフォルダの dll(<code>Magick.NET-Q8-x64.dll</code> / <code>Microsoft.Web.WebView2.*.dll</code> / <code>WebView2Loader.dll</code> など)。右クリックを使うなら <code>ShellMenu.dll</code> / <code>ShellMenu.json</code> も</li></ul>' +
+          '<p class="gg-files">📄 <code>AppSettings.cs</code>、<code>MainWindow.xaml.cs</code> の <code>ApplyCommandLine</code> / <code>Window_Loaded</code>、<code>_Common/UserDataLocation.cs</code></p>',
+      },
+    ],
+  });
+})();
+</script>
+</body>
+</html>

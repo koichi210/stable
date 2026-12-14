@@ -141,7 +141,7 @@
         focus: ids(layerIds('view'), ['app-main', 'main-ep']),
         show: ['a-app-main', 'a-main-ep'],
         html:
-          '<ul><li><b><code>App</code></b>: <code>StartupUri="MainWindow.xaml"</code>。起動時に<code>StcWpfExceptionGuard.Install(this)</code>で、握りつぶされない例外をメッセージ表示にする</li>' +
+          '<ul><li><b><code>App</code></b>: <code>StartupUri="MainWindow.xaml"</code>。起動時に<code>StcWpfExceptionGuard.Install(this)</code>で、握りつぶされない例外をメッセージ表示にし、<code>WpfDarkTheme.Install("Mailer")</code>でダークモードの色を用意する。さらに<code>RenderOptions.ProcessRenderMode = SoftwareOnly</code>でGPU描画をやめる(小さな画面なので、GPU準備で増える専用メモリ約25MBを省く。窓を作る前に決める必要がある)</li>' +
           '<li><b><code>MainWindow</code></b>: 画面の本体。ViewModelは作らず、<b>コードビハインド</b>で全部を受ける<br>' +
           '<code>button_OpenBrowse_Click</code> / <code>button_OpenBrowse_OneWeek_Click</code> / <code>OpenBrowser(int daysOffset)</code> / <code>TryGetUiParam</code><br>' +
           '<code>button_SaveSetting_Click</code> / <code>comboBox_LoadSetting_SelectionChanged</code> / <code>RegisterSettingItems</code> / <code>button_Help_Click</code> / <code>textBox_BrowserPath_KeyDown</code></li>' +
@@ -179,6 +179,7 @@
           '<tr><td><code>UserDataLocation</code></td><td>保存先の決定(<code>DataFolder.txt</code>方式、既定は<code>%LOCALAPPDATA%\\Mailer</code>)</td></tr>' +
           '<tr><td><code>WpfDataFolderMenu</code> / <code>DataFolderMenu</code></td><td>システムメニューの「データ保存先を変更」と引っ越し。完了後は <code>onFolderChanged</code> で新しい場所を再読み込み(再起動不要)</td></tr>' +
           '<tr><td><code>StcUtils</code> / <code>StcFileInputOutput</code></td><td>ブラウザの起動(<code>ExecuteProcess</code>)・パス確認・保存ダイアログ</td></tr>' +
+          '<tr><td><code>WpfDarkTheme</code></td><td>ダークモード。<code>App</code>で <code>Install</code>、<code>MainWindow</code>のコンストラクタで <code>AttachSystemMenu</code>(システムメニューの「ダークモード」)</td></tr>' +
           '<tr><td><code>StcWpfExceptionGuard</code></td><td>予期しない例外の通知(<code>App</code>から)</td></tr></table>' +
           '<div class="gg-note">保存先や保存形式の仕組みは、他のEssentialsツールと同じ部品です。直すと全ツールに効きます。</div>',
         update: function (g, t) { g.pulse(g.get('wsr'), t, 0.04); },

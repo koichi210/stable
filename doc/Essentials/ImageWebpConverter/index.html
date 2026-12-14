@@ -1,0 +1,89 @@
+<!doctype html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>ImageWebpConverter — stable</title>
+<meta name="theme-color" content="#07040f">
+<link rel="stylesheet" href="../../../portal/portal.css">
+<script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/controls/OrbitControls.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/shaders/CopyShader.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/shaders/LuminosityHighPassShader.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/postprocessing/EffectComposer.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/postprocessing/RenderPass.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/postprocessing/ShaderPass.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/postprocessing/UnrealBloomPass.js"></script>
+<script src="../../../portal/catalog.js"></script>
+<script src="../../../portal/magic.js"></script>
+<script src="../../../portal/toolpage.js"></script>
+</head>
+<body>
+<script>
+ToolPage.start({
+  root: '../../../',
+  id: 'ImageWebpConverter',
+  caption: 'PNG / JPEG と WebP を、フォルダや zip ごとまとめて相互に変換する',
+  lead: '<b>PNG / JPEG</b> の画像を <b>WebP</b> に、または <b>WebP</b> を <b>PNG</b> に、フォルダ・zip ごとまとめて変換する Windows 用ツールです（C# / WPF）。' +
+        '向きは画面のラジオで切り替えます。画像ファイルは<b>元と同じフォルダに同じ名前</b>（拡張子だけ変わる）で作り、<b>元はそのまま残します</b>。' +
+        '<b>zip は解凍せず</b>、中の画像だけを差し替えた新しい zip を<b>元の名前</b>で作り、元の zip は<b>「名前_org.zip」</b>に名前を変えて残します。' +
+        '<b>撮影場所（GPS）などの撮影情報は変換後に入れません</b>（色のプロファイルだけ引き継ぎ）。エクスプローラーの右クリックからも使えます。',
+  say: ['画像フォルダを WebP にして容量を減らしたい', 'zip や cbz の中の画像をまとめて WebP にしたい', 'WebP が開けないソフト用に PNG に戻したい', '写真の撮影場所を残さずに渡したい'],
+  sayTitle: 'こんなときに',
+  shot: { src: 'img/start.png', title: '画像 ⇄ WebP 一括変換', cap: '実際の画面（ダミーの画像フォルダ）' },
+  nodes: [
+    { id: 'user', type: 'person', label: '使う人', at: [-8.6, 0], desc: '変換したいフォルダ・画像・zip を入れて、向きを選び「変換開始」を押す人。エクスプローラーの右クリックから始めることもできる。' },
+    { id: 'ui', type: 'screen', label: '変換の画面', at: [-4.6, -2.8], img: 'img/start.png',
+      desc: '上に変換元のリスト、その下に「変換の向き」のラジオとオプション、「変換開始」「中止」、右クリック登録のチェック、真ん中にログ、下にステータスバーとプログレスバー。' },
+    { id: 'settings', type: 'store', label: 'settings.json', sub: '前回の入力', at: [-4.6, 3.4],
+      desc: '変換元のリスト・向き・オプション・画質を、閉じるときに保存して次の起動で戻す。既定の場所は <code>%LOCALAPPDATA%\\ImageWebpConverter\\</code>。' },
+    { id: 'app', type: 'main', label: 'ImageWebpConverter', at: [0, 0],
+      desc: 'C# / WPF の画面（<code>MainWindow</code>）。入力をまとめて、別のスレッドで <code>ImageConverter.Run</code> に変換させる。画面は固まらない。' },
+    { id: 'src', type: 'file', label: '画像・zip', sub: '.png .jpg / .webp / .zip', at: [0.8, -4.8],
+      desc: '変換元のフォルダの中にある画像と zip。画像ファイルは変換したあとも、そのまま残る。' },
+    { id: 'plan', type: 'code', label: '変換予定を作る', sub: 'PlanJobs', at: [4.0, -3.2],
+      desc: '変換元をたどって、画像ファイルと zip の一覧を作る。向きに合わない画像は外し、同じファイルは1回だけにする。' },
+    { id: 'workers', type: 'code', label: '作業員（並列）', at: [4.2, 0.8],
+      desc: '画像ファイルは「並列数」（既定 4）の作業員に配る（<code>Parallel.ForEach</code>）。zip は1つずつ処理し、中の画像を並列で変換する。' },
+    { id: 'magick', type: 'code', label: 'Magick.NET', sub: 'PNG/JPEG/WebP を読み書き', at: [8.4, -1.6],
+      desc: 'ImageMagick の .NET 版。中の libwebp が WebP を読み書きする。撮影情報（GPS・EXIF・XMP）を消し、ICC（色）だけ残す。' },
+    { id: 'out', type: 'file', label: '変換後の画像・zip', sub: '同じフォルダ・同じ名前', at: [8.4, 3.0],
+      desc: '<code>IMG_0001.png</code> → <code>IMG_0001.webp</code>。zip は新しい zip が元の名前になり、元の zip は <code>名前_org.zip</code> に。' },
+  ],
+  links: [['user', 'ui'], ['ui', 'app'], ['app', 'settings'], ['app', 'plan'], ['src', 'plan', true], ['plan', 'workers'],
+          ['workers', 'magick'], ['magick', 'out'], ['workers', 'app']],
+  steps: [
+    { by: 'user', title: '変換元と向きを決める', flow: [['user', 'ui']], shot: 'img/start.png',
+      text: '「フォルダを追加…」「ファイルを追加…」かドラッグ＆ドロップで、フォルダ・画像・zip を何件でも入れる。「変換の向き」は PNG/JPEG → WebP（既定）か WebP → PNG。オプションは、サブフォルダも含める（既定オン）・同じ名前の画像があれば上書き（既定オフ）・日時を元に合わせる（既定オン）・並列数（既定 4）・画質（既定 85）・ロスレス。',
+      note: '画質とロスレスは WebP にするときだけ。「外す」「すべて外す」はリストから外すだけで、ファイル自体は消えない' },
+    { by: 'app', title: '「変換開始」で別スレッドに渡す', flow: [['ui', 'app'], ['app', 'plan']],
+      text: 'リストとオプションをまとめて、別のスレッドで変換を始める。画面は固まらず、ステータスバーとプログレスバーに進み具合が出る（zip の中の進み具合も）。' },
+    { by: 'plan', title: '画像と zip を集めて一覧にする', flow: [['src', 'plan']],
+      text: 'サブフォルダをたどり、向きに合う拡張子（WebP にするなら <code>.png</code> / <code>.jpg</code> / <code>.jpeg</code>、PNG にするなら <code>.webp</code>）と <code>.zip</code> を集める。同じファイルが2回出てきたら1回だけ。読めないフォルダがあっても、ログに出して続ける。',
+      note: '<code>a.png</code> と <code>a.jpg</code> のように出来上がりの名前がぶつかるときは、片方だけ変換して、もう片方は「出力先が重なる」と失敗扱いでログに出す。「名前_org.zip」はフォルダ走査では対象にしない' },
+    { by: 'workers', title: '画像は並列、zip は1つずつ', flow: [['plan', 'workers']],
+      text: '画像ファイルは並列数ぶんの作業員に配る。変換後の画像がもうあって「上書き」がオフなら、何もしないで飛ばす。だから中止したあと、もう一度押すと続きから再開できる。zip は1つずつ、中の画像を「並列数×2」枚ずつのまとまりで並列に変換する。',
+      note: '「中止」は、いま変換中のファイルが終わったところで止まる。まだ配っていない分は配らない' },
+    { by: 'magick', title: '変換して、撮影情報を消す', flow: [['workers', 'magick']],
+      text: 'WebP にするときは、JPEG の向きを画素に反映（<code>AutoOrient</code>）してから、色のプロファイル（ICC）以外の撮影情報をすべて消して書き出す。PNG にするときも同じく撮影情報を消す。',
+      note: '壊れている・拡張子どおりの画像でないファイルは「画像として読めません」と失敗に数える。WebP は幅・高さ 16383px まで' },
+    { by: 'magick', title: 'ファイル・zip を書き出す', flow: [['magick', 'out']],
+      text: '画像は <code>.tmp</code> に書き切ってから本当の名前に置き換えるので、書きかけは残らない。zip は <code>名前.zip.tmp</code> に新しい zip を作り、最後に「元 → 名前_org.zip」「新 → 元の名前」と入れ替える。画像以外のファイル・順番・更新日時はそのまま。' },
+    { by: 'app', title: '結果をログに出す', flow: [['workers', 'app'], ['app', 'ui']], shot: 'img/done.png',
+      text: '終わると「対象・変換（画像の枚数）・スキップ・失敗/注意」の件数と、画像サイズの変化がログとステータスバーに出る。失敗したファイルは1件ずつパスと理由がログに出て、そのときだけ知らせのダイアログも出る。' },
+    { by: 'app', title: '前回の入力を覚えておく・右クリック', flow: [['app', 'settings'], ['settings', 'app']],
+      text: '閉じるときに変換元のリストとオプションを <code>settings.json</code> に保存し、次の起動で戻す。画面下のチェックでエクスプローラーの右クリックメニューに登録でき、そこから「webpへ変換」「pngへ変換」を選ぶと、画面が開いてすぐ変換が始まる。',
+      note: '変換中にウィンドウを閉じようとすると「中止して閉じますか？」と聞き、中止が終わってから閉じる' },
+  ],
+  pages: [
+    { href: 'usage.html', icon: '🖱️', title: '使い方', desc: '変換元を入れる → 向きとオプション → 変換開始・中止 → ログで結果を見る → zip の扱い → 右クリックから使う（全8ステップ）' },
+    { href: 'demo.html', icon: '📱', title: '機能デモ（実画面）', desc: '全体紹介と、機能ごとの短いデモ（全7本）。変換元の追加・向きと設定・一括変換・WebP→PNG・スキップと上書き・中止や失敗・右クリックを、実際のアプリの画面にカーソルと字幕を重ねて見られる' },
+    { href: 'dataflow.html', icon: '🌊', title: 'データの流れ', desc: '画像と zip を集める → 作業員に配る → 変換 → 撮影情報を消す → 書き出す・zip の入れ替え → 集計。zip の入れ替えも（全9ステップ）' },
+    { href: 'architecture.html', icon: '🧱', title: '内部設計', desc: '画面・設定・変換・右クリック・共通部品・外部の層と、<code>MainWindow</code> / <code>ImageConverter</code> / <code>ContextMenuRegistrar</code> の役割（全10ステップ）' },
+    { href: 'https://github.com/koichi210/Essentials/tree/main/ImageWebpConverter/ImageWebpConverter/bin/Release', icon: '📦', title: 'ビルド済み exe（Release フォルダ）', desc: 'ビルド済みの exe を置いている GitHub のフォルダ（いつも最新）。exe の横の dll・ShellMenu.dll なども一緒に置いて使う' },
+  ],
+  note: 'ソースは <code>Essentials/ImageWebpConverter</code>（共通部品は <code>Essentials/_Common</code>、右クリックは <code>Essentials/ShellMenu</code>）。画面写真は、このガイド用に作った<b>ダミーの画像フォルダ</b>（グラデーションの絵だけ）を使っています。',
+});
+</script>
+</body>
+</html>

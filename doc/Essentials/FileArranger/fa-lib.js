@@ -22,7 +22,7 @@
     cyan: '#7ef0ff',
   };
 
-  var ASPECT = 669 / 665; // スクリーンショットの縦横比
+  var ASPECT = 816 / 640; // スクリーンショットの縦横比
 
   // スクリーンショットを3D空間のパネルにする。pos はパネル下端の中央。
   // 戻り値は group(id)。group.userData.frame が枠(強調に使う)、userData.h が高さ。

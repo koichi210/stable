@@ -167,6 +167,7 @@
           '<p>項目ごとにボタンを作ると、項目が増えるほど窓(ハンドル)とメモリが増えるので、<code>LauncherView</code>(<code>ScrollableControl</code> 1枚)に<b>自前で描きます</b>。</p>' +
           '<ul><li><code>ViewData.Build</code>: launcher.json を魔法陣(<code>CircleView</code>)→ セクション(<code>SectionView</code>)→ 項目(<code>ItemView</code>)に組み立てる。並べ方は MagicLauncher・WPF 版と同じ</li>' +
           '<li><code>BuildElements</code>: 幅に合わせてチップを横に流し、<code>Element</code>(種類と四角)の一覧を作る。<code>OnPaint</code> はそれを描くだけ、<code>HitTest</code> はそれを探すだけ。チップの<b>すき間が「何もない所」</b>(右クリックで隠れる)</li>' +
+          '<li>いちばん上の<b>検索欄</b>（本物の <code>TextBox</code> を1つだけ載せる）と、その下の<b>候補のプルダウン</b>（<code>SuggestList</code>。フォーカスは取らない）も <code>LauncherView</code> の中。言葉を打つたびに <code>ApplyFilter</code> が、空白で区切った言葉が名前・メモ・セクション名にすべて入る項目だけに絞る</li>' +
           '<li>ドラッグで落としたときの操作は <code>DropKindFor</code>(つかんだ物 × 落とした先 → 入れ替え・移動・何もしない)。実際の書き込みは <code>LauncherForm.Drop</code></li>' +
           '<li><code>LauncherForm</code>: 出す・隠す・ホットキー(<code>RegisterHotKey</code>。変えるときは <code>HotkeyDialog</code> で押したキーを受け取り、その場で登録し直す)・右クリックのメニュー・ダイアログ・設定の読み書きの呼び出し</li></ul>' +
           '<p class="gg-files">📄 <code>LauncherView.cs</code> / <code>ViewData.cs</code> / <code>LauncherForm.cs</code> / <code>Dialogs.cs</code></p>',
@@ -181,8 +182,10 @@
           '<ul><li>場所は MagicLauncher の <code>settings.json</code> の <code>configPath</code>(無ければ <code>%LOCALAPPDATA%\\LightLauncher\\launcher.json</code>)</li>' +
           '<li>書くたびにディスクから読み直して差分だけ当てる・<code>.bak</code> に1世代・JavaScript と同じ書き出し(<code>JsJson</code>)・読めないファイルには書かない・使わない値も残す</li>' +
           '<li>並べ替え4つ(<code>SetCircleOrder</code> / <code>SwapTags</code> / <code>MoveTagToCircle</code> / <code>SwapItems</code>)の正解は、MagicLauncher の <code>server.js</code> に実際に書かせたファイル。WPF 版の <code>Launcher.Tests</code> で1バイトずつ比べている</li>' +
-          '<li><code>LocalSettings</code> は LightLauncher だけの設定(ジェスチャー・記録した形・ホットキー・閉じたセクション・窓の大きさ)。共有の設定ファイルには書かない</li></ul>' +
-          '<p class="gg-files">📄 <code>LightLauncher.csproj</code> の <code>&lt;Compile Include="..\\..\\Launcher\\Launcher\\Services\\…" Link="Shared\\…"&gt;</code>、<code>LocalSettings.cs</code></p>',
+          '<li><code>LocalSettings</code> は LightLauncher だけの設定(ジェスチャー・記録した形・ホットキー・閉じたセクション・窓の大きさ)。共有の設定ファイルには書かない</li>' +
+          '<li>「PC 起動時に自動で起動する」は <code>StartupRegistration</code> が <code>HKCU\\…\\Run</code> の <code>LightLauncher</code> に <code>"exe" --tray</code> を書く・消す。登録しているかはレジストリが正で、設定ファイルには二重に持たない（起動時に <code>RefreshIfRegistered</code> が、exe の場所がずれていたら書き直す）</li>' +
+          '<li>ダークモードは共通の <code>_Common/WinFormsDarkTheme.cs</code> をリンクして使う。<code>Program</code> が <code>Install("LightLauncher")</code>、<code>LauncherForm</code> と各ダイアログが <code>Attach</code>、自前描画の <code>LauncherView</code> は <code>IWinFormsDarkThemeAware.ApplyDarkTheme</code> で色を入れ替える。選んだ値は <code>HKCU\\Software\\StandardTemplate\\DarkMode</code> にアプリ名ごとに覚える</li></ul>' +
+          '<p class="gg-files">📄 <code>LightLauncher.csproj</code> の <code>&lt;Compile Include="..\\..\\Launcher\\Launcher\\Services\\…" Link="Shared\\…"&gt;</code>、<code>LocalSettings.cs</code>、<code>StartupRegistration.cs</code></p>',
       },
       {
         title: '7. 軽さのための作りと、テスト',

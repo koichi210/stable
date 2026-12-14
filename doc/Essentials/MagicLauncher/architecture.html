@@ -111,7 +111,7 @@
         ['b-hub', '中心\nsigil＋結晶', -3, '#7ef0ff'],
         ['b-junc', '分岐点(タグ)\n扇の真ん中', 3, '#5ee6a8'],
         ['b-item', '円(項目)\n輪を内→外へジグザグ', 9, '#ffd166'],
-        ['b-line', '枝と光の粒\nbranchRoute / Flow', 15, '#c77dff']
+        ['b-line', '枝と光の粒\nrouteTrees / Flow', 15, '#c77dff']
       ];
       ST.forEach(function (s) {
         g.box({ id: s[0], size: [4.6, 1.0, 2.0], pos: [s[2], 17.5, 0], color: '#2d2944', emissive: s[3], emissiveIntensity: 0.4, radius: 0.12, edgeColor: s[3], label: s[1], labelSize: 0.32, labelOffset: [0, 1.4, 0], labelBg: '#000000cc' });
@@ -166,7 +166,7 @@
           '<ol><li><b>Host</b> が <code>ALLOWED_HOSTS</code>(<code>127.0.0.1:PORT</code> / <code>localhost:PORT</code>)でなければ 403</li>' +
           '<li>GET/HEAD 以外は、<code>Origin</code> があれば <code>ALLOWED_ORIGINS</code> だけ、かつ <code>X-Launcher: 1</code> 必須(無ければ 403)</li>' +
           '<li><code>/api/</code> で始まれば <code>api[\'メソッド パス\']</code> を探して呼ぶ(無ければ 404)。POST は <code>readBody</code>(1MB まで・JSON のみ)</li>' +
-          '<li>それ以外は <code>serveStatic</code>: <code>decodeURIComponent</code> → <code>\\0</code> 拒否 → <code>path.posix.normalize</code> して <code>public/</code> の中か確かめる。<code>X-Frame-Options: DENY</code>・<code>nosniff</code>・<code>no-referrer</code> を付けて配る</li></ol>' +
+          '<li>それ以外は <code>serveStatic</code>: <code>decodeURIComponent</code> → <code>\\0</code> 拒否 → <code>path.posix.normalize</code> して <code>public/</code> の中か確かめる。<code>X-Frame-Options: DENY</code>・<code>nosniff</code>・<code>no-referrer</code> を付けて配る。<code>no-cache</code> のまま <code>ETag</code> を付け、変わっていなければ 304 で本文を送らない(three.min.js などを開き直すたびに読まない)</li></ol>' +
           '<div class="gg-note">ポートが使用中なら「すでに MagicLauncher が動いているかも」と出して終わります(二重起動しない)。listen できたら、すぐ <code>buildOpener()</code> を始めます。</div>' +
           '<p class="gg-files">📄 <code>server.js</code> の <code>createServer</code> / <code>handle</code> / <code>serveStatic</code> / <code>readBody</code> / <code>sendJson</code> / <code>start</code></p>'
       },
@@ -195,7 +195,7 @@
           '<p><code>api</code> は「<code>メソッド パス</code>」をキーにした関数の表です。応答はすべて JSON。</p>' +
           '<table><tr><th>キー</th><th>受け取るもの → 動き</th></tr>' +
           '<tr><td><code>GET /api/state</code></td><td>画面に要る全部(<code>buildState</code>)</td></tr>' +
-          '<tr><td><code>GET /api/version</code></td><td><code>{version, configPath}</code>(変更チェック用)</td></tr>' +
+          '<tr><td><code>GET /api/version</code></td><td><code>{version, configPath}</code>(変更チェック用。<code>configVersion</code> が <code>stat</code> だけで版数を作り、中身は読まない)</td></tr>' +
           '<tr><td><code>POST /api/item</code></td><td><code>{item}</code>。id があれば更新(無ければ 404)、無ければ追加して <code>{id}</code></td></tr>' +
           '<tr><td><code>POST /api/item/delete</code></td><td><code>{id}</code> を削除</td></tr>' +
           '<tr><td><code>POST /api/tag</code></td><td><code>{name, color?, circle?}</code>。新しい魔法陣の名前なら並びの末尾へ</td></tr>' +
@@ -261,12 +261,12 @@
           '<li><b>中心</b>: <code>Magic.sigil</code> の魔法陣・記号の輪・回る結晶 <code>Magic.crystal</code></li>' +
           '<li><b>分岐点</b>: タグごとに扇を割り当て、真ん中から少しずらした所(<code>juncs</code>)</li>' +
           '<li><b>円</b>: 同じタグの円を扇の中に、輪を内→外へジグザグに使って置く。分岐点に近すぎる円は外へ離す(<code>JUNC_CLEAR</code>)</li>' +
-          '<li><b>枝</b>: <code>branchRoute</code> / <code>bentRoute</code> で八方向の直線 2 本(曲がり角が中心の上やほかの円の上に来ない道)。<code>Magic.ribbon</code> で帯にし、<code>Magic.Flow</code> で光の粒を流す</li></ol>' +
+          '<li><b>枝</b>: <code>routeTrees</code> が先に<b>骨組み</b>を決めてから線を引きます。タグの円を中心から見た角度順に並べて4つまでのまとまりに分け(<code>partitions</code>)、まとまりごとに分岐点と円のあいだの空いた所にノードを置き(<code>nodeCands</code>)、<b>分岐点 → ノード → 円</b>を八方向の直線(曲がらないか1回だけ曲がる。<code>bendRoutes</code>)で結びます。交差・並走・ほかの円やノードの上を通る・中心を横切る形を「だめ」として数え、<code>bestConnect</code> がだめが最も少なく短い組み合わせを選びます。2つ目以降のタグの点線は <code>branchRoute</code> / <code>bentRoute</code>。<code>Magic.ribbon</code> で帯にし、<code>Magic.Flow</code> で光の粒を流す</li></ol>' +
           '<table><tr><th>操作</th><th>関数</th></tr>' +
           '<tr><td>当たり判定</td><td><code>targetAt</code>: 札(HTML)→ 3D の当たり円(項目 &gt; タグ &gt; 中心の優先順)→ 魔法陣の中の空き → 外</td></tr>' +
           '<tr><td>クリック</td><td><code>click</code>: 左 = 開く / 絞り込み / 寄る、右 = 編集 / 名前の変更 / 登録</td></tr>' +
           '<tr><td>ドラッグ</td><td><code>startDrag</code>(光の玉と穴 <code>makeHole</code>)→ <code>dropFor</code>(重ねられる相手)→ <code>finishDrag</code> / <code>cancelDrag</code></td></tr>' +
-          '<tr><td>待機中</td><td><code>idleWanted</code> → <code>startIdle</code> / <code>updateIdle</code>(orbit / float)/ <code>stopIdle</code></td></tr>' +
+          '<tr><td>待機中</td><td><code>idleWanted</code>(絞り込み中でも、マウスが外なら動く)→ <code>startIdle</code> / <code>updateIdle</code>(orbit は魔法陣ごとの乱数の周期、ぶつかる前に縮む / float)/ <code>stopIdle</code></td></tr>' +
           '<tr><td>札</td><td><code>updateLabels</code>: 毎フレーム画面座標へ投影し、重なった名前は下へずらす(待機中は計算しない)</td></tr></table>' +
           '<p class="gg-files">📄 <code>launcher.js</code> の <code>create3D</code> / <code>buildCircle</code> / <code>layoutGrid</code> / <code>buildSecondary</code> / <code>branchRoute</code> / <code>targetAt</code> / <code>frameBody</code></p>'
       },
@@ -282,9 +282,11 @@
           '<tr><td><code>sigil(seed, o)</code></td><td>同心円・弧・目盛り・幾何学記号を、<code>seed</code> から作る乱数(<code>rng</code>)で組み合わせた魔法陣 1 つ。同じ種なら毎回同じ形</td></tr>' +
           '<tr><td><code>crystal</code> / <code>glow</code> / <code>ring</code> / <code>disc</code></td><td>中心の結晶・光・輪・円板</td></tr>' +
           '<tr><td><code>octi</code> / <code>ribbon</code> / <code>Path</code> / <code>Flow</code></td><td>回路っぽい折れ線、幅のある帯、線の上を流れる光の粒</td></tr>' +
-          '<tr><td><code>stars</code> / <code>smoke</code> / <code>glyphRingTexture</code></td><td>星・流れる煙・記号の輪の画像</td></tr></table>' +
+          '<tr><td><code>stars</code> / <code>smoke</code> / <code>glyphRingTexture</code></td><td>星・流れる煙・記号の輪の画像</td></tr>' +
+          '<tr><td><code>SpriteBatch</code> / <code>mergedDiscs</code></td><td>光のにじみ・光の粒を魔法陣ごとに1回で描く入れ物 / 下を隠す円を1つの形にまとめる(数百個ある部品の準備を減らす)</td></tr></table>' +
           '<ul><li>項目が 48 件を超えると、目盛りを省き(<code>lite</code>)、光の粒を 1 本 1 粒にして軽くする</li>' +
-          '<li>形と材質は使い回す(<code>unitCircle</code> など共有の形は <code>isShared</code> で捨てない)</li></ul>' +
+          '<li>形と材質は使い回す(<code>unitCircle</code> など共有の形は <code>isShared</code> で捨てない)</li>' +
+          '<li>軽くする工夫: 動かない部品は位置の計算を1回だけにし(<code>still</code>)、何も操作していない間は描く回数を 30 回/秒(窓にフォーカスが無いときは 20 回/秒)に間引く。マウス・キー・カメラの移動・待機の動き出し/戻りの間は画面の速さいっぱいで描く。起動時は three.js 一式を <code>preload</code> で並べて取り寄せ始める</li></ul>' +
           '<div class="gg-note">three.js r128 と examples/js(<code>OrbitControls</code>・<code>EffectComposer</code> など)は <code>public/vendor/</code> に同梱(MIT)。ES Module にしていないので、そのまま <code>&lt;script&gt;</code> で順に読めます。</div>' +
           '<p class="gg-files">📄 <code>public/magic.js</code>、<code>public/vendor/</code></p>'
       },

@@ -119,7 +119,72 @@
     d.cursor(h.x, h.y, { dur: 0 }); tap(d, 'card', 'tabWeek', { dur: 1100 }); d.wait(300);
     d.scene('chart-week.jpg', { fade: 400 }); zoom(d, 'chart-week', 'chart'); d.wait(3000);
     d.cap('週足では、13週線と26週線を引いています。\n「日足」に戻したいときは、隣のタブを押します。'); d.wait(5500);
+    d.chapter('分足・時足');
+    d.scene('chart-5m.jpg', { fade: 400 }); d.cursor(P('chart-5m', 'tabDay').cx, P('chart-5m', 'tabDay').cy, { dur: 0 });
+    d.cap('チャートには、日足・週足のほかに、1日の中の動きを見る「分足(5分)」と「時足(1時間)」のタブもあります。');
+    markR(d, P('chart-5m', 'tabs'), 'タブ', 3500); d.wait(4000);
+    zoom(d, 'chart-5m', 'chart'); to(d, 'chart-5m', 'tab5m'); d.wait(600);
+    d.cap('分足は5分ごとに1本のローソク足(200本)です。場中に動くので、1分たつと取り直します。\n約20分遅れのデータです。'); d.wait(6500);
+    d.scene('chart-60m.jpg', { fade: 400 }); to(d, 'chart-60m', 'tab60m', { dur: 900 }); d.wait(400);
+    d.cap('時足は1時間ごとに1本(120本)です。数日〜数週間の流れを細かく見るときに使います。'); d.wait(5500);
+    d.cap('分足・時足は、縦の幅を足と移動平均に合わせます。計画の値段まで入れると足がつぶれるためです。\nはみ出した利確・買い・損切りは、右の目盛りの端に ↑ ↓ 付きで出ます。'); mark(d, 'chart-60m', 'svg', '', 3800); d.wait(7000);
+    d.cam(null, { dur: 700 });
+    d.chapter('横に広げる');
+    d.scene('chart-zoom-before.jpg', { fade: 300 });
+    d.cap('チャートは横に広げられます。スマホは2本指で広げる・縮める、パソコンは Ctrl キーを押しながらホイール(トラックパッドのピンチ)です。\n右上の「－」「＋」「全体」のボタンでも変えられます。');
+    zoom(d, 'chart-zoom-before', 'zoomBar'); markR(d, P('chart-zoom-before', 'zoomBar'), '広げる・縮める', 4200); to(d, 'chart-zoom-before', 'zoomBar'); d.wait(5000);
+    d.cam(null, { dur: 500 }); d.scene('chart-zoom.jpg', { fade: 500 });
+    d.cap('広げたら、スマホは1本指、パソコンはドラッグで左右に動かします。\n右の値段の目盛りは動かさず、下の目盛りは広げるほど細かくなります。');
+    zoom(d, 'chart-zoom', 'svg'); d.wait(7000);
     d.cam(null, { dur: 700 }); d.wait(500);
+  };
+
+  // ---------- 値段の見張り(LINEで知らせる) ----------
+  SCRIPTS.watch = function (d) {
+    d.chapter('見張りを開く'); d.scene('top-new.jpg'); d.cursor(P('top-new', 'run').cx, P('top-new', 'run').cy, { dur: 0 });
+    d.cap(DUMMY + '\n決めた値段になったら LINE で知らせる「見張り」です。右上の「🔔 見張り」を押します。');
+    markR(d, P('top-new', 'watchBtn'), '見張り', 3500); to(d, 'top-new', 'watchBtn', { dur: 1200 }); d.wait(3800); d.click(); d.wait(300);
+    d.scene('watch-dialog.jpg', { fade: 300 });
+    d.chapter('見張りを登録する');
+    d.cap('銘柄コードと値段、「以上になったら」か「以下になったら」を選び、メモ(なくてもよい)を書いて「見張る」を押します。\n銘柄カードの「🔔 この銘柄を見張る」からも登録できます。');
+    markR(d, U('watch-dialog', 'code', 'price', 'op', 'submit'), '登録', 5000); to(d, 'watch-dialog', 'code'); d.wait(5500);
+    d.chapter('見張りの動き');
+    d.cap('株レーダーが動いている間、平日の取引時間中に数分おきに、今の値段(約20分遅れ)を確かめます。');
+    zoom(d, 'watch-dialog', 'list'); markR(d, P('watch-dialog', 'row0'), '見張り中', 4000); d.wait(4500);
+    d.cap('条件を満たしたら LINE に知らせて、そのあとは「知らせた」にして止めます。「再開」を押すと、また見張ります。');
+    markR(d, P('watch-dialog', 'row2'), '知らせた', 4500); to(d, 'watch-dialog', 'row2'); d.wait(6500);
+    d.cam(null, { dur: 700 });
+    d.cap('「今の値段を確かめる」はいつでも今の値段を取り直します(知らせるのは条件を満たしたときだけ)。\n「LINE にテスト送信」で、届くかを確かめられます。');
+    markR(d, U('watch-dialog', 'check', 'test'), '', 4500); d.wait(7500);
+    d.cap('※ このデモの画面は、LINE に送らず確認だけをするモードで動かしたものです。LINE の設定は line-setup.ps1 で登録します(トークンは画面に出ません)。'); d.wait(8000);
+  };
+
+  // ---------- 平均割れ ----------
+  SCRIPTS.avg = function (d) {
+    d.chapter('平均割れを選ぶ'); d.scene('avg-form.jpg'); d.cursor(P('avg-form', 'run').cx - 300 * K, P('avg-form', 'run').cy - 120 * K, { dur: 0 });
+    d.cap(DUMMY + '\n「期間」で「平均割れ」を選ぶと、今の株価が過去N年の平均より安い銘柄を探せます。');
+    markR(d, P('avg-form', 'modeAvg'), '平均割れ', 3800); to(d, 'avg-form', 'modeAvg', { dur: 1100 }); d.wait(4200);
+    d.cap('東証の普通株ぜんぶ(REIT・ETF・優先株を除く)が対象です。平均をとる期間(3・5・10・15・20年)を選べます。\nPER・PBR・時価総額・予算で先に絞ると、早く終わります。');
+    markR(d, U('avg-form', 'years', 'mcap'), '期間・時価総額', 4500); to(d, 'avg-form', 'years'); d.wait(5500);
+    d.chapter('結果');
+    d.cap('「平均割れを探す」を押すと、全部の銘柄の月足を取って調べます。進み具合は画面に出て、途中でやめることもできます。');
+    d.scene('avg-result.jpg', { fade: 500 }); d.wait(5500);
+    d.cap('平均より安い率の大きい順に、表で並びます。「過去10年の平均」は、今月を除く直近10年の月末終値の単純平均です。');
+    markR(d, U('avg-result', 'head'), '', 4500); zoom(d, 'avg-result', 'head', 'row0'); to(d, 'avg-result', 'row0'); d.wait(7000);
+    d.cap('上場してN年たっていない銘柄は「データ不足」として、表の下に名前だけ分けて出します。平均とは比べません。'); d.wait(6500);
+    d.cap('気になった銘柄は、行の「🔔 見張る」で値段の見張りに登録できます。');
+    markR(d, P('avg-result', 'watchBtn'), '', 4000); to(d, 'avg-result', 'watchBtn', { dur: 1000 }); d.wait(5000);
+    d.cam(null, { dur: 700 });
+    d.cap(NOADVICE + '\n株式併合や増資のあった銘柄は、昔の値段が今と比べものにならないことがあります。'); d.wait(8500);
+  };
+
+  // ---------- 停止ボタン ----------
+  SCRIPTS.stop = function (d) {
+    d.chapter('止める'); d.scene('top-new.jpg'); d.cursor(P('top-new', 'run').cx, P('top-new', 'run').cy, { dur: 0 });
+    d.cap(DUMMY + '\n画面の右上の「⏻ 停止」を押すと、株レーダーのサーバーを止められます(stop.bat と同じ)。');
+    markR(d, P('top-new', 'stopBtn'), '停止', 4000); to(d, 'top-new', 'stopBtn', { dur: 1200 }); d.wait(4500);
+    d.cap('止めると、値段の見張りも止まります。起動し直すには、秘書さんの「株レーダー」メニューや start.bat を使います。'); d.wait(6500);
+    d.cap('このボタンは、パソコンの画面(127.0.0.1 / localhost)にだけ出ます。\nスマホ(Tailscale)から止めるとパソコンに戻るまで起動し直せないため、スマホの画面には出さず、サーバーも受け付けません。'); d.wait(9000);
   };
 
   // ---------- 絞り込み ----------
@@ -136,7 +201,7 @@
     d.cap('「買い候補を探す」を押します。');
     tap(d, 'filter-set', 'run', { dur: 1000 }); d.wait(500);
     d.scene('filter-result.jpg', { fade: 500 });
-    d.cap('調べた行に、使った条件と、「対象24銘柄 → PER・PBRで17銘柄」のように、絞り込みで何銘柄になったかが出ます。');
+    d.cap('調べた行に、使った条件と、「対象27銘柄 → PER・PBRで18銘柄」のように、絞り込みで何銘柄になったかが出ます。');
     zoom(d, 'filter-result', 'status'); mark(d, 'filter-result', 'status', '使った条件', 5000); d.wait(6200);
     d.cam(null, { dur: 700 });
     d.cap('デッドクロスは逆向きの条件で、「起きた銘柄を除く」も選べます。\n条件を消すときは、「条件をクリア」を押します。');
@@ -153,7 +218,7 @@
     tap(d, 'sort-score', 'sort', { dur: 900 }); d.wait(600);
     d.scene('sort-pbr.jpg', { fade: 400 });
     d.cap('PBRが最も低い銘柄が先頭になります。\n同じ銘柄リストを、見る角度を変えて眺められます。');
-    mark(d, 'sort-pbr', 'pbrT', 'PBR 0.58倍が先頭', 4500); d.wait(5800);
+    mark(d, 'sort-pbr', 'pbrT', 'PBR 0.52倍が先頭', 4500); d.wait(5800);
     d.cap('「最低購入金額が安い順」もあります。予算が限られるときに、買える銘柄から見られます。');
     tap(d, 'sort-pbr', 'sort', { dur: 900 }); d.wait(500); d.scene('sort-cost.jpg', { fade: 400 }); d.wait(4800);
     d.cap('値がない銘柄(赤字でPERが出ない、など)は、どの向きでも最後に回ります。\n選んだ並び順は、ブラウザが覚えておきます。'); d.wait(5500);
@@ -279,11 +344,14 @@
       { id: 'overview', icon: '🎬', title: '全体紹介', desc: '探す → カード → チャート → 絞り込み → 保存 → 用語集まで、主な使い方をひととおり。', sec: 'まずは全体を見る', script: SCRIPTS.overview },
       { id: 'scan', icon: '🔍', title: '買い候補を探す', desc: '短期・長期と予算を決めて探す。結果の見かたと、日経平均の「地合い」。', sec: '機能ごとのデモ', script: SCRIPTS.scan },
       { id: 'card', icon: '🧾', title: '銘柄カードの見かた', desc: '買いスコア・買い/利確/損切りの値段・100株の損益・手じまいの期限・押しポイント。', sec: '機能ごとのデモ', script: SCRIPTS.card },
-      { id: 'chart', icon: '📈', title: 'チャート', desc: 'ローソク足・移動平均線・クロスの印・売る目安の線。なぞって値段を見る、週足に切り替える。', sec: '機能ごとのデモ', script: SCRIPTS.chart },
+      { id: 'chart', icon: '📈', title: 'チャート', desc: 'ローソク足・移動平均線・クロスの印・売る目安の線。なぞって値段を見る、分足・時足・週足に切り替える、横に広げる。', sec: '機能ごとのデモ', script: SCRIPTS.chart },
       { id: 'filter', icon: '🎯', title: '絞り込み', desc: 'PER・PBR・ゴールデンクロス/デッドクロスで、条件をすべて満たす銘柄だけに絞る。', sec: '機能ごとのデモ', script: SCRIPTS.filter },
       { id: 'sort', icon: '↕️', title: '並べ替え', desc: '買いスコア・PBR・PER・最低購入金額で、表示した銘柄を並べ替える。', sec: '機能ごとのデモ', script: SCRIPTS.sort },
       { id: 'snapshot', icon: '📸', title: 'スナップショット', desc: '調べた結果を保存して、あとで「その後どう動いたか」を今の値段と比べる。', sec: '機能ごとのデモ', script: SCRIPTS.snapshot },
       { id: 'glossary', icon: '📖', title: '用語集', desc: '下線の言葉を押すと、意味と目安(何倍なら割安か、など)が開く。', sec: '機能ごとのデモ', script: SCRIPTS.glossary },
+      { id: 'watch', icon: '🔔', title: '値段の見張り(LINE)', desc: '「◯円以上／以下になったら」を登録して、条件を満たしたら LINE で1回だけ知らせる。', sec: '機能ごとのデモ', script: SCRIPTS.watch },
+      { id: 'avg', icon: '📉', title: '平均割れ', desc: '東証の普通株ぜんぶから、今の株価が過去N年の平均より安い銘柄を、安い率の大きい順に表で出す。', sec: '機能ごとのデモ', script: SCRIPTS.avg },
+      { id: 'stop', icon: '⏻', title: '停止ボタン', desc: '右上の「⏻ 停止」でサーバーを止める。PC の画面にだけ出る。', sec: '機能ごとのデモ', script: SCRIPTS.stop },
       { id: 'extras', icon: '🎁', title: '配当・株主優待', desc: '100株での配当額・権利確定月、優待の内容・権利付き最終日・継続保有の条件。', sec: '機能ごとのデモ', script: SCRIPTS.extras }
     ]
   });

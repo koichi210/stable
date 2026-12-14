@@ -7,7 +7,7 @@
 <!--
   Cheetos の機能ごとのデモ(1機能=1本の短い動画風ページ)。demo.html?f=trim のように機能を指定します。
   ・本物の Cheetos.exe を、画面の外で動かして撮った画面(2倍の解像度)に、カーソル・ズーム・字幕を重ねています。
-  ・画像・フォルダ名・ファイル名は、すべてデモ用に作った架空のものです(フォルダは、画面上は Q:\ の名前で見えるよう、仮のドライブ名を割り当てて撮影)。
+  ・画像・フォルダ名・ファイル名は、すべてデモ用に作った架空のものです(フォルダは、撮影用に作ったダミーのフォルダで、画面上は B:\Cheetos\demo\… の名前で写っています)。
   ・画面の実際の撮影(Capture ボタン)は、撮影中のマウス操作や画面そのものが写り込むため、デモでは実行していません。
   ・素材は demo-img/ (スクショ)と demo-pts.js (各部品の位置。撮影時に取得したスクショ上の画素)。画面を変えたら撮り直してください。
   ・再生部品は ../lib/demo-player.js (Essentials共通)。
@@ -18,7 +18,7 @@
 <body>
 <script>
 (function () {
-  var FW = 1088, FH = 1122;
+  var FW = 934, FH = 922;
   var DUMMY = '※ 画面の中のフォルダ名・ファイル名・画像は、すべてデモ用に作った架空のものです。';
 
   // ---- 台本の小道具(座標は demo-pts.js から。推測の座標は使わない) ----
@@ -102,14 +102,14 @@
     markR(d, U('trim-2', 'pt_Radio_SelectPointOfEnd', 'pt_TargetY'), '右下の座標', 3600); to(d, 'trim-2', 'pt_TargetX', { dur: 900 }); d.wait(1500); to(d, 'trim-2', 'pt_TargetY', { dur: 700 }); d.wait(2200);
 
     d.chapter('指定方法を切り替える');
-    d.cap('「終点をサイズで指定」に切り替えると、同じ範囲が、幅と高さの数字に自動で換算されます。\n(1240-40=1200、680-60=620)');
+    d.cap('「終点をサイズで指定」に切り替えると、同じ範囲が、幅と高さの数字に自動で換算されます。\n(640-0=640、400-40=360)');
     tap(d, 'trim-2', 'pt_Radio_SelectSizeOfEnd', { dur: 900 }); scene(d, 'trim-3'); mark(d, 'trim-3', 'pt_TargetX', '幅', 2600); d.wait(2800); mark(d, 'trim-3', 'pt_TargetY', '高さ', 2600); d.wait(3600);
 
     d.chapter('切り取りを実行'); d.cam(null, { dur: 700 });
-    d.cap('「切り取り」を押すと、選んだファイルを切り取って上書き保存します。元のファイルは、フォルダの中の Bk_Trim にコピーしてから処理します。');
+    d.cap('「切り取り」を押すと、選んだファイルを切り取って上書き保存します。元のファイルは、フォルダの中の Cheetos\\BK\\日付_Trim にコピーしてから処理します。');
     tap(d, 'trim-3', 'pt_Button_Trim', { dur: 1000 }); scene(d, 'trim-4'); d.wait(1000);
     zoom(d, 'trim-4', 'groupBox2');
-    d.cap('下の「処理状況」に、開始時刻・終了予想・進み具合が出ます。「4/4 完了」で終わりです。\n処理中に、もう一度ボタンを押すと中断できます。');
+    d.cap('下の「処理状況」に、開始時刻・終了予想・進み具合が出ます。「6/6 完了」で終わりです。\n処理中に、もう一度ボタンを押すと中断できます。');
     markR(d, U('trim-4', 'groupBox2'), '', 4600); d.wait(6000);
   };
 
@@ -135,7 +135,7 @@
     tap(d, 'rotprev-1', 'buttonOk', { dur: 1100 }); scene(d, 'rot-2'); d.wait(3000);
 
     d.chapter('回転を実行');
-    d.cap('「回転実行」を押すと、選んだファイルを回転して上書き保存します。元のファイルは Bk_Rotate にコピーしてから処理します。\n回転後の画像は、元画像の対角線の長さの正方形になります。');
+    d.cap('「回転実行」を押すと、選んだファイルを回転して上書き保存します。元のファイルは Cheetos\\BK\\日付_Rotate にコピーしてから処理します。\n回転後の画像は、元画像の対角線の長さの正方形になります。');
     tap(d, 'rot-2', 'pr_Button_Rotation', { dur: 1000 }); scene(d, 'rot-3'); d.wait(1200);
     zoom(d, 'rot-3', 'groupBox2'); markR(d, U('rot-3', 'groupBox2'), '', 3800); d.wait(5600);
   };
@@ -187,13 +187,13 @@
     markR(d, U('merge-1', 'pm_SourceFile1Prefix'), '', 2800); to(d, 'merge-1', 'pm_SourceFile1Prefix', { dur: 900 }); d.wait(4200);
     d.cap('「マージ元の識別子」は、切り出す元のファイル(001_2.png なら _2)です。');
     markR(d, U('merge-1', 'pm_SourceFile2Prefix'), '', 2400); to(d, 'merge-1', 'pm_SourceFile2Prefix', { dur: 700 }); d.wait(3200);
-    d.cap('「切取る高さの範囲」は、マージ元から結合先の同じ位置へ写す縦の範囲(ピクセル)を、1行に1つ「開始,終了」で書きます。\n「-」は、開始なら0、終了なら画像の下端の意味です。');
-    markR(d, U('merge-1', 'pm_TrimmingHeight'), '0〜300 と 600〜下端', 4800); to(d, 'merge-1', 'pm_TrimmingHeight', { dur: 900 }); d.wait(7200);
+    d.cap('「切取る高さの範囲」は、マージ元から結合先の同じ位置へ写す縦の範囲(ピクセル)を、1行に1つ「開始,終了」で書きます。\n「-」は、開始なら0、終了なら画像の下端の意味です。\n(「指定方法」で、開始位置だけを並べる方法や、等間隔で並べる方法にも切り替えられます)');
+    markR(d, U('merge-1', 'pm_TrimmingHeight'), '0〜100 と 300〜下端', 4800); to(d, 'merge-1', 'pm_TrimmingHeight', { dur: 900 }); d.wait(7200);
 
     d.chapter('結合を実行'); d.cam(null, { dur: 700 });
     d.cap('フォルダを入れて「リストアップ」で並べ、結合したいファイルを選びます。選んだファイルのうち、マージ先の識別子を含むものだけが処理されます。');
     to(d, 'merge-1', 'pm_ListBox_ListUp#1', { dur: 900 }); d.wait(300); d.key('Ctrl + A'); scene(d, 'merge-2'); d.wait(4600);
-    d.cap('「結合」を押すと、結合先を上書き保存します。元のファイルは、フォルダの中の Bk_Merge に入ります。');
+    d.cap('「結合」を押すと、結合先を上書き保存します。元のファイルは、フォルダの中の Cheetos\\BK\\日付_Merge に入ります。');
     tap(d, 'merge-2', 'pm_Button_Merge', { dur: 1000 }); scene(d, 'merge-3'); d.wait(1000);
     zoom(d, 'merge-3', 'groupBox2'); markR(d, U('merge-3', 'groupBox2'), '', 3200); d.wait(4800);
   };
@@ -252,12 +252,12 @@
     zoom(d, 'trim-2', 'pt_BaseX', 'pt_TargetY'); mark(d, 'trim-2', 'pt_BaseX', '', 2000); to(d, 'trim-2', 'pt_BaseX', { dur: 900 }); d.wait(2600); to(d, 'trim-2', 'pt_TargetY', { dur: 1000 }); d.wait(2200);
     d.cap('終点は、座標でも、幅と高さのサイズでも指定できます。切り替えると、数字は自動で換算されます。'); d.wait(5200);
     d.cam(null, { dur: 600 }); tap(d, 'trim-2', 'pt_Button_Trim', { dur: 1000 }); scene(d, 'trim-4');
-    d.cap('「切り取り」で、選んだ画像を上書きします。元の画像は Bk_Trim に残ります。'); d.wait(4800);
+    d.cap('「切り取り」で、選んだ画像を上書きします。元の画像は Cheetos\\BK\\日付_Trim に残ります。'); d.wait(4800);
 
     d.chapter('③ 回す'); scene(d, 'rotprev-1');
     d.cap('Rotation は、画像を回転します。「プレビュー」で、元の画像と回した後の画像を見比べながら、原点と角度を決められます。');
     markR(d, U('rotprev-1', 'pictureBox_Dest'), '回転後', 4000); to(d, 'rotprev-1', 'textBox_angle', { dur: 1200 }); d.wait(7000);
-    scene(d, 'rot-3'); d.cap('「回転実行」で、選んだ画像を回して上書きします。回転後の画像は、元画像の対角線の長さの正方形になり、元の画像は Bk_Rotate に残ります。');
+    scene(d, 'rot-3'); d.cap('「回転実行」で、選んだ画像を回して上書きします。回転後の画像は、元画像の対角線の長さの正方形になり、元の画像は Cheetos\\BK\\日付_Rotate に残ります。');
     markR(d, U('rot-3', 'pr_Button_Rotation'), '', 3600); to(d, 'rot-3', 'pr_Button_Rotation', { dur: 1000 }); d.wait(7000);
 
     d.chapter('④ 振り分ける'); scene(d, 'dist-msg-p');
@@ -269,7 +269,7 @@
     d.chapter('⑤ 結合する'); scene(d, 'merge-2'); zoom(d, 'merge-2', 'pm_SourceFile1Prefix', 'pm_TrimmingHeight');
     d.cap('PictMerge は、2枚の画像の一部を1枚にまとめます。マージ先・マージ元の識別子と、写す縦の範囲(開始,終了)を決めます。');
     markR(d, U('merge-2', 'pm_TrimmingHeight'), '写す縦の範囲', 4200); d.wait(7000);
-    scene(d, 'merge-3'); d.cam(null, { dur: 600 }); d.cap('「結合」を押すと、結合先を上書き保存します。元のファイルは Bk_Merge に入ります。');
+    scene(d, 'merge-3'); d.cam(null, { dur: 600 }); d.cap('「結合」を押すと、結合先を上書き保存します。元のファイルは Cheetos\\BK\\日付_Merge に入ります。');
     markR(d, U('merge-3', 'pm_Button_Merge'), '', 3000); to(d, 'merge-3', 'pm_Button_Merge', { dur: 1000 }); d.wait(5400);
 
     d.chapter('⑥ 集める'); scene(d, 'collect-2'); d.cam(null, { dur: 600 });

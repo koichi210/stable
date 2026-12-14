@@ -201,20 +201,24 @@
           '<p class="gg-files">📄 <code>analyze.js</code> の <code>analyzeShort</code> / <code>crossPoint</code> / <code>rightsDuring</code>、<code>server.js</code> の <code>addCrossPoints</code>、<code>public/app.js</code> の <code>points</code></p>',
       },
       {
-        title: '6. チャート(日足・週足)',
+        title: '6. チャート(分足・時足・日足・週足)',
         camera: SR.cam('p-card', 830, 440, 6.6),
         show: ['h-c-chart', 'h-c-tabs', 'h-c-info'],
         html:
           '<p>カードの右(幅1000px未満では下)に、ローソク足のチャートを出します。</p>' +
           '<table><tr><th>タブ</th><th>本数</th><th>移動平均線</th></tr>' +
+          '<tr><td>分足(5分)</td><td>200本</td><td>5本・25本・75本線</td></tr>' +
+          '<tr><td>時足(1時間)</td><td>120本</td><td>5本・25本・75本線</td></tr>' +
           '<tr><td>日足</td><td>100本</td><td>5日・25日・75日線</td></tr>' +
           '<tr><td>週足</td><td>78本</td><td>13週・26週線</td></tr></table>' +
           '<ul><li>短い2本の線の交差に印: ▲ ゴールデンクロス(足の下)/ ▼ デッドクロス(足の上)</li>' +
           '<li>買いの範囲(帯)・利確(破線)・損切り(点線)を横線で引き、右の目盛りに値段を出す</li>' +
           '<li>ローソク足の色は<b>前の足の終値より上がったら赤・下がったら青</b>。中抜きは始値より上で終わった足、塗りつぶしは下で終わった足</li>' +
+          '<li><b>横に広げられます</b>。スマホは2本指で広げる・縮める(ページごとの拡大にはならない)、PC は <code>Ctrl</code>＋ホイール(トラックパッドのピンチ)か「－／＋／全体」ボタン。広げたら1本指(PC はドラッグ)で左右に動かします。1本は最大48px まで。右の値段の目盛りは動かさず、下の目盛りは広げるほど細かくなります(日足は月→週→日、時足は日→時、分足は時→30分)</li>' +
+          '<li>分足・時足は縦の幅を足と移動平均に合わせます(計画の値段まで入れると足がつぶれるため)。はみ出した利確・買い・損切りは、右の目盛りの端に <code>↑</code> <code>↓</code> 付きで出ます。分足・時足は約20分遅れ</li>' +
           '<li><b>なぞると</b>、上の行にその足の始値・高値・安値・終値・前日比・出来高・移動平均が出る(画面の例は 10/15 の足)</li></ul>' +
           '<div class="gg-note">20銘柄を一度に取りに行かないよう、<b>画面に近づいたカードから</b>読み込みます。一度取ったチャートは画面の中で覚えておきます。</div>' +
-          '<p class="gg-files">📄 <code>public/app.js</code> の <code>chartBox</code> / <code>showChart</code> / <code>drawChart</code>、<code>analyze.js</code> の <code>chartSeries</code></p>',
+          '<p class="gg-files">📄 <code>public/app.js</code> の <code>chartBox</code> / <code>showChart</code> / <code>drawChart</code>(<code>MAX_STEP</code> など)、<code>server.js</code> の <code>CHART_SPECS</code>、<code>analyze.js</code> の <code>chartSeries</code></p>',
       },
       {
         title: '7. 配当と株主優待',
@@ -337,6 +341,7 @@
           '<tr><td><code>autostart.ps1</code> / <code>open.ps1</code></td><td>窓なしで裏起動する / 起動してから開く(秘書さんのメニューやランチャーから呼ぶ)</td></tr>' +
           '<tr><td><code>remote-setup.ps1</code></td><td>自分の Tailscale(VPN)につないだスマホから開けるようにする(インターネットには公開しない)</td></tr></table>' +
           '<ul><li>画面右上の「<b>⏻ 停止</b>」でも止められます(止めると見張りも止まる)。このボタンは PC の画面(<code>127.0.0.1</code> / <code>localhost</code>)にだけ出ます</li>' +
+          '<li>PC の起動時に動かすには、秘書さんの <code>settings.json</code> の <code>StartupLaunch</code> に <code>autostart.ps1</code> を書きます(起動の流れは「PC 起動 → 秘書さん → 株レーダー」だけ。<code>remote-setup.ps1</code> は起動用のタスクを作りません)。スマホ用に設定済みなら、Tailscale の中継が切れていれば張り直します</li>' +
           '<li>前提は Node.js 20 以上。npm パッケージは使いません</li>' +
           '<li>短期の売買は、損失を他の利益と相殺できる特定口座の方が向いています(画面の下の注意書き)</li></ul>' +
           '<div class="gg-note">データは約20分遅れの公開データで、決算の中身やニュースは読んでいません。注文の前に、証券会社の画面で今の値段を確かめてください。仕組みは「データの流れ」「内部設計」へ。</div>' +

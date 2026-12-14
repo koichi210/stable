@@ -123,6 +123,7 @@
           '<li><code>UpdateControlState</code>: 変換中はリスト・オプション・変換開始を押せなくし、中止だけ押せるようにする</li>' +
           '<li><code>ShowProgress</code> / <code>ShowResult</code>: ステータスバー・プログレスバー・ログへ出す</li>' +
           '<li><code>Window_Closing</code>: 変換中なら確認して、<b>中止が終わってから</b>閉じ直す(<code>_closeRequested</code>)。すぐ閉じると作業中のスレッドが <code>.png.tmp</code> を残すため</li></ul>' +
+          '<p>変換元とログのリストは、ドラッグ範囲選択・Ctrl+ドラッグ・外側での自動スクロールを足した <code>ListBoxEx</code>(<code>_Common/Wpf/WpfListBoxEx.cs</code>)です。</p>' +
           '<p class="gg-files">📄 <code>MainWindow.xaml</code> / <code>MainWindow.xaml.cs</code> / <code>App.xaml.cs</code></p>',
       },
       {
@@ -160,8 +161,9 @@
           '<p><code>AppSettings</code> は、変換元のリスト・サブフォルダ・上書き・日時・並列数の5つだけを持つクラスです。起動時に <code>Load</code>、閉じるときに <code>Save</code>(Newtonsoft.Json)。壊れていたら既定値で起動します。</p>' +
           '<p>置き場所は Essentials の他のツールと同じ仕組み:</p>' +
           '<ul><li><code>UserDataLocation.GetUserDataFolder("HeifToPng")</code> が、exe の横の <b><code>DataFolder.txt</code>(案内板)</b>を読んで実際のフォルダを決める(既定 <code>%LOCALAPPDATA%\\HeifToPng</code>)</li>' +
-          '<li><code>WpfDataFolderMenu.Attach</code> がタイトルバーの右クリックメニューに「データ保存先を変更」を足し、<code>DataFolderMenu.ChangeDataFolder</code> が引っ越しを受け持つ</li></ul>' +
-          '<p class="gg-files">📄 <code>AppSettings.cs</code>、<code>_Common/UserDataLocation.cs</code> / <code>DataFolderMenu.cs</code> / <code>Wpf/WpfDataFolderMenu.cs</code></p>',
+          '<li><code>WpfDataFolderMenu.Attach</code> がタイトルバーの右クリックメニューに「データ保存先を変更」を足し、<code>DataFolderMenu.ChangeDataFolder</code> が引っ越しを受け持つ</li>' +
+          '<li>同じシステムメニューに <code>WpfDarkTheme.AttachSystemMenu</code> が「ダークモード」を足す(オン・オフは <code>HKCU\\Software\\StandardTemplate\\DarkMode</code> にアプリ名ごとに保存)</li></ul>' +
+          '<p class="gg-files">📄 <code>AppSettings.cs</code>、<code>_Common/UserDataLocation.cs</code> / <code>DataFolderMenu.cs</code> / <code>Wpf/WpfDataFolderMenu.cs</code> / <code>Wpf/WpfDarkTheme.cs</code></p>',
       },
       {
         title: '5. 失敗の扱い',
@@ -197,8 +199,8 @@
         html:
           '<table><tr><th>ファイル</th><th>役割</th></tr>' +
           '<tr><td><code>HeifToPng.csproj</code></td><td>SDK 形式・net48・x64。Magick.NET-Q8-x64 14.17.2 / Newtonsoft.Json / WindowsAPICodePack-Shell、<code>_Common</code> のファイルをリンク</td></tr>' +
-          '<tr><td><code>App.xaml(.cs)</code></td><td>起動。例外ガードを入れる</td></tr>' +
-          '<tr><td><code>MainWindow.xaml(.cs)</code></td><td>画面とその処理</td></tr>' +
+          '<tr><td><code>App.xaml(.cs)</code></td><td>起動。例外ガードとダークテーマ(<code>WpfDarkTheme.Install</code>)を入れ、描画をソフトウェア描画(<code>RenderMode.SoftwareOnly</code>)にする</td></tr>' +
+          '<tr><td><code>MainWindow.xaml(.cs)</code></td><td>画面とその処理。変換元・ログのリストは範囲選択を拡張した <code>stc:ListBoxEx</code></td></tr>' +
           '<tr><td><code>HeifConverter.cs</code></td><td>変換のすべて(<code>ConvertOptions</code> / <code>ConvertProgress</code> / <code>ConvertResult</code> / <code>ConvertJob</code> / <code>JobOutcome</code> も)</td></tr>' +
           '<tr><td><code>AppSettings.cs</code></td><td>前回の入力</td></tr>' +
           '<tr><td><code>Properties/AssemblyInfo.cs</code></td><td>バージョンなど。テストに internal を見せる</td></tr>' +

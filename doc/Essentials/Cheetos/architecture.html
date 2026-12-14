@@ -148,11 +148,13 @@
         focus: ['app', 'mw', 'rp', 'L-ui', 'a-app-ctl', 'stc'],
         show: ['a-app-ctl'],
         html:
-          '<p><b>App</b>(<code>App.xaml.cs</code>)は <code>OnStartup</code> で <code>StcWpfExceptionGuard.Install</code> を呼び、予期しない例外をダイアログで知らせます。</p>' +
+          '<p><b>App</b>(<code>App.xaml.cs</code>)は <code>OnStartup</code> で <code>StcWpfExceptionGuard.Install</code>(予期しない例外をダイアログで知らせる)と <code>WpfDarkTheme.Install("Cheetos")</code>(ダークモード)を呼び、描画を GPU を使わない<b>ソフトウェア描画</b>(<code>RenderMode.SoftwareOnly</code>)にします(メモリが減る)。</p>' +
           '<p><b>MainWindow</b>は<b>6つのタブをもつ1つの画面</b>で、<code>partial class</code> を機能ごとのファイルに分けています。</p>' +
           '<table><tr><th>ファイル</th><th>受け持ち</th></tr>' +
           '<tr><td><code>MainWindow.xaml(.cs)</code></td><td>画面定義、起動時の初期化、設定の保存・復元、処理状況の欄、<code>FileCollect</code> の移動</td></tr>' +
-          '<tr><td><code>CaptureWindow.cs</code></td><td>CaptureWindow タブ(<code>Button_Capture_Click</code> / <code>CaptureForeground</code>)</td></tr>' +
+          '<tr><td><code>CaptureWindow.cs</code></td><td>CaptureWindow タブ(<code>Button_Capture_Click</code>、上書き確認 <code>ConfirmOverwriteCaptureFiles</code>、進み具合を見る監視タイマー、表の貼り付け・ドラッグでの座標入力)</td></tr>' +
+          '<tr><td><code>CaptureRunner.cs</code></td><td>連続キャプチャの本体(別スレッドで「行を順に実行」。<b>次の予定時刻</b>を持ち、自動復旧 <code>CheckWatchdog</code> が止まった行を飛ばして新しいスレッドで続ける。WinForms版と同じファイル)</td></tr>' +
+          '<tr><td><code>LogicEx.cs</code> / <code>TrimHeightPattern.cs</code></td><td>画面を知らない純粋なロジック(バックアップ先の名前 <code>GetNewBackupDirectoryPath</code>・キャプチャ画像名・予定時刻・表の貼り付け解析 / PictMerge の「開始位置」「等間隔」を「開始,終了」の行にする)</td></tr>' +
           '<tr><td><code>PictTrim.cs</code></td><td>PictTrim タブ</td></tr>' +
           '<tr><td><code>Rotation.cs</code></td><td>Rotation タブ(上の方に <code>Rotation</code> クラス本体もある)</td></tr>' +
           '<tr><td><code>DistOrient.cs</code></td><td>DistOrient タブ</td></tr>' +
@@ -171,7 +173,7 @@
           '<li><code>InitializeBackgroundWorkers</code>: Trim / Merge / Orient / Rotation の4つの <code>BackgroundWorker</code> を用意し、<b>進捗表示のハンドラは1つ(<code>BkgWorker_ProgressChanged</code>)を共有</b></li>' +
           '<li><code>InitializeDataGridView</code>: 表の列と、ドロップダウンの選択肢(<code>Move</code> / <code>LeftDown</code>、〇 / ×)</li>' +
           '<li><code>RegisterSaveRestoreItems</code> → <code>_sr.LoadOrDefault("Cheetos.json")</code> → プロファイル一覧(<code>WpfProfile.UpdateProfileList</code>)</li>' +
-          '<li><code>SourceInitialized</code> で <code>_cw.TargetWindow = WpfUtils.CreateScreenAnchor(this)</code>(CurrentScreen 用の目印)</li>' +
+          '<li><code>SourceInitialized</code> で <code>_captureTargetWindow = WpfUtils.CreateScreenAnchor(this)</code>(CurrentScreen 用の目印)</li>' +
           '<li><code>WpfDataFolderMenu.Attach</code>: タイトルバーのメニューに「データ保存先を変更」を追加</li></ol>' +
           '<div class="gg-note">コンストラクタが<b>保存先フォルダを引数でもらえる</b>ので、テストは実際のユーザーデータに触れずに <code>MainWindow</code> を作れます(<code>internal</code>、<code>InternalsVisibleTo</code>)。</div>' +
           '<p class="gg-files">📄 <code>MainWindow.xaml.cs</code> の <code>MainWindow(...)</code> / <code>InitializeBackgroundWorkers</code> / <code>InitializeDataGridView</code></p>',
@@ -184,7 +186,7 @@
         html:
           '<p>別スレッドへ値を渡す型と、画面の部品を支える小さな型です。</p>' +
           '<ul><li><b><code>WorkerParams.cs</code></b>: <code>TrimWorkerParam</code> / <code>MergeWorkerParam</code> / <code>RotationWorkerParam</code> / <code>OrientWorkerParam</code>。<b>名前つきのプロパティ</b>で、<code>BackgroundWorker.RunWorkerAsync</code> に渡す値(パス・数値・選んだファイル名の配列)を運ぶ。<br>以前は <code>List&lt;object&gt;</code> に順番に詰めて <code>genericlist[4]</code> のように取り出していて、並びのずれやキャストの間違いが実行するまで分からなかったため</li>' +
-          '<li><b><code>CaptureGridRow</code></b>: 表の1行(5列の文字列)。<code>INotifyPropertyChanged</code> で、<code>Sleep</code> / <code>MouseX</code> / <code>MouseY</code> / <code>MouseAction</code> / <code>Capture</code> のプロパティと、列番号で読み書きするインデクサ、<code>ToList</code> / <code>FromList</code>(保存ファイル用)を持つ</li>' +
+          '<li><b><code>CaptureGridRow</code></b>: 表の1行(6列の文字列。最後の <code>Comment</code> は後から足した列)。<code>INotifyPropertyChanged</code> で、<code>Sleep</code> / <code>MouseX</code> / <code>MouseY</code> / <code>MouseAction</code> / <code>Capture</code> / <code>Comment</code> のプロパティと、列番号で読み書きするインデクサ、<code>ToList</code> / <code>FromList</code>(保存ファイル用)を持つ</li>' +
           '<li><b><code>WpfUtils</code></b>: 一覧の並べ替え(<code>SetSortedItems</code>)、<code>Bitmap</code> → <code>BitmapSource</code>(<code>ToBitmapSource</code>)、数字以外を消す(<code>ClearIfNotInteger</code>)、CurrentScreen 用の目印コントロール(<code>CreateScreenAnchor</code>)</li></ul>' +
           '<p class="gg-files">📄 <code>WorkerParams.cs</code>、<code>CaptureGridRow.cs</code>、<code>WpfUtils.cs</code></p>',
       },
@@ -285,7 +287,7 @@
           '<ul><li><b>画面 → ロジック → 外部</b>の一方通行。ロジック(<code>PicEdit</code> など)は画面を知らないので、<b>テストでき、プレビューとも共用</b>できる</li>' +
           '<li><b>撮影の本体(<code>CaptWindow</code>)と設定の保存は共通部品</b>。WinForms 版 Cheetos や他のツールと同じソースなので、直した結果が全部に効く。保存キーを WinForms 版と同じにして、設定ファイルも互換</li>' +
           '<li><b>別スレッドへは「名前つきの型」で値を渡す</b>(<code>WorkerParams</code>)。順番に詰めて位置で取り出す方式をやめた</li>' +
-          '<li><b>どの加工タブも「バックアップ → 加工 → 上書き」</b>。間違えても <code>Bk_</code> から戻せる</li>' +
+          '<li><b>どの加工タブも「バックアップ → 加工 → 上書き」</b>。間違えても <code>Cheetos\\BK</code> の毎回新しいバックアップフォルダから戻せる</li>' +
           '<li><b>MainWindow は大きいので、タブごとのファイルに分けた</b>(partial class)。1ファイルにすると数千行になるのを避ける</li></ul>' +
           '<p>仕組みの動きは「データの流れ」、実際の操作は「使い方」のページで見られます。</p>' +
           '<p class="gg-files">📄 <code>Essentials/Cheetos</code>(<code>Cheetos/</code> 本体と <code>Tests/</code>)、<code>Essentials/_Common</code></p>',

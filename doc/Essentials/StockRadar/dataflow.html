@@ -260,15 +260,18 @@
         title: '7. チャート(GET /api/chart)',
         camera: { pos: [1, 24, 20], target: [1, 0, 1] },
         focus: F(['ui', 'chartapi', 'hist', 'yahoo'], [['ui', 'chartapi'], ['chartapi', 'hist'], ['hist', 'yahoo']]),
-        update: function (g, t) { travel(g, t, pts(['ui', 'chartapi', 'hist', 'chartapi', 'ui']), 1.4, ['code・interval', '日足1年 / 週足2年', 'chartSeries', '100本 / 78本']); },
+        update: function (g, t) { travel(g, t, pts(['ui', 'chartapi', 'hist', 'chartapi', 'ui']), 1.4, ['code・interval', '分足5日 / 時足3か月 / 日足1年 / 週足2年', 'chartSeries', '200 / 120 / 100 / 78本']); },
         html:
           '<p>チャートは結果の JSON には入れず、カードが<b>画面に近づいたとき</b>(<code>IntersectionObserver</code>、手前400px)に1銘柄ずつ取りに行きます。</p>' +
           '<table><tr><th>interval</th><th>取る範囲</th><th>返す本数と線</th></tr>' +
+          '<tr><td><code>5m</code>(分足)</td><td>5日</td><td>200本、5・25・75本線</td></tr>' +
+          '<tr><td><code>60m</code>(時足)</td><td>3か月</td><td>120本、5・25・75本線</td></tr>' +
           '<tr><td><code>1d</code>(日足)</td><td>1年</td><td>100本、5・25・75日線</td></tr>' +
           '<tr><td><code>1wk</code>(週足)</td><td>2年</td><td>78本、13・26週線</td></tr></table>' +
           '<ul><li><code>chartSeries</code>: 線を引く分だけ前から取り、表示する本数に切り出し、短い2本の線の交差の位置と、足ごとの前の終値(ローソク足の赤青用)を付ける</li>' +
-          '<li>日足・週足は <code>history</code> の10分のキャッシュを通る。画面の側も一度取った分は覚えておく(<code>chartCache</code>)</li>' +
-          '<li>描くのは画面(SVG)。なぞったときの値段の表示も画面だけで行う</li></ul>' +
+          '<li>これは <code>server.js</code> の <code>CHART_SPECS</code> に並べた4種類だけ(それ以外の interval は 400)。<code>chartSeries</code> は足の始まりの時刻 <code>t</code> も返す(分足・時足の目盛り用)</li>' +
+          '<li>日足・週足は <code>history</code> の10分、分足・時足は<b>1分</b>のキャッシュを通る(場中に動くため)。画面の側も一度取った分は覚えておく(<code>chartCache</code>)</li>' +
+          '<li>描くのは画面(SVG)。なぞったときの値段の表示も、横に広げる(2本指・<code>Ctrl</code>＋ホイール・－／＋／全体)・動かす操作も画面だけで行う(サーバーには聞かない)</li></ul>' +
           '<p class="gg-files">📄 <code>server.js</code> の <code>handle</code>(<code>/api/chart</code>)、<code>analyze.js</code> の <code>chartSeries</code>、<code>public/app.js</code> の <code>chartObserver</code> / <code>showChart</code> / <code>drawChart</code></p>'
       },
       {

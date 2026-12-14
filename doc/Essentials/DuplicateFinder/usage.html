@@ -65,7 +65,7 @@
         html:
           '<p>左上の「対象フォルダ」に、探したいフォルダ(<b>サブフォルダも含めて</b>)を登録します。<b>複数入れて</b>、フォルダをまたいだ重複も探せます。</p>' +
           '<ul><li><b>追加(B)...</b> ボタンでフォルダ選択</li><li>フォルダを<b>ウィンドウへドラッグ＆ドロップ</b>(複数可)</li>' +
-          '<li><b>外す</b> / <code>Delete</code> キーでリストから外す(<b>フォルダ自体は消えません</b>)</li>' +
+          '<li><b>外す</b> / <code>Delete</code> キーでリストから外す(<b>フォルダ自体は消えません</b>)。リストは複数選択できて、ドラッグで範囲選択、<code>Ctrl</code>+ドラッグで追加、リストの外までドラッグすると自動スクロールします</li>' +
           '<li><b>▲▼</b> で順番を変える。<b>上にあるフォルダほど優先</b>で、後の「自動選択」で残す側になります(上=本体、下=バックアップ、という使い方)</li></ul>' +
           '<div class="gg-note">フォルダが入れ子(例: <code>Videos</code> とその中の <code>Videos\\本体</code>)なら、外側だけを探索して二重に数えません。</div>' +
           '<p class="gg-files">📄 <code>MainWindow.xaml.cs</code> の <code>AddFolders</code> / <code>Window_PreviewDrop</code>、<code>DuplicateScanner.StartFolders</code></p>',
@@ -154,6 +154,7 @@
         camera: { pos: [0, 5, 31], target: [0, 3.9, 0] },
         html:
           '<p>終了時に、フォルダ・各条件・自動選択ルール・「ごみ箱へ移動」の状態を <code>settings.json</code> へ保存し、次回起動で復元します(壊れていたら既定値で起動)。</p>' +
+          '<p>タイトルバー左上のアイコン(システムメニュー)の<b>ダークモード</b>で暗い配色にできます(設定は <code>HKCU\\Software\\StandardTemplate\\DarkMode</code>)。</p>' +
           '<p>保存先は既定で <code>%LOCALAPPDATA%\\DuplicateFinder\\</code>。exeと同じフォルダの <code>DataFolder.txt</code>(1行目が保存先のパス)が指す場所を使います。タイトルバーを右クリック →「データ保存先を変更」でフォルダを選ぶと、<code>settings.json</code> を新しい場所へ引っ越せます(確認あり)。完了後は再起動せず、その場で新しい場所の設定を読み込みます(無ければ初期状態)。検索中・削除中は変更できません。</p>' +
           '<p>次のものは、そもそも比較の対象にしません:</p>' +
           '<ul><li>ジャンクション・シンボリックリンクのフォルダ(同じファイルの二重カウントや無限ループを避けるため)</li>' +

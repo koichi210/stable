@@ -134,6 +134,7 @@
     this.camAnim = null;
     this._setupDom();
     this._setupThree();
+    this._setupUx();
     var self = this;
     cfg.build && cfg.build(this);
     Object.keys(this.objects).forEach(function (id) { self.dim[id] = { cur: 1, target: 1 }; });
@@ -162,7 +163,8 @@
       (cfg.subtitle ? '<div class="gg-sub">' + esc(cfg.subtitle) + '</div>' : '') + '</div>' +
       '</header>' +
       '<main class="gg-main">' +
-      '<div class="gg-stage"><div class="gg-hint">ドラッグで回転・ホイールで拡大縮小</div></div>' +
+      '<div class="gg-stage"><div class="gg-hint">ドラッグで回転・ホイールで拡大縮小・物をクリックでその説明へ</div></div>' +
+      '<div class="gg-split" role="separator" aria-orientation="vertical" title="ドラッグで説明パネルの幅を変えられます（ダブルクリックで元に戻る）"></div>' +
       '<aside class="gg-panel">' +
       '<nav class="gg-steps"></nav>' +
       '<section class="gg-body"></section>' +
@@ -661,6 +663,133 @@
         if (p === root) { self._applyDim(o, self.dim[cid].cur); return; }
         p = p.parent;
       }
+    });
+  };
+
+  // ------------------------------------------------------------- 操作の補助
+  // ① 右の説明パネルとの境目をドラッグして、パネルの幅を変えられる（ダブルクリックで元の幅）
+  // ② 3D の物をクリックすると、それを説明しているステップへ飛ぶ
+  //    探し方: その物（または親グループ）の id が focus / show に入っているステップ（いちばん絞り込んだもの）→
+  //    なければ、カメラの注目点がクリックした場所にいちばん近いステップ（最初の「全体」は除く）
+  Guide.prototype._setupUx = function () {
+    var self = this;
+    var main = this.stage.parentNode;
+    var panel = main.querySelector('.gg-panel');
+    var split = main.querySelector('.gg-split');
+    var KEY = 'gg-panel-w';
+
+    function setW(w) {
+      var max = Math.max(320, main.clientWidth - 280);
+      w = Math.round(Math.min(Math.max(w, 260), max));
+      panel.style.flex = '0 0 ' + w + 'px';
+      panel.style.maxWidth = 'none';
+      panel.style.width = w + 'px';
+      return w;
+    }
+    function saved() { try { return parseInt(localStorage.getItem(KEY), 10) || 0; } catch (e) { return 0; } }
+    if (split) {
+      if (saved()) setW(saved());
+      split.addEventListener('pointerdown', function (e) {
+        if (e.button !== 0) return;
+        split.setPointerCapture(e.pointerId);
+        split.classList.add('drag');
+        e.preventDefault();
+      });
+      split.addEventListener('pointermove', function (e) {
+        if (!split.classList.contains('drag')) return;
+        setW(main.getBoundingClientRect().right - e.clientX);
+        window.dispatchEvent(new Event('resize'));
+      });
+      var endDrag = function () {
+        if (!split.classList.contains('drag')) return;
+        split.classList.remove('drag');
+        try { localStorage.setItem(KEY, String(parseInt(panel.style.width, 10) || 0)); } catch (e) { /* 保存できなくても困らない */ }
+      };
+      split.addEventListener('pointerup', endDrag);
+      split.addEventListener('pointercancel', endDrag);
+      split.addEventListener('dblclick', function () {
+        panel.style.flex = ''; panel.style.maxWidth = ''; panel.style.width = '';
+        try { localStorage.removeItem(KEY); } catch (e) { /* 同上 */ }
+        window.dispatchEvent(new Event('resize'));
+      });
+      window.addEventListener('resize', function () { if (panel.style.width) setW(parseInt(panel.style.width, 10)); });
+    }
+
+    var ray = new T.Raycaster();
+    var mouse = new T.Vector2();
+    var el = this.renderer.domElement;
+
+    function pick(e) {
+      var r = el.getBoundingClientRect();
+      mouse.set((e.clientX - r.left) / r.width * 2 - 1, -((e.clientY - r.top) / r.height) * 2 + 1);
+      ray.setFromCamera(mouse, self.camera);
+      var list = ray.intersectObjects(self.scene.children, true);
+      for (var i = 0; i < list.length; i++) {
+        var o = list[i].object;
+        if (o.isLine || o.isPoints) continue;
+        var vis = true, p = o;
+        while (p) { if (!p.visible) { vis = false; break; } p = p.parent; }
+        if (!vis) continue;
+        var m = Array.isArray(o.material) ? o.material[0] : o.material;
+        if (m && m.opacity < 0.2) continue;       // 薄くなっている（今は関係ない）物は無視
+        return list[i];
+      }
+      return null;
+    }
+
+    function byId(id) {
+      var steps = self.cfg.steps, best = -1, bestN = Infinity;
+      ['focus', 'show'].forEach(function (key) {
+        if (best >= 0) return;
+        steps.forEach(function (s, k) {
+          var a = s[key];
+          if (!a || a.indexOf(id) < 0) return;
+          if (a.length < bestN || (a.length === bestN && k === self.stepIndex)) { best = k; bestN = a.length; }
+        });
+      });
+      return best;
+    }
+    function byPlace(point) {
+      var steps = self.cfg.steps, best = -1, bestD = Infinity;
+      steps.forEach(function (s, k) {
+        if (k === 0 || !s.camera) return;
+        var d = point.distanceTo(v3(s.camera.target || [0, 0, 0]));
+        if (d < bestD) { best = k; bestD = d; }
+      });
+      return best;
+    }
+    function stepAt(h) {
+      var p = h.object;
+      while (p) {
+        if (p.name && self.objects[p.name] === p) {
+          var k = byId(p.name);
+          if (k >= 0) return k;
+        }
+        p = p.parent;
+      }
+      return byPlace(h.point);
+    }
+
+    var down = null, hoverBusy = false;
+    el.addEventListener('pointerdown', function (e) { down = { x: e.clientX, y: e.clientY, t: Date.now() }; });
+    el.addEventListener('pointerup', function (e) {
+      var d = down; down = null;
+      if (!d || e.button !== 0) return;
+      if (Math.abs(e.clientX - d.x) > 5 || Math.abs(e.clientY - d.y) > 5 || Date.now() - d.t > 600) return;   // ドラッグは回転
+      var h = pick(e);
+      if (!h) return;
+      var k = stepAt(h);
+      if (k >= 0) self.go(k);
+    });
+    el.addEventListener('pointermove', function (e) {
+      if (e.buttons || hoverBusy) return;
+      hoverBusy = true;
+      setTimeout(function () {
+        hoverBusy = false;
+        var h = pick(e);
+        var k = h ? stepAt(h) : -1;
+        el.style.cursor = k >= 0 && k !== self.stepIndex ? 'pointer' : '';
+      }, 50);
     });
   };
 

@@ -7,9 +7,9 @@
 <!--
   FileArranger の機能ごとのデモ(1機能=1本の短い動画風ページ)。demo.html?f=partition のように機能を指定します。
   ・実際のアプリ(Release の exe)を、撮影用のダミーのフォルダ・ファイルに対して動かして撮ったスクショに、カーソル・ズーム・字幕を重ねています。
-  ・画面に出るフォルダ名・ファイル名は、すべてデモ用に作った架空のものです(オグさん自身のファイルには触れていません)。
-  ・素材は demo-img/ (スクショ。ウィンドウのタイトルバーは外してあり、再生部品が自前の枠を描きます)と demo-pts.js (要素の座標。スクショ上の画素)。
-    座標は UI Automation で実際のボタン・行の位置を取ったものです。画面を変えたら撮り直してください。
+  ・画面に出るフォルダ名・ファイル名は、すべてデモ用に作った架空のものです(実際の個人のファイルには触れていません)。
+  ・素材は demo-img/ (スクショ。ウィンドウのタイトルバーは外してあり、再生部品が自前の枠を描きます。ダークモードにはしていない、ふつうの配色の画面です)と demo-pts.js (要素の座標。スクショ上の画素)。
+    座標は実際のウィンドウからボタン・行の位置を取ったものです(撮影用のダミーのフォルダに対して動かして自動で取得)。画面を変えたら撮り直してください。
   ・再生部品は ../lib/demo-player.js(Essentials共通)。
 -->
 <script src="../lib/demo-player.js"></script>
@@ -18,8 +18,8 @@
 <body>
 <script>
 (function () {
-  // スクショは 806x562(タイトルバーを除いたウィンドウ)。座標(demo-pts.js)もその画素
-  var FW = 806, FH = 562;
+  // スクショは 776x586(タイトルバーを除いたウィンドウの中身)。座標(demo-pts.js)もその画素
+  var FW = 776, FH = 586;
   var DUMMY = '※ 画面のフォルダ名・ファイル名は、すべてデモ用のダミー(架空)です。';
 
   // ---- 台本の小道具(座標は demo-pts.js から。推測の座標は使わない) ----
@@ -74,7 +74,7 @@
     d.wait(3800);
     d.cap('「フォルダ格納先」のプルダウンを開くと、候補が並びます。\n新規追加リストの名前には、Suffix が付いています。');
     tap(d, P('common-pf', 'pf_comboBox_MoveDestDirName'), { dur: 900 }); d.wait(200); d.scene('common-pf-dd.png', { fade: 120 });
-    d.mark({ x: 124, y: 142, w: 454, h: 104 }, { label: '候補', dur: 4200 }); d.wait(5600);
+    markR(d, window.FA_PTS['common-pf-dd'].popup, '候補', 4200); d.wait(5600);
   };
 
   // =================================================================
@@ -89,32 +89,42 @@
     to(d, P('md-1', 'md_comboBox_TargetDir'), { dur: 700 }); markR(d, U(P('md-1', 'md_textBox_SourceDir'), P('md-1', 'md_comboBox_TargetDir')), '格納元と格納先', 3000); d.wait(3300);
     d.cap('「リストアップ」を押します。');
     tap(d, P('md-1', 'md_button_Listup'), { dur: 900 }); d.scene('md-2.png', { fade: 150 }); d.wait(900);
-    d.cap('ファイルが直接入っているフォルダだけが、サブフォルダも含めて並びます。\n「フォルダ数」に件数が出ます。');
+    d.cap('ファイルが直接入っているフォルダだけが、サブフォルダも含めて並びます。\n左下に「0 / 4 選択中」のように、選んだ数と全体の数が出ます。');
     markR(d, U(RW('md-2', 'md_listBox_Listup', 0), RW('md-2', 'md_listBox_Listup', 3)), '4つのフォルダ', 4200);
     d.wait(5200);
 
+    d.chapter('表示する階層');
+    d.cap('一覧の上の「表示階層」で、フォルダ名をどこまで見せるかを変えられます。\n「最下層から 0 番目」は、ファイルが入っているフォルダそのものです。');
+    markR(d, P('md-2', 'md_textBox_LevelFromBottom'), '表示階層', 3600); d.wait(4200);
+    d.cap('1 にすると、いちばん下の1階層を外した名前で並びます。数字は ↑↓ キーでも変えられ、ディスクを読み直さずにすぐ切り替わります。');
+    typeInto(d, P('md-2', 'md_textBox_LevelFromBottom'), 'md-lv1.png');
+    zoomR(d, U(RW('md-lv1', 'md_listBox_Listup', 0), RW('md-lv1', 'md_listBox_Listup', 3)), { minW: 520 }); d.wait(4800); d.cam(null, { dur: 700 });
+    d.cap('2 にすると、さらに1階層外れて、上のほうのフォルダ名だけになります。');
+    d.scene('md-lv2.png', { fade: 160 });
+    zoomR(d, U(RW('md-lv2', 'md_listBox_Listup', 0), RW('md-lv2', 'md_listBox_Listup', 1)), { minW: 520 }); d.wait(4200); d.cam(null, { dur: 700 });
+
     d.chapter('選んで移動');
-    d.cap('移したいフォルダを選びます。複数選べて、「選択数」に数が出ます。');
-    tap(d, RW('md-2', 'md_listBox_Listup', 0), { dur: 900 }); d.wait(200); tap(d, RW('md-2', 'md_listBox_Listup', 2), { dur: 700 });
+    d.cap('0 に戻して、移したいフォルダを選びます。複数選べます。ここでは、2つの「写真」フォルダを選びます。');
+    d.scene('md-2.png', { fade: 160 }); d.wait(300);
+    tap(d, RW('md-2', 'md_listBox_Listup', 1), { dur: 900 }); d.wait(200); tap(d, RW('md-2', 'md_listBox_Listup', 3), { dur: 700 });
     d.scene('md-3.png', { fade: 120 }); d.wait(1500);
     d.cap('「サブディレクトリを移動」は、選んだフォルダそのものを、格納先の直下へ移します。\n途中の階層(夏休み、秋の遠足)は持っていきません。');
     markR(d, P('md-3', 'md_button_MoveSubDir'), '選んだフォルダだけ', 3600); tap(d, P('md-3', 'md_button_MoveSubDir'), { dur: 1100 });
     d.scene('md-4.png', { fade: 150 }); d.wait(900);
-    d.cap('移したフォルダは、リストから消えました。');
-    zoomR(d, U(RW('md-4', 'md_listBox_Listup', 0), RW('md-4', 'md_listBox_Listup', 1)), { minW: 520 }); d.wait(3800); d.cam(null, { dur: 700 });
-    d.cap('隣の「トップディレクトリを移動」は、選んだフォルダが入っている、格納元直下の一番上のフォルダごと移します。');
-    markR(d, P('md-4', 'md_button_MoveTopDir'), 'フォルダごと', 4200); to(d, P('md-4', 'md_button_MoveTopDir'), { dur: 800 }); d.wait(5200);
+    d.cap('移したフォルダは、移したあとにディスクを読み直さず、リストからだけ消えます。');
+    zoomR(d, U(RW('md-4', 'md_listBox_Listup', 0), RW('md-4', 'md_listBox_Listup', 1)), { minW: 520 }); d.wait(4200); d.cam(null, { dur: 700 });
 
     d.chapter('移動先を確かめる');
     d.cap('「フォルダ格納元」を移動先に変えてリストアップすると、移った様子が見られます。');
     d.scene('md-5.png', { fade: 250 }); d.wait(1200);
     markR(d, U(RW('md-5', 'md_listBox_Listup', 0), RW('md-5', 'md_listBox_Listup', 1)), '', 5200);
-    d.cap('同じ名前の「写真」が2つ移ったので、あとから移したほうは、名前の後ろに「_Cnt」と日時が付きました。\n上書きされずに、両方残ります。');
+    d.cap('同じ名前の「写真」が2つ移ったので、あとから移したほうは、名前の後ろに「_Cnt」と番号・日時が付きました。\n上書きされずに、両方残ります。');
     zoomR(d, U(RW('md-5', 'md_listBox_Listup', 0), RW('md-5', 'md_listBox_Listup', 1)), { minW: 520 }); d.wait(7000); d.cam(null, { dur: 700 });
 
     d.chapter('削除');
     d.scene('md-6.png', { fade: 250 }); d.wait(800);
     d.cap('「削除」は、選んだフォルダを中身ごと消します。ごみ箱には入りません。');
+    tap(d, RW('md-6', 'md_listBox_Listup', 1), { dur: 900 }); d.wait(300);
     tap(d, P('md-6', 'md_button_Delete'), { dur: 1100 }); d.wait(200); d.scene('md-del.png', { fade: 150 }); d.wait(1000);
     d.cap('押すと必ず確認が出ます。「いいえ」を押せば、何も消えずに戻ります。');
     markR(d, U(window.FA_PTS['md-del'].dialog.yes, window.FA_PTS['md-del'].dialog.no), '', 3400);
@@ -133,21 +143,28 @@
     markR(d, U(RW('rd-1', 'rd_listView_Target', 0), RW('rd-1', 'rd_listView_Target', 3)), '番号がばらばら', 4200); d.wait(5200);
 
     d.chapter('番号をそろえる');
-    d.cap('直したいフォルダを選びます。選ぶと「変更後」に、番号が2桁にそろった形が出ます。\n(第1話 → 01、第10話 → 10)');
+    d.cap('直したいフォルダを選びます。選ぶと「変更後」に、名前の最後の数字のかたまりが2桁にそろった形で出ます。\n(第1話 → 01、第10話 → 10)');
     tap(d, RW('rd-1', 'rd_listView_Target', 0), { dur: 900 }); d.wait(200); to(d, RW('rd-1', 'rd_listView_Target', 3), { dur: 700 });
     d.scene('rd-2.png', { fade: 150 }); d.wait(900);
     zoomR(d, U(RW('rd-2', 'rd_listView_Target', 0), RW('rd-2', 'rd_listView_Target', 3)), { minW: 520 }); d.wait(5600); d.cam(null, { dur: 700 });
+    d.cap('番号は、ふつうは名前の「うしろ」にある数字のかたまりを自動で探します。\nうまく拾えないときは「番号を手動検索」にチェックを入れると、「後方」(うしろから何文字目)と「検索長」(何文字)を自分で指定できます。');
+    d.scene('rd-manual.png', { fade: 160 }); d.wait(700);
+    markR(d, U(P('rd-manual', 'rd_checkBox_ManualSearchNumber'), P('rd-manual', 'rd_textBox_SearchTitleLength')), '手動検索', 5200); d.wait(6600);
 
     d.chapter('名前を組み立てる');
     d.cap('「結合文字」に作品名を入れると、その後ろに番号が付きます。');
-    typeInto(d, P('rd-2', 'rd_comboBox_MergeWord'), 'rd-3.png'); d.wait(2800);
-    d.cap('「番号前に追加」と「番号後に追加」で、番号の前後に「第」「話」のような文字も付けられます。\n入力するたびに「変更後」が作り直されます。');
+    d.scene('rd-3.png', { fade: 160 }); d.wait(2800);
+    d.cap('「プレフィックス」「サフィックス」で、番号の前後に「第」「話」のような文字も付けられます。「区切り」は、見本のフォルダ名(作品A_01)から作品名(作品A)だけを候補にするための、区切りの文字です。\n入力するたびに「変更後」が作り直されます。');
     tap(d, P('rd-3', 'rd_textBox_AddTitlePreWord'), { dur: 800 }); d.wait(250); to(d, P('rd-3', 'rd_comboBox_AddTitlePostWord'), { dur: 700 }); d.scene('rd-4.png', { fade: 160 });
     markR(d, U(P('rd-4', 'rd_textBox_AddTitlePreWord'), P('rd-4', 'rd_comboBox_AddTitlePostWord')), '', 3400); d.wait(900);
     zoomR(d, U(RW('rd-4', 'rd_listView_Target', 0), RW('rd-4', 'rd_listView_Target', 3)), { minW: 520 }); d.wait(5000); d.cam(null, { dur: 700 });
+    d.cap('「結合文字」のプルダウンには、見本のフォルダ名が並びます。スペースで区切って複数の言葉を入れると、どれか1つでも含む名前だけに絞り込まれます(例:「A C」で作品Aと作品C)。');
+    tap(d, P('rd-4', 'rd_comboBox_MergeWord'), { dur: 900 }); d.wait(200); d.scene('rd-or.png', { fade: 120 });
+    markR(d, window.FA_PTS['rd-or'].popup, '絞り込み', 4200); d.wait(5600);
 
     d.chapter('実行と復元');
     d.cap('「リネーム実行」を押すと、選んだフォルダの名前が変わります。\n入力欄で Ctrl+Enter を押しても実行できます。');
+    d.scene('rd-4.png', { fade: 160 }); d.wait(500);
     tap(d, P('rd-4', 'rd_button_RenameDir'), { dur: 1100 }); d.scene('rd-5.png', { fade: 200 }); d.wait(900);
     zoomR(d, U(RW('rd-5', 'rd_listView_Target', 0), RW('rd-5', 'rd_listView_Target', 3)), { minW: 520 }); d.wait(4500); d.cam(null, { dur: 700 });
     d.cap('間違えたときは「復元」を押すと、直前のリネームがまとめて元の名前に戻ります。');
@@ -232,13 +249,18 @@
     d.cap('ファイルを選ぶと、「移動前名称」に見本のフォルダ名、「移動後名称」に移したあとの名前が出ます。');
     tap(d, RW('pf-1', 'pf_listView_Target', 0), { dur: 900 }); d.wait(200); to(d, RW('pf-1', 'pf_listView_Target', 4), { dur: 700 }); d.scene('pf-2.png', { fade: 150 }); d.wait(900);
     zoomR(d, U(RW('pf-2', 'pf_listView_Target', 0), RW('pf-2', 'pf_listView_Target', 4)), { minW: 560 }); d.wait(4400);
-    d.cap('フォルダ名の最後の数字は、ファイルを入れた分だけ増えます。\n作品Aには2つ入るので 01 → 03、作品Bも 03 → 05 になります。');
+    d.cap('フォルダ名の最後の数字は、ファイルを入れた分だけ増えます(数字は、ふつうは名前のうしろから自動で探します)。\n作品Aには2つ入るので 01 → 03、作品Bも 03 → 05 になります。');
     markR(d, U(RW('pf-2', 'pf_listView_Target', 0), RW('pf-2', 'pf_listView_Target', 3)), '', 6200); d.wait(7000);
     d.cam(null, { dur: 700 });
     d.cap('「新作X」は見本のフォルダに無いので、今は行き先が空です。\n「フォルダを新規作成」にチェックを入れると、新しいフォルダ名が付きます。');
     markR(d, RW('pf-2', 'pf_listView_Target', 4), '行き先なし', 3400); d.wait(1500);
     tap(d, P('pf-2', 'pf_checkBox_CreateNewDir'), { dur: 1000 }); d.scene('pf-3.png', { fade: 150 }); d.wait(500);
-    markR(d, RW('pf-3', 'pf_listView_Target', 4), '新作X01', 4000); d.wait(5800);
+    markR(d, RW('pf-3', 'pf_listView_Target', 4), '新作X_01', 4000); d.wait(5800);
+    d.cap('数字が自動で拾えないときは、「番号を手動検索」にチェックを入れて、「後方」と「検索長」を指定します。\nまた「フォルダ名を変更しない」にチェックを入れると、見本のフォルダ名の数字を増やさず、そのまま使います。');
+    d.scene('pf-manual.png', { fade: 160 }); d.wait(500);
+    markR(d, U(P('pf-manual', 'pf_checkBox_ManualSearchNumber'), P('pf-manual', 'pf_textBox_SearchTitleLength')), '手動検索', 4000);
+    markR(d, P('pf-manual', 'pf_checkBox_KeepFolderName'), '名前を変えない', 4000); d.wait(7000);
+    d.scene('pf-3.png', { fade: 160 }); d.wait(400);
 
     d.chapter('移動する');
     d.cap('「ファイル移動」を押すと、行き先のフォルダを作る(または名前を直す)ところから、ファイルの移動までを行います。');
@@ -247,7 +269,7 @@
     markR(d, U(P('pf-4', 'progressText'), P('pf-4', 'progressBar')), '5/5 完了', 4200); d.wait(5200);
     d.cap('振り分けたファイルは、リストから消えました。');
     d.wait(3000);
-    d.cap('MoveDir タブで見本のフォルダを見ると、作品A_03・作品B_05 に名前が変わり、新作X01 ができています。');
+    d.cap('MoveDir タブで見本のフォルダを見ると、作品A_03・作品B_05 に名前が変わり、新作X_01 ができています。');
     tap(d, P('pf-4', 'tab_MoveDir'), { dur: 1000 }); d.wait(250); d.scene('pf-5.png', { fade: 250 }); d.wait(900);
     markR(d, U(RW('pf-5', 'md_listBox_Listup', 0), RW('pf-5', 'md_listBox_Listup', 3)), '振り分けの結果', 5000); d.wait(6800);
   };
@@ -271,8 +293,8 @@
 
     d.chapter('MoveDir');
     tap(d, P('common-2', 'tab_MoveDir'), { dur: 1000 }); d.wait(300); d.scene('md-3.png', { fade: 250 });
-    d.cap('MoveDir は、フォルダの移動と削除です。ファイルが入っているフォルダが一覧になり、選んだものを格納先へ移せます。'); d.wait(1800);
-    markR(d, U(RW('md-3', 'md_listBox_Listup', 0), RW('md-3', 'md_listBox_Listup', 3)), '選んだフォルダ', 3400); d.wait(2800);
+    d.cap('MoveDir は、フォルダの移動と削除です。ファイルが入っているフォルダが一覧になり、選んだものを格納先へ移せます。\n「表示階層」で、名前をどの階層まで見せるかも変えられます。'); d.wait(1800);
+    markR(d, U(RW('md-3', 'md_listBox_Listup', 1), RW('md-3', 'md_listBox_Listup', 3)), '選んだフォルダ', 3400); d.wait(2800);
     tap(d, P('md-3', 'md_button_MoveSubDir'), { dur: 1100 }); d.scene('md-4.png', { fade: 200 }); d.wait(7000);
 
     d.chapter('RenameDir');
