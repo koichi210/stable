@@ -179,7 +179,7 @@
           '<table><tr><th>区切り</th><th>主な関数</th></tr>' +
           '<tr><td>用語集</td><td><code>term</code> / <code>renderGlossary</code> / <code>openGlossary</code>。数字の横の基準は <code>BASE</code>(<code>GLOSSARY</code> の <code>base</code> から作る)</td></tr>' +
           '<tr><td>描画</td><td><code>renderStatus</code> / <code>card</code> / <code>points</code> / <code>perks</code> / <code>renderList</code>、並べ替え <code>SORTS</code></td></tr>' +
-          '<tr><td>チャート</td><td><code>chartObserver</code> / <code>chartBox</code> / <code>showChart</code> / <code>drawChart</code>(SVG を文字列で作る。幅が変わったら描き直す)</td></tr>' +
+          '<tr><td>チャート</td><td><code>chartObserver</code> / <code>chartBox</code> / <code>showChart</code> / <code>drawChart</code>(SVG。描き直しても指の下の要素は消さない。2本指・<code>Ctrl</code>＋ホイール・－／＋／全体で横に広げ、1本の幅は <code>MIN_STEP</code>〜<code>MAX_STEP</code>(48px)。右の値段の目盛りは固定、下の目盛りは <code>TICK_UNITS</code> で広げるほど細かく)</td></tr>' +
           '<tr><td>スナップショット</td><td><code>saveSnapshot</code> / <code>openSnapshots</code> / <code>openSnapshot</code> / <code>renderCompare</code></td></tr>' +
           '<tr><td>平均割れ</td><td><code>startAvg</code> / <code>pollAvg</code> / <code>renderAvg</code></td></tr>' +
           '<tr><td>見張り</td><td><code>openWatches</code> / <code>addWatch</code> / <code>renderWatches</code></td></tr>' +
@@ -231,11 +231,12 @@
           '<table><tr><th>関数</th><th>取るもの</th><th>覚えておく</th></tr>' +
           '<tr><td><code>yahooSession</code></td><td>cookie と crumb(スクリーナー用)</td><td>1時間(401 で取り直し)</td></tr>' +
           '<tr><td><code>cachedScan</code></td><td>調べた結果まるごと</td><td>同じ条件なら3分</td></tr>' +
-          '<tr><td><code>history</code> / <code>chart</code></td><td>日足・週足(chart API)</td><td>銘柄・範囲・間隔ごとに10分</td></tr>' +
+          '<tr><td><code>history</code> / <code>chart</code></td><td>分足・時足・日足・週足(chart API。<code>CHART_SPECS</code>)</td><td>銘柄・範囲・間隔ごとに、日足・週足は10分、分足・時足は1分</td></tr>' +
           '<tr><td><code>extras</code></td><td>配当(<code>dividends</code>)と優待(<code>incentive</code>)</td><td>12時間(両方取れたときだけ)</td></tr>' +
           '<tr><td><code>monthlyHistory</code></td><td>月足20年</td><td>1日(ファイル <code>cache/monthly/</code>)</td></tr>' +
           '<tr><td><code>quoteNow</code></td><td>見張り用の今の値段</td><td>覚えない(毎回取る)</td></tr></table>' +
-          '<ul><li>メモリのキャッシュは <code>Map</code> で、サーバーを止めると消える(月足だけファイル)</li>' +
+          '<ul><li>メモリのキャッシュは <code>Map</code> で、サーバーを止めると消える(月足だけファイル)。期限切れの覚えは <code>sweepCaches</code> が10分ごとに捨てる(常駐中にメモリが増え続けないように。読むときは期限を見るので結果は変わらない)</li>' +
+          '<li>返す側: 1KB 以上の本文は、受け取れるブラウザには gzip で縮めて送る(<code>sendBody</code>。スマホの Tailscale 経由で効く)。画面のファイルは <code>ETag</code> を付け、変わっていなければ 304 で本文を送らない(<code>serveStatic</code>)</li>' +
           '<li>どの通信も <code>AbortSignal.timeout</code>(15〜20秒)で打ち切る。ブラウザと同じ <code>User-Agent</code> を付ける</li></ul>' +
           '<p class="gg-files">📄 <code>server.js</code> の <code>yahooSession</code> / <code>screenPage</code> / <code>history</code> / <code>quoteNow</code> / <code>monthlyHistory</code> / <code>dividends</code> / <code>incentive</code> / <code>extras</code></p>'
       },

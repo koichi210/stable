@@ -31,6 +31,7 @@
     ['Win', 'SecretaryWindow\n(.xaml / .xaml.cs)', 'ui', 3],
     ['Dialog', 'TimerDialog', 'ui', 8.5],
     ['Wheel', 'WheelColumn', 'ui', 14],
+    ['CDialog', 'CallMenuDialog\n(選択肢の編集)', 'ui', 19.5],
     // お知らせ・タイマー
     ['Notice', 'Notice /\nNoticeKind', 'note', -13.5],
     ['Texts', 'NoticeTexts\n(文面)', 'note', -8],
@@ -45,12 +46,13 @@
     ['TW', 'TeamsWatcher\n(予備・既定オフ)', 'watch', 3],
     ['PopupText', 'PopupText', 'watch', 8.5],
     ['Focus', 'WindowFocus', 'watch', 14],
+    ['Inbox', 'ClaudeInbox /\nClaudeSessions', 'watch', 19.5],
     // 設定・スキン・補助
     ['Settings', 'Settings', 'res', -13.5],
     ['Log', 'Log', 'res', -8],
     ['Skin', 'SkinCatalog', 'res', -2.5],
     ['SkinImg', 'SkinInfo /\nSkinImage', 'res', 3],
-    ['Hako', 'Hakoniwa\nLauncher', 'res', 8.5],
+    ['CMenu', 'CallMenu\n(CallMenuEntry)', 'res', 8.5],
     ['Opts', 'StartupOptions', 'res', 14],
     // OS
     ['Native', 'NativeMethods\n(user32 / shell32)', 'os', -13.5],
@@ -74,21 +76,22 @@
     ['Dialog', 'Wheel', '#c77dff'], ['Dialog', 'Input', '#ff9f43'], ['Keeper', 'Files', '#b8b2d6'],
     ['Win', 'Layout', '#5ee6a8'], ['Win', 'Skin', '#ff9f43'],
     ['OW', 'Com', '#b8b2d6'], ['TPW', 'Uia', '#b8b2d6'], ['TPW', 'Mention', '#5ee6a8'], ['TPW', 'PopupText', '#7ef0ff'],
-    ['Settings', 'Files', '#b8b2d6'], ['Win', 'Native', '#b8b2d6']
+    ['Settings', 'Files', '#b8b2d6'], ['Win', 'Native', '#b8b2d6'],
+    ['App', 'Inbox', '#7ef0ff'], ['App', 'CMenu', '#ff9f43'], ['Tray', 'CDialog', '#c77dff'], ['CDialog', 'CMenu', '#ff9f43']
   ];
 
   GameGuide.start({
     title: 'SecretaryGadget 内部設計',
     back: 'index.html',
     subtitle: '層構造・主要クラスの責務・依存の向き(実際のクラス名・ファイル名)',
-    camera: { pos: [2, 20, 38], target: [2, 3, 0] },
+    camera: { pos: [4, 20, 44], target: [4, 3, 0] },
     floor: false,
 
     build: function (g) {
       // ---- 層の板 ----
       Object.keys(LAYER).forEach(function (k) {
         var L = LAYER[k];
-        g.plate({ id: 'L-' + k, size: [36, 5], pos: [0.5, L.y - 0.02, 0], color: '#2d2944', opacity: 0.55, emissive: L.color, emissiveIntensity: 0.12 });
+        g.plate({ id: 'L-' + k, size: [42, 5], pos: [3.5, L.y - 0.02, 0], color: '#2d2944', opacity: 0.55, emissive: L.color, emissiveIntensity: 0.12 });
         g.label(L.name, [-19.5, L.y + 0.9, 0], { id: 'Ln-' + k, size: 0.32, bg: '#000000aa', color: L.color, border: L.color });
       });
       // ---- クラスの箱 ----
@@ -101,9 +104,9 @@
       });
       // ---- App の分割ファイル(手順2でだけ見せる) ----
       var PARTS = [
-        ['App.xaml.cs', '起動・終了・二重起動の防止\n見張りの開始・Notice キュー\nEnqueue / ShowNext / Call / 休憩', -15.5, 'App'],
-        ['App.Tray.cs', 'NotifyIcon とメニュー\nスキン・大きさ・設定の変更\n自動起動の登録', -7.5, 'Tray'],
-        ['App.Timer.cs', '_timers(TimerKeeper)\nAskTimer / CancelTimer\nCheckTimers', 0.5, 'AppTimer']
+        ['App.xaml.cs', '起動・終了・二重起動の防止\n見張りの開始・Notice キュー\nEnqueue / ShowNext / Call\nStartupLaunch / 休憩', -15.5, 'App'],
+        ['App.Tray.cs', 'NotifyIcon とメニュー\nスキン・大きさ・設定の変更\n自動起動・選択肢の編集', -7.5, 'Tray'],
+        ['App.Timer.cs', '_timers(TimerKeeper)\nShowTimerMenu / AskTimer\nCancelTimer / CheckTimers', 0.5, 'AppTimer']
       ];
       PARTS.forEach(function (p, i) {
         g.box({ id: 'part-' + i, size: [6.4, 0.9, 1.7], pos: [p[2], 16.2, 3.2], color: '#2d2944', emissive: C.third, emissiveIntensity: 0.4, radius: 0.1, edgeColor: C.third,
@@ -112,28 +115,28 @@
         g.arrow([p[2], 16.7, 3.2], [tx, 12.95, 0.3], { id: 'part-a-' + i, color: C.third, lift: 0.3, head: 0.2 });
       });
       // ---- テスト(右端) ----
-      g.box({ id: 'tests', size: [4.6, 1.2, 2.6], pos: [22, 8.6, 0], color: '#2d2944', emissive: C.gold, emissiveIntensity: 0.35, radius: 0.1, edgeColor: C.gold,
-        label: 'SecretaryGadget.Tests\n(MSTest)\nNoticeTextsTests / TimerTests\nSettingsTests / WatcherLogicTests', labelSize: 0.26, labelOffset: [0, 1.8, 0], labelBg: '#000000cc' });
+      g.box({ id: 'tests', size: [4.6, 1.2, 2.6], pos: [26, 8.6, 0], color: '#2d2944', emissive: C.gold, emissiveIntensity: 0.35, radius: 0.1, edgeColor: C.gold,
+        label: 'SecretaryGadget.Tests\n(MSTest)\nNoticeTextsTests / TimerTests\nSettingsTests / WatcherLogicTests\nCallMenu / ClaudeInbox ほか', labelSize: 0.26, labelOffset: [0, 1.8, 0], labelBg: '#000000cc' });
 
       // ---- 依存の矢印 ----
       DEPS.forEach(function (d) {
         g.arrow(top(d[0]), top(d[1]), { id: 'dep-' + d[0] + '-' + d[1], color: d[2], lift: 0.5, head: 0.22, radius: 0.03 });
       });
-      g.arrow([19.7, 8.8, 0], [16.4, 8.9, 0], { id: 'dep-tests', color: C.gold, lift: 1.2, head: 0.25, label: '実クラスを直接テスト\n(InternalsVisibleTo)', labelSize: 0.25 });
+      g.arrow([23.7, 8.8, 0], [20.4, 8.9, 0], { id: 'dep-tests', color: C.gold, lift: 1.2, head: 0.25, label: '実クラスを直接テスト\n(InternalsVisibleTo)', labelSize: 0.25 });
     },
 
     steps: [
       {
         title: '0. 全体像: 5つの層',
-        camera: { pos: [2, 20, 38], target: [2, 3, 0] },
+        camera: { pos: [4, 20, 44], target: [4, 3, 0] },
         update: function (g, t) { g.pulse('App', t, 0.04); },
         html:
-          '<p>SecretaryGadget は <b>WPF + WinForms(.NET 9)</b> の常駐アプリです。画面の窓は秘書さん1つだけで、トレイ(<code>NotifyIcon</code>)とタイマーのダイアログは WinForms で作っています。</p>' +
+          '<p>SecretaryGadget は <b>WPF + WinForms(.NET 9)</b> の常駐アプリです。画面の窓は秘書さん1つだけで、トレイ(<code>NotifyIcon</code>)・タイマーのダイアログ・選択肢の編集ダイアログは WinForms で作っています。ダークモードは共通部品 <code>_Common/WinFormsDarkTheme.cs</code> をリンクして、メニューとダイアログに効かせます。</p>' +
           '<table><tr><th>層</th><th>中身</th></tr>' +
-          '<tr><td>UI層</td><td><code>App</code>(3ファイルに分割)・<code>SecretaryWindow</code>・<code>TimerDialog</code>・<code>WheelColumn</code></td></tr>' +
+          '<tr><td>UI層</td><td><code>App</code>(3ファイルに分割)・<code>SecretaryWindow</code>・<code>TimerDialog</code>・<code>WheelColumn</code>・<code>CallMenuDialog</code></td></tr>' +
           '<tr><td>お知らせ・タイマー層</td><td>画面に依存しない文面・配置計算・タイマーの入力と保存(<code>Notice</code>・<code>NoticeTexts</code>・<code>TimerKeeper</code> ほか)</td></tr>' +
-          '<tr><td>見張り役</td><td>Outlook・Teams を見て <code>Notice</code> を作る</td></tr>' +
-          '<tr><td>設定・スキン・補助</td><td><code>Settings</code>・<code>Log</code>・<code>SkinCatalog</code>・<code>HakoniwaLauncher</code> など</td></tr>' +
+          '<tr><td>見張り役</td><td>Outlook・Teams を見て、Claude Code のフックの受け箱を読んで、<code>Notice</code> を作る</td></tr>' +
+          '<tr><td>設定・スキン・補助</td><td><code>Settings</code>・<code>Log</code>・<code>SkinCatalog</code>・<code>CallMenuEntry</code> など</td></tr>' +
           '<tr><td>OS・外部アプリ・ファイル</td><td>Win32 API、Outlook の COM、UI Automation、レジストリ、JSONファイル</td></tr></table>' +
           '<p>右端の黄色い箱は単体テスト(<code>Tests/SecretaryGadget.Tests</code>)です。</p>'
       },
@@ -146,6 +149,7 @@
           '<tr><td><code>App</code>(App.xaml.cs ほか2つ)</td><td>常駐の本体。見張り役を作って動かし、届いた <code>Notice</code> をキューで順番に秘書さんへ渡す</td></tr>' +
           '<tr><td><code>SecretaryWindow</code></td><td>秘書さん(絵 + 吹き出し)。せり上がり・引っ込み・自動で隠れる・クリックの処理・画面キャプチャ除外</td></tr>' +
           '<tr><td><code>TimerDialog</code></td><td>タイマー入力のダイアログ(WinForms)。<code>Ask()</code> が <code>TimerEntry</code> か null を返す</td></tr>' +
+          '<tr><td><code>CallMenuDialog</code></td><td>「呼んだときの選択肢を編集…」(設定 <code>CallMenu</code> の追加・削除・並べ替え・表示名/起動するもの/引数。保存前に <code>CallMenuEntry.FindProblem</code> で空欄と知らない <code>@</code> 名を調べる)</td></tr>' +
           '<tr><td><code>WheelColumn</code></td><td>ドラムロール風の数値選択1列。自前描画(<code>OnPaint</code>)で、ホイール・クリック・ドラッグ・↑↓キーに対応</td></tr></table>' +
           '<div class="gg-note">画面(xaml)は <code>App.xaml</code>(ほぼ空)と <code>SecretaryWindow.xaml</code> の2つだけです。</div>'
       },
@@ -155,11 +159,11 @@
         focus: ['App', 'Tray', 'AppTimer', 'part-0', 'part-1', 'part-2', 'part-a-0', 'part-a-1', 'part-a-2', 'L-ui'],
         show: ['part-0', 'part-1', 'part-2', 'part-a-0', 'part-a-1', 'part-a-2'],
         html:
-          '<p><code>App</code> は約1,300行になるため、関心ごとに3ファイルへ分けた <code>partial class</code> です。</p>' +
+          '<p><code>App</code> は約1,600行になるため、関心ごとに3ファイルへ分けた <code>partial class</code> です。</p>' +
           '<table><tr><th>ファイル</th><th>主な中身</th></tr>' +
-          '<tr><td>App.xaml.cs</td><td><code>OnStartup</code>・二重起動の防止(<code>Mutex</code>)・<code>--exit</code> 用の名前付きイベント・見張りの開始・3つのタイマー(0.3秒 / 3秒 / 1秒)・<code>Enqueue</code> / <code>ShowNext</code> / <code>Call</code>・休憩・メモリ監視・起動引数(<code>StartupOptions</code>)</td></tr>' +
-          '<tr><td>App.Tray.cs</td><td><code>CreateTray</code>・<code>BuildMenu</code>(開くたびに作り直す)・スキン / 大きさ / 隠れる時間の変更・設定フォルダの変更・自動起動(レジストリ)</td></tr>' +
-          '<tr><td>App.Timer.cs</td><td><code>_timers</code>・<code>LoadTimers</code>・<code>AskTimer</code>・<code>CancelTimer</code>・<code>CheckTimers</code>(<b>50行</b>の小さな追加)</td></tr></table>' +
+          '<tr><td>App.xaml.cs</td><td><code>OnStartup</code>・二重起動の防止(<code>Mutex</code>)・<code>--exit</code> 用の名前付きイベント・見張りの開始・3つのタイマー(0.3秒 / 3秒 / 1秒)・<code>Enqueue</code> / <code>ShowNext</code> / <code>Call</code>(選択肢 <code>RunCallMenuEntry</code> とセッション一覧付き)・休憩・<code>StartupLaunch</code>・<code>StopAllTools</code>・Claude Code の受け箱の確認(<code>CheckClaudeInbox</code>)・メモリ監視・起動引数(<code>StartupOptions</code>)</td></tr>' +
+          '<tr><td>App.Tray.cs</td><td><code>CreateTray</code>・<code>BuildMenu</code>(開くたびに作り直す。スキンの行にはアイコン付き)・スキン / 大きさ / 隠れる時間の変更・1時間ごとのスキン交代(<code>CheckSkinRotation</code>)・選択肢の編集(<code>EditCallMenu</code>)・設定フォルダの変更・自動起動(レジストリ)</td></tr>' +
+          '<tr><td>App.Timer.cs</td><td><code>_timers</code>・<code>LoadTimers</code>・<code>ShowTimerMenu</code>(セット中なら吹き出しでセット/取り消しを選ぶ)・<code>AskTimer</code>・<code>CancelTimer</code>・<code>CheckTimers</code>(<b>80行</b>弱の小さな追加)</td></tr></table>' +
           '<div class="gg-note">メニューの項目は <code>Item()</code> が作り、クリックのたびに動作のあと <b>設定の全項目を書き戻し</b>(<code>_settings.Save()</code>)ます。例外は握ってログに書くだけで、アプリは止まりません。</div>'
       },
       {
@@ -170,7 +174,7 @@
           '<p>画面部品(WPFのコントロール)を直接触らない、<b>テストしやすい</b>部分です。時刻は引数で受け取る純粋な関数にしてあります。</p>' +
           '<table><tr><th>クラス</th><th>責務</th></tr>' +
           '<tr><td><code>Notice</code> / <code>NoticeKind</code></td><td>吹き出し1回分。種類・見出し・本文3行・クリック動作(<code>Open</code>)・直前の作り直し(<code>Refresh</code>)。<code>IsCalled</code>(おやすみ中も出す)と <code>IsSticky</code>(消えない)を持つ</td></tr>' +
-          '<tr><td><code>NoticeTexts</code></td><td>文面の組み立て(あいさつ・呼んだとき・本日の予定・会議・集約・タイマーの各文面)</td></tr>' +
+          '<tr><td><code>NoticeTexts</code></td><td>文面の組み立て(あいさつ・呼んだとき・本日の予定・会議・集約・タイマー・Claude Code・1時間ごとの交代・セッションの状態の各文面)</td></tr>' +
           '<tr><td><code>TimerKeeper</code></td><td>セット中のタイマーの一覧(<code>Add</code> / <code>Remove</code> / <code>TakeDue</code> / <code>Load</code>)。JSONで保存</td></tr>' +
           '<tr><td><code>TimerInput</code> / <code>TimerEntry</code></td><td>入力を時刻にする(<code>FromClock</code> / <code>FromRelative</code> / <code>TryParse</code>)。<code>TimerEntry</code> は <code>Due</code> と <code>Label</code> だけの record</td></tr>' +
           '<tr><td><code>MentionFilter</code></td><td>メンションの判定(アドレスを除いてキーワードを部分一致)</td></tr>' +
@@ -201,6 +205,7 @@
           '<tr><td><code>PopupText</code></td><td>集めた文字を通知カードに分ける(UIA に依存しない部分。単体テスト用に分離)</td></tr>' +
           '<tr><td><code>TeamsMentionCounter</code></td><td>「メンション N 未読」を60秒ごとに数える。呼んだときは即時に数え直す</td></tr>' +
           '<tr><td><code>TeamsWatcher</code></td><td>通知センターを見る予備。既定オフ(メモリが残るため)</td></tr>' +
+          '<tr><td><code>ClaudeInbox</code> / <code>ClaudeSessions</code></td><td>Claude Code のフックが <code>claude-inbox\\</code> に置いた JSON を読んで消す(<code>Drain</code>)/ <code>~/.claude/sessions/&lt;pid&gt;.json</code> から動いている会話と状態(実行中・処理完了)を読む。外のツールには頼らない</td></tr>' +
           '<tr><td><code>WindowFocus</code></td><td>他アプリを前へ出す・Teams の窓探し・URI を開く</td></tr></table>' +
           '<ul><li>どの見張り役も <code>Func&lt;Settings&gt;</code> を受け取り、設定の変更を次の確認から反映する</li>' +
           '<li>結果は <code>Action&lt;Notice&gt;</code> のコールバックで <code>App</code> へ。<code>App</code> が <code>Post()</code> でUIスレッドへ移す</li>' +
@@ -215,7 +220,7 @@
           '<tr><td><code>Settings</code></td><td>settings.json の項目(呼び名・スキン・大きさ・通知のON/OFF など)。場所は <code>settings_location.json</code> の <code>SettingsDir</code>、無ければ <code>%LOCALAPPDATA%\\SecGad\\</code>。<code>Normalize</code> が手書きの範囲外の値を直す。<code>ChangeDir</code> で場所を変更</td></tr>' +
           '<tr><td><code>Log</code></td><td>log.txt への記録。<b>件名・差出人・本文・人名は書かない</b>(件数・種類・固定見出しだけ)。1MBで1世代だけ残して切り替え</td></tr>' +
           '<tr><td><code>SkinCatalog</code>(ほか SkinInfo・SkinImage)</td><td>同梱 <code>Skins\\</code> と追加 <code>%LOCALAPPDATA%\\SecGad\\skins\\</code> を名前順に走査(<code>secretary.png</code> があるものだけ・同じIDは同梱優先)。画像は <code>OnLoad</code> で読み込んでファイルを掴まない。行ごとの「最も左の不透明画素」を前計算して吹き出しの重なり率に使う。読めなければ exe 埋め込みの既定絵</td></tr>' +
-          '<tr><td><code>HakoniwaLauncher</code></td><td>箱庭(Claude Office、127.0.0.1:8765)を開く。待ち受けが無ければ <code>ClaudeOffice\\autostart.ps1</code> を窓なしで起動して最大30秒待つ</td></tr>' +
+          '<tr><td><code>CallMenuEntry</code></td><td>設定 <code>CallMenu</code> / <code>StartupLaunch</code> / <code>StopLaunch</code> の1行(<code>Label</code>・<code>Path</code>・<code>Arguments</code>)。<code>@</code> で始まる <code>Path</code> は秘書さん自身の機能(<code>@schedule</code>・<code>@timer</code>・<code>@stopall</code>)、それ以外は <code>LaunchAsync</code> で起動(ps1 は PowerShell を窓なしで実行して終了コードを見る)。外のツールの場所は秘書さんに持たせず、必ずここに書く方針</td></tr>' +
           '<tr><td><code>StartupOptions</code></td><td><code>--exit</code> / <code>--wait-instance</code> / <code>--skin</code> / <code>--scale</code> / <code>--render-preview</code> / <code>--diag-*</code></td></tr></table>' +
           '<div class="gg-note">個人情報に当たるもの(呼び名・見張りフォルダ・自分の姓のキーワード)は settings.json にだけ置き、ソースの既定値は「&lt;名&gt;さん」などの<b>伏せ字</b>です。</div>'
       },
@@ -234,7 +239,7 @@
           '<tr><td>UIスレッド</td><td>窓・トレイ・3つの <code>DispatcherTimer</code>(0.3秒の表示 / 3秒の <code>Flush</code> / 1秒の抑止確認)</td></tr>' +
           '<tr><td>Outlook の STA スレッド</td><td>COM の読み書きだけ。結果はコールバックで返す</td></tr>' +
           '<tr><td>Teams の見張りスレッド</td><td>小窓の確認と UIA の読み取り</td></tr></table>' +
-          '<p>テストは <code>NoticeTextsTests</code> / <code>TimerTests</code> / <code>SettingsTests</code> / <code>WatcherLogicTests</code>。<code>Settings.LocalDirOverride</code> で保存先を一時フォルダに差し替え、本物の設定・ログを汚しません。</p>'
+          '<p>テストは <code>NoticeTextsTests</code> / <code>TimerTests</code> / <code>SettingsTests</code> / <code>WatcherLogicTests</code> / <code>CallMenuTests</code> / <code>ClaudeInboxTests</code> / <code>ClaudeSessionsTests</code> / <code>SkinCatalogTests</code>。<code>Settings.LocalDirOverride</code> で保存先を一時フォルダに差し替え、本物の設定・ログを汚しません。</p>'
       }
     ]
   });

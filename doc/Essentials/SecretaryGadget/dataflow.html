@@ -22,7 +22,7 @@
     out: [-17, -8], tms: [-10.5, -8], tray: [2.5, -8], hako: [9, -8],
     ow: [-17, -3], tpw: [-10.5, -3], tmc: [-4, -3], call: [2.5, -3], guard: [9, -3],
     post: [-10.5, 2], q: [-4, 2], show: [2.5, 2], win: [9, 2], open: [15.5, 2],
-    td: [-17, 8], ti: [-10.5, 8], tk: [-4, 8], flush: [2.5, 8], tj: [-4, 13]
+    td: [-17, 8], ti: [-10.5, 8], tk: [-4, 8], flush: [2.5, 8], tj: [-4, 13], inbox: [9, 8], hook: [15.5, 8], ext: [15.5, -8]
   };
   function P(id, dy) { return [N[id][0], 1.35 + (dy || 0), N[id][1]]; }
 
@@ -57,7 +57,8 @@
       node('out', 'Outlook\n(OUTLOOK.EXE)', COL.src);
       node('tms', 'Teams の小窓\n(ms-teams)', COL.src);
       node('tray', 'トレイ操作\n左クリック / メニュー', COL.ui);
-      node('hako', 'HakoniwaLauncher\n箱庭 127.0.0.1:8765', COL.ui);
+      node('hako', 'CallMenu の選択肢\n@schedule / @timer / ファイル', COL.ui);
+      node('ext', '外のツール\nopen.ps1 など', COL.src);
       // ---- 見張り役 ----
       node('ow', 'OutlookWatcher\n(STA専用スレッド)', COL.watch);
       node('tpw', 'TeamsPopupWatcher\n(UI Automation)', COL.watch);
@@ -74,7 +75,9 @@
       node('td', 'TimerDialog +\nWheelColumn', COL.timer);
       node('ti', 'TimerInput\nFromClock / FromRelative', COL.timer);
       node('tk', 'TimerKeeper\nAdd / TakeDue', COL.timer);
-      node('flush', 'Flush() 3秒ごと\nCheckTimers', COL.timer);
+      node('flush', 'Flush() 3秒ごと\nCheckTimers / Claude', COL.timer);
+      node('inbox', 'claude-inbox\\*.json\nClaudeInbox.Drain', COL.watch);
+      node('hook', 'Claude Code フック\nStop / Notification', COL.src);
       node('tj', 'timers.json\n(LocalDir)', COL.timer);
 
       // ---- 矢印(id は 'a-' + 始点 + '-' + 終点) ----
@@ -95,19 +98,22 @@
       arrow('call', 'ow', COL.ui, 'RequestCall', 1.8);
       arrow('call', 'tmc', COL.ui, 'CountNowAsync', 1.0);
       arrow('call', 'q', COL.ui, 'NoticeTexts.Call', 1.2);
-      arrow('tray', 'hako', COL.ui, '箱庭');
+      arrow('call', 'hako', COL.ui, '選択肢を押す', 1.0);
+      arrow('hako', 'ext', COL.ui, 'LaunchAsync');
+      arrow('hook', 'inbox', COL.src, 'JSON を置く', 0.8);
+      arrow('inbox', 'flush', COL.watch, 'Drain', 0.8);
       arrow('td', 'ti', COL.timer);
       arrow('ti', 'tk', COL.timer, 'TimerEntry');
       arrow('tk', 'tj', COL.timer, 'Save', 0.8);
       arrow('tk', 'flush', COL.timer, 'TakeDue', 0.8);
-      arrow('flush', 'q', COL.timer, 'TimerDue', 1.4);
+      arrow('flush', 'q', COL.timer, 'TimerDue /\nClaude', 1.4);
 
       // ---- 常時流れる粒 ----
       var FL = [['out', 'ow', COL.src], ['tms', 'tpw', COL.src], ['ow', 'post', COL.watch], ['tpw', 'post', COL.watch],
         ['post', 'q', COL.show], ['q', 'show', COL.show], ['show', 'win', COL.show], ['win', 'open', COL.show],
-        ['tray', 'call', COL.ui], ['call', 'q', COL.ui],
+        ['tray', 'call', COL.ui], ['call', 'q', COL.ui], ['call', 'hako', COL.ui], ['hako', 'ext', COL.ui], ['hook', 'inbox', COL.src], ['inbox', 'flush', COL.watch],
         ['td', 'ti', COL.timer], ['ti', 'tk', COL.timer], ['tk', 'tj', COL.timer], ['tk', 'flush', COL.timer], ['flush', 'q', COL.timer]];
-      var LIFT = { 'ow-post': 1.0, 'tpw-post': 1.0, 'call-q': 1.2, 'flush-q': 1.4, 'tk-tj': 0.8, 'tk-flush': 0.8, 'win-open': 0.9 };
+      var LIFT = { 'ow-post': 1.0, 'tpw-post': 1.0, 'call-q': 1.2, 'flush-q': 1.4, 'tk-tj': 0.8, 'tk-flush': 0.8, 'win-open': 0.9, 'call-hako': 1.0, 'hook-inbox': 0.8, 'inbox-flush': 0.8 };
       FL.forEach(function (f) {
         var key = f[0] + '-' + f[1];
         g.flow(P(f[0]), P(f[1]), { id: 'fl-' + key, color: f[2], count: 5, lift: LIFT[key] == null ? 0.9 : LIFT[key], speed: 0.3, size: 0.08 });
@@ -134,7 +140,7 @@
           '<ul><li><b>奥〜中ほど(青・水色)</b>: Outlook と Teams の<b>見張り役</b>が、新着や会議を見つけて<code>Notice</code>(お知らせ1件分)にする</li>' +
           '<li><b>中ほど(緑)</b>: <code>Notice</code> をキューに並べ、抑止の条件を見ながら<b>1件ずつ吹き出し</b>にする</li>' +
           '<li><b>手前(橙)</b>: <b>タイマー</b>。入力 → 保存 → 期限が来たら <code>Notice</code> としてキューへ</li></ul>' +
-          '<p>金色の玉が、1通のメールが旅する様子です。なお、このツールが拾う入口は Outlook・Teams・トレイ/メニュー操作・タイマーで、<b>Claude からの通知を受け取る仕組み(フック等)は持っていません</b>(「箱庭」を開くメニューがあるだけです)。</p>' +
+          '<p>金色の玉が、1通のメールが旅する様子です。なお、このツールが拾う入口は Outlook・Teams・トレイ/メニュー操作・タイマー・<b>Claude Code のフック</b>(返事が終わった・確認待ちを、受け箱フォルダ経由で受け取る。手順11)です。呼んだときの吹き出しの選択肢(<code>CallMenu</code>)から、外のツール(箱庭・株レーダーの <code>open.ps1</code> など)を起動することもできますが、その場所は秘書さんには持たせず設定に書きます。</p>' +
           '<div class="gg-note">「次へ」で順番に。3Dはドラッグで回せます。</div>'
       },
       {
@@ -173,6 +179,7 @@
           '<tr><td><code>NotifyOutlookMail</code></td><td>メールの <code>Notice</code> をキューへ入れない</td></tr>' +
           '<tr><td><code>NotifyMeetings</code></td><td>会議の <code>Notice</code> を入れない</td></tr>' +
           '<tr><td><code>NotifyTeams</code></td><td>Teams を入れない(送り主だけ記憶して、呼んだときの表示に使う)</td></tr>' +
+          '<tr><td><code>NotifyClaude</code></td><td>Claude Code の知らせを入れない(受け箱のファイルは読んで消す)</td></tr>' +
           '<tr><td><code>Paused</code>(おやすみ)</td><td>呼ぶ系・タイマー以外は捨てる</td></tr></table>' +
           '<p>休憩中は、捨てる代わりに<b>件数だけ数えて</b>おき、休憩が明けたときに「休憩中に N 件のお知らせがありました」と伝えます。</p>'
       },
@@ -182,7 +189,7 @@
         focus: ['post', 'q', 'show', 'a-post-q', 'a-q-show', 'fl-post-q', 'fl-q-show', 'pkt'],
         update: function (g, t) { travel(g, t, pts(['post', 'q', 'show']), 1.8, ['Notice をキューの先頭へ', '0.3秒まとめて待つ']); },
         html:
-          '<p><code>Enqueue</code> が <code>Notice</code> を<b>キューの先頭</b>に入れます。<code>Notice</code> には種類(<code>NoticeKind</code>: Greeting / Mail / Teams / Meeting / Schedule / Timer)と、本文(見出し + 最大3行)があります。</p>' +
+          '<p><code>Enqueue</code> が <code>Notice</code> を<b>キューの先頭</b>に入れます。<code>Notice</code> には種類(<code>NoticeKind</code>: Greeting / Mail / Teams / Meeting / Schedule / Timer / Claude)と、本文(見出し + 最大3行)があります。</p>' +
           '<ul><li><b>呼ぶ系</b>(Greeting・Schedule・Timer)は<b>おやすみ・休憩中でも出す</b>。表示も即時</li>' +
           '<li>それ以外は<b>0.3秒のデバウンス</b>のあとに表示(続けて届いた新着をまとめて最新を出すため)</li>' +
           '<li>残っている古い Greeting / Schedule は捨てる。<b>タイマーだけは取りこぼさないよう残す</b></li>' +
@@ -243,6 +250,7 @@
           '<li>並行して、Teams のメンション数を <code>CountNowAsync</code> で数え直し、Outlook スレッドへ「会議 → 未読の差出人 → 未読数」を依頼</li>' +
           '<li>そろったら <code>NoticeTexts.Call</code> で1つの <code>Notice</code> にして <code>Enqueue</code>(待つのは最大20秒)</li>' +
           '<li>表示後に、裏で検索フォルダー(<code>MarkReadSearchFolder</code>。空でオフ)を既読にする</li></ol>' +
+          '<p>吹き出しの下には、設定 <code>CallMenu</code> の選択肢(押すと <code>RunCallMenuEntry</code>。<code>@schedule</code>・<code>@timer</code>・<code>@stopall</code> は秘書さん自身の機能、それ以外は <code>LaunchAsync</code> でファイルを起動。ps1 は窓なしで終わりまで待ち、失敗したら最後の1行を知らせる)と、Claude Code の会話の状態(<code>ClaudeSessions</code>。<code>~/.claude/sessions/&lt;pid&gt;.json</code> を読むだけ)が付きます。知らせない設定の項目は読みにも行きません。</p>' +
           '<p>Outlook が無ければ、その行は「Outlook が起動していないようです」になります。古い件数は使いません。</p>'
       },
       {
@@ -259,7 +267,7 @@
           '<pre><code>[ { "Due": "...", "Label": "15分後" } ]</code></pre>' +
           '<ul><li>保存先は設定フォルダの<b>外</b>の <code>%LOCALAPPDATA%\\SecGad\\timers.json</code>(<code>Settings.LocalDir</code>)。再起動しても <code>LoadTimers</code> で引き継ぐ</li>' +
           '<li>読めない・壊れているときは空から始める。書けなくてもアプリは止めない</li>' +
-          '<li>メニューの「取り消す」は <code>TimerKeeper.Remove</code> → 保存</li></ul>'
+          '<li>吹き出しの「取り消す」は <code>TimerKeeper.Remove</code> → 保存</li></ul>'
       },
       {
         title: '10. 期限の確認と通知(3秒ごと)',
@@ -274,11 +282,25 @@
           '<li><code>ShowNext</code> がタイマーを先頭へ。<code>IsSticky</code> なので、<b>クリックされるまで消えず</b>、出ている間は新着で差し替えない</li></ol>' +
           '<ul><li>期限から1分以上たってから出す場合は、2行目が「9:35 の予定でした。」になる</li>' +
           '<li>おやすみ・休憩中でも出す(呼ぶ系の扱い)</li>' +
-          '<li>メニューを開くたびにメニュー自体を作り直すので、セット中の件数と「取り消す」一覧は常に最新</li></ul>'
+          '<li>セット中のタイマーがあるときに選択肢「タイマー」を押すと、吹き出しに「取り消す」の一覧が出る(<code>ShowTimerMenu</code>)。同じ <code>Flush</code> が、1時間ごとのスキン交代(<code>CheckSkinRotation</code>)と Claude Code の受け箱(<code>CheckClaudeInbox</code>)の確認もする</li></ul>'
+      },
+      {
+        title: '11. Claude Code の知らせ(受け箱フォルダ)',
+        camera: { pos: [10, 18, 20], target: [8, 0, 6] },
+        focus: ['hook', 'inbox', 'flush', 'q', 'show', 'win', 'a-hook-inbox', 'a-inbox-flush', 'a-flush-q', 'a-q-show', 'a-show-win', 'fl-hook-inbox', 'fl-inbox-flush', 'fl-flush-q', 'pkt'],
+        update: function (g, t) { travel(g, t, pts(['hook', 'inbox', 'flush', 'q', 'show', 'win']), 1.4, ['フックが JSON を置く', '3秒ごとに Drain', 'NoticeTexts.Claude', '先頭へ', '出す', '']); },
+        html:
+          '<p>Claude Code 側の設定(<code>~/.claude/settings.json</code> の <code>hooks</code>)で、<b>返事が終わったとき(Stop)</b>と<b>承認・質問を待っているとき(Notification)</b>に、標準入力の JSON をそのまま <code>%LOCALAPPDATA%\\SecGad\\claude-inbox\\</code> に置くだけのコマンドを動かします。ポートも箱庭も使いません。</p>' +
+          '<ol><li>受け箱のフォルダは<b>秘書さんが起動時に作る</b>(フックはフォルダがあるときだけ書くので、秘書さんの無い PC に溜まらない)</li>' +
+          '<li>3秒ごとの <code>Flush</code> → <code>CheckClaudeInbox</code> → <code>ClaudeInbox.Drain</code> が読んで消す。10分より古いものは出さずに消す</li>' +
+          '<li>会話の題名は、会話の記録の末尾から(自分で付けた題名 → 自動の題名 → フォルダ名)探す</li>' +
+          '<li><code>NoticeTexts.Claude</code> が「Claude Code の返事が届きました」(返事の冒頭80文字つき)か「確認を待っています」の <code>Notice</code>(種類 <code>Claude</code>)にして <code>Enqueue</code>。同じ会話の知らせがキューに残っていれば新しいほうだけにする</li></ol>' +
+          '<ul><li>「Claude Code の返事を知らせる」(<code>NotifyClaude</code>)がオフでも、受け箱は空にする</li>' +
+          '<li>1分放っておいたときの <code>idle_prompt</code> は、Stop と同じことなので出さない</li>' +
+          '<li>おやすみ中は捨て、休憩中は件数だけ数える。4件以上たまると、まとめの文に「Claude Code N 件」が入る</li></ul>'
       }
     ]
-  });
-})();
+  });})();
 </script>
 </body>
 </html>

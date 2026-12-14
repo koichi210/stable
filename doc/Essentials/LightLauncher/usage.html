@@ -205,7 +205,10 @@
           '<tr><td>マウスジェスチャー（紫）</td><td>外すとフックごと外す。「ジェスチャーを記録...」は手順9</td></tr>' +
           '<tr><td>隠す・起動したら隠す（緑）</td><td>手順4の「ほかの窓をクリックしたら隠す」「起動したら隠す」のオン・オフ</td></tr>' +
           '<tr><td>ホットキーを変更...（青）</td><td>いまのホットキーが出ている。押すと手順8の画面</td></tr>' +
+          '<tr><td>PC 起動時に自動で起動する</td><td>手順1のとおり、Windows のスタートアップへの登録・解除（チェックの有無はレジストリが正）</td></tr>' +
+          '<tr><td>ダークモード</td><td>窓・メニュー・ダイアログ・スクロールバーを暗い配色にする。選んだ状態は <code>HKCU\\Software\\StandardTemplate\\DarkMode</code> にアプリ名（<code>LightLauncher</code>）ごとに覚える（ほかの Essentials のダークモード対応ツールと同じ仕組み）</td></tr>' +
           '<tr><td>設定ファイル（黄）</td><td>再読み込み / 設定ファイルを開く / 設定ファイルの場所を変更... / この PC の設定を開く</td></tr></table>' +
+          '<div class="gg-note">下の写真のメニューは「PC 起動時に自動で起動する」「ダークモード」を足す前の撮影なので、この 2 行は写っていません（上の表のとおり、ホットキーと設定ファイルの間に並びます）。</div>' +
           '<p><b>設定ファイルの場所</b>は、MagicLauncher と同じ <code>%LOCALAPPDATA%\\MagicLauncher\\settings.json</code> の <code>configPath</code> で決まります。「設定ファイルの場所を変更...」で選ぶと <code>configPath</code> に書くので、MagicLauncher・WPF 版も同じファイルを使うようになります。</p>' +
           '<p><b>この PC の設定</b>（<code>%LOCALAPPDATA%\\LightLauncher\\settings.json</code>。手で書き換えたら再起動。メニューで変えたものはその場で効く）:</p>' +
           '<table><tr><th>値</th><th>中身</th></tr>' +
