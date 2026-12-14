@@ -3,10 +3,10 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>EpubToPng 機能デモ</title>
+<title>EpubImageConverter 機能デモ</title>
 <!--
-  EpubToPng の機能ごとのデモ(1機能=1本の短い動画風ページ)。demo.html?f=convert のように機能を指定します。
-  ・実際のアプリ(Release の EpubToPng.exe)を動かして撮ったスクショに、カーソル・ズーム・字幕を重ねています。
+  EpubImageConverter の機能ごとのデモ(1機能=1本の短い動画風ページ)。demo.html?f=convert のように機能を指定します。
+  ・実際のアプリ(Release の EpubImageConverter.exe)を動かして撮ったスクショに、カーソル・ズーム・字幕を重ねています。
     アプリ本体は無改変です(撮影用の小さなランチャーで読み込み、ボタンを押して画面を撮っただけ)。
   ・変換している本はすべて、デモ用に作った架空の本です(文章も絵も作り話。実在の作品・個人名は使っていません)。
     ドライブ文字は仮想ドライブ(S:)に見立てています。
@@ -63,7 +63,7 @@
   // ---------- 変換元と出力先 ----------
   SCRIPTS.add = function (d) {
     d.chapter('変換元の追加'); d.scene('empty.png'); start(d, 'AddFolderButton', -300, 200);
-    d.cap(DUMMY + '\nEpubToPng は、EPUB(電子書籍)の各ページを、1ページ1枚のPNGに書き出すツールです。\nまず、変換したい本を「変換元」に追加します。');
+    d.cap(DUMMY + '\nEpubImageConverter は、EPUB(電子書籍)の各ページを、1ページ1枚のPNGに書き出すツールです。\nまず、変換したい本を「変換元」に追加します。');
     d.wait(6400);
     d.cap('追加のしかたは3つあります。\n・「フォルダを追加…」\n・「ファイルを追加…」\n・エクスプローラーからのドラッグ&ドロップ');
     markR(d, U('AddFolderButton', 'AddFileButton'), '追加ボタン', 5000); d.wait(600);
@@ -225,7 +225,7 @@
   // ---------- 全体紹介 ----------
   SCRIPTS.overview = function (d) {
     d.chapter('はじめに'); d.scene('empty.png'); start(d, 'AddFolderButton', -300, 200);
-    d.cap(DUMMY + '\nEpubToPng は、EPUB(電子書籍)の各ページを、本ごとのフォルダに1ページ1枚のPNGで書き出す、Windowsのツールです。');
+    d.cap(DUMMY + '\nEpubImageConverter は、EPUB(電子書籍)の各ページを、本ごとのフォルダに1ページ1枚のPNGで書き出す、Windowsのツールです。');
     d.wait(8400);
     d.cap('使い方は4ステップです。\n1. 変換元(本のあるフォルダ)を追加する\n2. 出力先を選ぶ\n3. 設定を確かめる\n4. 「変換開始」を押す');
     markR(d, U('SourceList', 'ClearSourceButton'), '1. 変換元', 2600); d.wait(2200);
@@ -266,14 +266,14 @@
     markR(d, R('flog5'), '失敗の理由', 3800); d.wait(7200);
     d.chapter('おわり');
     d.scene('empty.png', { fade: 300 });
-    d.cap('以上が、EpubToPng の使い方です。\n機能ごとの詳しいデモは、「機能一覧」から見られます。');
+    d.cap('以上が、EpubImageConverter の使い方です。\n機能ごとの詳しいデモは、「機能一覧」から見られます。');
     d.wait(6000);
   };
 
   DesktopDemo.start({
-    title: 'EpubToPng 機能デモ', icon: '📚', back: 'index.html', backLabel: '← EpubToPng の図解にもどる',
-    lead: '最初に全体紹介(約2分)を見ると、EpubToPng でできることがひととおり分かります。そのあと、気になる機能を1本ずつの短いデモで見られます。実際のアプリの画面を動かして撮ったスクショに、カーソルと字幕を重ねています。変換している本は、すべてデモ用に作った架空の本です。',
-    frame: { w: FW, h: FH, title: 'EPUB→PNG 一括変換 (EpubToPng) ― 架空の本で動作' }, imgBase: 'demo-img/',
+    title: 'EpubImageConverter 機能デモ', icon: '📚', back: 'index.html', backLabel: '← EpubImageConverter の図解にもどる',
+    lead: '最初に全体紹介(約2分)を見ると、EpubImageConverter でできることがひととおり分かります。そのあと、気になる機能を1本ずつの短いデモで見られます。実際のアプリの画面を動かして撮ったスクショに、カーソルと字幕を重ねています。変換している本は、すべてデモ用に作った架空の本です。',
+    frame: { w: FW, h: FH, title: 'EPUB→PNG 一括変換 (EpubImageConverter) ― 架空の本で動作' }, imgBase: 'demo-img/',
     features: [
       { id: 'overview', icon: '🎬', title: '全体紹介', desc: '変換元と出力先 → 設定 → 変換 → できあがり → 2回目のスキップ・失敗まで、主な使い方をひととおり。', sec: 'まずは全体を見る', script: SCRIPTS.overview },
       { id: 'add', icon: '📂', title: '変換元と出力先', desc: 'フォルダ・ファイルの追加、ドラッグ&ドロップ、一覧から外す、出力先を選ぶ。', sec: '機能ごとのデモ', script: SCRIPTS.add },

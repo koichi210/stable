@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>EpubToPng データの流れ</title>
+<title>EpubImageConverter データの流れ</title>
 <link rel="stylesheet" href="../lib/guide.css">
 <style>.gg-body td code, .gg-body li code { word-break: break-all; }</style>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
@@ -155,7 +155,7 @@
   }
 
   GameGuide.start({
-    title: 'EpubToPng データの流れ',
+    title: 'EpubImageConverter データの流れ',
     back: 'index.html',
     subtitle: '変換元 → EPUBを集める → 本を開く → ページを振り分ける → PNGにする → 本ごとのフォルダへ → 集計。ブロックが流れていく',
     camera: { pos: [27.5, 31, 35], target: [27.5, 0, 1] },
@@ -177,7 +177,7 @@
         g.plate({ id: 'src' + j, size: [9.4, 3.0], pos: [0, 0.07, SRC_Z[j]], color: '#3a3560', label: t, labelSize: 0.26, labelOffset: [0, 0.3, -1.25] });
       });
       // ② 展開先
-      g.label('%TEMP%\\EpubToPng\\<番号> に展開', [SX * 2, 0.5, 6.3], { id: 'tmp', size: 0.3, color: '#c9c4e6', bg: '#000000aa' });
+      g.label('%TEMP%\\EpubImageConverter\\<番号> に展開', [SX * 2, 0.5, 6.3], { id: 'tmp', size: 0.3, color: '#c9c4e6', bg: '#000000aa' });
       // ③ 色の見方
       g.label('黄=画像だけのページ  水色=文字のページ', [SX * 3, 0.5, 6.4], { id: 'legend', size: 0.28, color: '#ffffff', bg: '#000000aa' });
       // ④ 2つの描き方
@@ -245,7 +245,7 @@
 
     steps: [
       step(0, '全体の流れ',
-        '<p>EpubToPng の中では、本(EPUB)とページが次の順に流れます(紫のブロック=ダミーの本6冊、小さい板=ページ)。</p>' +
+        '<p>EpubImageConverter の中では、本(EPUB)とページが次の順に流れます(紫のブロック=ダミーの本6冊、小さい板=ページ)。</p>' +
         '<ol><li><b>変換元</b>(画面のリスト)</li><li><b>EPUBを集める</b></li><li><b>本を開く</b>(作業フォルダに展開して、ページの順番を読む)</li>' +
         '<li><b>ページを振り分ける</b>(画像だけのページ / 文字のページ)</li><li><b>PNGにする</b>(画像は取り出す・文字は組版して撮る)</li><li><b>本ごとのフォルダへ</b> → <b>集計</b></li></ol>' +
         '<p>本は<b>1冊ずつ順番に</b>変換します。ドラッグで回転、ホイールで拡大できます。各ステップでカメラがその工程へ寄ります。</p>' +
@@ -265,7 +265,7 @@
         '<p class="gg-files">📄 <code>EpubConverter.cs</code> の <code>PlanJobs</code> / <code>EnumerateEpubFiles</code> / <code>IsEpub</code> / <code>GetBookFolder</code></p>'),
       step(2, '② 本を開く(ExtractBook / EpubBook.Read)',
         '<p>1冊ずつ <code>ConvertBookAsync</code> に渡します。最初に<b>出力先に同じ名前のフォルダがあるか</b>を見て、あって「作り直す」がOFFなら<b>何もしないでスキップ</b>(<code>灯台守の手紙</code>)。</p>' +
-        '<p>次に <code>ExtractBook</code> が、EPUB(中身は zip)を <code>%TEMP%\\EpubToPng\\&lt;番号&gt;</code> の作業フォルダに展開します。<code>../</code> で作業フォルダの外へ書かせようとする zip は受け付けません。</p>' +
+        '<p>次に <code>ExtractBook</code> が、EPUB(中身は zip)を <code>%TEMP%\\EpubImageConverter\\&lt;番号&gt;</code> の作業フォルダに展開します。<code>../</code> で作業フォルダの外へ書かせようとする zip は受け付けません。</p>' +
         '<p>展開の前に <code>EpubBook.Read</code> が<b>ページの順番</b>を読みます。</p>' +
         '<ol><li><code>META-INF/container.xml</code> → 目次ファイル(<code>.opf</code>)の場所</li><li>.opf の <code>manifest</code>(中のファイルの一覧)と <code>spine</code>(読む順)</li></ol>' +
         '<p>読めない本(<code>こわれた本</code>)は「EPUBではありません(META-INF/container.xml が読めません)」と<b>失敗</b>に数えて、次の本へ進みます。</p>' +

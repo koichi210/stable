@@ -1,5 +1,5 @@
 /*
- * EpubToPng ガイド用の小さな補助（スクショを3D空間のパネルとして置く）。
+ * EpubImageConverter ガイド用の小さな補助（スクショを3D空間のパネルとして置く）。
  * 画像は shots-data.js(window.EP_IMGS) のデータURLから作る。file:// でもテクスチャにできるようにするため。
  */
 (function () {
