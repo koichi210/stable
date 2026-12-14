@@ -43,11 +43,11 @@
   function nowText() { var d = new Date(); return pad2(d.getHours()) + ':' + pad2(d.getMinutes()) + ':' + pad2(d.getSeconds()); }
 
   var clockSprite = null, clockShown = '';
-  var titles = ['⓪ 起動: 位置の復元', '① 起動: 半透明にする', '② 0.5秒ごとのTick', '③ 時刻を文字にする', '④ ドラッグで移動', '⑤ 終了: 位置の保存'];
+  var titles = ['⓪ 起動: 位置の復元', '① 起動: 半透明にする', '② 秒の境目ごとのTick', '③ 時刻を文字にする', '④ ドラッグで移動', '⑤ 終了: 位置の保存'];
 
   GameGuide.start({
     title: 'DigitalClock データの流れ',
-    subtitle: '起動時の復元・半透明化 → 0.5秒ごとの表示更新 → 移動 → 終了時の保存',
+    subtitle: '起動時の復元・半透明化 → 秒の境目ごとの表示更新 → 移動 → 終了時の保存',
     camera: { pos: [32.5, 36, 82], target: [32.5, 0, 0] },
     floor: false,
 
@@ -85,19 +85,19 @@
       g.label('ウィンドウ\n透明度 128/255', [SX + 4, 1.5, 3], { id: 'win1-l', size: 0.3, color: '#fff' });
       g.flow([SX + 4, 0.7, -2], [SX + 4, 0.5, 2.6], { id: 'fl1', color: C.me, lift: 0.5, count: 4, size: 0.11 });
 
-      // ---- ② 0.5秒ごとのTick ----
-      node(g, 'tm2', 2, -3.5, 0, 3.6, 'DispatcherTimer\n(500ms)', COL.ui);
+      // ---- ② 秒の境目ごとのTick ----
+      node(g, 'tm2', 2, -3.5, 0, 3.6, 'DispatcherTimer\n(次の秒の境目)', COL.ui);
       node(g, 'ut2', 2, 3.5, 0, 3.2, 'UpdateTime()', COL.logic);
       arr(g, 'a-tm-ut', 'tm2', 'ut2', 'Tick', C.gold, 0.8);
       g.sphere({ id: 'pulse2', radius: 0.22, pos: [SX * 2, 0.8, 0], color: C.gold, emissive: C.gold, emissiveIntensity: 0.7 });
-      g.label('0.5秒に1回 発火', [SX * 2, 0.6, 2.2], { id: 't2a', size: 0.34, color: C.gold });
+      g.label('1秒に1回 発火', [SX * 2, 0.6, 2.2], { id: 't2a', size: 0.34, color: C.gold });
       // 秒の目盛り(時間の流れ): 秒ちょうどと、Tickの位置
       g.box({ id: 'tl2', size: [9, 0.05, 0.1], pos: [SX * 2, 0.1, 4], color: '#6b6788', edges: false });
-      for (var i = 0; i <= 8; i++) {
-        var tick = i % 2 === 0;
-        g.box({ id: 'tk2-' + i, size: [0.06, tick ? 0.9 : 0.5, 0.1], pos: [SX * 2 - 4.5 + i * 1.125, tick ? 0.55 : 0.35, 4], color: tick ? C.good : C.gold, edges: false });
+      for (var i = 0; i <= 4; i++) {
+        g.box({ id: 'tk2-' + i, size: [0.06, 0.9, 0.1], pos: [SX * 2 - 4.5 + i * 2.25, 0.55, 4], color: C.good, edges: false });
+        if (i < 4) g.box({ id: 'tkg2-' + i, size: [0.06, 0.5, 0.1], pos: [SX * 2 - 4.5 + i * 2.25 + 0.2, 0.35, 4], color: C.gold, edges: false });
       }
-      g.label('緑 = 秒が変わる瞬間 / 黄 = Tick', [SX * 2, 1.9, 4.6], { id: 't2b', size: 0.3, color: '#fff' });
+      g.label('緑 = 秒が変わる瞬間 / 黄 = その少し後のTick', [SX * 2, 1.9, 4.6], { id: 't2b', size: 0.3, color: '#fff' });
       g.sphere({ id: 'cur2', radius: 0.14, pos: [SX * 2 - 4.5, 1.2, 4], color: C.enemy, emissive: C.enemy, emissiveIntensity: 0.6 });
 
       // ---- ③ 時刻を文字にする ----
@@ -150,8 +150,8 @@
         var w1 = g.get('win1'), op = 0.5 + 0.5 * Math.abs(Math.cos(t * 0.8));
         w1.material.transparent = true; w1.material.opacity = op;
 
-        // ② Tick: 0.5秒ごとの光る玉と、時間カーソル
-        var ph = (t % 0.5) / 0.5;
+        // ② Tick: 1秒ごとの光る玉と、時間カーソル
+        var ph = t % 1;
         g.get('pulse2').position.set(SX * 2 - 3.5 + 7 * ph, 0.8 + Math.sin(ph * Math.PI) * 0.8, 0);
         g.get('pulse2').scale.setScalar(ph < 0.15 ? 1.6 : 1);
         g.get('cur2').position.x = SX * 2 - 4.5 + ((t % 4) / 4) * 9;
@@ -177,7 +177,7 @@
           '<p>DigitalClock のデータの流れは、<b>起動時</b>・<b>動いている間</b>・<b>終了時</b>の3つに分けられます。</p>' +
           '<table><tr><th>タイミング</th><th>流れ</th></tr>' +
           '<tr><td>起動時</td><td>⓪ 保存位置を読んで画面内なら反映 / ① ウィンドウを半透明にする</td></tr>' +
-          '<tr><td>動作中</td><td>② 0.5秒ごとにTick → ③ 時刻を <code>HH:mm:ss</code> にして表示 / ④ ドラッグで移動</td></tr>' +
+          '<tr><td>動作中</td><td>② 秒の境目ごとにTick → ③ 時刻を <code>HH:mm:ss</code> にして表示 / ④ ドラッグで移動</td></tr>' +
           '<tr><td>終了時</td><td>⑤ 位置を <code>JSON</code> に保存</td></tr></table>' +
           '<p>外部との入出力は、<b>設定ファイル1個</b>と<b>システム時計</b>だけ。通信もデータベースもありません。</p>' +
           '<p class="gg-note">ドラッグで回転・ホイールで拡大。ステップ送りで各場面にカメラが寄ります。</p>',
@@ -207,12 +207,12 @@
           '<p class="gg-files">📄 <code>MainWindow.xaml.cs</code> の <code>Window_SourceInitialized</code> / <code>KeepLayeredWndProc</code></p>',
       },
       {
-        title: '② 動作中: 0.5秒ごとのTick',
+        title: '② 動作中: 秒の境目ごとのTick',
         camera: look(2),
         show: ['t2a', 't2b'],
         html:
-          '<p><code>DispatcherTimer</code>(<code>Interval = 500ms</code>)の <code>Tick</code> ごとに <code>UpdateTime()</code> が呼ばれます。起動時にも1回直接呼んで、最初の画面が <code>00:00:00</code> にならないようにしています。</p>' +
-          '<p>手前の目盛りは時間の流れです。<span style="color:#2a9d6b">緑</span>は「秒が変わる瞬間」、<span style="color:#b8860b">黄</span>は「Tickの瞬間」。Tickは秒の変化より細かい間隔で来るので、表示の遅れは最大でも0.5秒。赤い玉が時間を進めています。</p>' +
+          '<p><code>DispatcherTimer</code> の <code>Tick</code> ごとに <code>UpdateTime()</code> が呼ばれます。起動時にもタイマー開始の前に1回直接呼んで、最初の画面が <code>00:00:00</code> にならないようにしています。</p>' +
+          '<p>手前の目盛りは時間の流れです。<span style="color:#2a9d6b">緑</span>は「秒が変わる瞬間」、<span style="color:#b8860b">黄</span>は「Tickの瞬間」。Tickは毎回「秒が変わった直後」に来る(20msの余裕を足してあるので、境目より早く起きて同じ秒を二度書くことがない)ので、表示の遅れはほぼありません。毎回 <code>Interval</code> を次の境目に合わせて掛け直します。赤い玉が時間を進めています。</p>' +
           '<p><code>DispatcherTimer</code> はUIスレッドで動くため、<code>label_time.Text</code> を直接書き換えても安全です。ウィンドウが閉じるときに <code>_clockTimer.Stop()</code> で止めます。</p>' +
           '<p class="gg-files">📄 <code>MainWindow.xaml.cs</code> の <code>_clockTimer</code> / コンストラクタ / <code>Window_Closing</code></p>',
       },

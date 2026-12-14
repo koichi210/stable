@@ -130,7 +130,7 @@
           '<p>FFEdit(C# / WPF / .NET Framework 4.0 Client・x64)は、小さな4つの層でできています。<b>上の層が下の層を呼ぶ</b>向きで、下の層は上を知りません。</p>' +
           '<table><tr><th>層</th><th>ファイル</th></tr>' +
           '<tr><td>画面(UI)</td><td><code>App</code>、<code>MainWindow</code>、<code>ErrorMsg</code>(それぞれ <code>.xaml</code> と <code>.xaml.cs</code>)</td></tr>' +
-          '<tr><td>処理ロジック</td><td><code>Rename.cs</code>、<code>TimeStamp.cs</code>、<code>Function.cs</code>、<code>FileMng.cs</code>、<code>TimeText.cs</code></td></tr>' +
+          '<tr><td>処理ロジック</td><td><code>Rename.cs</code>、<code>NameConverter.cs</code>、<code>TimeStamp.cs</code>、<code>ExifDate.cs</code>、<code>Function.cs</code>、<code>FileMng.cs</code>、<code>TimeText.cs</code></td></tr>' +
           '<tr><td>共通部品</td><td><code>Essentials\\_Common</code> のソースを<b>ファイルとして</b>取り込み(別DLLにしない)</td></tr>' +
           '<tr><td>OS・外部</td><td><code>System.IO</code>、<code>cmd.exe</code>、Newtonsoft.Json、WindowsAPICodePack-Shell ほか</td></tr></table>' +
           '<p><b>設計の要点</b>: 「名前を変える・時刻を書き換える・移動する」の中身(<code>Rename</code> / <code>TimeStamp</code> / <code>Function</code>)は<b>画面を知らない</b>。画面は設定をプロパティに詰めて <code>Execute()</code> を呼び、返ってきた<b>エラー文字列</b>を見せるだけ。そのおかげで、画面なしで単体テストができます。</p>' +
@@ -142,9 +142,9 @@
         focus: ['mw', 'app', 'err', 'a-app-mw', 'a-app-guard', 'a-mw-err', 'guard', 'L-ui'],
         show: ['a-app-mw', 'a-app-guard', 'a-mw-err'],
         html:
-          '<p><b>App</b>(<code>App.xaml.cs</code>)は <code>OnStartup</code> で共通部品 <code>StcWpfExceptionGuard.Install</code> を呼び、予期しない例外をダイアログで知らせます。</p>' +
+          '<p><b>App</b>(<code>App.xaml.cs</code>)は <code>OnStartup</code> で共通部品 <code>StcWpfExceptionGuard.Install</code>(予期しない例外をダイアログで知らせる)と <code>WpfDarkTheme.Install("FFEdit")</code>(ダークモードの設定を読む)を呼び、さらに画面の描画をGPUを使わない<b>ソフトウェア描画</b>(<code>RenderOptions.ProcessRenderMode = SoftwareOnly</code>)にします(グラフィックドライバが読み込まれず、メモリが減る)。</p>' +
           '<p><b>MainWindow</b>は画面そのものと、その操作のすべて:</p>' +
-          '<ul><li><code>MainWindow.xaml</code>: 対象フォルダの <code>ComboBoxEx</code>(<code>comboBox_TargetDir</code>)、対象の条件、<code>TabControl</code>(名称変換 / タイムスタンプ / 機能)、一覧の <code>ListBox</code>(<code>listBox</code>)、「設定保存・復元・実行」ボタン</li>' +
+          '<ul><li><code>MainWindow.xaml</code>: 対象フォルダの <code>ComboBoxEx</code>(<code>comboBox_TargetDir</code>)、対象の条件、<code>TabControl</code>(名称変換 / タイムスタンプ / 機能)、一覧の <code>ListBoxEx</code>(<code>listBox</code>。ドラッグ範囲選択つきの <code>ListBox</code>)、「設定保存・復元・実行」ボタン</li>' +
           '<li><code>MainWindow.xaml.cs</code>: 一覧づくり(<code>UpdateListBox</code> / <code>GetFileList</code>)、実行・復元(<code>button_Execute_Click</code> / <code>button_Restore_Click</code>)、設定の保存読み込み、タブごとのコントロール更新(<code>UpdateNameChangeControl</code> / <code>UpdateFunctionControl</code>)、時刻入力欄の処理</li>' +
           '<li>持っている状態: <code>_rename</code>・<code>_function</code>(<b>インスタンスを使い回す</b>ので、復元の記録が実行をまたいで残る)、<code>_currentTime</code>、<code>_isUiReady</code>(起動中のイベントを無視するための旗)。<code>TimeStamp</code> は実行のたびに <code>new</code></li></ul>' +
           '<p><b>ErrorMsg</b>: 失敗した項目の文字列を読み取り専用で見せる小さなダイアログ(<code>new ErrorMsg(errorList) { Owner = this }.ShowDialog()</code>)。</p>' +
@@ -157,11 +157,12 @@
         show: ['a-mw-rename', 'a-mw-ts', 'a-mw-fn', 'a-mw-tt', 'a-ts-io'],
         html:
           '<p>どれも <code>internal class</code> で、<b>プロパティで設定を受け取り、<code>Execute()</code> で実行</b>する同じ形です。</p>' +
-          '<ul><li><b><code>Rename</code></b>: <code>BaseDir</code> / <code>FileList</code> / <code>Type</code>(<code>ChangeType</code> = <code>Number</code> / <code>DelNum</code> / <code>Add</code> / <code>Delete</code> / <code>Replace</code> / <code>OnlyExt</code> / <code>AddDirName</code>) / <code>Param1</code> / <code>Param2</code> / <code>FirstNumber</code> / <code>PaddingDigits</code> / <code>KeepOriginalName</code>。<code>Execute()</code> は失敗分のテキストを返す。<code>GetAutoPaddingDigits</code> は <code>static</code></li>' +
+          '<ul><li><b><code>Rename</code></b>: <code>BaseDir</code> / <code>FileList</code> / <code>Type</code>(<code>ChangeType</code> = <code>Number</code> / <code>DelNum</code> / <code>Add</code> / <code>Delete</code> / <code>Replace</code> / <code>OnlyExt</code> / <code>AddDirName</code> / <code>KanjiToNumber</code> / <code>PadNumber</code>) / <code>Param1</code> / <code>Param2</code> / <code>FirstNumber</code> / <code>PaddingDigits</code> / <code>KeepOriginalName</code>。<code>Execute()</code> は失敗分のテキストを返す。<code>GetAutoPaddingDigits</code> は <code>static</code>。名前の文字列だけで決まる変換(漢数字→数字の <code>ConvertKanjiNumerals</code>、数字の0埋めの <code>PadNumber</code>)は、ファイルに触らない <code>static class NameConverter</code> に分けてある(テストしやすい)</li>' +
           '<li><b><code>Function</code></b>: <code>FunctionType</code>(<code>DelEmptyDir</code> / <code>Copy</code> / <code>Move</code>)、<code>DestDir</code>。<code>Execute()</code> も失敗分のテキストを返す</li>' +
-          '<li><b><code>TimeStamp</code></b>: <code>BaseTicks</code> / <code>IntervalTicks</code> と、作成・更新・アクセス日時の3つの更新フラグ。<code>FileInfo</code> を直接書き換える(復元は無いので <code>FileMng</code> は使わない)</li>' +
+          '<li><b><code>TimeStamp</code></b>: <code>BaseTicks</code> / <code>IntervalTicks</code> と、作成・更新・アクセス日時と<b>撮影日時</b>(<code>UpdateDateTaken</code>)の更新フラグ。<code>FileInfo</code> を直接書き換える(復元は無いので <code>FileMng</code> は使わない)。<code>Execute()</code> は撮影日時を書き換えられなかったファイルのエラー文字列を返す</li>' +
+          '<li><b><code>ExifDate</code></b>(<code>static</code>): JPEGのEXIFの日時を読み書きする。<code>System.Drawing</code> で保存し直すと再圧縮で画質が落ちるので使わず、EXIF内の日時文字列(<code>yyyy:MM:dd HH:mm:ss</code> の19バイト)の位置を探して、その部分だけをファイル上で上書きする。日時の欄が無いJPEGには書き込めない(<code>Write</code> が0を返す)</li>' +
           '<li><b><code>TimeText</code></b>(<code>internal static</code>): WinFormsの <code>DateTimePicker</code> の代わりに作った、時刻入力欄の部品。<code>Format</code> / <code>TryParse</code> / <code>GetFieldIndex</code> / <code>Increment</code>(桁上がりなしで欄の中を一周)</li></ul>' +
-          '<p class="gg-files">📄 <code>Rename.cs</code>、<code>Function.cs</code>、<code>TimeStamp.cs</code>、<code>TimeText.cs</code></p>',
+          '<p class="gg-files">📄 <code>Rename.cs</code>、<code>NameConverter.cs</code>、<code>Function.cs</code>、<code>TimeStamp.cs</code>、<code>ExifDate.cs</code>、<code>TimeText.cs</code></p>',
       },
       {
         title: 'FileMng と 復元の仕組み',
@@ -190,6 +191,8 @@
           '<tr><td><code>Wpf\\WpfSaveRestore.cs</code> / <code>JsonFileStorage.cs</code> / <code>AtomicFile.cs</code></td><td>設定の登録・保存・読み込み(JSON)</td></tr>' +
           '<tr><td><code>UserDataLocation.cs</code> / <code>DataFolderMenu.cs</code> / <code>DataFolderChooser.cs</code> / <code>Wpf\\WpfDataFolderMenu.cs</code></td><td>設定の保存先の決定と、タイトルバーメニューからの変更</td></tr>' +
           '<tr><td><code>Wpf\\WpfControlUtils.cs</code> / <code>WpfPathDropControls.cs</code> / <code>WpfPlaceholder.cs</code> / <code>PathDroppedEventArgs.cs</code></td><td>一覧の選択・コピー、ドロップできる <code>TextBoxEx</code> / <code>ComboBoxEx</code>、入力例の薄い文字</td></tr>' +
+          '<tr><td><code>Wpf\\WpfListBoxEx.cs</code></td><td>一覧の <code>ListBoxEx</code>(ドラッグ範囲選択・Ctrl+ドラッグで追加・リスト外での自動スクロール)</td></tr>' +
+          '<tr><td><code>Wpf\\WpfDarkTheme.cs</code></td><td>ダークモード(システムメニューの切り替え。設定は <code>HKCU\\Software\\StandardTemplate\\DarkMode</code>)</td></tr>' +
           '<tr><td><code>StcWpfExceptionGuard.cs</code></td><td>想定外の例外をダイアログで知らせる</td></tr></table>' +
           '<p class="gg-files">📄 <code>FFEdit\\FFEdit.csproj</code>、<code>Essentials\\_Common\\</code></p>',
       },
@@ -241,7 +244,7 @@
         show: ['a-tests'],
         html:
           '<p><b>FFEdit.csproj</b>: 従来形式(ToolsVersion 14)で、<code>WinExe</code>、WPF、<code>v4.0</code> Client、<b>x64固定</b>。NuGet は <code>PackageReference</code>(Newtonsoft.Json 13.0.4 / WindowsAPICodePack-Shell 1.1.1)。WinForms版FFEditと同じ設定ファイル形式のまま移植してあります。</p>' +
-          '<p><b>FFEdit.Tests</b>(MSTest 2.2.10、テストだけ <code>v4.7.2</code>): <code>RenameTests</code> / <code>FunctionTests</code> / <code>TimeStampTests</code> / <code>FileMngTests</code> / <code>ProcessMemoryTests</code> / <code>TimeTextTests</code> / <code>SaveRestoreTests</code> / <code>MainWindowTests</code>(計71テスト)。<code>InternalsVisibleTo("FFEdit.Tests")</code> で <code>internal</code> のクラスを直接テストします。</p>' +
+          '<p><b>FFEdit.Tests</b>(MSTest 2.2.10、テストだけ <code>v4.7.2</code>): <code>RenameTests</code> / <code>NameConverterTests</code> / <code>FunctionTests</code> / <code>TimeStampTests</code> / <code>ExifDateTests</code> / <code>FileMngTests</code> / <code>ProcessMemoryTests</code> / <code>TimeTextTests</code> / <code>SaveRestoreTests</code> / <code>MainWindowTests</code>(テストメソッド計90)。<code>InternalsVisibleTo("FFEdit.Tests")</code> で <code>internal</code> のクラスを直接テストします。</p>' +
           '<ul><li>名前の計算は <code>private</code> なので、<code>Execute()</code> を通して<b>実際に一時フォルダでリネーム</b>し、ディスク上の結果で確かめる</li>' +
           '<li><code>MainWindowTests</code> は WPF のウィンドウを動かすため、専用の STA 実行補助(<code>_Common\\Wpf\\Tests\\StaRunner.cs</code>)を使う</li></ul>' +
           '<p>画面から切り離した <code>Rename</code> / <code>Function</code> / <code>TimeStamp</code> / <code>FileMng</code> を作ってあるのは、このためです。</p>' +

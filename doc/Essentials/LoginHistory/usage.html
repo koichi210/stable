@@ -86,7 +86,8 @@
           '<p>小さなダイアログが1つだけ出ます(ウィンドウ名は <code>LoginHistory</code>)。</p>' +
           '<ul><li><b>ログ出力先</b>: 書き込むログファイルのパス。起動のたびに <code>C:\\Alive.log</code> が入ります</li>' +
           '<li><b>ロギング実行</b>: 今の日時を1行追記する</li>' +
-          '<li><b>OK</b>: アプリを閉じる(ログには何も書かない)</li></ul>' +
+          '<li><b>OK</b>: アプリを閉じる(ログには何も書かない)</li>' +
+          '<li><b>ダークモード</b>: タイトルバー左上のアイコン(システムメニュー)を開いて「ダークモード」を選ぶと切り替わります。オン・オフは <code>HKCU\\Software\\StandardTemplate\\DarkMode</code> に覚えるので、次回起動もそのままです(出力先の欄は保存されません)</li></ul>' +
           '<div class="gg-note">出力先の入力は<b>保存されません</b>。次に起動すると、また <code>C:\\Alive.log</code> に戻ります。</div>' +
           '<p class="gg-files">📄 <code>LoginHistory.rc</code>(<code>IDD_LOGINHISTORY_DIALOG</code>)、<code>login_history_dlg.cc</code> の <code>OnInitDialog</code></p>',
       },

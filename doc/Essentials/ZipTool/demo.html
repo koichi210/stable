@@ -110,10 +110,10 @@
     d.cursor(120, 230, { dur: 0 });
     d.cap(MENU + '\nフォルダを右クリックすると、ZipTool の項目が3つ出ます。\n設定画面のチェック「エクスプローラの右クリックメニューに追加する」で、登録・解除できます(管理者権限は要りません)。');
     d.wait(6400);
-    d.mark({ x: f('ZipToolを使って圧縮').x, y: f('ZipToolを使って圧縮').y - 4, w: f('ZipToolを使って圧縮').w, h: f('ZipToolを使って圧縮').h * 3 + 8 }, { label: 'ZipTool の3項目', dur: 5000 }); d.wait(5200);
-    d.chapter('ZipToolを使って圧縮'); d.scene('menu-f1.png', { fade: 150 });
+    d.mark({ x: f('ZipToolを起動').x, y: f('ZipToolを起動').y - 4, w: f('ZipToolを起動').w, h: f('ZipToolを起動').h * 3 + 8 }, { label: 'ZipTool の3項目', dur: 5000 }); d.wait(5200);
+    d.chapter('ZipToolを起動'); d.scene('menu-f1.png', { fade: 150 });
     d.cursor(240, 285, { dur: 800 });
-    d.cap('「ZipToolを使って圧縮」: ZipTool の設定画面が、選んだフォルダが入った状態で開きます。圧縮率やまとめ方を確かめてから「圧縮する」を押します。');
+    d.cap('「ZipToolを起動」: ZipTool の設定画面が、選んだフォルダが入った状態で開きます。圧縮率やまとめ方を確かめてから「圧縮する」を押します。');
     d.wait(6400);
     d.chapter('個別に圧縮'); d.scene('menu-f2.png', { fade: 150 }); d.cursor(240, 320, { dur: 600 });
     d.cap('「個別に圧縮」: 画面で確認せず、保存してある圧縮率・作る場所で、すぐ圧縮を始めます。選んだものを、1つずつ別の zip にします。');
@@ -124,7 +124,7 @@
     d.chapter('zip を右クリック'); d.scene('menu-z0.png', { fade: 250 }); d.cursor(120, 230, { dur: 0 });
     d.cap(MENU + '\nzip(や rar)を右クリックすると、解凍の項目が2つ出ます。'); d.wait(5000);
     d.scene('menu-z1.png', { fade: 150 }); d.cursor(240, 285, { dur: 800 });
-    d.cap('「ZipToolを使って解凍」: 設定画面が、zip が入った状態で開きます。解凍先を確かめてから「解凍する」。'); d.wait(6200);
+    d.cap('「ZipToolを起動」: 設定画面が、zip が入った状態で開きます。解凍先を確かめてから「解凍する」。'); d.wait(6200);
     d.scene('menu-z2.png', { fade: 150 }); d.cursor(240, 320, { dur: 600 });
     d.cap('「ここに解凍」: 画面なしで、zip と同じ場所へ、すぐ解凍します。\n画面を出さない項目は、うまくいけば自動で閉じます(設定の「成功したら自動で閉じる」。オフにすると結果が残ります)。');
     d.wait(8200);

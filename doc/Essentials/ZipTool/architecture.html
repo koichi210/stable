@@ -131,15 +131,15 @@
         camera: { pos: [0, 25, 28], target: [0, 16.5, 0] },
         focus: ['app', 'main', 'viewer', 'input', 'icons', 'picker', 'row', 'L-ui', 'Ln-ui'],
         html:
-          '<p><b><code>App.OnStartup</code></b> が、起動の引数を見て画面を選びます。<code>compress</code> / <code>compresseach</code> / <code>compressbundle</code> / <code>extract</code> / <code>extracthere</code> なら、<code>SingleInstance.Collect</code> でパスを集めて <code>MainWindow</code>。zip・rar のパスなら <code>ArchiveViewerWindow</code>(複数でも1つずつ開く)。引数なしは設定画面だけ。小さな画面なので、描画は CPU(<code>RenderMode.SoftwareOnly</code>)にして、グラフィックドライバーを読み込ませない(メモリ削減)。</p>' +
+          '<p><b><code>App.OnStartup</code></b> が、起動の引数を見て画面を選びます。<code>compress</code> / <code>compresseach</code> / <code>compressbundle</code> / <code>extract</code> / <code>extracthere</code> なら、<code>SingleInstance.Collect</code> でパスを集めて <code>MainWindow</code>。zip・rar のパスなら <code>ArchiveViewerWindow</code>(複数でも1つずつ開く)。引数なしは設定画面だけ。小さな画面なので、描画は CPU(<code>RenderMode.SoftwareOnly</code>)にして、グラフィックドライバーを読み込ませない(メモリ削減)。あわせて <code>WpfDarkTheme.Install("ZipTool")</code> でダークモードの色を用意する。</p>' +
           '<p><b><code>MainWindow</code></b>(設定画面)</p>' +
           '<ul><li><code>CompressTargets(bundleOverride)</code>: 画面を確かめて(作る場所の指定が空でないか)、<code>ZipService.Compress</code> を <code>RunAsync</code> に渡す。<code>bundleOverride</code> が null なら画面の「まとめる/個別」、<code>true/false</code> なら右クリックの専用メニューの選択が優先</li>' +
           '<li><code>ExtractTargets(here)</code>: <code>here=true</code>(「ここに解凍」)は、解凍先の設定に関わらず zip と同じ場所へ</li>' +
           '<li>画面を出さない動詞は <code>Loaded</code> で自動実行。成功して「自動で閉じる」がオンなら 0.9 秒後に <code>Close</code></li>' +
           '<li>起動時に <code>ContextMenuRegistrar.NeedsRefresh</code> を見て、登録の exe が無い・名前が古い・項目が足りないときだけ登録し直す(別の場所の exe に登録を奪わせない)</li>' +
           '<li><code>Esc</code> で閉じる(実行中は何もしない)。対象リストはドラッグ＆ドロップ・右クリック「リストから削除」・<code>Delete</code></li></ul>' +
-          '<p><b><code>ArchiveViewerWindow</code></b>: <code>BuildTree</code>(項目のあるフォルダを集めてツリーに)→ <code>ShowDirectory</code>(一覧。<code>ViewerRow</code> に <code>ShellIcons</code> の絵を付ける)→ <code>UpdatePreview</code>(サムネイル)。<code>Tab</code> の順(ツリー→一覧→プレビュー→ツールバー)と、空白クリックでのフォーカス移動も、ここで決めています。</p>' +
-          '<p class="gg-files">📄 <code>App.xaml.cs</code> / <code>MainWindow.xaml(.cs)</code> / <code>ArchiveViewerWindow.xaml(.cs)</code> / <code>ShellIcons.cs</code> / <code>FolderPicker.cs</code></p>',
+          '<p><b><code>ArchiveViewerWindow</code></b>: <code>BuildTree</code>(項目のあるフォルダを集めてツリーに)→ <code>ShowDirectory</code>(一覧。<code>ViewerRow</code> に <code>ShellIcons</code> の絵を付ける)→ <code>UpdatePreview</code>(サムネイル)。<code>Tab</code> の順(ツリー→一覧→プレビュー→ツールバー)と、空白クリックでのフォーカス移動も、ここで決めています。一覧は <code>stc:ListViewEx</code>(設定画面の対象リストは <code>stc:ListBoxEx</code>。どちらも <code>_Common/Wpf/WpfListBoxEx.cs</code> で、ドラッグ範囲選択・Ctrl+ドラッグ・外側での自動スクロールを足したもの)。ダークモードは、設定画面ではチェックボックス(<code>DarkModeCheck</code> → <code>WpfDarkTheme.SetDark</code>)、中身を見る画面ではコンストラクタの <code>WpfDarkTheme.AttachSystemMenu(this)</code> でシステムメニューに足した項目から切り替える(プレビュー欄などの色直しは <code>IsDark</code> を見る <code>DataTrigger</code>)。</p>' +
+          '<p class="gg-files">📄 <code>App.xaml.cs</code> / <code>MainWindow.xaml(.cs)</code> / <code>ArchiveViewerWindow.xaml(.cs)</code> / <code>ShellIcons.cs</code> / <code>FolderPicker.cs</code> / <code>_Common/Wpf/WpfDarkTheme.cs</code> / <code>_Common/Wpf/WpfListBoxEx.cs</code></p>',
       },
       {
         title: '2. 画面を止めない工夫: スレッドとロック',

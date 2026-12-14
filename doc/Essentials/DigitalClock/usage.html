@@ -29,7 +29,7 @@
       DC.panel(g, 'p-tick', 'tick', X1);
       DC.panel(g, 'p-overlay', 'overlay', X2);
       g.label('① 起動直後\n(9倍に拡大して撮影)', [X0, DC.H + 1.5, 0.3], { size: 0.4, color: '#fff' });
-      g.label('② 約1秒後(秒が進んだ)\n→ 500msごとに更新', [X1, DC.H + 1.5, 0.3], { size: 0.4, color: '#fff' });
+      g.label('② 約1秒後(秒が進んだ)\n→ 秒の境目ごとに更新', [X1, DC.H + 1.5, 0.3], { size: 0.4, color: '#fff' });
       g.label('③ 他のウィンドウに重ねた(3倍に拡大)\n→ ドラッグで移動', [X2, DC.H + 1.5, 0.3], { size: 0.4, color: '#fff' });
       g.arrow([X0 + 4.2, 3.0, 0.3], [X1 - 4.2, 3.0, 0.3], { color: C.gold, lift: 0.5 });
       g.arrow([X1 + 4.2, 3.0, 0.3], [X2 - 4.2, 3.0, 0.3], { color: C.gold, lift: 0.5 });
@@ -54,8 +54,8 @@
         show: [],
         html:
           '<p><b>DigitalClock</b> は、時刻 <code>HH:mm:ss</code> だけを出す小さなデジタル時計(WPF)です。ウィンドウは<b>最前面</b>・<b>半透明</b>・<b>サイズ固定</b>の小さなツールウィンドウで、他の作業をじゃましない隅に置いて使います。</p>' +
-          '<ol><li>起動すると、すぐ現在時刻が出る</li><li>0.5秒ごとに表示が更新される</li><li>時刻の部分をドラッグして好きな場所へ</li><li>閉じると位置を覚え、次回はそこから始まる</li></ol>' +
-          '<p>設定画面・ボタンはありません。ドラッグで回転、ホイールで拡大、矢印キー(←→)でステップ送りできます。</p>' +
+          '<ol><li>起動すると、すぐ現在時刻が出る</li><li>秒が変わるたびに表示が更新される</li><li>時刻の部分をドラッグして好きな場所へ</li><li>閉じると位置を覚え、次回はそこから始まる</li></ol>' +
+          '<p>設定画面・ボタンはありません(ダークモードの切り替えだけ、タイトルバー左上のシステムメニューにあります)。ドラッグで回転、ホイールで拡大、矢印キー(←→)でステップ送りできます。</p>' +
           '<p class="gg-files">📄 <code>MainWindow.xaml</code> / <code>MainWindow.xaml.cs</code></p>',
       },
       {
@@ -72,14 +72,15 @@
           '<p class="gg-files">📄 <code>MainWindow.xaml</code>(<code>label_time</code> の <code>TextBlock</code>)、<code>Logic.cs</code> の <code>FormatTime</code></p>',
       },
       {
-        title: '2. 時刻は0.5秒ごとに更新',
+        title: '2. 時刻は秒の境目ごとに更新',
         camera: { pos: [-4.5, 4.4, 15], target: [-4.5, 2.6, 0] },
         show: ['h-time0', 'h-time1', 'h-secs1'],
         html:
           '<p>①と②は約1秒あけて撮った画像で、末尾の秒が <code>00</code> → <code>01</code> に進んでいます。</p>' +
-          '<p>表示は <code>DispatcherTimer</code>(<b>500ミリ秒</b>間隔)の <code>Tick</code> で書き換わります。1秒ちょうどではなく半秒刻みなのは、<b>秒が変わってから表示に反映されるまでの遅れを最大0.5秒以内</b>にするためです(1秒間隔だと最大1秒ずれて見える)。</p>' +
+          '<p>表示は <code>DispatcherTimer</code> の <code>Tick</code> で書き換わります。以前は500ミリ秒ごとに起きていましたが、いまは<b>「次の秒の境目の少し後」に1回だけ</b>起きます。<code>UpdateTime()</code> のたびに <code>Logic.GetDelayToNextSecond</code> で「次の境目まで + 20ms(余裕)」を計算して <code>Interval</code> を掛け直すので、表示の遅れが出ず、放置中のCPU使用も減ります。</p>' +
+          '<p>タイマーが境目より少し早く起きて文字が変わらなかったときは、書き換えも再描画もせず、次の境目へ掛け直すだけです。</p>' +
           '<p>タイマーはUIスレッド上で動くので、特別なスレッド処理は不要です。</p>' +
-          '<p class="gg-files">📄 <code>MainWindow.xaml.cs</code> の <code>_clockTimer</code> / <code>UpdateTime</code></p>',
+          '<p class="gg-files">📄 <code>MainWindow.xaml.cs</code> の <code>_clockTimer</code> / <code>UpdateTime</code>、<code>Logic.cs</code> の <code>GetDelayToNextSecond</code></p>',
       },
       {
         title: '3. 時刻の部分をドラッグして移動',

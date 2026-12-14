@@ -55,7 +55,7 @@ ToolPage.start({
           ['app', 'viewer'], ['viewer', 'archive'], ['service', 'archive'], ['archive', 'zip', true], ['viewer', 'editor'], ['editor', 'zip']],
   steps: [
     { by: 'user', title: '右クリックか設定画面で始める', flow: [['user', 'menu'], ['user', 'ui']], shot: 'img/start.png',
-      text: 'フォルダを右クリック →「ZipToolを使って圧縮」で設定画面が開き、対象が入った状態になる。圧縮率（速い・標準・最大）・まとめ方・作る場所を決めて「圧縮する」。「個別に圧縮」「まとめて1ファイルに圧縮」は、画面を出さず前回の圧縮率と場所ですぐ実行する。',
+      text: 'フォルダを右クリック →「ZipToolを起動」で設定画面が開き、対象が入った状態になる。圧縮率（速い・標準・最大）・まとめ方・作る場所を決めて「圧縮する」。「個別に圧縮」「まとめて1ファイルに圧縮」は、画面を出さず前回の圧縮率と場所ですぐ実行する。',
       note: '複数選んでも画面は1つ（最初の起動が他のパスを集める）' },
     { by: 'app', title: '設定を読んで、動かし方を決める', flow: [['menu', 'app'], ['ui', 'app'], ['app', 'settings']],
       text: '起動の引数（<code>compress</code> / <code>compresseach</code> / <code>compressbundle</code> / <code>extract</code> / <code>extracthere</code> か、zip のパス）で画面を選ぶ。画面なしのときは、前回の設定（<code>settings.json</code>）で動く。「まとめる/個別」だけは選んだメニューが優先。' },

@@ -315,9 +315,10 @@
         '<ul><li>通し番号なら <code>GetNumberedName</code>: <code>(index + FirstNumber)</code> を <code>PadLeft(PaddingDigits, \'0\')</code> で0埋めし、拡張子を付ける(ONなら「連番＋元の名前」)</li>' +
         '<li>桁が「自動」なら <code>GetAutoPaddingDigits(最初の値, 件数)</code> で決める</li>' +
         '<li>サブフォルダの中の項目は、<b>そのフォルダの中で</b>名前だけを変える(<code>Path.GetDirectoryName</code> を保つ)</li>' +
+        '<li>漢数字→数字・数字の0埋めは、名前の文字列だけで決まるので <code>NameConverter.ConvertKanjiNumerals</code> / <code>NameConverter.PadNumber</code> に任せる(0埋めはファイルなら拡張子を除いた部分が対象)</li>' +
         '<li>削る文字数が数字でない・長すぎる場合は、<b>その1件だけ</b>をエラー一覧に入れて続行(<code>FormatException</code> など)</li></ul>' +
         '<p>新旧が同じ名前なら、その件は何もしません。</p>' +
-        '<p class="gg-files">📄 <code>Rename.Execute</code> → <code>GetChangedName</code> → <code>GetNumberedName</code> / <code>GetCharsRemovedName</code> / <code>GetAddedName</code></p>',
+        '<p class="gg-files">📄 <code>Rename.Execute</code> → <code>GetChangedName</code> → <code>GetNumberedName</code> / <code>GetCharsRemovedName</code> / <code>GetAddedName</code> / <code>GetNumberPaddedName</code>、<code>NameConverter.cs</code></p>',
         ['p-calc', 'calc0', 'calc1', 'calc2', 'calc3', 'n-calc']),
       step(5, '⑤ 実際に変える + 復元用に記録する',
         '<p>名前が決まったら <code>FileMng.Move(src, dst)</code> で<b>実際に改名</b>します(ファイルは <code>File.Move</code>、フォルダは <code>Directory.Move</code>)。</p>' +
@@ -364,9 +365,10 @@
           '<p><code>TimeStamp.Execute()</code> は、リストの<b>i件目</b>に <code>BaseTicks + IntervalTicks × i</code> の日時を設定します。</p>' +
           '<ul><li><b>1件目</b> = 画面の「基準日」＋「時刻」(<code>ChangeTimeStamp</code> が <code>DateTime</code> にして <code>BaseTicks</code> へ)</li>' +
           '<li><b>1件ごとの加算</b> = 「加算間隔」(<code>GetTickTime</code>: 秒/分/時間/日。「無し」は0)</li>' +
-          '<li>各ファイルは <code>FileInfo</code> の <code>CreationTime</code> / <code>LastWriteTime</code> / <code>LastAccessTime</code> のうち、<b>チェックしたものだけ</b>を書き換える</li></ul>' +
+          '<li>各ファイルは <code>FileInfo</code> の <code>CreationTime</code> / <code>LastWriteTime</code> / <code>LastAccessTime</code> のうち、<b>チェックしたものだけ</b>を書き換える</li>' +
+          '<li>「撮影日時(JPEGのEXIF)」にチェックがあれば、<code>ExifDate.Write</code> がJPEGの先頭部分からEXIFの日時文字列(19バイト)の位置を探し、その部分だけを上書きする(画像は再圧縮しない)。EXIFを書くとファイルの更新日時が変わってしまうので、更新対象にしていない日時は書き換え前の値に戻す。書き換えられなかったファイルは、エラー一覧(<code>Execute()</code> の戻り値)に入る</li></ul>' +
           '<p>名前も場所も変わらないので、復元用の記録は積みません(<b>戻せません</b>)。時刻入力欄の処理(<code>H:mm:ss</code>の解釈、↑↓での増減)は小さな <code>TimeText</code> クラスに分かれています。</p>' +
-          '<p class="gg-files">📄 <code>TimeStamp.cs</code>、<code>TimeText.cs</code>、<code>MainWindow.ChangeTimeStamp</code></p>',
+          '<p class="gg-files">📄 <code>TimeStamp.cs</code>、<code>ExifDate.cs</code>、<code>TimeText.cs</code>、<code>MainWindow.ChangeTimeStamp</code></p>',
       },
       {
         title: '移動・コピー・空フォルダ削除の流れ',

@@ -49,11 +49,11 @@
 
       // 右クリックメニューの図(旧メニュー)
       g.label('フォルダを右クリック', [X_M, 14.4, 0.4], { id: 'm-t1', size: 0.34, color: C.gold });
-      menuLine(g, 'm-a1', 'ZipToolを使って圧縮', 13.4);
+      menuLine(g, 'm-a1', 'ZipToolを起動', 13.4);
       menuLine(g, 'm-a2', '個別に圧縮', 12.6);
       menuLine(g, 'm-a3', 'まとめて1ファイルに圧縮', 11.8);
       g.label('zip・rar を右クリック', [X_M, 9.8, 0.4], { id: 'm-t2', size: 0.34, color: C.gold });
-      menuLine(g, 'm-b1', 'ZipToolを使って解凍', 8.8);
+      menuLine(g, 'm-b1', 'ZipToolを起動', 8.8);
       menuLine(g, 'm-b2', 'ここに解凍', 8.0);
 
       // 注目枠(ピクセルはスクショ上の座標)
@@ -95,9 +95,10 @@
         html:
           '<p>上の「対象」に、圧縮したい<b>フォルダ</b>(ファイルでも可)を入れます。エクスプローラーから<b>ウィンドウへドラッグ＆ドロップ</b>で、複数でもまとめて入ります。</p>' +
           '<ul><li>行を選んで<b>右クリック →「リストから削除」</b>(または <code>Delete</code> キー)で外す。<b>フォルダ自体は消えません</b></li>' +
+          '<li>リストはマウスでなぞって範囲選択できる(<code>Ctrl</code> を押しながらなぞると、選んだ行を残したまま足せる。リストの外までなぞると自動でスクロール)</li>' +
           '<li>zip・rar を入れておくと、そのまま解凍の対象になる</li></ul>' +
           '<p>右クリックメニューから開いたときは、選んでいたものが最初から入っています(複数選んでも、画面は1つにまとまります)。</p>' +
-          '<div class="gg-note">旧形式のメニューは、複数選ぶと選んだ数だけ exe が別々に起動されます。最初の1つが他の起動からパスを受け取って、画面を1つにまとめています。</div>' +
+          '<div class="gg-note">右クリックメニュー(ShellMenu)は、選んだパスをまとめて1回 <code>ZipTool.exe</code> に渡して起動します。コマンドラインが長すぎるときだけ何回かに分けて起動し、最初の1つが他の起動からパスを受け取って、画面を1つにまとめています。</div>' +
           '<p class="gg-files">📄 <code>MainWindow.xaml.cs</code> の <code>AddTargets</code> / <code>Window_PreviewDrop</code> / <code>RemoveSelected</code>、<code>SingleInstance.cs</code> の <code>Collect</code></p>',
       },
       {
@@ -147,13 +148,13 @@
         html:
           '<p>設定画面の<b>「エクスプローラーの右クリックメニューに追加する」</b>にチェックを入れると、<b>旧形式のメニュー</b>(Windows 11 では「その他のオプションを確認」の中)に次が増えます。<b>HKEY_CURRENT_USER だけ</b>に書くので、管理者権限は要りません。チェックを外せば消えます。</p>' +
           '<table><tr><th>右クリックしたもの</th><th>メニュー</th><th>動き</th></tr>' +
-          '<tr><td>フォルダ</td><td>ZipToolを使って圧縮</td><td>設定画面が開く(対象が入っている)</td></tr>' +
+          '<tr><td>フォルダ</td><td>ZipToolを起動</td><td>設定画面が開く(対象が入っている)</td></tr>' +
           '<tr><td>フォルダ</td><td>個別に圧縮</td><td>画面で確認せず、<b>1つずつ別の zip</b> にすぐ圧縮</td></tr>' +
           '<tr><td>フォルダ</td><td>まとめて1ファイルに圧縮</td><td>画面で確認せず、<b>まとめて1つの zip</b> にすぐ圧縮</td></tr>' +
-          '<tr><td>zip・rar</td><td>ZipToolを使って解凍</td><td>設定画面が開く</td></tr>' +
+          '<tr><td>zip・rar</td><td>ZipToolを起動</td><td>設定画面が開く</td></tr>' +
           '<tr><td>zip・rar</td><td>ここに解凍</td><td>画面で確認せず、zip・rar と同じ場所へすぐ解凍</td></tr></table>' +
           '<p>画面を出さない3つは、<b>圧縮率・作る場所・「zip名のフォルダを作る」</b>を、設定画面で前回決めたとおりに使います。「まとめる／個別」だけは、選んだメニューが優先で、設定は書き換えません。その下の<b>「成功したら自動で閉じる」</b>がオンなら、終わって少しすると画面も閉じます。</p>' +
-          '<div class="gg-note">メニューの名前に <code>ZipTool</code> と入れてあるのは、どのツールのメニューか分かるようにするためです(「ここに解凍」だけは、先頭が Zip だとキーボードのアクセスキーが重なって不便なので、あえて入れていません)。</div>' +
+          '<div class="gg-note">メニューの名前に <code>ZipTool</code> と入れてあるのは、どのツールのメニューか分かるようにするためです(「ここに解凍」だけは、先頭が Zip だとキーボードのアクセスキーが重なって不便なので、あえて入れていません)。文言・項目は exe の隣の <code>ShellMenu.json</code> で決まります。</div>' +
           '<p class="gg-files">📄 <code>ContextMenuRegistrar.cs</code>(<code>Register</code> / <code>Unregister</code> / <code>NeedsRefresh</code>)、<code>App.xaml.cs</code> の動詞(<code>compress</code> / <code>compresseach</code> / <code>compressbundle</code> / <code>extract</code> / <code>extracthere</code>)</p>',
       },
       {
@@ -165,7 +166,8 @@
           '<ul><li>左: <b>フォルダのツリー</b>。右: 選んだフォルダの<b>一覧</b>(アイコンは Windows のエクスプローラーと同じもの。サイズ・圧縮後・更新日時・種類)</li>' +
           '<li>列の見出しをクリックで<b>並べ替え</b>。フォルダをダブルクリックで中へ、<code>Backspace</code> / 「上へ」で一つ上へ</li>' +
           '<li>上のパス欄に、<b>zip のフルパス + 中のフォルダ</b>(<code>S:\\春のアルバム.zip:/春のアルバム/お花見</code>)が出る</li>' +
-          '<li>ファイルをダブルクリック(<code>Enter</code>)すると、<b>一時フォルダに取り出して</b>関連付けのアプリで開く(画面を閉じると一時フォルダは消える)</li></ul>' +
+          '<li>ファイルをダブルクリック(<code>Enter</code>)すると、<b>一時フォルダに取り出して</b>関連付けのアプリで開く(画面を閉じると一時フォルダは消える)</li>' +
+          '<li>一覧は設定画面の対象リストと同じく、ドラッグで範囲選択・<code>Ctrl</code>+ドラッグで追加選択ができる(<code>ListViewEx</code>)</li></ul>' +
           '<p><b>キーボードだけでも使えます</b>: 開いた直後は<b>ツリー</b>にフォーカスがあり(<code>↑↓</code>で移動・<code>→</code>で開く・<code>←</code>で閉じる)、<code>Tab</code> で<b>ツリー → 一覧 → プレビュー → ツールバー</b>の順に移ります。何もない場所をクリックしても、そこにフォーカスが移ります。</p>' +
           '<p class="gg-files">📄 <code>ArchiveViewerWindow.xaml.cs</code> の <code>LoadArchive</code> / <code>BuildTree</code> / <code>ShowDirectory</code> / <code>OpenSelected</code>、<code>ShellIcons.cs</code></p>',
       },
@@ -201,6 +203,7 @@
         title: 'おまけ: 前回の設定・ダブルクリックで開く・動かすのに要るもの',
         camera: OVERVIEW,
         html:
+          '<p><b>ダークモード</b>: 設定画面の「設定」欄に<b>「ダークモード」のチェック</b>があります。中身を見る画面には設定画面が無いので、タイトルバー左上のアイコン(システムメニュー)の「ダークモード」で切り替えます。どちらも同じ設定で、オン・オフは <code>HKCU\\Software\\StandardTemplate\\DarkMode</code>(アプリ名 <code>ZipTool</code>)に覚えます。<code>settings.json</code> とは別で、このPCだけの好みです。</p>' +
           '<p>設定(圧縮率・まとめ方・作る場所・解凍先・自動で閉じる・サムネ表示)は、圧縮・解凍を実行するとき(サムネ表示は切り替えたとき)に <code>%LOCALAPPDATA%\\ZipTool\\settings.json</code> に覚えます。壊れていたら既定値で起動します。</p>' +
           '<p><b>ダブルクリックで開く</b>には、Windows の「既定のアプリ」(または zip を右クリック →「プログラムから開く」→「別のプログラムを選択」)で、<code>.zip</code> / <code>.rar</code> を <code>ZipTool.exe</code> に関連付けます。既定のアプリは、アプリのほうからは勝手に変えられない(Windows が守っている)ので、ここだけは手作業です。</p>' +
           '<p>動かすのに要るもの:</p>' +

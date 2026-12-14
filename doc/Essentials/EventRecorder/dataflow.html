@@ -151,7 +151,7 @@
           '<p><code>QueueRow</code> が、1件の操作を <b><code>String[6]</code> = [Type, X, Y, Key, Wait, Delta]</b> にして <code>_pendingRows</code> へ積みます。</p>' +
           '<ul><li>前のイベントからの経過ms(<code>Environment.TickCount</code> の差)が正なら、まず<b>待機だけの <code>WAIT_MS</code> 行</b>を積み、その次に操作の行を積む</li>' +
           '<li>操作の行そのものの Wait は <code>"0"</code></li>' +
-          '<li>ホイールは回転量を <code>Delta</code>(WHEEL_DELTA=120が1ノッチ)に残す</li></ul>' +
+          '<li>ホイールは回転量を <code>Delta</code>(WHEEL_DELTA=120が1ノッチ)に残す。横ホイールも <code>WHEEL_LEFT</code> / <code>WHEEL_RIGHT</code> として記録し、再生では <code>MOUSEEVENTF_HWHEEL</code> で送る</li></ul>' +
           '<pre><code>WAIT_MS        wait=800\nLEFT_DOWN  320 240  wait=0\nWAIT_MS        wait=60\nLEFT_UP    320 240  wait=0</code></pre>' +
           '<div class="gg-note">フックのコールバックは<b>貯めるだけ</b>。画面の描画を待たせると、キー入力全体が固まるためです。</div>'
       },

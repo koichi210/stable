@@ -80,7 +80,7 @@
       arr(g, 'a-js-nj', 'js', 'nj', 'JSON変換', C.gold, 0.5);
       arr(g, 'a-af-fs', 'af', 'fs', '.tmp → Replace', C.gold, 0.5);
       arr(g, 'a-mw-u32', 'mw', 'u32', 'P/Invoke', C.enemy, 0.6);
-      arr(g, 'a-mw-disp', 'mw', 'disp', '500ms Tick', C.gold, 0.5);
+      arr(g, 'a-mw-disp', 'mw', 'disp', '秒の境目 Tick', C.gold, 0.5);
       arr(g, 'a-tests-logic', 'tests', 'logic', 'InternalsVisibleTo', C.good, 1.2);
       arr(g, 'a-tests-mw', 'tests', 'mw', 'new MainWindow()', C.good, 1.4);
       arr(g, 'a-tests-sta', 'tests', 'sta', 'STAスレッドで実行', C.good, 0.5);
@@ -107,11 +107,11 @@
         focus: ['mw', 'app', 'a-app-mw', 'a-app-guard', 'guard', 'u32', 'disp', 'a-mw-u32', 'a-mw-disp', 'L-ui'],
         show: ['a-app-mw', 'a-app-guard', 'a-mw-u32', 'a-mw-disp'],
         html:
-          '<p><b>App</b>(<code>App.xaml.cs</code>)は <code>StartupUri="MainWindow.xaml"</code> で画面を出し、<code>OnStartup</code> で <code>StcWpfExceptionGuard.Install(this)</code> を呼びます。</p>' +
+          '<p><b>App</b>(<code>App.xaml.cs</code>)は <code>StartupUri="MainWindow.xaml"</code> で画面を出し、<code>OnStartup</code> で <code>StcWpfExceptionGuard.Install(this)</code>、<code>WpfDarkTheme.Install("DigitalClock")</code>(ダークモードの色の準備)を呼び、<code>RenderOptions.ProcessRenderMode = SoftwareOnly</code> で描画をCPUにします(小さく動きも無い窓なので、GPU描画の準備で増える専用メモリ約18MBを省くため。窓を作る前に決める必要がある)。</p>' +
           '<p><b>MainWindow</b>が画面と操作のすべてです。</p>' +
           '<table><tr><th>メンバー</th><th>役目</th></tr>' +
-          '<tr><td>コンストラクタ</td><td><code>RestorePlacement()</code> → タイマー開始 → <code>UpdateTime()</code></td></tr>' +
-          '<tr><td><code>_clockTimer</code></td><td><code>DispatcherTimer</code>(500ms)。Tickで <code>UpdateTime()</code></td></tr>' +
+          '<tr><td>コンストラクタ</td><td><code>WpfDarkTheme.AttachSystemMenu(this)</code>(システムメニューに「ダークモード」) → <code>RestorePlacement()</code> → <code>UpdateTime()</code> → タイマー開始</td></tr>' +
+          '<tr><td><code>_clockTimer</code></td><td><code>DispatcherTimer</code>。Tickで <code>UpdateTime()</code> を呼び、そのたびに <code>Interval</code> を「次の秒の境目まで」に掛け直す(<code>Logic.GetDelayToNextSecond</code>)</td></tr>' +
           '<tr><td><code>Window_SourceInitialized</code></td><td>WndProc差し替え + レイヤード化 + <code>alpha=128</code></td></tr>' +
           '<tr><td><code>KeepLayeredWndProc</code></td><td><code>WM_STYLECHANGING</code> で <code>WS_EX_LAYERED</code> を付け直す</td></tr>' +
           '<tr><td><code>label_time_MouseLeftButtonDown</code></td><td><code>DragMove()</code></td></tr>' +

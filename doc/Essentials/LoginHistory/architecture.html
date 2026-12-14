@@ -128,10 +128,11 @@
         show: ['a-app-dlg', 'a-dlg-mem'],
         html:
           '<p><b><code>LoginHistoryDlg</code></b>(<code>CDialogEx</code> 派生、<code>enum { IDD = IDD_LOGINHISTORY_DIALOG }</code>)が、画面と処理のすべてを持ちます。</p>' +
-          '<ul><li>メンバーは2つだけ: <code>HICON icon_</code> と、出力先の欄とつながる <code>CString log_name_</code></li>' +
+          '<ul><li>メンバーは3つ: <code>HICON icon_</code>、出力先の欄とつながる <code>CString log_name_</code>、ダークモード用の <code>mfc_dark_theme::DarkTheme dark_</code></li>' +
           '<li><code>DoDataExchange</code>: <code>DDX_Text(dx, IDET_LOGNAME, log_name_)</code>。<code>UpdateData(TRUE/FALSE)</code> で欄と変数が行き来する</li>' +
-          '<li><code>OnInitDialog</code>: アイコンを設定し、<code>log_name_ = kDefaultLogFileName</code>(<code>"C:\\\\Alive.log"</code>)にして <code>UpdateData(FALSE)</code>。<b>入力を保存・復元する仕組みは無い</b></li>' +
-          '<li><code>OnPaint</code> / <code>OnQueryDragIcon</code>: 最小化時にアイコンを描く定型</li>' +
+          '<li><code>OnInitDialog</code>: アイコンを設定し、<code>log_name_ = kDefaultLogFileName</code>(<code>"C:\\\\Alive.log"</code>)にして <code>UpdateData(FALSE)</code>。最後に <code>dark_.Attach(m_hWnd, true)</code> で左上のシステムメニューに「ダークモード」を足す。<b>入力を保存・復元する仕組みは無い</b></li>' +
+          '<li><code>WindowProc</code>(上書き): まず <code>dark_.HandleMessage</code> に渡し、処理されなければ基底の <code>WindowProc</code> を呼んで <code>dark_.AfterMessage</code>。ダークのときだけ背景・文字・ボタンの色を塗る(ライトは従来の見た目)</li>' +
+          '<li><code>OnPaint</code> / <code>OnQueryDragIcon</code>: 最小化時にアイコンを描く定型(ダイアログにシステムメニュー <code>WS_SYSMENU</code> を付けたので、タイトルバー左上にアイコンも出る)</li>' +
           '<li>メッセージマップ: <code>ON_BN_CLICKED(IDBT_EXEC, OnBnClickedExec)</code>。「OK」は <code>IDOK</code> の既定動作でダイアログを閉じる</li></ul>' +
           '<p class="gg-files">📄 <code>login_history_dlg.h</code> / <code>login_history_dlg.cc</code></p>',
       },
@@ -189,9 +190,10 @@
           '<tr><td>MFC(静的)</td><td><code>CWinApp</code> / <code>CDialogEx</code> / <code>DDX_Text</code> / <code>CString</code> / <code>CStringA</code></td></tr>' +
           '<tr><td>C ランタイム</td><td><code>_fsopen</code>・<code>fgets</code>・<code>sscanf_s</code>・<code>fseek</code>・<code>fprintf</code>(ファイル入出力)、<code>time</code>・<code>localtime_s</code>・<code>mktime</code>(時刻)、<code>llabs</code></td></tr>' +
           '<tr><td><code>set.ini</code></td><td>記録間隔だけを読む。カレントフォルダ基準(無くても動く)</td></tr>' +
-          '<tr><td>ログファイル</td><td>画面で指定した場所。<code>"r+"</code> で開いて末尾に追記</td></tr></table>' +
-          '<p>Win32 API の直接呼び出し、他ライブラリ、<code>_Common</code> の共通部品は<b>使っていません</b>。</p>' +
-          '<p class="gg-files">📄 <code>login_history_dlg.cc</code>、<code>stdafx.h</code></p>',
+          '<tr><td>ログファイル</td><td>画面で指定した場所。<code>"r+"</code> で開いて末尾に追記</td></tr>' +
+          '<tr><td><code>_CppCommon/mfc_dark_theme.h</code></td><td>ダークモード(ヘッダだけ)。オン・オフは <code>HKCU\\Software\\StandardTemplate\\DarkMode</code> に <code>LoginHistory</code> の名前で保存。タイトルバーは DWM、メニューは uxtheme、背景・文字は <code>WM_CTLCOLOR*</code> で暗くする</td></tr></table>' +
+          '<p>他ライブラリや C# 側の <code>_Common</code> は<b>使っていません</b>(ダークモードのヘッダ <code>_CppCommon/mfc_dark_theme.h</code> だけ共通部品です)。ログの書き込み自体は Win32 API を直接呼ばず、MFC と C ランタイムだけで行います。</p>' +
+          '<p class="gg-files">📄 <code>login_history_dlg.cc</code>、<code>stdafx.h</code>、<code>_CppCommon/mfc_dark_theme.h</code></p>',
       },
       {
         title: '旧版と設計上の割り切り',

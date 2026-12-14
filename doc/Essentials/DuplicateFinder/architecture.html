@@ -135,9 +135,9 @@
         focus: ['mw', 'app', 'a-app-mw', 'a-app-guard', 'guard', 'wf', 'a-mw-wf', 'L-ui'],
         show: ['a-app-mw', 'a-app-guard', 'a-mw-wf'],
         html:
-          '<p><b>App</b>(<code>App.xaml.cs</code>)は <code>OnStartup</code> で共通部品 <code>StcWpfExceptionGuard.Install</code> を呼び、予期しない例外をダイアログで知らせます(画面が出る前の例外ならアプリを閉じる)。</p>' +
+          '<p><b>App</b>(<code>App.xaml.cs</code>)は <code>OnStartup</code> で <code>WpfDarkTheme.Install("DuplicateFinder")</code>(ダークモード)と、描画をGPUを使わないソフトウェア描画にする設定を行い、共通部品 <code>StcWpfExceptionGuard.Install</code> を呼び、予期しない例外をダイアログで知らせます(画面が出る前の例外ならアプリを閉じる)。</p>' +
           '<p><b>MainWindow</b>は画面そのものと、その操作のすべて:</p>' +
-          '<ul><li><code>MainWindow.xaml</code>: 対象フォルダの <code>ListBox</code>、検索条件、自動選択、結果の <code>DataGrid</code>(<code>ResultGrid</code>)、ステータスバー</li>' +
+          '<ul><li><code>MainWindow.xaml</code>: 対象フォルダの <code>ListBoxEx</code>(共通部品。ドラッグ範囲選択つき)、検索条件、自動選択、結果の <code>DataGrid</code>(<code>ResultGrid</code>)、ステータスバー</li>' +
           '<li><code>MainWindow.xaml.cs</code>: 検索(<code>ScanButton_Click</code>)、一覧づくり(<code>SetRows</code>)、削除(<code>DeleteButton_Click</code> / <code>DeleteRows</code> / <code>CheckBeforeDelete</code>)、フォルダ欄・ドラッグ＆ドロップ、ボタンの有効/無効(<code>UpdateControlState</code>)</li>' +
           '<li>持っている状態: <code>_rootFolders</code>、<code>_rows</code>(<code>List&lt;FileRow&gt;</code>)、<code>_cts</code>(中止用)、<code>_isScanning</code> / <code>_isDeleting</code>、削除チェックの件数と容量</li>' +
           '<li>フォルダ選択は WinForms の <code>FolderBrowserDialog</code></li></ul>' +

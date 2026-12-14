@@ -67,7 +67,8 @@
           '<p>上の「変換元」に、変換したい<b>フォルダ</b>や<b>ファイル</b>を登録します。混ぜて何件でも入れられます。</p>' +
           '<ul><li><b>フォルダを追加…</b> / <b>ファイルを追加…</b>(ファイルは複数選べます)</li>' +
           '<li>エクスプローラーから<b>ウィンドウへドラッグ＆ドロップ</b>(フォルダもファイルも、複数可)</li>' +
-          '<li><b>外す</b> / <code>Delete</code> キー / <b>すべて外す</b> でリストから外す(<b>ファイル自体は消えません</b>)</li></ul>' +
+          '<li><b>外す</b> / <code>Delete</code> キー / <b>すべて外す</b> でリストから外す(<b>ファイル自体は消えません</b>)</li>' +
+          '<li>リストはマウスでなぞって範囲選択できます(<code>Ctrl</code> を押しながらなぞると、選んだ行を残したまま足せます。リストの外までなぞると自動でスクロール)。ログのリストも同じ</li></ul>' +
           '<div class="gg-note">HEIF 以外のファイル(<code>.jpg</code> など)を入れても、変換のときに飛ばすだけなので大丈夫です。同じファイルを2回入れても(フォルダとその中のファイル、など)1回だけ変換します。</div>' +
           '<p class="gg-files">📄 <code>MainWindow.xaml.cs</code> の <code>AddSources</code> / <code>Window_PreviewDrop</code> / <code>RemoveSelectedSources</code></p>',
       },
@@ -124,6 +125,7 @@
         html:
           '<p>終了時に、変換元のリストと各オプションを <code>settings.json</code> へ保存し、次回起動で復元します(壊れていたら既定値で起動)。</p>' +
           '<p>保存先は既定で <code>%LOCALAPPDATA%\\HeifToPng\\</code>。exe と同じフォルダの <code>DataFolder.txt</code>(1行目が保存先のパス)が指す場所を使います。タイトルバーを右クリック →「データ保存先を変更」で別の場所へ引っ越せます(変換中はできません)。</p>' +
+          '<p><b>ダークモード</b>: 同じ左上のシステムメニューの「ダークモード」で切り替えます。選んだ状態は <code>HKCU\\Software\\StandardTemplate\\DarkMode</code>(アプリ名 <code>HeifToPng</code> ごと)に覚えるので、次回起動もそのままです(データ保存先の JSON とは別。ライトのときは従来の見た目)。</p>' +
           '<p>動かすのに要るもの:</p>' +
           '<ul><li>.NET Framework 4.8、64bit の Windows</li>' +
           '<li>exe と同じフォルダの dll(<code>Magick.NET-Q8-x64.dll</code> / <code>Magick.NET.Core.dll</code> / <code>Magick.Native-Q8-x64.dll</code> など)。HEIF を読む部品はこの中に入っているので、<b>Windows の「HEIF 画像拡張機能」は入れなくてよい</b></li></ul>' +

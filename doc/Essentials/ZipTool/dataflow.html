@@ -201,7 +201,7 @@
       },
       stepA(0, '⓪ 右クリックで起動(旧メニュー)',
         '<p>フォルダを3つ選んで「個別に圧縮」を選んだところです。右クリックメニューは、選んだフォルダをまとめて <code>ZipTool.exe compresseach "旅行" "夏祭り" "資料"</code> のように渡して起動します(多すぎるときは分けて起動し、1つにまとまります)。</p>' +
-        '<p>メニューは、設定画面の「右クリックメニューに追加する」で、<b>HKEY_CURRENT_USER</b> に登録したシェル拡張(<code>ShellMenu.dll</code>。内容は <code>ShellMenu.json</code>)が出しています。フォルダを選ぶと「圧縮」「個別に圧縮」「まとめて1ファイルに圧縮」が並びます。</p>' +
+        '<p>メニューは、設定画面の「右クリックメニューに追加する」で、<b>HKEY_CURRENT_USER</b> に登録したシェル拡張(<code>ShellMenu.dll</code>。内容は <code>ShellMenu.json</code>)が出しています。フォルダを選ぶと「ZipToolを起動」「個別に圧縮」「まとめて1ファイルに圧縮」が並びます。</p>' +
         '<p class="gg-files">📄 <code>ContextMenuRegistrar.cs</code> の <code>Register</code>、<code>ShellMenu.json</code>、<code>Essentials\\ShellMenu\\src\\ShellMenu.cpp</code>、<code>App.xaml.cs</code> の <code>OnStartup</code></p>'),
       stepA(1, '① 1つにまとめる(SingleInstance)',
         '<p>3つの exe のうち、<b>最初に起動した1つ</b>(名前付き mutex を取れたもの)が「まとめ役」になります。ほかの2つは、自分のパスを<b>名前付きパイプ</b>でまとめ役へ送って、すぐ終了します。</p>' +
@@ -215,7 +215,7 @@
         '<table><tr><th>どこから</th><th>何を</th></tr>' +
         '<tr><td><code>settings.json</code></td><td>圧縮率(速い/標準/最大)・作る場所(元と同じ/指定)・自動で閉じるか</td></tr>' +
         '<tr><td>メニューの種類</td><td><b>まとめる/個別</b>。設定の値より<b>こちらが優先</b>(設定は書き換えない)</td></tr></table>' +
-        '<p>「ZipToolを使って圧縮」だけは、設定画面を開いて、自分で決めてから「圧縮する」を押します。設定は <code>%LOCALAPPDATA%\\ZipTool\\</code>の <code>settings.json</code> に保存します。</p>' +
+        '<p>「ZipToolを起動」だけは、設定画面を開いて、自分で決めてから「圧縮する」を押します。設定は <code>%LOCALAPPDATA%\\ZipTool\\</code>の <code>settings.json</code> に保存します。</p>' +
         '<p class="gg-files">📄 <code>MainWindow.xaml.cs</code> の <code>CompressTargets</code>(<code>bundleOverride</code>)/ <code>CollectSettings</code>、<code>AppSettings.cs</code></p>'),
       stepA(3, '③ zip の名前を決める(UniquePath)',
         '<p>zip は作る<b>前に</b>名前を決めます。</p>' +
@@ -241,7 +241,7 @@
         { show: ['tallyA'] }),
       { title: '解凍(1) 開いて、出す場所を決める',
         html:
-          '<p>zip や rar を右クリック →「ここに解凍」(または「ZipToolを使って解凍」)。1つずつ順に処理します(<code>ZipService.Extract</code> → <code>ExtractOne</code>)。</p>' +
+          '<p>zip や rar を右クリック →「ここに解凍」(または「ZipToolを起動」)。1つずつ順に処理します(<code>ZipService.Extract</code> → <code>ExtractOne</code>)。</p>' +
           '<ol><li><code>ArchiveFile.Open</code>: 拡張子で <code>ZipArchiveFile</code>(.NET)か <code>RarArchiveFile</code>(SharpCompress)を選び、どちらも<b>同じ形の <code>ArchiveItem</code> 一覧</b>にする。パスの区切りは <code>/</code> にそろえる</li>' +
           '<li>zip は、名前に UTF-8 の印がなければ <b>Shift_JIS(コードページ 932)</b> で読む(<code>CodePagesEncodingProvider</code> を先に登録)。だから昔の日本語名も化けない</li>' +
           '<li>出す場所を決める: 「zip名のフォルダを作る」がオンのとき、<b>中身が最初から1つのフォルダだけ</b>(<code>SingleTopFolder</code>)で、同じ名前がまだなければ、二重にならないようそのまま展開。それ以外は <code>AAA.zip</code> → <code>AAA\\</code>(あれば <code>AAA (2)\\</code>)</li></ol>' +

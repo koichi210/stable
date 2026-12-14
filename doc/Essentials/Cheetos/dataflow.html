@@ -111,7 +111,7 @@
       card(g, 'o-json', 0, -11.5, 2.8, 5.2, 2.4, COL.json, 'Cheetos.json\n(設定の保存)', { lc: '#0d0c13' });
       g.arrow(P(0, -11.9, 4.2), P(0, -11.9, 6.9), { color: C.good, lift: 0.0, head: 0.3 });
       g.arrow(P(0, -11.1, 6.9), P(0, -11.1, 4.2), { color: C.gold, lift: 0.0, head: 0.3 });
-      card(g, 'o-bk', 0, 10.5, 2.8, 5.2, 2.4, COL.bk, 'Bk_Trim / Bk_Rotate\n/ Bk_Merge');
+      card(g, 'o-bk', 0, 10.5, 2.8, 5.2, 2.4, COL.bk, 'BK\\yyyyMMdd_Trim\n/ _Rotate / _Merge');
       card(g, 'o-over', 0, 3.2, 2.8, 5.2, 2.4, COL.file, '加工した画像\n(同じ場所へ上書き)');
       g.arrow(P(0, 10.0, 7.0), P(0, 4.2, 4.1), { color: C.gold, lift: 0.5, head: 0.3, label: '上書き', labelSize: 0.28 * LS });
       g.arrow(P(0, 11.2, 7.0), P(0, 11.2, 4.1), { color: C.data, lift: 0.0, head: 0.3, label: '先に退避', labelSize: 0.28 * LS, labelColor: C.data });
@@ -186,7 +186,7 @@
       lbl(g, '→ 2回で終わり', 4, 10.4, 11.4, { size: 0.32, color: '#b8b2d6' });
       card(g, 'w-btn', 4, -10, 2.4, 5.0, 1.8, '#4a3a3a', 'ボタン「中断」', { ls: 0.3 });
       card(g, 'w-flag', 4, 2, 2.4, 6.4, 1.8, COL.file, 'IsStopRequest\n= false', { ls: 0.3 });
-      g.arrow(P(4, -7.4, 2.4), P(4, -1.3, 2.4), { color: C.enemy, lift: 0.5, head: 0.3, label: '_cw.Stop()', labelSize: 0.3 * LS });
+      g.arrow(P(4, -7.4, 2.4), P(4, -1.3, 2.4), { color: C.enemy, lift: 0.5, head: 0.3, label: 'CaptureRunner.Stop()', labelSize: 0.3 * LS });
       lbl(g, 'for (timer=0; timer<SleepTime; timer+=1秒)\n{ if (IsStopRequest) break;  Thread.Sleep(1秒); }', 4, 0, 0.5, { size: 0.3, color: '#b8b2d6' });
       lbl(g, '中断で止まる', 4, 12.2, 6.6, { id: 'w-brk', size: 0.32, color: '#ff8a96' });
 
@@ -235,7 +235,7 @@
       card(g, 'b-mach', 7, 0.5, 10.4, 6.4, 3.6, COL.work, '加工(DoWork)\nPicEdit / Rotation / PictMerge', { ls: 0.28 });
       lbl(g, 'BackgroundWorker(別スレッド)', 7, 0.5, 12.9, { size: 0.3, color: '#e2ccff' });
       card(g, 'b-bk', 7, 0.5, 4.0, 8.4, 4.0, COL.bk, '', { opacity: 0.4 });
-      lbl(g, 'Bk_Trim / Bk_Rotate / Bk_Merge\n(元の画像のバックアップ)', 7, 0.5, 6.6, { size: 0.3, color: '#d5d0f2' });
+      lbl(g, 'Cheetos\\BK\\日付_Trim / _Rotate / _Merge\n(元の画像のバックアップ)', 7, 0.5, 6.6, { size: 0.3, color: '#d5d0f2' });
       card(g, 'b-ui', 7, 10.6, 8.4, 5.4, 11.6, '#26304f', '', { opacity: 0.9, edgeColor: '#4fa3ff' });
       lbl(g, 'UIスレッド\nReportProgress(終わった件数)', 7, 10.6, 14.6, { size: 0.3, color: '#bcd6ff' });
       for (i = 0; i < 4; i++) g.box({ id: 'b-p' + i, size: [4.2, 1.1, 0.3], pos: P(7, 10.6, 11.6 - i * 1.7, 0), color: '#3a3655', edges: true });
@@ -306,9 +306,9 @@
       g.box({ id: 'm2-g', size: [MW, MH, 0.3], pos: P(11, -9, 8, 0.25), color: '#4f9dff', opacity: 0.5, edges: false });
       g.get('m2-g').visible = false;
       card(g, 'm2-bk', 11, 9.2, 4.6, 6.6, 3.6, COL.bk, '', { opacity: 0.45 });
-      lbl(g, 'Bk_Merge(バックアップ)', 11, 9.2, 7.0, { size: 0.3, color: '#d5d0f2' });
+      lbl(g, 'BK\\日付_Merge(バックアップ)', 11, 9.2, 7.0, { size: 0.3, color: '#d5d0f2' });
       lbl(g, '切取る高さの範囲:\n  0,100\n  300,-', 11, 9.2, 11.4, { size: 0.32, color: '#ffd166' });
-      lbl(g, '結合元の指定の高さの帯を、結合先の同じ高さへ貼る。そのあと結合元は Bk_Merge へ移す', 11, 0, 1.6, { size: 0.3, color: '#b8b2d6' });
+      lbl(g, '結合元の指定の高さの帯を、結合先の同じ高さへ貼る。そのあと結合元は BK へ移す', 11, 0, 1.6, { size: 0.3, color: '#b8b2d6' });
       lbl(g, '(範囲の書式が不正なら、始める前に確認ダイアログ。数値は画像の高さ400pxの例)', 11, 0, 0.6, { size: 0.28, color: '#b8b2d6' });
 
       // ============ 12. 設定の保存と復元 ============
@@ -354,7 +354,7 @@
           '<p>Cheetos は2つの仕事をします。<b>画面を連続キャプチャして保存</b>することと、<b>撮った画像を仕上げる</b>ことです。流れる光の粒が「データ」、色つきの板が「画像ファイル」です。</p>' +
           '<ol><li>画面(<code>MainWindow</code>)の設定を、<b>専用の撮影スレッド</b>に渡す</li>' +
           '<li>撮影スレッド(<code>CaptWindow</code>)が、表の手順どおりに<b>マウス移動・待機・撮影</b>をして、保存先に <b>PNG</b> を並べる</li>' +
-          '<li>加工タブが、そのフォルダの画像を選んで<b>別スレッド(<code>BackgroundWorker</code>)</b>で処理。<b>元を <code>Bk_</code> フォルダへ退避してから、同じ場所に上書き</b></li></ol>' +
+          '<li>加工タブが、そのフォルダの画像を選んで<b>別スレッド(<code>BackgroundWorker</code>)</b>で処理。<b>元を <code>Cheetos\\BK\\yyyyMMdd_種類</code> フォルダへ退避してから、同じ場所に上書き</b></li></ol>' +
           '<p>設定は<b>JSON</b>で保存・復元できます(左下)。次のステップから、1つずつ拡大して追います。矢印キー(←→)でも進めます。</p>' +
           '<p class="gg-note">ここに出てくるファイル名・数値は説明用のダミーです。実際に撮影した画像は一切載せていません。</p>' +
           '<p class="gg-files">📄 <code>MainWindow.xaml.cs</code> / <code>CaptureWindow.cs</code> / <code>_Common/StandardTemplateClass.cs</code>(<code>CaptWindow</code>)</p>',
@@ -381,9 +381,9 @@
           '<tr><td>Sleep(msec)</td><td><code>sleepMsecText</code></td></tr>' +
           '<tr><td>繰り返し数</td><td><code>loopCount</code>(数値でなければメッセージを出して始めない)</td></tr>' +
           '<tr><td>表(<code>_cwRows</code>)</td><td><code>gridRows</code>(<b>各行を文字列のリストにしたコピー</b>)</td></tr></table>' +
-          '<p>そのあと <code>CaptureForeground</code> が <b>STA の新しい <code>Thread</code></b> を起こして、ループをそこで回します。撮影スレッドは<b>コントロールに直接さわらず</b>、進捗・完了・エラーの表示だけ <code>Dispatcher.Invoke</code> でUIスレッドに頼みます。</p>' +
+          '<p>そのあと <code>CaptureRunner.Run</code> が <b>STA の新しい <code>Thread</code></b> を起こして、ループをそこで回します。撮影スレッドは<b>コントロールに直接さわらず</b>、進捗・完了・エラーの表示だけ <code>Dispatcher.Invoke</code> でUIスレッドに頼みます。</p>' +
           '<div class="gg-note">以前はループ全体をUIスレッドの中で回していたため、ループ中は「中断」の再クリックが効きませんでした。今は画面が固まらないので、押した瞬間に止まります。</div>' +
-          '<p class="gg-files">📄 <code>CaptureWindow.cs</code> の <code>Button_Capture_Click</code> / <code>CaptureForeground</code></p>',
+          '<p class="gg-files">📄 <code>CaptureWindow.cs</code> の <code>Button_Capture_Click</code>、<code>CaptureRunner.cs</code> の <code>Run</code></p>',
       },
       // 2
       {
@@ -420,7 +420,7 @@
           }
         },
         html:
-          '<p>撮影スレッドの中は、<b>二重ループ</b>です(<code>CaptureForeground</code>)。</p>' +
+          '<p>撮影スレッドの中は、<b>二重ループ</b>です(<code>CaptureRunner.Run</code>)。</p>' +
           '<pre><code>for (i = 1; i &lt;= loopCount; i++)     // 繰り返し\n{\n  _cw.SetFileIdx(1);               // 撮影番号を1へ\n  for (j = 0; j &lt; 行数; j++)      // 表の行\n  {\n    _cw.SetCaptureCase(行が〇か);\n    X・Yが両方あれば _cw.MouseProc();\n    _cw.SetSleepTimeMsec(行のSleep);\n    _cw.ExecuteSleep();           // 待つ\n    _cw.CaptureProc();            // 撮る\n  }\n}</code></pre>' +
           '<ul><li>光る順は「マウス → 待つ → 撮る」。3行目のように<b>×の行</b>は、撮らずに待つだけ(Sleep が空欄なら、直前の待ち時間を引き継ぐ)</li>' +
           '<li>マウスは <code>Move</code> なら移動だけ、それ以外(<code>LeftDown</code>・空欄)なら<b>移動して左クリック</b>(<code>SendInput</code>)</li>' +
@@ -470,7 +470,7 @@
           '<p><code>ExecuteSleep</code> は、待ち時間を<b>1秒ずつ</b>に刻んで待ちます。1秒待つたびに <code>IsStopRequest</code>(中断の旗)を確かめるので、長い待ちの途中でも<b>最大1秒で止まります</b>。</p>' +
           '<pre><code>for (timer = 0; timer &lt; SleepTime;\n     timer += SleepCycle)   // 1秒\n{\n  if (IsStopRequest) break;\n  Thread.Sleep(SleepCycle);\n}</code></pre>' +
           '<ul><li><b>1500ms</b> は「0秒」「1秒」の2回ループ → <b>2秒</b>待つ(切り上げ)</li>' +
-          '<li><b>中断</b>ボタン(押すと <code>_cw.Stop()</code>)は、旗を立てるだけ。待機・マウス操作・撮影・外側のループが、それぞれ旗を見て<b>次の動作へ進まず</b>に抜けます</li>' +
+          '<li><b>中断</b>ボタン(押すと <code>CaptureRunner.Stop()</code>)は、旗を立てるだけ。待機・マウス操作・撮影・外側のループが、それぞれ旗を見て<b>次の動作へ進まず</b>に抜けます</li>' +
           '<li>中断しても、スレッドの後片付け(ボタンの表示を「Capture」に戻す・マウスを最初の位置へ戻す)は必ず行われます</li></ul>' +
           '<div class="gg-note">旗(<code>IsStopRequest</code>)を立てるのはUIスレッド、見るのは撮影スレッド。今回の用途では1つの <code>bool</code> で足りるので、特別な同期は使っていません。</div>' +
           '<p class="gg-files">📄 <code>StandardTemplateClass.cs</code> の <code>CaptWindow.ExecuteSleep</code> / <code>Stop</code>、<code>CaptureWindow.cs</code> の <code>Button_Capture_Click</code>(<code>_isCaptureRunning</code>)</p>',
@@ -557,12 +557,12 @@
           '<p>PictTrim・Rotation・PictMerge の3つは<b>まったく同じ段取り</b>で、画像を1枚ずつ<b>別スレッド</b>(<code>BackgroundWorker</code>)で加工します。</p>' +
           '<ol><li><b>UIスレッド</b>: 入力を確かめて(数値・サイズ・書式)、選んだファイル名の配列を含む<b>パラメータ用クラス</b>(<code>TrimWorkerParam</code> / <code>RotationWorkerParam</code> / <code>MergeWorkerParam</code>)に詰めて <code>RunWorkerAsync</code></li>' +
           '<li><b><code>DoWork</code></b>(別スレッド。ここでは画面にさわらない): 1枚ごとに</li></ol>' +
-          '<ul><li>① 元のファイルを <code>Bk_Trim</code> / <code>Bk_Rotate</code> / <code>Bk_Merge</code> へ<b>コピー</b>(<code>File.Copy(…, true)</code>)</li>' +
+          '<ul><li>① 元のファイルを <code>元フォルダ\\Cheetos\\BK\\yyyyMMdd_Trim</code> / <code>_Rotate</code> / <code>_Merge</code> へ<b>コピー</b>(<code>File.Copy(…, false)</code>。<code>Logic.CreateBackupDirectory</code> が同名なら <code>_1</code>、<code>_2</code>… を付けた新しいフォルダを作る)</li>' +
           '<li>② 加工(<code>PicEdit</code> / <code>Rotation</code> / <code>PictMerge</code>)</li>' +
           '<li>③ 元の場所へ<b>上書き保存</b></li>' +
           '<li>④ <code>ReportProgress(終わった件数)</code> → UIスレッドの進捗バー。<code>CancellationPending</code> を見て中断</li></ul>' +
           '<p><b>DistOrient</b> は、バックアップではなく<b>ファイルの移動</b>(<code>FileMove</code>)。<b>FileCollect</b> は別スレッドを使わず、UIスレッドで1件ずつ <code>File.Move</code>(同名があれば <code>名前 (2)</code> と連番)します。</p>' +
-          '<div class="gg-note">始める前に <code>Bk_xxx</code> フォルダが無ければ、作ってよいか確認します。「元に戻したくなったら、<code>Bk_</code> から戻す」が基本の使い方です。</div>' +
+          '<div class="gg-note">バックアップ先は、入力の確認が済んでから確認なしで作ります(途中で戻っても空のフォルダを残しません)。「元に戻したくなったら、<code>BK</code> から戻す」が基本の使い方です。</div>' +
           '<p class="gg-files">📄 <code>WorkerParams.cs</code>、<code>PictTrim.cs</code> の <code>Button_Trim_Click</code> / <code>bkgWorkerTrim_DoWork</code> / <code>bkgWorkerTrim_RunWorkerCompleted</code>、<code>MainWindow.xaml.cs</code> の <code>InitializeBackgroundWorkers</code> / <code>BkgWorker_ProgressChanged</code></p>',
       },
       // 8
@@ -673,9 +673,9 @@
         html:
           '<p>PictMerge は「<b>結合先</b>(識別子 <code>_1</code>)に、<b>結合元</b>(<code>_2</code>)の指定範囲を同じ位置へ貼る」処理です(<code>PictMerge.MergeExecute</code>)。</p>' +
           '<ol><li>選んだファイルのうち、名前に「識別子1+拡張子」(<code>_1.png</code>)を含むものだけが対象(<code>IsProcTarget</code>)。結合元の名前は、その部分を識別子2に置き換えて決めます(<code>ResolveMergeFilePath</code>)</li>' +
-          '<li>結合先を <code>Bk_Merge</code> へバックアップ(<code>BackUpSourceFile</code>)</li>' +
+          '<li>結合先を <code>BK\\yyyyMMdd_Merge</code> へバックアップ(<code>BackUpSourceFile</code>)</li>' +
           '<li>結合先をキャンバスに、結合元の画像を読み込み、<b>「開始,終了」の行ごとに</b>、高さ <code>開始〜終了</code> の帯(幅は画像の全幅)を、結合元から結合先の<b>同じ座標</b>へ <code>DrawImage</code>(<code>-</code> は開始なら0、終了なら画像の下端)</li>' +
-          '<li>結合先を上書き保存。<b>結合元は <code>Bk_Merge</code> へ移動</b>(前回のバックアップがあれば置き換える)</li></ol>' +
+          '<li>結合先を上書き保存。<b>結合元は <code>BK\\yyyyMMdd_Merge</code> へ移動</b>。結合先は識別子1を除いた名前(<code>001_1.png</code> → <code>001.png</code>)で保存し、元の結合先は消す(バックアップに残っている)</li></ol>' +
           '<ul><li>結合先か結合元のファイルが無い項目は、飛ばして「ファイルが存在しません」をエラー欄にためます</li>' +
           '<li>範囲の書式チェックは、<b>始める前にUIスレッドで1回</b>だけ(<code>BuildInvalidTrimHeightsMessage</code>)。画像ごとに高さが違うため、「その画像では範囲外」の行は、その画像だけ飛ばします</li></ul>' +
           '<p class="gg-files">📄 <code>PictMerge.cs</code> の <code>PictMerge</code> クラス(<code>SetTargetFileName</code> / <code>IsProcTarget</code> / <code>BackUpSourceFile</code> / <code>ResolveMergeFilePath</code> / <code>MergeExecute</code>)、<code>PicEdit.CreateSourceImg</code> / <code>MergeExec</code></p>',
