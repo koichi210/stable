@@ -18,7 +18,7 @@
 <body>
 <script>
 (function () {
-  var FW = window.FFE_FRAME.w, FH = window.FFE_FRAME.h;   // 760 x 497
+  var FW = window.FFE_FRAME.w, FH = window.FFE_FRAME.h;   // 492 x 529
   var DUMMY = '※ 画面のフォルダ・ファイルは、すべて撮影用に作ったダミー(架空)です。';
 
   // ---- 台本の小道具(座標は demo-pts.js から。推測の座標は使わない) ----
@@ -28,20 +28,20 @@
   }
   function to(d, k, o) { var r = R(k); o = o || {}; d.cursor(r.cx + (o.dx || 0), r.cy + (o.dy || 0), { dur: o.dur }); }
   function tap(d, k, o) { to(d, k, o); d.wait(110); d.click(); }
-  function item(d, prefix, name, o) { var r = R('item:' + prefix + ':' + name); o = o || {}; d.cursor(r.x + 60, r.cy, { dur: o.dur }); d.wait(100); d.click(); }
+  function item(d, prefix, name, o) { var r = R('item:' + prefix + ':' + name); o = o || {}; d.cursor(r.x + 50, r.cy, { dur: o.dur }); d.wait(100); d.click(); }
   function field(d, k, o) { var r = R(k); o = o || {}; d.cursor(r.x + r.w * 0.45, r.cy, { dur: o.dur }); d.wait(110); d.click(); }  // 入力欄は、真ん中あたりを押す
   function markR(d, r, label, dur) { d.mark({ x: r.x - 4, y: r.y - 3, w: r.w + 8, h: r.h + 6 }, { label: label || '', dur: dur || 3000 }); }
   function mark(d, k, label, dur) { markR(d, R(k), label, dur); }
-  function list(d) { var r = R('listBox'); return { x: r.x, y: r.y, w: r.w, h: Math.min(r.h, 160), cx: r.cx, cy: r.y + 80 }; }
+  function list(d) { var r = R('listBox'); return { x: r.x, y: r.y, w: r.w, h: Math.min(r.h, 190), cx: r.cx, cy: r.y + 95 }; }
   function zoomR(d, r, o) {          // 矩形 r が収まる範囲へズーム(画面と同じ縦横比)
-    o = o || {}; var pad = o.pad != null ? o.pad : 30, minW = o.minW || 400;
+    o = o || {}; var pad = o.pad != null ? o.pad : 24, minW = o.minW || 300;
     var w = Math.max(r.w + pad * 2, minW), h = w * FH / FW;
     if (h < r.h + pad * 2) { h = r.h + pad * 2; w = h * FW / FH; }
     if (w >= FW) { d.cam(null, { dur: o.dur }); return; }
     var x = Math.min(Math.max(r.cx - w / 2, 0), FW - w), y = Math.min(Math.max(r.cy - h / 2, 0), FH - h);
     d.cam({ x: x, y: y, w: w, h: h }, { dur: o.dur });
   }
-  function start(d, k) { var r = R(k); d.cursor(r.cx + 90, r.cy + 70, { dur: 0 }); }
+  function start(d, k) { var r = R(k); d.cursor(Math.min(r.cx + 90, FW - 20), Math.min(r.cy + 70, FH - 20), { dur: 0 }); }
 
   var SCRIPTS = {};
 
@@ -59,9 +59,9 @@
     tap(d, 'button_Listup'); d.scene('a-filter.png'); d.wait(4200);
 
     d.chapter('選んだものだけ');
-    d.cap('一覧で項目を選んで、「選択項目のみ」にチェックを入れると、選んだ項目だけが処理の対象になります。\nオフなら、一覧の全項目が対象です。');
-    item(d, 'jpg', 'IMG_4822.jpg'); d.wait(300); d.scene('a-sel-items.png'); item(d, 'jpg', 'IMG_4824.jpg', { dur: 600 }); d.key('Ctrl + クリック', { dur: 700 }); d.wait(800);
-    tap(d, 'checkBox_Target_SelectFile'); d.scene('a-sel.png'); mark(d, 'textBox_StatusBar', '選択数=2', 2600); d.wait(3600);
+    d.cap('一覧で項目を選んで、「選択項目のみ」にチェックを入れると、選んだ項目だけが処理の対象になります。\nオフなら、一覧の全項目が対象です。(Ctrl+A で全選択、Ctrl+C で名前のコピーもできます)');
+    item(d, 'jpg', 'IMG_4822.jpg'); d.wait(300); d.scene('a-sel-items.png'); d.wait(1200); item(d, 'jpg', 'IMG_4824.jpg', { dur: 600 }); d.key('別の項目をクリック', { dur: 1000 }); d.wait(800);
+    tap(d, 'checkBox_Target_SelectFile'); d.scene('a-sel.png'); mark(d, 'textBox_StatusBar', '選択数', 2600); d.wait(3600);
 
     d.chapter('フォルダ・サブフォルダ');
     d.cap('別のフォルダ「Work」を開きます。\n「ファイル」を選ぶと、フォルダの直下のファイルだけが一覧に出ます。'); d.scene('a-work-file.png'); d.wait(4200);
@@ -126,7 +126,7 @@
     tap(d, 'textBox_Target_Extension'); d.scene('e-ext-all.png'); markR(d, list(d), '', 3200); d.wait(4600);
 
     d.chapter('フォルダ名を追加');
-    d.cap('「フォルダ名をファイル名に追加」は、サブフォルダの中のファイルに、フォルダ名を付けます。\n「サブフォルダも表示」をオンにして、Workフォルダに使います。'); d.scene('e-dir-set.png');
+    d.cap('「フォルダ名をファイル名に追加」は、サブフォルダの中のファイルに、フォルダ名を付けます。\n「サブフォルダも表示」をオンにして、Reportフォルダに使います。'); d.scene('e-dir-set.png');
     tap(d, 'radioButton_ChangeAddDirName'); d.wait(5600);
     tap(d, 'button_Execute'); d.scene('e-dir-done.png'); d.wait(600); zoomR(d, list(d), { minW: 480 }); d.wait(700);
     d.cap('パスの「\\」が「_」に変わった名前になります(例: 2026_autumn\\c.txt → 2026_autumn_c.txt)。\n置き場所は変わりません。直下の readme.txt は、そのままです。'); d.wait(6200);
@@ -144,7 +144,9 @@
     field(d, 'dateTimePicker_Days'); d.scene('ts-set.png'); d.wait(500); mark(d, 'comboBox_TimeSpan', '分', 3000); tap(d, 'comboBox_TimeSpan', { dur: 900 }); d.wait(4200);
     d.chapter('更新対象と実行');
     d.cap('「更新対象」で、書き換える日時を選びます。作成日時・更新日時・アクセス日時のうち、チェックを入れたものだけが変わります。\nここでは、アクセス日時を外します。');
-    tap(d, 'checkBox_LastAccessTime'); d.scene('ts-opt.png'); mark(d, 'checkBox_CreationTime', '', 1400); d.wait(1000); markR(d, { x: R('checkBox_CreationTime').x, y: R('checkBox_CreationTime').y, w: R('checkBox_LastAccessTime').w, h: R('checkBox_LastAccessTime').y + R('checkBox_LastAccessTime').h - R('checkBox_CreationTime').y }, '更新対象', 3200); d.wait(4200);
+    tap(d, 'checkBox_LastAccessTime'); d.scene('ts-opt.png'); d.wait(1400); markR(d, { x: R('checkBox_CreationTime').x, y: R('checkBox_CreationTime').y, w: R('checkBox_LastAccessTime').w, h: R('checkBox_LastAccessTime').y + R('checkBox_LastAccessTime').h - R('checkBox_CreationTime').y }, '更新対象', 3200); d.wait(3600);
+    d.cap('「撮影日時(JPEGのEXIF)」にチェックを入れると、JPEG写真のEXIFにある撮影日時も、同じ日時に書き換えます。画像のデータはそのままです。\n(EXIFに日時の欄が無いファイルは書き換えず、エラーの一覧に出ます)');
+    tap(d, 'checkBox_DateTaken'); mark(d, 'checkBox_DateTaken', '撮影日時', 3600); d.wait(5200);
     d.cap('「実行」を押すと、一覧の順に、日時が書き換わります。\n結果は、エクスプローラーでファイルのプロパティなどを開くと確かめられます。(名前は変わらないので、一覧は同じです)');
     tap(d, 'button_Execute'); d.scene('ts-done.png'); d.wait(5600);
     d.cap('なお、タイムスタンプの変更は、「復元」では元に戻せません。'); mark(d, 'button_Restore', '戻せない', 3000); to(d, 'button_Restore', { dur: 800 }); d.wait(3800);
@@ -153,7 +155,7 @@
   // ---------- 機能タブ ----------
   SCRIPTS.func = function (d) {
     d.chapter('空フォルダの削除'); d.scene('a-work-dir.png'); start(d, 'tabPage_Function');
-    d.cap(DUMMY + '\n「機能」のタブには、空のフォルダの削除、移動、コピーがあります。\nまず、Workフォルダの中にある、空のフォルダを消してみます。'); d.wait(5600);
+    d.cap(DUMMY + '\n「機能」のタブには、空のフォルダの削除、移動、コピーがあります。\nまず、Cleanフォルダの中にある、空のフォルダを消してみます。'); d.wait(5600);
     tap(d, 'tabPage_Function'); d.scene('f-start.png'); d.wait(1200);
     d.cap('一覧(フォルダ)の配下にある、空のサブフォルダが対象です。\n2026_autumn\\empty_b と 2026_spring\\empty_a が空のフォルダです。');
     tap(d, 'radioButton_Delete_BlankDir'); d.scene('f-del-set.png'); markR(d, list(d), '', 1800); d.wait(3800);
@@ -162,7 +164,7 @@
     d.wait(2400);
 
     d.chapter('移動');
-    d.cap('次は「移動」です。Memoフォルダのファイルを、別のフォルダ(Backup)へ移します。'); d.scene('f-move-list.png'); d.wait(4200);
+    d.cap('次は「移動」です。Docsフォルダのファイルを、別のフォルダ(Backup)へ移します。'); d.scene('f-move-list.png'); d.wait(4200);
     tap(d, 'radioButton_Move_Target'); d.wait(300); tap(d, 'checkBox_Operation_AnyDir');
     d.cap('「フォルダを指定する」にチェックを入れて、移動先のフォルダを入れます。\n(オフなら、対象フォルダの直下に集めます。移動先が無ければ、作られます)');
     d.scene('f-move-set.png'); d.wait(300); mark(d, 'textBox_Function_Any_Directory', '移動先', 2800); d.wait(3600);
@@ -177,9 +179,25 @@
     d.scene('f-backup.png'); d.wait(5800);
   };
 
+  // ---------- 漢数字→数字・数字の0埋め ----------
+  SCRIPTS.newname = function (d) {
+    d.chapter('漢数字→数字'); d.scene('k-set.png'); start(d, 'radioButton_ChangeKanjiNum');
+    d.cap(DUMMY + '\n「漢数字→数字」は、名前の中の漢数字を、算用数字に変えます。\n「第一話」「第十二話」「第百二十三話」の3つのファイルで試します。'); d.wait(6200);
+    mark(d, 'radioButton_ChangeKanjiNum', '漢数字→数字', 2600); tap(d, 'radioButton_ChangeKanjiNum'); d.wait(1200);
+    tap(d, 'button_Execute'); d.scene('k-done.png'); d.wait(700); markR(d, list(d), '第1話・第12話・第123話', 3200); d.wait(2400);
+    d.cap('十二は12、百二十三は123になります。「二〇二四」のような書き方も、2024になります。\n(「一緒」「統一」のような熟語の中の漢数字も変わるので、気をつけてください。千葉・百合のような、単独の百・千・万などは、そのままです)'); d.wait(8400);
+
+    d.chapter('数字の0埋め');
+    d.cap('「数字の0埋め」は、名前の中の数字を、決めた桁数に0で埋めます。\n「ep1」「ep2」「ep10」「ep11」を、3桁にしてみます。'); d.scene('p-set.png'); d.wait(5200);
+    tap(d, 'radioButton_ChangePadNumber'); d.wait(300);
+    d.cap('「何番目」は、名前の中の何番目の数字を対象にするかです。空欄なら先頭の数字、2なら2番目、-1なら最後、0ならすべての数字です。\n「桁数」には、0埋め後の桁数を入れます。');
+    mark(d, 'comboBox_String1', '何番目', 2800); d.wait(3000); mark(d, 'comboBox_String2', '桁数=3', 2800); d.wait(3200);
+    tap(d, 'button_Execute'); d.scene('p-done.png'); d.wait(700); markR(d, list(d), 'ep001〜ep011', 3200); d.wait(4200);
+  };
+
   // ---------- 元に戻す ----------
   SCRIPTS.restore = function (d) {
-    d.chapter('実行して'); d.scene('t-rep-set.png'); start(d, 'button_Execute');
+    d.chapter('実行して'); d.scene('r-set.png'); start(d, 'button_Execute');
     d.cap(DUMMY + '\n名前を変えたあとで「あ、元に戻したい」となったときは、「復元」を押します。\nまず、「draft」を「final」に置換してみます。'); d.wait(5600);
     tap(d, 'button_Execute'); d.scene('r-done.png'); d.wait(800); markR(d, list(d), 'final_… になった', 2600); d.wait(3000);
     d.chapter('復元');
@@ -214,6 +232,11 @@
     tap(d, 'radioButton_ChangeReplace'); field(d, 'comboBox_String1'); d.scene('t-rep-set.png'); d.wait(1400);
     tap(d, 'button_Execute'); d.scene('t-rep-done.png'); d.wait(700); markR(d, list(d), '', 2400); d.wait(3200);
 
+    d.chapter('漢数字・0埋め');
+    d.cap('「漢数字→数字」(第十二話 → 第12話)や、「数字の0埋め」(ep1 → ep001)も選べます。');
+    d.scene('k-set.png'); tap(d, 'radioButton_ChangeKanjiNum'); d.wait(1200); tap(d, 'button_Execute'); d.scene('k-done.png'); d.wait(700); markR(d, list(d), '第12話', 2400); d.wait(2600);
+    d.scene('p-set.png'); tap(d, 'radioButton_ChangePadNumber'); d.wait(1200); tap(d, 'button_Execute'); d.scene('p-done.png'); d.wait(700); markR(d, list(d), 'ep001', 2400); d.wait(2600);
+
     d.chapter('拡張子・フォルダ名');
     d.cap('「拡張子変更」は、名前の「.」より後ろだけを変えます。\nここでは、jpg のファイルを jpeg にします。(png と txt は、そのままです)');
     d.scene('e-ext-set.png'); tap(d, 'radioButton_ChangeExt'); d.wait(1200); field(d, 'comboBox_String1'); d.wait(2400);
@@ -224,7 +247,7 @@
 
     d.chapter('元に戻す');
     d.cap('名称変換は、「復元」で、直前の実行を1回分だけ元に戻せます。\n間違えて実行しても、すぐに戻せるので安心です。');
-    d.scene('t-rep-done.png'); d.wait(2200); tap(d, 'button_Restore'); d.scene('r-restored.png'); d.wait(5600);
+    d.scene('r-done.png'); d.wait(2200); tap(d, 'button_Restore'); d.scene('r-restored.png'); d.wait(5600);
 
     d.chapter('タイムスタンプ');
     d.cap('「タイムスタンプ」のタブでは、ファイルの日時を書き換えます。\n基準日と時刻、加算間隔(1件ごとに進める時間)、更新する日時を決めて、実行します。');
@@ -237,7 +260,7 @@
     tap(d, 'button_Execute'); d.scene('f-move-done.png'); d.wait(3800);
 
     d.chapter('おわり');
-    d.cap('以上が、FFEditの主な機能です。\n名前の変更と移動は、「復元」で戻せます。日時の変更・コピー・空フォルダの削除は戻せないので、気をつけて使ってください。\n機能ごとの詳しいデモは、一覧から見られます。'); d.wait(10000);
+    d.cap('以上が、FFEditの主な機能です。\n名前の変更と移動は、「復元」で戻せます。日時の変更・コピー・空フォルダの削除は戻せないので、気をつけて使ってください。\n機能ごとの詳しいデモは、一覧から見られます。\n(ほかに、対象フォルダでEnterキー=リストアップ、名称変換の入力欄でCtrl+Enter=実行、Ctrl+S=設定保存、も使えます)'); d.wait(10000);
   };
 
   DesktopDemo.start({
@@ -245,10 +268,11 @@
     lead: '最初に全体紹介(約2分)を見ると、FFEditでできることがひととおり分かります。そのあと、気になる機能を1本ずつの短いデモ(30秒〜1分ほど)で見られます。実際のアプリの画面に、カーソルや字幕を重ねて、「ここを押すとこうなる」を見られます。画面に出るフォルダとファイルは、すべて撮影用に作ったダミーです。',
     frame: { w: FW, h: FH, title: 'FFEdit' }, imgBase: 'demo-img/',
     features: [
-      { id: 'overview', icon: '🎬', title: '全体紹介', sec: 'まずは全体を見る', desc: '対象フォルダの指定・通し番号・文字の置換・タイムスタンプ・移動・復元まで、FFEditの使い方をひととおり。', script: SCRIPTS.overview },
+      { id: 'overview', icon: '🎬', title: '全体紹介', sec: 'まずは全体を見る', desc: '対象フォルダの指定・通し番号・文字の置換・漢数字や0埋め・タイムスタンプ・移動・復元まで、FFEditの使い方をひととおり。', script: SCRIPTS.overview },
       { id: 'target', icon: '📂', title: '対象を選ぶ', sec: '機能ごとのデモ', desc: '対象フォルダ・リストアップ・フィルター・選択項目のみ・サブフォルダ・フォルダ/ファイルの切り替え。', script: SCRIPTS.target },
       { id: 'number', icon: '🔢', title: '通し番号', sec: '機能ごとのデモ', desc: '名前を 001、002、… の連番に。最初の値・桁数・もとの名前を残す、と、元に戻す操作。', script: SCRIPTS.number },
       { id: 'text', icon: '🔤', title: '文字の置換・追加・削除', sec: '機能ごとのデモ', desc: '名前の一部を置換・削除・追加し、先頭から文字数で削る。4つの変換を順に実行。', script: SCRIPTS.text },
+      { id: 'newname', icon: '🈳', title: '漢数字→数字・数字の0埋め', sec: '機能ごとのデモ', desc: '第十二話 → 第12話、ep1 → ep001。名前の中の数字をそろえる。', script: SCRIPTS.newname },
       { id: 'ext', icon: '🧩', title: '拡張子・フォルダ名', sec: '機能ごとのデモ', desc: '拡張子だけを変える。サブフォルダの中のファイルに、フォルダ名を付ける。', script: SCRIPTS.ext },
       { id: 'time', icon: '🕒', title: 'タイムスタンプ', sec: '機能ごとのデモ', desc: '基準日と時刻、加算間隔、更新する日時を決めて、ファイルの日時をまとめて書き換える。', script: SCRIPTS.time },
       { id: 'func', icon: '🚚', title: '空フォルダ削除・移動・コピー', sec: '機能ごとのデモ', desc: '「機能」タブ。空のフォルダを消す、ファイルを別のフォルダへ移す・コピーする。', script: SCRIPTS.func },

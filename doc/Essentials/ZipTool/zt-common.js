@@ -5,7 +5,7 @@
 (function () {
   var T = window.THREE;
   // スクショの元のピクセル数。start / done = 設定画面、viewer / preview = 中身を見る画面
-  var SIZE = { start: [546, 657], done: [546, 657], viewer: [1066, 553], preview: [1066, 553] };
+  var SIZE = { start: [546, 678], done: [546, 678], viewer: [1066, 553], preview: [1066, 553] };
   var WIDTH = { start: 5.6, done: 5.6, viewer: 9.6, preview: 9.6 };    // パネルの幅(ワールド単位)
 
   function hOf(key) { return WIDTH[key] * SIZE[key][1] / SIZE[key][0]; }

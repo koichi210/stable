@@ -18,8 +18,8 @@
   var GOLD = C.gold, GOOD = C.good, RED = C.enemy, CY = C.data;
 
   // 上の段(by=7.7)と下の段(by=0.5)に、実画面を10枚。番号は説明の順(タブの並びと同じ)
-  var TOP = 7.7, BOT = 0.5;
-  var OVERVIEW = { pos: [13.2, 7.4, 30.5], target: [13.2, 7.2, 0] };
+  var TOP = 8.3, BOT = 0.5;
+  var OVERVIEW = { pos: [13.2, 8.2, 31], target: [13.2, 8.0, 0] };
   // パネルの置き場所(id, 画像, 中心x, 下端y)。ステップのカメラ計算が build より先なので、先に登録しておく
   var PLAN = [
     ['p-cap', 'cap', 0, TOP], ['p-run', 'run', 7.2, TOP], ['p-trim', 'trim', 14.4, TOP], ['p-trimdone', 'trimdone', 21.6, TOP], ['p-rot', 'rot', 28.8, TOP],
@@ -39,7 +39,7 @@
 
       PLAN.forEach(function (p) { CH.panel(g, p[0], p[1], p[2], p[3]); });
       // CH.panel は id をキーにして位置を覚える。ハイライト用には 'p-xxx' の id を使う
-      var topY = TOP + 5.91 + 0.8, botY = BOT + 5.07 + 0.55;
+      var topY = TOP + 6.32 + 0.8, botY = BOT + 3.71 + 0.55;
       var lab = { size: 0.42, color: '#fff' };
       g.label('① CaptureWindow タブ\n(設定)', [0, topY, 0.3], lab);
       g.label('② Capture 実行中', [7.2, topY, 0.3], lab);
@@ -47,52 +47,53 @@
       g.label('④ 切り取り後', [21.6, topY, 0.3], lab);
       g.label('⑤ Rotation タブ', [28.8, topY, 0.3], lab);
       g.label('⑥ RotationPreview\n(プレビュー画面)', [0, botY, 0.3], lab);
-      g.label('⑦ DistOrient タブ', [9.4, BOT + 5.91 + 0.6, 0.3], lab);
+      g.label('⑦ DistOrient タブ', [9.4, BOT + 6.32 + 0.6, 0.3], lab);
       g.label('⑧ 「取得」の結果', [15.1, BOT + 3.7 + 0.6, 0.3], lab);
-      g.label('⑨ PictMerge タブ', [21.4, BOT + 5.91 + 0.6, 0.3], lab);
-      g.label('⑩ FileCollect タブ', [28.4, BOT + 5.91 + 0.6, 0.3], lab);
+      g.label('⑨ PictMerge タブ', [21.4, BOT + 6.32 + 0.6, 0.3], lab);
+      g.label('⑩ FileCollect タブ', [28.4, BOT + 6.32 + 0.6, 0.3], lab);
 
       // ステップごとに出す注目枠（ピクセルはスクショ上の座標）
-      CH.hl(g, 'h-path', 'p-cap', 316, 62, 914, 150);
-      CH.hl(g, 'h-stamp', 'p-cap', 334, 154, 722, 190, GOOD);
-      CH.hl(g, 'h-target', 'p-cap', 34, 208, 304, 368);
-      CH.hl(g, 'h-grid', 'p-cap', 316, 200, 914, 376);
-      CH.hl(g, 'h-grid-head', 'p-cap', 316, 206, 914, 248, GOOD);
-      CH.hl(g, 'h-sleep', 'p-cap', 203, 380, 306, 420);
-      CH.hl(g, 'h-loop', 'p-cap', 203, 423, 306, 462, GOOD);
-      CH.hl(g, 'h-addline', 'p-cap', 316, 578, 582, 626);
-      CH.hl(g, 'h-capbtn', 'p-run', 790, 576, 914, 626, RED);
-      CH.hl(g, 'h-progress', 'p-run', 4, 660, 932, 790, GOOD);
-      CH.hl(g, 'h-common', 'p-cap', 0, 806, 934, 862);
+      CH.hl(g, 'h-path', 'p-cap', 316, 72, 912, 164);
+      CH.hl(g, 'h-stamp', 'p-cap', 332, 162, 896, 204, GOOD);
+      CH.hl(g, 'h-target', 'p-cap', 34, 208, 314, 384);
+      CH.hl(g, 'h-grid', 'p-cap', 318, 208, 910, 588);
+      CH.hl(g, 'h-grid-head', 'p-cap', 324, 210, 904, 266, GOOD);
+      CH.hl(g, 'h-sleep', 'p-cap', 204, 386, 316, 434);
+      CH.hl(g, 'h-loop', 'p-cap', 204, 430, 316, 478, GOOD);
+      CH.hl(g, 'h-watch', 'p-cap', 204, 474, 316, 521, GOOD);
+      CH.hl(g, 'h-addline', 'p-cap', 316, 582, 592, 640);
+      CH.hl(g, 'h-capbtn', 'p-run', 780, 582, 912, 640, RED);
+      CH.hl(g, 'h-progress', 'p-run', 6, 662, 928, 850, GOOD);
+      CH.hl(g, 'h-common', 'p-cap', 2, 864, 932, 922);
 
-      CH.hl(g, 'h-t-folder', 'p-trim', 18, 62, 914, 108);
-      CH.hl(g, 'h-t-base', 'p-trim', 52, 118, 268, 204);
-      CH.hl(g, 'h-t-end', 'p-trim', 52, 230, 282, 392, GOOD);
-      CH.hl(g, 'h-t-list', 'p-trim', 304, 116, 914, 570);
-      CH.hl(g, 'h-t-btn', 'p-trim', 790, 576, 914, 626, RED);
-      CH.hl(g, 'h-td-status', 'p-trimdone', 722, 738, 916, 780, GOOD);
+      CH.hl(g, 'h-t-folder', 'p-trim', 20, 68, 912, 126);
+      CH.hl(g, 'h-t-base', 'p-trim', 52, 126, 276, 218);
+      CH.hl(g, 'h-t-end', 'p-trim', 52, 238, 316, 405, GOOD);
+      CH.hl(g, 'h-t-list', 'p-trim', 306, 124, 910, 584);
+      CH.hl(g, 'h-t-btn', 'p-trim', 780, 582, 912, 640, RED);
+      CH.hl(g, 'h-td-status', 'p-trimdone', 712, 744, 914, 792, GOOD);
 
-      CH.hl(g, 'h-r-params', 'p-rot', 52, 118, 268, 246);
-      CH.hl(g, 'h-r-prev', 'p-rot', 94, 254, 266, 304, GOOD);
-      CH.hl(g, 'h-r-btn', 'p-rot', 788, 576, 914, 626, RED);
-      CH.hl(g, 'h-rp-path', 'p-rotprev', 0, 0, 1000, 40);
-      CH.hl(g, 'h-rp-params', 'p-rotprev', 280, 54, 780, 98, GOOD);
-      CH.hl(g, 'h-rp-src', 'p-rotprev', 5, 112, 575, 530);
-      CH.hl(g, 'h-rp-dst', 'p-rotprev', 580, 112, 996, 682, RED);
+      CH.hl(g, 'h-r-params', 'p-rot', 52, 126, 276, 262);
+      CH.hl(g, 'h-r-prev', 'p-rot', 96, 262, 276, 320, GOOD);
+      CH.hl(g, 'h-r-btn', 'p-rot', 778, 582, 912, 640, RED);
+      CH.hl(g, 'h-rp-path', 'p-rotprev', 36, 8, 1140, 70);
+      CH.hl(g, 'h-rp-params', 'p-rotprev', 312, 67, 1039, 119, GOOD);
+      CH.hl(g, 'h-rp-src', 'p-rotprev', 28, 134, 686, 545);
+      CH.hl(g, 'h-rp-dst', 'p-rotprev', 694, 134, 1258, 578, RED);
 
-      CH.hl(g, 'h-d-paths', 'p-dist', 46, 62, 914, 194);
-      CH.hl(g, 'h-d-target', 'p-dist', 46, 196, 914, 238);
-      CH.hl(g, 'h-d-white', 'p-dist', 46, 242, 914, 284, GOOD);
-      CH.hl(g, 'h-d-btn', 'p-dist', 790, 288, 914, 338, RED);
-      CH.hl(g, 'h-d-sample', 'p-dist', 46, 360, 912, 502, GOOD);
+      CH.hl(g, 'h-d-paths', 'p-dist', 60, 72, 912, 208);
+      CH.hl(g, 'h-d-target', 'p-dist', 60, 204, 912, 252);
+      CH.hl(g, 'h-d-white', 'p-dist', 50, 248, 912, 296, GOOD);
+      CH.hl(g, 'h-d-btn', 'p-dist', 780, 296, 912, 354, RED);
+      CH.hl(g, 'h-d-sample', 'p-dist', 44, 345, 908, 519, GOOD);
 
-      CH.hl(g, 'h-m-ids', 'p-merge', 20, 116, 424, 204);
-      CH.hl(g, 'h-m-range', 'p-merge', 20, 206, 424, 624, GOOD);
-      CH.hl(g, 'h-m-list', 'p-merge', 446, 116, 914, 570);
-      CH.hl(g, 'h-m-btn', 'p-merge', 790, 576, 914, 626, RED);
+      CH.hl(g, 'h-m-ids', 'p-merge', 23, 126, 434, 218);
+      CH.hl(g, 'h-m-range', 'p-merge', 19, 215, 434, 640, GOOD);
+      CH.hl(g, 'h-m-list', 'p-merge', 448, 124, 910, 584);
+      CH.hl(g, 'h-m-btn', 'p-merge', 780, 582, 912, 640, RED);
 
-      CH.hl(g, 'h-c-paths', 'p-collect', 24, 62, 914, 194);
-      CH.hl(g, 'h-c-btn', 'p-collect', 628, 200, 914, 250, RED);
+      CH.hl(g, 'h-c-paths', 'p-collect', 28, 72, 912, 208);
+      CH.hl(g, 'h-c-btn', 'p-collect', 618, 208, 912, 266, RED);
     },
 
     steps: [
@@ -111,7 +112,7 @@
       },
       {
         title: '1. 保存先とファイル名を決める',
-        camera: CH.cam('p-cap', 615, 150, 9.2),
+        camera: CH.cam('p-cap', 614, 138, 9.2),
         show: ['h-path', 'h-stamp'],
         html:
           '<p>CaptureWindow タブの上3つが「どこに・どんな名前で」保存するかです。</p>' +
@@ -124,7 +125,7 @@
       },
       {
         title: '2. 何を撮るか(Capture対象)',
-        camera: CH.cam('p-cap', 170, 288, 7.2),
+        camera: CH.cam('p-cap', 174, 296, 7.2),
         show: ['h-target'],
         html:
           '<table><tr><th>選択肢</th><th>撮るもの</th><th>仕組み</th></tr>' +
@@ -136,7 +137,7 @@
       },
       {
         title: '3. 表(グリッド)に「撮影の手順」を書く',
-        camera: CH.cam('p-cap', 614, 390, 8.3),
+        camera: CH.cam('p-cap', 613, 424, 8.3),
         show: ['h-grid', 'h-grid-head', 'h-addline'],
         html:
           '<p>右の表の<b>1行が1回の「動かす → 待つ → 撮る」</b>です。上の行から順に実行します。</p>' +
@@ -152,8 +153,8 @@
       },
       {
         title: '4. 待ち時間と繰り返し数 = 撮影の間隔',
-        camera: CH.cam('p-cap', 255, 420, 6.2),
-        show: ['h-sleep', 'h-loop'],
+        camera: CH.cam('p-cap', 260, 454, 6.2),
+        show: ['h-sleep', 'h-loop', 'h-watch'],
         html:
           '<ul><li><b>Sleep(msec)</b>: <b>Capture を押してから最初の動作までの待ち</b>。その間にウィンドウを切り替えたり、撮りたい画面を開いたりできます。空欄なら待ちません</li>' +
           '<li><b>繰り返し数</b>: 表の全行を何周するか。空欄なら1回。↑↓キーで1ずつ増減できます</li>' +
@@ -164,7 +165,7 @@
       },
       {
         title: '5. Capture を押す → 実行中の表示',
-        camera: CH.cam('p-run', 470, 650, 9.2),
+        camera: CH.cam('p-run', 467, 716, 9.2),
         show: ['h-capbtn', 'h-progress'],
         html:
           '<p>「Capture」を押すと、ボタンが<b>「中断」</b>に変わり、下の「処理状況」に進み具合が出ます。</p>' +
@@ -179,7 +180,7 @@
       },
       {
         title: '6. PictTrim: 画像を四角く切り取る',
-        camera: CH.cam('p-trim', 470, 330, 11.5),
+        camera: CH.cam('p-trim', 466, 326, 11.5),
         show: ['h-t-folder', 'h-t-base', 'h-t-end', 'h-t-list'],
         html:
           '<p>撮った画像の<b>不要な縁を切り落とす</b>タブです。</p>' +
@@ -192,7 +193,7 @@
       },
       {
         title: '7. 「切り取り」を実行する',
-        camera: CH.cam('p-trimdone', 614, 650, 9.2),
+        camera: CH.cam('p-trimdone', 813, 768, 9.2),
         show: ['h-t-btn', 'h-td-status'],
         html:
           '<p>「切り取り」を押すと、選んだファイルを<b>元と同じ名前で上書き</b>します。上書きの前に、元のファイルを<b><code>元フォルダ\\Cheetos\\BK\\yyyyMMdd_Trim</code> へコピー</b>してあります(同じ名前があれば <code>_1</code>、<code>_2</code>… と毎回新しいフォルダになり、前のバックアップは上書きしません)。</p>' +
@@ -204,7 +205,7 @@
       },
       {
         title: '8. Rotation: 指定の点を中心に回す',
-        camera: CH.cam('p-rot', 470, 330, 11.5),
+        camera: CH.cam('p-rot', 482, 383, 11.5),
         show: ['h-r-params', 'h-r-prev', 'h-r-btn'],
         html:
           '<p>画像の傾きを直したり、向きを変えたりするタブです。リストアップ・選択・実行は PictTrim と同じ。</p>' +
@@ -216,7 +217,7 @@
       },
       {
         title: '9. RotationPreview: 回した結果を先に見る',
-        camera: CH.cam('p-rotprev', 520, 380, 11),
+        camera: CH.cam('p-rotprev', 643, 293, 11),
         show: ['h-rp-path', 'h-rp-params', 'h-rp-src', 'h-rp-dst'],
         html:
           '<p>「プレビュー」で開く別画面です。<b>ファイルを1枚読み込んで、原点・角度を変えながら回転結果を見られます</b>。</p>' +
@@ -224,24 +225,24 @@
           '<li><b>横幅</b>: 回転後のキャンバスの横幅(px)。load すると元画像の幅の<b>1.5倍</b>が入ります(高さは回転実行と同じ対角線の長さ)</li>' +
           '<li><b>原点X・原点Y・角度</b>は、書き換えるたび・<b>↑↓キーで±1</b>するたびに、右の結果がすぐ描き直されます</li>' +
           '<li><b>OK</b> で閉じると、原点X・原点Y・角度の3つの値が Rotation タブへ入ります(Cancel なら入りません)</li></ul>' +
-          '<p>この画面の例は、(220, 0) を中心に90度回すと、横長の画像が左上に縦長に収まるところです。画像はこのガイド用のダミーです。</p>' +
+          '<p>この画面の例は、原点(220, 0)・角度15度で回すと、画像が少し傾いて右へ寄って収まるところです。画像はこのガイド用のダミーです。</p>' +
           '<p class="gg-files">📄 <code>RotationPreview.xaml(.cs)</code> の <code>button_ClickDraw</code> / <code>Draw</code> / <code>StepTextBoxValueByArrowKey</code>、<code>Logic.StepValueByArrowKey</code></p>',
       },
       {
         title: '10. DistOrient: 縦長と横長を振り分ける',
-        camera: { pos: [11.5, 3.4, 12.5], target: [11.5, 3.0, 0] },
+        camera: { pos: [11.5, 3.6, 12.5], target: [11.5, 3.2, 0] },
         show: ['h-d-paths', 'h-d-target', 'h-d-white', 'h-d-btn', 'h-d-sample'],
         html:
           '<p>スキャンや撮影で混ざった画像を、<b>縦長用と横長用のフォルダに分ける</b>タブです。</p>' +
           '<ul><li><b>移動元</b>・<b>移動先[縦]</b>・<b>移動先[横]</b>・<b>対象ファイル</b>(<code>page_*.png</code> のようなパターン。移動元フォルダ直下だけ)</li>' +
           '<li>見分け方: 画像の<b>左右の端の帯</b>(幅=「白判定の長さ」px)を PNG にしたときのサイズを見ます。<b>両方ともしきい値(帯の幅 × 画像の高さ ÷ 係数)以下</b>(=ほぼ真っ白な縁がある)なら<b>縦</b>、そうでなければ<b>横</b>。係数は既定30で、大きいほど「白」と判定されにくくなります</li>' +
           '<li><b>移動</b>です(コピーではない)。移せなかったものはまとめて警告で知らせます</li></ul>' +
-          '<p>下の<b>Sample</b>に画像を1枚入れて<b>取得</b>を押すと、<b>ファイルは動かさずに</b>判定結果としきい値を出します(右の小さな画面)。例: <code>IsPortrait=True</code> / <code>BaseSize=933</code> / <code>LeftPictSize=739</code> / <code>RightPictSize=739</code> → 左右とも933以下なので縦。値を試してから本番で実行できます。</p>' +
+          '<p>下の<b>Sample</b>に画像を1枚入れて<b>取得</b>を押すと、<b>ファイルは動かさずに</b>判定結果としきい値を出します(右の小さな画面)。例: <code>IsPortrait=True</code> / <code>BaseSize=666</code> / <code>LeftPictSize=575</code> / <code>RightPictSize=575</code> → 左右とも666以下なので縦。値を試してから本番で実行できます。</p>' +
           '<p class="gg-files">📄 <code>DistOrient.cs</code> の <code>do_Distribute_Click</code> / <code>bkgWorkerOrient_DoWork</code>、<code>Logic.IsPortrait</code> / <code>GetTrimmedPngByteLength</code></p>',
       },
       {
         title: '11. PictMerge: 2枚の一部を貼り合わせる',
-        camera: CH.cam('p-merge', 470, 380, 11.5),
+        camera: CH.cam('p-merge', 466, 382, 11.5),
         show: ['h-m-ids', 'h-m-range', 'h-m-list', 'h-m-btn'],
         html:
           '<p>「<b>マージ先</b>の画像に、<b>マージ元</b>の画像の一部を同じ位置へ貼る」タブです(たとえば、撮り直した部分だけ差し替える)。</p>' +
@@ -253,7 +254,7 @@
       },
       {
         title: '12. FileCollect: ファイルを1か所に集める',
-        camera: CH.cam('p-collect', 540, 150, 9.2),
+        camera: CH.cam('p-collect', 470, 169, 9.2),
         show: ['h-c-paths', 'h-c-btn'],
         html:
           '<p>画像を加工するタブではなく、<b>ファイルを移すだけ</b>のタブです。</p>' +
@@ -266,7 +267,7 @@
       },
       {
         title: '共通: 処理状況・設定の保存・保存先',
-        camera: CH.cam('p-cap', 467, 735, 11.5),
+        camera: CH.cam('p-cap', 467, 792, 11.5),
         show: ['h-progress', 'h-common'],
         html:
           '<p>どのタブでも、下の<b>処理状況</b>(開始時刻・終了予想・進捗バー・「3/6」などの件数)が共通で使われます。</p>' +

@@ -201,7 +201,7 @@
     d.cap('「買い候補を探す」を押します。');
     tap(d, 'filter-set', 'run', { dur: 1000 }); d.wait(500);
     d.scene('filter-result.jpg', { fade: 500 });
-    d.cap('調べた行に、使った条件と、「対象24銘柄 → PER・PBRで17銘柄」のように、絞り込みで何銘柄になったかが出ます。');
+    d.cap('調べた行に、使った条件と、「対象27銘柄 → PER・PBRで18銘柄」のように、絞り込みで何銘柄になったかが出ます。');
     zoom(d, 'filter-result', 'status'); mark(d, 'filter-result', 'status', '使った条件', 5000); d.wait(6200);
     d.cam(null, { dur: 700 });
     d.cap('デッドクロスは逆向きの条件で、「起きた銘柄を除く」も選べます。\n条件を消すときは、「条件をクリア」を押します。');
@@ -218,7 +218,7 @@
     tap(d, 'sort-score', 'sort', { dur: 900 }); d.wait(600);
     d.scene('sort-pbr.jpg', { fade: 400 });
     d.cap('PBRが最も低い銘柄が先頭になります。\n同じ銘柄リストを、見る角度を変えて眺められます。');
-    mark(d, 'sort-pbr', 'pbrT', 'PBR 0.58倍が先頭', 4500); d.wait(5800);
+    mark(d, 'sort-pbr', 'pbrT', 'PBR 0.52倍が先頭', 4500); d.wait(5800);
     d.cap('「最低購入金額が安い順」もあります。予算が限られるときに、買える銘柄から見られます。');
     tap(d, 'sort-pbr', 'sort', { dur: 900 }); d.wait(500); d.scene('sort-cost.jpg', { fade: 400 }); d.wait(4800);
     d.cap('値がない銘柄(赤字でPERが出ない、など)は、どの向きでも最後に回ります。\n選んだ並び順は、ブラウザが覚えておきます。'); d.wait(5500);

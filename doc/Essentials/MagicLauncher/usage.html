@@ -39,14 +39,14 @@
       // 2. 魔法陣の見かた
       ML.ring(g, 'r-hub', 'main', 304, 393, 50, C.data);
       ML.ring(g, 'r-junc', 'main', 309, 290, 13, C.good);
-      ML.ring(g, 'r-item', 'main', 241, 252, 27);
-      ML.hl(g, 'h-miss', 'main', 96, 436, 206, 457, C.enemy);
+      ML.ring(g, 'r-item', 'main', 215, 263, 27);
+      ML.hl(g, 'h-miss', 'main', 96, 406, 206, 427, C.enemy);
       ML.note(g, 'n-hub', 'main', '中心 = 魔法陣の名前と件数', 300, 502, C.data);
       ML.note(g, 'n-junc', 'main', '分岐点 = タグ', 470, 322, C.good);
       ML.note(g, 'n-item', 'main', '小さな円 = 登録した項目', 140, 165);
-      ML.note(g, 'n-miss', 'main', '⚠ この PC に見つからない', 125, 362, C.enemy);
+      ML.note(g, 'n-miss', 'main', '⚠ この PC に見つからない', 125, 335, C.enemy);
       // 3. クリックで開く
-      ML.ring(g, 'r-open', 'open', 523, 395, 30);
+      ML.ring(g, 'r-open', 'open', 521, 409, 30);
       ML.hl(g, 'h-toast', 'open', 404, 654, 796, 690, C.good);
       // 4. 編集
       ML.hl(g, 'h-e-path', 'edit', 311, 221, 889, 256, C.data);
@@ -59,14 +59,14 @@
       ML.hl(g, 'h-a-name', 'add', 311, 303, 889, 338, C.good);
       ML.hl(g, 'h-a-tags', 'add', 311, 367, 889, 431);
       // 6. ドラッグ
-      ML.ring(g, 'r-d-hole', 'drag', 459, 482, 22, C.third);
-      ML.hl(g, 'h-d-orb', 'drag', 448, 376, 716, 454);
-      ML.note(g, 'n-d-hole', 'drag', '持ち上げた跡(穴)', 459, 540, C.third);
+      ML.ring(g, 'r-d-hole', 'drag', 462, 471, 22, C.third);
+      ML.hl(g, 'h-d-orb', 'drag', 446, 390, 714, 468);
+      ML.note(g, 'n-d-hole', 'drag', '持ち上げた跡(穴)', 462, 529, C.third);
       // 7. タグで絞り込み
       ML.hl(g, 'h-t-chip', 'tag', 188, 51, 259, 78);
       ML.hl(g, 'h-t-count', 'tag', 824, 13, 880, 38, C.data);
-      ML.ring(g, 'r-t-junc', 'tag', 556, 479, 20, C.third);
-      ML.ring(g, 'r-t-item', 'tag', 792, 176, 36, C.data);
+      ML.ring(g, 'r-t-junc', 'tag', 552, 476, 20, C.third);
+      ML.ring(g, 'r-t-item', 'tag', 800, 176, 36, C.data);
       ML.note(g, 'n-t-dash', 'tag', '2つ目のタグの点線', 430, 330, C.third);
       // 8. 検索
       ML.hl(g, 'h-s-q', 'search', 270, 8, 918, 46, C.data);
@@ -97,7 +97,7 @@
         html:
           '<p><b>MagicLauncher</b> は、よく開く Web ページ・フォルダ・ファイルを、ブラウザの中の<b>光る魔法陣</b>の上に円として並べ、クリックで Windows の既定のアプリで開く個人用ランチャーです。</p>' +
           '<ol><li><code>start.bat</code> で起動(ブラウザで開く)</li><li>円をクリックして開く</li><li>右クリックで登録・編集、ドラッグで並べ替え</li><li>キーを打って検索・タグで絞り込み</li><li>⚙ 設定で、設定ファイルの場所・並べ方・待機中の動き・色</li></ol>' +
-          '<p>写っているのは、このガイド用に作った<b>ダミーの登録データ</b>(架空の名前・<code>example.com</code>・確認用の <code>T:</code> ドライブのフォルダ)です。確認用のモード(<code>MAGIC_LAUNCHER_DRY_RUN=1</code>)で動かしているので、タイトルに「DRY RUN」と出ていて、クリックしても実際には開きません。</p>' +
+          '<p>写っているのは、このガイド用に作った<b>ダミーの登録データ</b>(架空の名前・<code>example.com</code>・確認用に作ったダミーのフォルダ)です。確認用のモード(<code>MAGIC_LAUNCHER_DRY_RUN=1</code>)で動かしているので、タイトルに「DRY RUN」と出ていて、クリックしても実際には開きません。</p>' +
           '<div class="gg-note">3Dはドラッグで回転・ホイールで拡大縮小。「1〜15」のボタンで好きなステップへ飛べます。</div>' +
           '<p class="gg-files">📄 <code>public/index.html</code> / <code>public/launcher.js</code> / <code>server.js</code></p>',
       },
@@ -234,7 +234,7 @@
           '<tr><td>魔法陣の色(紫)</td><td>色を選ぶ。変えたあとは「自動の色に戻す」で、名前から決まる色へ戻せる</td></tr>' +
           '<tr><td>タグの色と、置く魔法陣</td><td>タグの色と、そのタグを置く魔法陣の名前(手順10)</td></tr></table>' +
           '<p>「設定ファイルの場所」だけは PC ごとの設定で、<code>%LOCALAPPDATA%\\MagicLauncher\\settings.json</code> に覚えます。ほかはすべて設定ファイル(<code>launcher.json</code>)の中に書きます。</p>' +
-          '<div class="gg-note">写真の「いま使っている場所」は、このガイド用のダミー(<code>T:\\Users\\demo\\OneDrive\\launcher.json</code>)です。枠の外(暗い所)をクリックするか、「閉じる」か Esc で閉じます。</div>' +
+          '<div class="gg-note">写真の「いま使っている場所」は、このガイド用のダミー(<code>B:\\Shots3\\Users\\demo\\OneDrive\\launcher.json</code>)です。枠の外(暗い所)をクリックするか、「閉じる」か Esc で閉じます。</div>' +
           '<p class="gg-files">📄 <code>launcher.js</code> の <code>renderSettings</code> / <code>bindSettings</code>、<code>server.js</code> の <code>/api/config</code> / <code>/api/layout</code> / <code>/api/circle</code> / <code>/api/tag</code></p>',
       },
       {

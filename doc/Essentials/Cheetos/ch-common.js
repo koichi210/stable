@@ -9,16 +9,16 @@
   var T = window.THREE;
   var MAIN_S = 6.4 / 934;                 // アプリ本体の画面(934px幅)を、ワールド幅6.4に置く
   var IM = {
-    cap:        { w: 934,  h: 862, s: MAIN_S },
-    run:        { w: 934,  h: 862, s: MAIN_S },
-    trim:       { w: 934,  h: 862, s: MAIN_S },
-    trimdone:   { w: 934,  h: 862, s: MAIN_S },
-    rot:        { w: 934,  h: 862, s: MAIN_S },
-    rotprev:    { w: 1200, h: 700, s: MAIN_S * 1268 / 1200 },   // RotationPreview は元が1268px幅 → 1200pxに縮めてある
-    dist:       { w: 934,  h: 862, s: MAIN_S },
-    distsample: { w: 268,  h: 334, s: MAIN_S * 1.6 },           // MessageBox は元が小さいので、見やすいよう1.6倍に置く
-    merge:      { w: 934,  h: 862, s: MAIN_S },
-    collect:    { w: 934,  h: 862, s: MAIN_S },
+    cap:        { w: 934,  h: 922, s: MAIN_S },
+    run:        { w: 934,  h: 922, s: MAIN_S },
+    trim:       { w: 934,  h: 922, s: MAIN_S },
+    trimdone:   { w: 934,  h: 922, s: MAIN_S },
+    rot:        { w: 934,  h: 922, s: MAIN_S },
+    rotprev:    { w: 1368, h: 582, s: MAIN_S * 0.93 },   // RotationPreview の画面(2倍の解像度で撮ってある)。横幅が約8.7になるよう縮めて置く
+    dist:       { w: 934,  h: 922, s: MAIN_S },
+    distsample: { w: 264,  h: 342, s: MAIN_S * 1.570 },           // MessageBox は元が小さいので、2倍に拡大した画像を、見やすい大きさ(高さ約3.7)で置く
+    merge:      { w: 934,  h: 922, s: MAIN_S },
+    collect:    { w: 934,  h: 922, s: MAIN_S },
   };
   var L = {};                              // id -> { cx, by, w, h, im }
 
