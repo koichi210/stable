@@ -6,9 +6,9 @@
 <title>秘書さんガジェット 機能デモ</title>
 <!--
   秘書さんガジェットの機能ごとのデモ(1機能=1本の短い動画風ページ)。demo.html?f=call のように機能を指定します。
-  ・吹き出しと秘書さん、トレイのメニュー、タイマーの入力画面は、本物の SecretaryGadget の画面部品を、ダミーのデータで描いて撮ったものです
-    (撮影用ハーネスで SecretaryGadget.dll の窓・メニュー・ダイアログをそのまま呼び出し。実際に常駐している秘書さんは使っていません)。
-  ・名前・件名・会議名・時刻はすべてダミーです。背景のデスクトップとタスクバー、作業中の窓は、文字を入れない絵で再現したものです。
+  ・吹き出しと秘書さん、トレイのメニュー、タイマー・選択肢編集のダイアログは、現行の SecretaryGadget の画面部品を、ダミーのデータで描いて撮ったものです
+    (撮影用に、設定やデータの置き場所をダミーに切り替えたコピーで、吹き出し・メニュー・ダイアログをそのまま呼び出し。実際に常駐している秘書さんは使っていません)。
+  ・名前・件名・会議名・時刻・Claude Code の会話名はすべてダミーです。背景のデスクトップとタスクバー、作業中の窓は、文字を入れない絵で再現したものです。
   ・画面の座標は demo-pts.js(自動生成)。再生の仕組みは ../lib/demo-player.js。
 -->
 <script src="../lib/demo-player.js"></script>
@@ -33,10 +33,21 @@
     for (var k in m) if (k.indexOf(prefix) === 0) return m[k];
     throw new Error('menu item not found: ' + menu + ' / ' + prefix);
   }
+  // 吹き出しの選択肢の行(「▸ 本日の予定」など)。win は P.win の名前
+  function row(win, label) {
+    var rs = P.win[win].rows;
+    for (var i = 0; i < rs.length; i++) if (rs[i].label.indexOf(label) === 0) return rs[i];
+    throw new Error('bubble row not found: ' + win + ' / ' + label);
+  }
   function ctl(dlg, text, nth) {
     var n = 0, cs = P.dialog[dlg].controls;
     for (var i = 0; i < cs.length; i++) if (cs[i].text === text) { if (n === (nth || 0)) return cs[i]; n++; }
     throw new Error('control not found: ' + text);
+  }
+  // 吹き出しの中の見せたい範囲(吹き出しの上端からの位置で指定)
+  function inBubble(win, dy, h) {
+    var b = P.win[win].bubble;
+    return { x: b.x + 6, y: b.y + dy, w: b.w - 12, h: h };
   }
   // 吹き出しが読みやすいよう、吹き出しのまわりへ寄る(16:9で、吹き出しが入る最小の範囲。上は秘書さんの顔まで入る)
   function zoomFor(d, name, dur) {
@@ -65,16 +76,26 @@
     d.scene('desk.jpg', { fade: 120 });
   }
   function trayLeftClick(d) { to(d, TRAYMARK); d.click(); }
-  function openMenu(d, name) { d.cam(MB, { dur: 500 }); d.cursor(TRAY[0], TRAY[1], { dur: 600 }); d.click(); d.scene('m-main.jpg', { fade: 120 }); }
+  function openMenu(d, name) { d.cam(MB, { dur: 500 }); d.cursor(TRAY[0], TRAY[1], { dur: 600 }); d.click(); d.scene('m-' + (name || 'main') + '.jpg', { fade: 120 }); }
+  // トレイを左クリックして「秘書さんを呼ぶ」の吹き出しを出す
+  function callUp(d) {
+    d.cam(RB, { dur: 500 }); d.cursor(TRAY[0], TRAY[1], { dur: 600 }); d.click(); d.wait(200);
+    riseUp(d, 'call');
+  }
+  // 呼んだ吹き出しの選択肢を押す(秘書さんが引っ込んでから、その機能が動く)
+  function pickRow(d, win, label) {
+    to(d, row(win, label), { dur: 900 }); d.click(); d.wait(300);
+    retract(d); d.wait(300);
+  }
 
-  var DUMMY = '(このデモの名前・件名・時刻はすべてダミーです)';
+  var DUMMY = '(このデモの名前・件名・時刻・会話名はすべてダミーです)';
 
   // ---------------------------------------------------------------- 全体紹介
   function overview(d) {
     d.scene('desk.jpg');
     d.chapter('はじめに');
-    d.cap('秘書さんガジェットは、Outlook の新着メール・会議の開始前・Teams のメンションを、\n画面の右下からせり上がってくる「秘書さん」の吹き出しで知らせる、Windows 用の常駐ガジェットです。\n' + DUMMY);
-    d.wait(8500);
+    d.cap('秘書さんガジェットは、Outlook の新着メール・会議の開始前・Teams のメンション、そして Claude Code の返事を、\n画面の右下からせり上がってくる「秘書さん」の吹き出しで知らせる、Windows 用の常駐ガジェットです。\n' + DUMMY);
+    d.wait(9000);
     d.cam(RB, { dur: 900 }); d.mark(TRAYMARK, { dur: 6000, label: 'ふだんはトレイにだけ常駐' });
     d.cap('ふだんは、タスクトレイにアイコンがあるだけです。\nお知らせがあるときだけ秘書さんが現れて、少したつと引っ込みます。');
     d.wait(6500);
@@ -95,7 +116,10 @@
     d.wait(300);
     riseUp(d, 'call');
     d.cap('いまの状況を聞けます。メールとTeamsメンションの未読と、このあとの会議が出ます。');
-    d.wait(6500);
+    d.wait(6000);
+    d.cap('その下には、「本日の予定」「タイマー」などの選択肢と、Claude Code の会話の状態(実行中／処理完了)も出ます。');
+    d.mark({ x: P.win.call.bubble.x + 6, y: row('call', '本日の予定').y - 2, w: P.win.call.bubble.w - 12, h: 96 }, { dur: 5000 });
+    d.wait(5500);
     retract(d); d.wait(500);
 
     d.chapter('新着のお知らせ');
@@ -109,20 +133,26 @@
     d.cap('Teams では、メンションされたときだけ知らせます。');
     riseUp(d, 'teams-mention'); d.wait(4500); retract(d); d.wait(500);
 
+    d.chapter('Claude Code の知らせ');
+    d.cap('Claude Code が返事を書き終えたときや、許可・質問を待っているときも、秘書さんが知らせます。\n別の窓で作業していても、終わったことに気づけます。');
+    riseUp(d, 'claude-stop'); d.wait(7000); retract(d); d.wait(500);
+    riseUp(d, 'claude-permission'); d.wait(4500); retract(d); d.wait(500);
+
     d.chapter('本日の予定');
-    d.cap('トレイを右クリックしてメニューから「本日の予定」を選ぶと、今日の会議が一覧で出ます。');
-    d.wait(900); openMenu(d, 'main'); d.wait(1200);
-    tap(d, item('main', '本日の予定'), { dur: 900 }); d.wait(300);
-    d.scene('desk.jpg', { fade: 100 }); d.cam(RB, { dur: 500 }); d.wait(200);
+    d.cap('呼んだ吹き出しの「本日の予定」を押すと、今日の会議が一覧で出ます。');
+    d.wait(900); callUp(d); d.wait(1500);
+    pickRow(d, 'call', '本日の予定');
     riseUp(d, 'schedule');
     d.cap('開催中・終了済みの会議も分かります。8件を超えると「ほか N 件」にまとめます。');
     d.wait(7500); retract(d); d.wait(500);
 
     d.chapter('タイマー');
     d.cap('「タイマー」では、時刻を指定するか、〇時間〇分後を指定して、時間になったら知らせてもらえます。');
-    d.wait(1500); d.cam(MB, { dur: 500 }); d.cursor(TRAY[0], TRAY[1], { dur: 700 }); d.click(); d.scene('m-timer.jpg', { fade: 120 }); d.wait(900);
-    tap(d, item('timer', 'タイマーをセット'), { dur: 900 }); d.wait(300);
-    d.cam(DLG, { dur: 500 }); d.scene('d-rel-set.jpg', { fade: 200 }); d.wait(2500);
+    d.wait(1500); callUp(d); d.wait(1200);
+    pickRow(d, 'call', 'タイマー');
+    d.cam(DLG, { dur: 500 }); d.scene('d-clock.jpg', { fade: 200 }); d.wait(1500);
+    tap(d, ctl('clock', '指定時間後を指定'), { dur: 900 }); d.scene('d-rel.jpg', { fade: 150 }); d.wait(1200);
+    to(d, ctl('rel', 'wheel', 3), { dur: 900 }); d.scene('d-rel-set.jpg', { fade: 300 }); d.wait(1500);
     tap(d, ctl('rel-set', 'セット'), { dur: 900 }); d.wait(300);
     d.cam(RB, { dur: 500 }); d.scene('desk.jpg', { fade: 120 }); d.wait(200);
     riseUp(d, 'timer-set'); d.wait(4000); retract(d); d.wait(700);
@@ -135,6 +165,8 @@
     tap(d, item('skin', '赤髪の秘書さん'), { dur: 1000 }); d.wait(200);
     d.cam(RB, { dur: 500 }); S(d, 'skin-red', 250); d.cap('スキンを選ぶと、担当の交代を知らせる吹き出しと一緒に、すぐ切り替わります。'); d.wait(5500);
     S(d, 'skin-maid', 250); d.wait(2500); S(d, 'skin-butler', 250); d.wait(2500);
+    d.cap('「1時間ごとに秘書を交代する」をONにすると、正時になるたびに、別の秘書さんに替わって知らせます。');
+    S(d, 'rotate', 250); d.wait(6500);
     retract(d); d.wait(500);
 
     d.chapter('おわり');
@@ -182,24 +214,33 @@
 
     d.chapter('見かた');
     d.cap('メールの未読：件数と、送り主を「山田 太郎・佐藤 ほか 9 件」のようにまとめます。\n(送り主の名前の末尾の「(営業部)」などは外します)');
-    d.mark({ x: P.win.call.bubble.x + 6, y: P.win.call.bubble.y + 40, w: P.win.call.bubble.w - 12, h: 44 }, { dur: 8500 });
+    d.mark(inBubble('call', 44, 40), { dur: 8500 });
     d.wait(8500);
     d.cap('Teams のメンション未読：数えられた件数と、送り主をまとめます。');
-    d.mark({ x: P.win.call.bubble.x + 6, y: P.win.call.bubble.y + 78, w: P.win.call.bubble.w - 12, h: 44 }, { dur: 6000 });
+    d.mark(inBubble('call', 84, 42), { dur: 6000 });
     d.wait(6000);
     d.cap('本日のこのあとの会議：開催中のもの、これから始まるものを、時刻つきで出します。');
-    d.mark({ x: P.win.call.bubble.x + 6, y: P.win.call.bubble.y + 122, w: P.win.call.bubble.w - 12, h: 76 }, { dur: 6000 });
+    d.mark(inBubble('call', 128, 64), { dur: 6000 });
     d.wait(6000);
     d.cap('秘書さんを呼んだときは、「おやすみ」や「休憩」の最中でも表示されます。');
     d.wait(5500);
-    retract(d); d.wait(1000);
 
-    d.chapter('メニューから呼ぶ');
-    d.cap('トレイを右クリックして、メニューの一番上の「秘書さんを呼ぶ」からも呼べます。');
-    d.wait(900); openMenu(d, 'main'); d.wait(1500);
-    tap(d, item('main', '秘書さんを呼ぶ'), { dur: 1000 }); d.wait(300);
-    d.scene('desk.jpg', { fade: 100 }); d.cam(RB, { dur: 500 }); d.wait(200);
-    riseUp(d, 'call'); d.wait(4500);
+    d.chapter('選択肢');
+    var rs = P.win.call.rows;
+    d.cap('吹き出しの下に、押せる選択肢が並びます。既定は「本日の予定」と「タイマー」です。\n押すと、秘書さんが引っ込んでから、その機能が動きます。');
+    d.mark({ x: rs[0].x, y: rs[0].y - 2, w: rs[0].w, h: rs[1].y + rs[1].h - rs[0].y + 4 }, { dur: 8000 });
+    d.wait(8500);
+    d.cap('「箱庭」「株レーダー」のように、自分の使うツールを起動する行も足せます(設定の「呼んだときの選択肢を編集…」。「選択肢を自分で決める」のデモを参照)。');
+    d.mark({ x: rs[2].x, y: rs[2].y - 2, w: rs[2].w, h: rs[3].y + rs[3].h - rs[2].y + 4 }, { dur: 8000 });
+    d.wait(9000);
+
+    d.chapter('セッションの状態');
+    d.cap('いちばん下には、いま動いている Claude Code の会話と、その状態が出ます。\n「処理完了」は返事を書き終えて次の指示を待っている会話、「実行中」(赤字)は返事を作っている途中の会話です。');
+    d.mark(inBubble('call', 296, 80), { dur: 9000 });
+    d.wait(10000);
+    d.cap('実行中・処理完了のどちらも出ているので、「あの作業は終わったかな」を、窓を探さずに確かめられます。(会話名はダミーです)');
+    d.wait(6500);
+    retract(d); d.wait(800);
   }
 
   // ---------------------------------------------------------------- 新着・会議のお知らせ
@@ -227,23 +268,59 @@
     d.chapter('たまったとき');
     d.cap('続けて何件も届いたときは、「ほか N 件」と出して、順番に見せていきます。');
     riseUp(d, 'mail-queue'); d.wait(5500); retract(d); d.wait(700);
-    d.cap('たまったお知らせが4件以上になると、1件にまとめて知らせます。');
-    riseUp(d, 'pile'); d.wait(6000); retract(d); d.wait(800);
+    d.cap('たまったお知らせが4件以上になると、1件にまとめて知らせます。メール・Teams・会議・Claude Code の件数が出ます。');
+    riseUp(d, 'pile'); d.wait(7000); retract(d); d.wait(800);
+  }
+
+  // ---------------------------------------------------------------- Claude Code の知らせ
+  function claude(d) {
+    d.scene('desk.jpg'); d.cam(RB, { dur: 10 });
+    d.chapter('返事が届いたとき');
+    d.cap('Claude Code が返事を書き終えると、秘書さんが「Claude Code の返事が届きました」と知らせます。\n' + DUMMY);
+    d.wait(6500); riseUp(d, 'claude-stop'); d.wait(1500);
+    d.cap('どの会話の返事かが「会話：…」に出て、その下に、返事の冒頭(80文字ほど)が出ます。');
+    d.mark(inBubble('claude-stop', 44, 76), { dur: 7000 });
+    d.wait(7500);
+    d.cap('別の窓で作業しているあいだに、Claude Code が終わったことに気づけます。\nこの吹き出しは、数秒たつと自動で引っ込みます。');
+    d.wait(6500); retract(d); d.wait(900);
+
+    d.chapter('確認を待っているとき');
+    d.cap('許可や質問を待っているときは、「Claude Code が確認を待っています」と知らせます。');
+    riseUp(d, 'claude-permission'); d.wait(2500);
+    d.cap('たとえば「Bash の許可を待っています」のように、何の許可かが出ます。');
+    d.mark(inBubble('claude-permission', 62, 24), { dur: 5000 });
+    d.wait(6000); retract(d); d.wait(900);
+
+    d.chapter('しくみと設定');
+    d.cap('Claude Code の「フック」が、終わったことを知らせるファイルを秘書さんの受け箱に置き、それを秘書さんが読んで吹き出しにします。\nポートも外のツールも使いません。');
+    d.wait(9500);
+    d.cap('知らせたくないときは、メニューの「設定」で「Claude Code の返事を知らせる」のチェックを外します。');
+    d.cam(MB, { dur: 500 }); d.scene('m-settings.jpg', { fade: 200 });
+    d.mark(P.menu.settings['Claude Code の返事を知らせる'], { dur: 6500, label: 'ON/OFF' });
+    d.wait(7500);
+    tap(d, P.menu.settings['Claude Code の返事を知らせる'], { dur: 1100 }); d.wait(300);
+    d.cam(RB, { dur: 500 }); d.scene('desk.jpg', { fade: 100 }); d.wait(200);
+    riseUp(d, 'setting-claude');
+    d.cap('切り替えると、何をどう変えたかを、吹き出しで確認できます。');
+    d.wait(5500); retract(d); d.wait(700);
+
+    d.chapter('たまったとき');
+    d.cap('続けて届いて4件以上たまったときは、Claude Code の件数も含めて1件にまとめます。');
+    riseUp(d, 'pile'); d.wait(6500); retract(d); d.wait(800);
   }
 
   // ---------------------------------------------------------------- 本日の予定
   function schedule(d) {
     d.scene('desk.jpg'); d.cam(RB, { dur: 10 });
     d.chapter('開く');
-    d.cap('今日の会議を一覧で見たいときは、トレイを右クリックして「本日の予定」を選びます。\n' + DUMMY);
-    d.wait(5200); openMenu(d, 'main'); d.wait(1500);
-    tap(d, item('main', '本日の予定'), { dur: 1000 }); d.wait(300);
-    d.scene('desk.jpg', { fade: 100 }); d.cam(RB, { dur: 500 }); d.wait(200);
+    d.cap('今日の会議を一覧で見たいときは、トレイを左クリックして呼び、吹き出しの「本日の予定」を押します。\n' + DUMMY);
+    d.wait(5200); callUp(d); d.wait(1500);
+    pickRow(d, 'call', '本日の予定');
     riseUp(d, 'schedule'); d.wait(1500);
 
     d.chapter('見かた');
-    d.cap('「参加予定の会議は 10 件（このあと N 件）です」と、件数を最初に知らせます。');
-    d.mark({ x: P.win.schedule.bubble.x + 6, y: P.win.schedule.bubble.y + 36, w: P.win.schedule.bubble.w - 12, h: 44 }, { dur: 6500 });
+    d.cap('「参加予定の会議は 10 件（このあと 9 件）です」と、件数を最初に知らせます。');
+    d.mark(inBubble('schedule', 36, 44), { dur: 6500 });
     d.wait(6500);
     d.cap('一覧は、時刻の順に「開始時刻　会議名」で出ます。終わった会議には「（終了）」、いま開催中の会議には「（開催中）」がつきます。');
     d.wait(8000);
@@ -255,17 +332,16 @@
 
   // ---------------------------------------------------------------- タイマー
   function timer(d) {
-    d.scene('desk.jpg'); d.cam(MB, { dur: 10 });
-    d.chapter('メニューから');
-    d.cap('タイマーは、トレイのメニューの「タイマー」から使います。\n' + DUMMY);
-    d.wait(5200); d.cursor(TRAY[0], TRAY[1], { dur: 700 }); d.click(); d.scene('m-main.jpg', { fade: 120 }); d.wait(700);
-    tap(d, item('main', 'タイマー'), { dur: 900 }); d.scene('m-timer.jpg', { fade: 120 }); d.wait(900);
-    tap(d, item('timer', 'タイマーをセット'), { dur: 900 }); d.wait(300);
+    d.scene('desk.jpg'); d.cam(RB, { dur: 10 });
+    d.chapter('呼んだ吹き出しから');
+    d.cap('タイマーは、呼んだ吹き出しの「タイマー」から使います。\n' + DUMMY);
+    d.wait(5200); callUp(d); d.wait(1200);
+    pickRow(d, 'call', 'タイマー');
 
     d.chapter('時刻を指定');
     d.cam(DLG, { dur: 500 }); d.scene('d-clock.jpg', { fade: 200 });
-    d.cap('「タイマーをセット」の画面が開きます。最初は「時刻を指定」が選ばれていて、いまの時刻が入っています。');
-    d.wait(6500);
+    d.cap('「タイマーをセット」の画面が開きます。最初は「時刻を指定」が選ばれていて、いまの時刻が入っています。\n(前回「指定時間後」でセットしたときは、そちらが選ばれた状態で開きます)');
+    d.wait(7500);
     d.cap('時と分を、ドラムロールのように回して選びます。(マウスホイール・上下クリック・ドラッグ・↑↓キーで回ります)');
     to(d, ctl('clock', 'wheel', 0), { dur: 900 }); d.wait(500);
     d.scene('d-clock-set.jpg', { fade: 400 }); d.wait(5500);
@@ -293,11 +369,13 @@
     to(d, P.win['timer-due'].bubble, { dur: 900 }); d.click(); d.wait(300); retract(d); d.wait(900);
 
     d.chapter('取り消す');
-    d.cap('セット中のタイマーは、メニューの「タイマー（N 件）」から取り消せます。');
-    d.wait(1500); d.cam(MB, { dur: 500 }); d.cursor(TRAY[0], TRAY[1], { dur: 700 }); d.click(); d.scene('m-main.jpg', { fade: 120 }); d.wait(500);
-    tap(d, item('main', 'タイマー'), { dur: 900 }); d.scene('m-timer.jpg', { fade: 120 }); d.wait(900);
-    tap(d, item('timer', '09:45'), { dur: 1000 }); d.wait(300);
-    d.cam(RB, { dur: 500 }); d.scene('desk.jpg', { fade: 100 }); d.wait(200);
+    d.cap('セット中のタイマーがあるときに、もう一度「タイマー」を押すと、「セット」するか「取り消す」かを選べます。');
+    d.wait(1500); callUp(d); d.wait(900);
+    pickRow(d, 'call', 'タイマー');
+    riseUp(d, 'timer-menu'); d.wait(4500);
+    d.cap('取り消したい行を押すと、そのタイマーが取り消されます。');
+    to(d, row('timer-menu', '09:30'), { dur: 1000 }); d.click(); d.wait(300);
+    retract(d); d.wait(300);
     riseUp(d, 'timer-cancel'); d.wait(5000); retract(d); d.wait(800);
   }
 
@@ -305,26 +383,24 @@
   function menu(d) {
     d.scene('desk.jpg'); d.cam(MB, { dur: 10 });
     d.chapter('開く');
-    d.cap('秘書さんの操作は、タスクトレイのアイコンを右クリックして出るメニューからします。\n' + DUMMY);
-    d.wait(5800); d.cursor(TRAY[0], TRAY[1], { dur: 800 }); d.click(); d.scene('m-main.jpg', { fade: 120 }); d.wait(800);
+    d.cap('秘書さんの出かたや見た目は、タスクトレイのアイコンを右クリックして出るメニューで決めます。\n(左クリックは「秘書さんを呼ぶ」です。「本日の予定」「タイマー」は、呼んだ吹き出しの選択肢に移りました)\n' + DUMMY);
+    d.wait(8500); d.cursor(TRAY[0], TRAY[1], { dur: 800 }); d.click(); d.scene('m-main.jpg', { fade: 120 }); d.wait(800);
 
     d.chapter('上のほう');
-    d.mark({ x: P.menu.main['秘書さんを呼ぶ'].x, y: P.menu.main['秘書さんを呼ぶ'].y, w: P.menu.main['秘書さんを呼ぶ'].w, h: 88 }, { dur: 8000 });
-    d.cap('一番上の4つは、呼び出しと、ほかのツールへの入口です。\n「秘書さんを呼ぶ」「本日の予定」。「箱庭」「株レーダー」は、同じ作者の別ツールをブラウザで開く項目です(ここでは押しません)。');
+    d.mark({ x: P.menu.main['休憩'].x, y: P.menu.main['休憩'].y, w: P.menu.main['休憩'].w, h: 88 }, { dur: 8500 });
+    d.cap('「休憩」「大きさ」「スキン」「隠れるまでの時間」は、秘書さんの出かたや見た目を決める項目です。\n子メニューが開いて、その中から選びます。');
     d.wait(9500);
-    d.mark(P.menu.main['タイマー（1 件）'], { dur: 5000 });
-    d.cap('「タイマー」は、時刻や〇時間〇分後で知らせてもらえます。セット中の件数が出ます。');
-    d.wait(5500);
-
-    d.chapter('真ん中');
-    d.mark({ x: P.menu.main['休憩'].x, y: P.menu.main['休憩'].y, w: P.menu.main['休憩'].w, h: 110 }, { dur: 9000 });
-    d.cap('「休憩」「大きさ」「スキン」「隠れるまでの時間」「自動的に隠さない」は、秘書さんの出かたや見た目を決める項目です。');
+    d.mark(P.menu.main['一時的に隠さない'], { dur: 6000 });
+    d.cap('「一時的に隠さない」は、5分のあいだ、吹き出しを自動で引っ込めず、画面キャプチャにも映すための項目です。\n(設定「画面キャプチャ時に自動的に隠す」がONのときだけ出ます)');
+    d.wait(8000);
+    d.mark(P.menu.main['起動したツールを一括停止'], { dur: 6000 });
+    d.cap('「起動したツールを一括停止」は、秘書さんから起動した別のツールを、まとめて止める項目です。\n止めるものは、settings.json の StopLaunch に、各ツールの停止用 bat を書いておきます。(ここでは押しません)');
     d.wait(9500);
 
     d.chapter('下のほう');
     d.mark(P.menu.main['設定'], { dur: 4500 });
-    d.cap('「設定」では、知らせる対象のON/OFFや、テスト通知ができます。');
-    d.wait(5000);
+    d.cap('「設定」では、知らせる対象のON/OFFや、ダークモード、呼んだときの選択肢の編集、テスト通知ができます。');
+    d.wait(6000);
     d.mark(P.menu.main['PC起動時に自動で起動'], { dur: 5000 });
     d.cap('「PC起動時に自動で起動」にチェックを入れると、パソコンの起動と一緒に秘書さんも起動します。');
     d.wait(5500);
@@ -379,14 +455,24 @@
     d.cap('メニューの「設定」で、何を知らせるかを決められます。\n' + DUMMY);
     d.wait(5800); d.cursor(TRAY[0], TRAY[1], { dur: 800 }); d.click(); d.scene('m-main.jpg', { fade: 120 }); d.wait(600);
     tap(d, item('main', '設定'), { dur: 900 }); d.scene('m-settings.jpg', { fade: 120 }); d.wait(900);
-    d.mark({ x: P.menu.settings['Outlook のメールを知らせる'].x, y: P.menu.settings['Outlook のメールを知らせる'].y, w: P.menu.settings['Outlook のメールを知らせる'].w, h: 68 }, { dur: 8000 });
-    d.cap('「Outlook のメールを知らせる」「会議の開始前に知らせる」「Teams のメンションを知らせる」を、それぞれON/OFFできます。');
-    d.wait(8500);
+    d.mark({ x: P.menu.settings['Outlook のメールを知らせる'].x, y: P.menu.settings['Outlook のメールを知らせる'].y, w: P.menu.settings['Outlook のメールを知らせる'].w, h: 90 }, { dur: 9000 });
+    d.cap('「Outlook のメールを知らせる」「会議の開始前に知らせる」「Teams のメンションを知らせる」「Claude Code の返事を知らせる」を、それぞれON/OFFできます。');
+    d.wait(9500);
+    d.mark(P.menu.settings['画面キャプチャ時に自動的に隠す'], { dur: 6500 });
+    d.cap('「画面キャプチャ時に自動的に隠す」がONだと、画面共有やスクリーンショットに秘書さんが映りません(既定はON)。');
+    d.wait(7500);
     tap(d, P.menu.settings['Teams のメンションを知らせる'], { dur: 1100 }); d.wait(300);
     d.cam(RB, { dur: 500 }); d.scene('desk.jpg', { fade: 100 }); d.wait(200);
     riseUp(d, 'setting');
     d.cap('切り替えると、何をどう変えたかを、吹き出しで確認できます。');
     d.wait(5500); retract(d); d.wait(900);
+
+    d.chapter('ダークモード');
+    d.cap('「ダークモード」にチェックを入れると、トレイのメニューとダイアログが、暗い配色になります。\n(秘書さんの吹き出しは変わりません。ほかの Essentials のツールとオン・オフを共有します)');
+    d.wait(1500); d.cam(MB, { dur: 500 }); d.scene('m-settings.jpg', { fade: 150 });
+    d.mark(P.menu.settings['ダークモード'], { dur: 5000, label: 'ON/OFF' }); d.wait(5500);
+    d.scene('m-settings-dark.jpg', { fade: 400 }); d.wait(5500);
+    d.cam(DLG, { dur: 500 }); d.scene('d-clock-dark.jpg', { fade: 300 }); d.cap('タイマーなどのダイアログも、同じ配色になります。'); d.wait(5500);
 
     d.chapter('テスト通知');
     d.cap('「テスト通知を出す」を押すと、見た目と動きを確かめるための通知が出ます。');
@@ -399,15 +485,53 @@
     d.chapter('隠れるまでの時間');
     d.cap('吹き出しが出てから引っ込むまでの時間は、「隠れるまでの時間」で、1秒・5秒・10秒・20秒から選べます。');
     d.wait(1500); d.cam(MB, { dur: 500 }); d.cursor(TRAY[0], TRAY[1], { dur: 700 }); d.click(); d.scene('m-hide.jpg', { fade: 120 }); d.wait(500);
-    tap(d, item('main', '隠れるまでの時間'), { dur: 900 }); d.wait(5000);
-    d.cap('「自動的に隠さない」にすると、5分のあいだ、吹き出しが自動では引っ込まなくなります。\nメニューには、いつまでかが出ます。');
-    d.scene('m-main-on.jpg', { fade: 150 }); d.mark(P.menu['main-on']['自動的に隠さない（09:20 まで）'], { dur: 6000, label: '5分間' });
+    d.mark({ x: P.menu.hide['1秒'].x, y: P.menu.hide['1秒'].y, w: P.menu.hide['1秒'].w, h: 88 }, { dur: 4500 }); d.wait(5000);
+    d.cap('「一時的に隠さない」にすると、5分のあいだ、吹き出しが自動では引っ込まなくなります。\nメニューには、いつまでかが出ます。');
+    d.scene('m-main-on.jpg', { fade: 150 }); d.mark(P.menu['main-on']['一時的に隠さない（09:20 まで）'], { dur: 6000, label: '5分間' });
     d.wait(7500);
 
     d.chapter('設定ファイルの場所');
     d.cap('そのほか、設定の「設定ファイルのフォルダを変更」で、settings.json を置くフォルダを選び直せます。\n共有フォルダにしておくと、複数のパソコンで設定をそろえられます。');
     d.scene('m-settings.jpg', { fade: 150 }); d.mark(P.menu.settings['設定ファイルのフォルダを変更'], { dur: 6500 });
     d.wait(8500);
+  }
+
+  // ---------------------------------------------------------------- 選択肢を自分で決める
+  function callmenu(d) {
+    d.scene('desk.jpg'); d.cam(RB, { dur: 10 });
+    d.chapter('呼んだときの選択肢');
+    d.cap('「秘書さんを呼ぶ」の吹き出しの下に並ぶ選択肢は、自分で決められます。\n' + DUMMY);
+    d.wait(5500); callUp(d); d.wait(2500);
+    d.mark({ x: row('call', '本日の予定').x, y: row('call', '本日の予定').y - 2, w: row('call', '本日の予定').w, h: 96 }, { dur: 5000 });
+    d.cap('いまは、「本日の予定」「タイマー」と、自分で足した「箱庭」「株レーダー」が並んでいます。');
+    d.wait(6000); retract(d); d.wait(800);
+
+    d.chapter('編集する');
+    d.cap('メニューの「設定」から「呼んだときの選択肢を編集…」を選びます。');
+    d.wait(1500); d.cam(MB, { dur: 500 }); d.cursor(TRAY[0], TRAY[1], { dur: 700 }); d.click(); d.scene('m-main.jpg', { fade: 120 }); d.wait(500);
+    tap(d, item('main', '設定'), { dur: 900 }); d.scene('m-settings.jpg', { fade: 120 }); d.wait(700);
+    tap(d, P.menu.settings['呼んだときの選択肢を編集…'], { dur: 1000 }); d.wait(300);
+    d.cam(DLG, { dur: 500 }); d.scene('d-callmenu.jpg', { fade: 200 });
+    d.cap('左の一覧が、吹き出しに出る順番です。選んだ行の「表示名」「起動するもの」「引数」を、右で直します。');
+    d.wait(7500);
+    d.cap('「追加」「削除」と、「↑ 上へ」「↓ 下へ」で、行を足したり、並べ替えたりできます。');
+    d.mark({ x: ctl('callmenu', '追加').x, y: ctl('callmenu', '追加').y, w: ctl('callmenu', '追加').w, h: ctl('callmenu', '↓ 下へ').y + ctl('callmenu', '↓ 下へ').h - ctl('callmenu', '追加').y }, { dur: 6500 });
+    d.wait(7500);
+    d.cap('「起動するもの」には、ファイル(exe・bat・ps1・ショートカット)・フォルダ・URL を書けます。\n「@schedule」(本日の予定)、「@timer」(タイマー)、「@stopall」(ツールの一括停止)は、秘書さん自身の機能です。');
+    d.mark(ctl('callmenu', '@schedule'), { dur: 8500 });
+    d.wait(10000);
+    d.cap('「保存」を押すと、次に呼んだときから変わります。(settings.json の CallMenu を手で書き換えてもかまいません)');
+    d.mark(ctl('callmenu', '保存'), { dur: 5000 });
+    d.wait(5500);
+    tap(d, ctl('callmenu', '保存'), { dur: 1000 }); d.wait(300);
+    d.cam(RB, { dur: 500 }); d.scene('desk.jpg', { fade: 100 }); d.wait(200);
+    riseUp(d, 'callmenu-saved');
+    d.cap('保存すると、選択肢がいくつになったかを、吹き出しで知らせます。');
+    d.wait(5500); retract(d); d.wait(800);
+
+    d.chapter('外のツールの場所は持たない');
+    d.cap('「箱庭」「株レーダー」のような別のツールの場所は、秘書さんの本体には書かれていません。\n使う人が、選択肢の「起動するもの」にそのツールの起動用ファイルを書くことで、足します。');
+    d.wait(9000);
   }
 
   // ---------------------------------------------------------------- スキン・大きさ
@@ -417,8 +541,9 @@
     d.cap('秘書さんの絵は、メニューの「スキン」から選べます。同梱は10種類です。\n' + DUMMY);
     d.wait(5800); d.cursor(TRAY[0], TRAY[1], { dur: 800 }); d.click(); d.scene('m-main.jpg', { fade: 120 }); d.wait(600);
     tap(d, item('main', 'スキン'), { dur: 900 }); d.scene('m-skin.jpg', { fade: 120 }); d.wait(900);
-    d.mark({ x: 1497, y: 759, w: 216, h: 242 }, { dur: 6000 });
-    d.cap('いまのスキンには、チェックが付いています。');
+    var s0 = P.menu.skin['青髪の秘書さん'], s9 = P.menu.skin['ローズ髪の秘書さん'];
+    d.mark({ x: s0.x, y: s0.y, w: s0.w, h: s9.y + s9.h - s0.y }, { dur: 6000 });
+    d.cap('いまのスキンには、チェックが付いています。各スキンには、小さな絵も添えてあります。');
     d.wait(4500);
     tap(d, item('skin', '赤髪の秘書さん'), { dur: 1000 }); d.wait(300);
     d.cam(RB, { dur: 500 }); S(d, 'skin-red', 200); d.wait(200);
@@ -435,6 +560,15 @@
         d.wait(2900);
       })(ids[i]);
     }
+
+    d.chapter('1時間ごとに交代');
+    d.cap('スキンのメニューの「1時間ごとに秘書を交代する」にチェックを入れると、正時になるたびに、いまの秘書さん以外からランダムに選んで交代します。');
+    d.wait(1500); d.cam(MB, { dur: 500 }); d.scene('m-skin.jpg', { fade: 200 });
+    d.mark(P.menu.skin['1時間ごとに秘書を交代する'], { dur: 7000, label: '正時ごとに交代' }); d.wait(8000);
+    d.cam(RB, { dur: 500 }); S(d, 'rotate', 250);
+    d.cap('交代すると、「交代の時間です。9時になりました。ここからはメイドの秘書さんがお知らせを担当します。」のように知らせます。\n(おやすみ・休憩中は、あいさつは出さず、絵だけ替わります)');
+    d.wait(9000);
+    retract(d); d.wait(700);
 
     d.chapter('大きさ');
     d.cap('秘書さんの大きさは、「大きさ」から、等倍・1/2・1/4に変えられます。');
@@ -457,9 +591,9 @@
     d.chapter('見せたくない場面');
     d.cap('秘書さんには、「見せない」ための工夫があります。\n(画面共有そのものは、このデモでは再現できないので、文章で説明します。' + '\n' + DUMMY + ')');
     d.wait(7500); riseUp(d, 'startup', true); d.wait(500);
-    d.cap('秘書さんは、画面のキャプチャから除外されます。Teams の画面共有やスクリーンショットには、映りません。');
-    d.wait(7500);
-    d.cap('ただし、メニューの「自動的に隠さない」を選んでいる5分のあいだだけは、画面に映ります。');
+    d.cap('設定「画面キャプチャ時に自動的に隠す」がON(既定)のとき、秘書さんは画面のキャプチャから除外されます。Teams の画面共有やスクリーンショットには、映りません。');
+    d.wait(8500);
+    d.cap('ただし、メニューの「一時的に隠さない」を選んでいる5分のあいだだけは、画面に映ります。');
     d.wait(6500); retract(d); d.wait(800);
 
     d.chapter('出さない場面');
@@ -473,6 +607,8 @@
     d.wait(7000);
     d.cap('Teams の通知のデータベースは読みません。Teams が出す組み込みのポップアップの文字を、画面の部品として読み取っています。');
     d.wait(7500);
+    d.cap('Claude Code の知らせも、受け箱に置かれたファイルを読むだけで、ポートを開いたり、外のサービスへ送ったりはしません。');
+    d.wait(7000);
     d.cap('ログには、件名・差出人・本文・人名は書きません。');
     d.wait(5000);
   }
@@ -483,20 +619,22 @@
     back: 'index.html',
     backLabel: '← 秘書さんガジェットの図解にもどる',
     lead: '最初に全体紹介(約2分)を見ると、秘書さんでできることがひととおり分かります。そのあと、気になる機能を1本ずつの短いデモ(30秒〜1分ほど)で見られます。' +
-      '吹き出しと秘書さん、トレイのメニュー、タイマーの入力画面は、本物の部品をダミーのデータで描いた画面です。名前・件名・会議名・時刻はすべてダミーです。',
+      '吹き出しと秘書さん、トレイのメニュー、タイマー・選択肢編集のダイアログは、現行の画面部品をダミーのデータで描いた画面です。名前・件名・会議名・時刻・会話名はすべてダミーです。',
     frame: { w: P.frame.w, h: P.frame.h, title: '秘書さんガジェット — ダミーの画面で再現' },
     imgBase: 'demo-img/',
     features: [
-      { id: 'overview', icon: '🎬', title: '全体紹介', sec: 'まずは全体を見る', desc: 'あいさつ・呼び出し・新着・会議・予定・タイマー・スキンまで、主な機能をひととおり。', script: overview },
+      { id: 'overview', icon: '🎬', title: '全体紹介', sec: 'まずは全体を見る', desc: 'あいさつ・呼び出し・新着・Claude Code・予定・タイマー・スキンまで、主な機能をひととおり。', script: overview },
       { id: 'startup', icon: '🌅', title: '起動とあいさつ・吹き出しの動き', sec: '機能ごとのデモ', desc: 'せり上がる動き、時間帯で変わるあいさつ、吹き出し・×・絵をクリックしたときの引っ込みかた。', script: startup },
-      { id: 'call', icon: '🙋', title: '秘書さんを呼ぶ', sec: '機能ごとのデモ', desc: 'トレイのクリックで、メールとTeamsの未読・このあとの会議をまとめて聞く。', script: call },
+      { id: 'call', icon: '🙋', title: '秘書さんを呼ぶ', sec: '機能ごとのデモ', desc: 'トレイの左クリックで、メールとTeamsの未読・このあとの会議・選択肢・Claude Code の会話の状態をまとめて見る。', script: call },
       { id: 'notice', icon: '📨', title: '新着・会議のお知らせ', sec: '機能ごとのデモ', desc: '新着メール、会議の開始前、Teamsのメンション。たまったときの「ほか N 件」とまとめ表示。', script: notice },
+      { id: 'claude', icon: '🤖', title: 'Claude Code の知らせ', sec: '機能ごとのデモ', desc: '返事が届いたとき・許可を待っているときの吹き出しと、そのしくみ、ON/OFF。', script: claude },
       { id: 'schedule', icon: '📅', title: '本日の予定', sec: '機能ごとのデモ', desc: '今日の会議を、開催中・終了つきの一覧で見る。8件を超えたら「ほか N 件」。', script: schedule },
       { id: 'timer', icon: '⏰', title: 'タイマー', sec: '機能ごとのデモ', desc: '時刻の指定と〇時間〇分後。ドラムロールで選び、時間になったら知らせて、取り消しもできる。', script: timer },
       { id: 'menu', icon: '📋', title: 'トレイメニューの見かた', sec: '機能ごとのデモ', desc: '右クリックで開くメニューの項目を、上から順に説明。', script: menu },
       { id: 'pause', icon: '☕', title: '休憩・おやすみ', sec: '機能ごとのデモ', desc: '30分・1時間・2時間の休憩と、おやすみ。休憩中の見え方と、戻ったときの知らせ。', script: pause },
-      { id: 'settings', icon: '⚙️', title: '設定', sec: '機能ごとのデモ', desc: '知らせる対象のON/OFF、テスト通知、隠れるまでの時間、自動的に隠さない、設定ファイルの場所。', script: settings },
-      { id: 'skins', icon: '🎨', title: 'スキンと大きさ', sec: '機能ごとのデモ', desc: '10種類のスキンを切り替える。大きさ(等倍・1/2・1/4)と、スキンの追加のしかた。', script: skins },
+      { id: 'settings', icon: '⚙️', title: '設定', sec: '機能ごとのデモ', desc: '知らせる対象のON/OFF、ダークモード、テスト通知、隠れるまでの時間、一時的に隠さない、設定ファイルの場所。', script: settings },
+      { id: 'callmenu', icon: '🧩', title: '呼んだときの選択肢を決める', sec: '機能ごとのデモ', desc: '「秘書さんを呼ぶ」の吹き出しに並ぶ選択肢を、編集画面で足す・消す・並べ替える。', script: callmenu },
+      { id: 'skins', icon: '🎨', title: 'スキンと大きさ', sec: '機能ごとのデモ', desc: '10種類のスキンを切り替える。1時間ごとの交代、大きさ(等倍・1/2・1/4)、スキンの追加のしかた。', script: skins },
       { id: 'safe', icon: '🛡️', title: '見せない・出さない・読まない', sec: '機能ごとのデモ', desc: '画面共有に映らない、プレゼン中は出さない、Outlookを勝手に起動しない、など。', script: safe }
     ]
   });
