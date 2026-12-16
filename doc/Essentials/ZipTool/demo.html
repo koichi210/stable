@@ -8,7 +8,7 @@
   ZipTool の機能ごとのデモ(1機能=1本の短い動画風ページ)。demo.html?f=compress のように機能を指定します。
   ・実際のアプリ(Release の ZipTool.exe)を動かして撮ったスクショに、カーソル・ズーム・字幕を重ねています(アプリ本体は無改変)。
   ・圧縮・解凍しているフォルダ・zip・画像は、すべてデモ用に作った架空のものです(実際の写真・個人名は使っていません)。
-    ドライブ文字は仮想ドライブ(S:)に見立てています。
+    ドライブ文字は作業用のドライブ(B:)です。
   ・エクスプローラーの右クリックメニューは実画面が撮れないため、「再現図」を描いて使っています(字幕にも明記)。
   ・「…」で開くフォルダ選択画面は、PC内のフォルダ名が写るため撮っていません(字幕で説明)。
   ・素材は demo-img/ (スクショ)と demo-pts.js (要素の座標。フレーム上の画素)。画面を変えたら撮り直してください。
@@ -20,7 +20,7 @@
 <body>
 <script>
 (function () {
-  var FW = window.ZT_FRAME.w, FH = window.ZT_FRAME.h; // 1066 x 657
+  var FW = window.ZT_FRAME.w, FH = window.ZT_FRAME.h; // 1066 x 680
   var DUMMY = '※ 圧縮・解凍している中身は、すべてデモ用に作ったダミー(架空)です。';
   var MENU = '※ エクスプローラーの右クリックメニューは、このガイド用に描いた再現図です。';
 
@@ -178,13 +178,16 @@
   // ---------- 設定は覚えられる ----------
   SCRIPTS.settings = function (d) {
     d.chapter('画面の下の設定'); d.scene('s-start.png'); start(d, 's_ContextMenuCheck', 200, -120);
-    d.cap(DUMMY + '\n画面の下の「設定」に、2つのチェックがあります。');
-    zoom(d, 's_ContextMenuCheck', 's_CloseWhenDoneCheck'); markR(d, R('s_ContextMenuCheck'), '右クリックメニューに追加', 5200); d.wait(5600);
+    d.cap(DUMMY + '\n画面の下の「設定」に、3つのチェックがあります。');
+    zoom(d, 's_ContextMenuCheck', 's_CloseWhenDoneCheck', 's_DarkModeCheck'); markR(d, R('s_ContextMenuCheck'), '右クリックメニューに追加', 5200); d.wait(5600);
     d.cap('「エクスプローラの右クリックメニューに追加する」: オンで、フォルダ・zip を右クリックしたときの ZipTool の項目を登録します。オフで消します。\n自分のユーザー用の登録なので、管理者権限は要りません。');
     d.wait(8200);
     markR(d, R('s_CloseWhenDoneCheck'), '自動で閉じる', 5200);
     d.cap('「右クリックから開いたときは、成功したら自動で閉じる」: 画面なしの項目(個別に圧縮・まとめて・ここに解凍)は、うまくいくと画面が閉じます。失敗したときは、結果が見えるように残ります。');
     d.wait(9000);
+    markR(d, R('s_DarkModeCheck'), 'ダークモード', 5200);
+    d.cap('「ダークモード」: オンで、画面を暗い色にします。中身を見る画面にも効きます(このPCに覚えます)。');
+    d.wait(6500);
     d.chapter('前回の設定を覚える');
     d.cam(null, { dur: 500 });
     d.cap('圧縮率・まとめ方・作る場所・解凍先・サムネ表示などは、圧縮・解凍を実行したときや切り替えたときに、設定ファイル(settings.json)へ保存します。次に開くと、そのまま戻ります。\n壊れていたときは、既定の値で開きます。\n設定画面は、Esc キーでも閉じます(動作中を除く)。');
