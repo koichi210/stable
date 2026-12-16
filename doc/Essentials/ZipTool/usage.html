@@ -85,7 +85,7 @@
         html:
           '<p><b>ZipTool</b> は、フォルダを <b>zip に圧縮</b>し、<b>zip・rar を解凍</b>し、<b>zip・rar の中身をエクスプローラーのように見る</b> Windows アプリ(WPF)です。rar は<b>解凍(読む)だけ</b>で、rar を作る機能はありません。</p>' +
           '<ol><li>エクスプローラーでフォルダを右クリック → <b>圧縮</b></li><li>zip・rar を右クリック → <b>解凍</b></li><li>zip・rar をダブルクリック → <b>中身を見る</b></li></ol>' +
-          '<p>設定画面を出して決めてもいいし、「個別に圧縮」「ここに解凍」のように、<b>画面を出さず前回の設定ですぐ</b>実行することもできます。写っているのは、このガイド用に作った<b>架空のフォルダと画像</b>(<code>B:\\Shots3\\zt\\src\\写真</code>・<code>S:\\春のアルバム.zip</code> など)です。ドラッグで回転、ホイールで拡大できます。</p>' +
+          '<p>設定画面を出して決めてもいいし、「個別に圧縮」「ここに解凍」のように、<b>画面を出さず前回の設定ですぐ</b>実行することもできます。写っているのは、このガイド用に作った<b>架空のフォルダと画像</b>(<code>B:\\写真</code>・<code>S:\\春のアルバム.zip</code> など)です。ドラッグで回転、ホイールで拡大できます。</p>' +
           '<p class="gg-files">📄 <code>MainWindow.xaml(.cs)</code> / <code>ArchiveViewerWindow.xaml(.cs)</code> / <code>App.xaml.cs</code></p>',
       },
       {
@@ -119,11 +119,11 @@
         camera: ZT.cam('done', X_D, R1, 280, 611, 8.4),
         show: ['h-log', 'h-stat', 'h-bar'],
         html:
-          '<p>終わると、下の<b>ログ</b>に「<code>→ B:\\Shots3\\zt\\src\\写真\\旅行.zip</code>」のように、作った zip が1行ずつ出ます。右下の<b>「3 / 3 完了」</b>は、完了した数 / 全体の数です(複数のときに、いくつ終わったかが分かります)。上の帯は、中のファイルの数で進みます。</p>' +
+          '<p>終わると、下の<b>ログ</b>に「<code>→ B:\\写真\\旅行.zip</code>」のように、作った zip が1行ずつ出ます。右下の<b>「3 / 3 完了」</b>は、完了した数 / 全体の数です(複数のときに、いくつ終わったかが分かります)。上の帯は、中のファイルの数で進みます。</p>' +
           '<ul><li><b>中止</b>を押すと、いま書いている zip を片付けて止まる(<b>途中の zip は残しません</b>)。終わった zip はそのまま</li>' +
           '<li>失敗した項目があっても、残りは続けます(「失敗 1」のように数に出ます)</li>' +
           '<li>zip の中にその zip 自身が入ることはありません(zip を作る場所が圧縮するフォルダの中でも大丈夫)</li></ul>' +
-          '<p>この例(「1つずつ別の zip」・元と同じ場所)では、<code>旅行.zip</code> / <code>夏祭り.zip</code> は <code>B:\\Shots3\\zt\\src\\写真\\</code> に、<code>資料.zip</code> は <code>B:\\Shots3\\zt\\src\\</code> にできます。</p>' +
+          '<p>この例(「1つずつ別の zip」・元と同じ場所)では、<code>旅行.zip</code> / <code>夏祭り.zip</code> は <code>B:\\写真\\</code> に、<code>資料.zip</code> は <code>B:\\</code> にできます。</p>' +
           '<p class="gg-files">📄 <code>MainWindow.xaml.cs</code> の <code>RunAsync</code> / <code>CancelButton_Click</code>、<code>ZipService.cs</code> の <code>CompressJob</code> / <code>AddDirectory</code> / <code>AddFile</code></p>',
       },
       {
