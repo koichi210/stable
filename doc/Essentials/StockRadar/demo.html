@@ -41,9 +41,9 @@
     d.cam({ x: x, y: y, w: w, h: h }, { dur: o.dur });
   }
   function zoom(d, s) { var ks = Array.prototype.slice.call(arguments, 2); zoomR(d, U.apply(null, [s].concat(ks))); }
-  function markR(d, r, label, dur) { d.mark({ x: r.x - 5 * K, y: r.y - 4 * K, w: r.w + 10 * K, h: r.h + 8 * K }, { label: label || '', dur: dur || 3200 }); }
+  function markR(d, r, label, dur) { var x0 = Math.max(0, r.x - 5 * K), y0 = Math.max(0, r.y - 4 * K), x1 = Math.min(FW, r.x + r.w + 5 * K), y1 = Math.min(FH, r.y + r.h + 4 * K); /* 目印の枠は画像の外にはみ出させない */ d.mark({ x: x0, y: y0, w: x1 - x0, h: y1 - y0 }, { label: label || '', dur: dur || 3200 }); }
   function mark(d, s, k, label, dur) { markR(d, P(s, k), label, dur); }
-  function start(d, s, k) { var r = P(s, k); d.cursor(r.cx + 260 * K, r.cy + 150 * K, { dur: 0 }); }
+  function start(d, s, k) { var r = P(s, k), x = r.cx + 260 * K; if (x > FW - 40 * K) x = r.cx - 260 * K; /* 右端のボタンは左上から入る(画面の外に出さない) */ d.cursor(x, Math.min(r.cy + 150 * K, FH - 40 * K), { dur: 0 }); }
 
   // ================= 台本 =================
   var SCRIPTS = {};

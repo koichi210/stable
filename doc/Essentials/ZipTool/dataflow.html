@@ -129,8 +129,8 @@
 
       // ================= ① 圧縮 =================
       row(ZA, ['⓪ 右クリックで起動', '① 1つにまとめる', '② 設定を読む', '③ zip の名前を決める', '④ 圧縮する', '⑤ 数えて知らせる']);
-      note('a0', 'フォルダを3つ選んで「個別に圧縮」\n選んだ数だけ exe が別々に起動される', SX * 0, 6.6);
-      note('a1', '最初の1つがまとめ役。\n他の起動からパスを受け取って、名前順に並べる', SX * 1, 6.6);
+      note('a0', 'フォルダを3つ選んで「個別に圧縮」\n選んだパスがまとめて1回で渡され、exe が起動する', SX * 0, 6.6);
+      note('a1', '同じパスは1つにして、名前順に並べる\n(起動が分かれて届いたときは、最初の1つがまとめ役)', SX * 1, 6.6);
       g.box({ id: 'cfg', size: [4.6, 1.5, 1.0], pos: [SX * 2, 0.8, -3.2], color: '#2d2944', emissive: C.server, emissiveIntensity: 0.3, radius: 0.08, edgeColor: C.server,
         label: 'settings.json\n圧縮率=標準 / 場所=元と同じ', labelSize: 0.28, labelOffset: [0, 1.5, 0], labelBg: '#000000cc' });
       g.box({ id: 'verb', size: [4.6, 1.5, 1.0], pos: [SX * 2, 0.8, 3.4], color: '#2d2944', emissive: C.gold, emissiveIntensity: 0.3, radius: 0.08, edgeColor: C.gold,
@@ -199,12 +199,12 @@
           '<p>各ステップでカメラがその工程へ寄ります。ドラッグで回転、ホイールで拡大できます。</p>' +
           '<p class="gg-files">📄 <code>ZipService.cs</code> / <code>ArchiveFile.cs</code> / <code>ZipEditor.cs</code> / <code>ArchiveViewerWindow.xaml.cs</code></p>',
       },
-      stepA(0, '⓪ 右クリックで起動(旧メニュー)',
+      stepA(0, '⓪ 右クリックで起動',
         '<p>フォルダを3つ選んで「個別に圧縮」を選んだところです。右クリックメニューは、選んだフォルダをまとめて <code>ZipTool.exe compresseach "旅行" "夏祭り" "資料"</code> のように渡して起動します(多すぎるときは分けて起動し、1つにまとまります)。</p>' +
         '<p>メニューは、設定画面の「右クリックメニューに追加する」で、<b>HKEY_CURRENT_USER</b> に登録したシェル拡張(<code>ShellMenu.dll</code>。内容は <code>ShellMenu.json</code>)が出しています。フォルダを選ぶと「ZipToolを起動」「個別に圧縮」「まとめて1ファイルに圧縮」が並びます。</p>' +
         '<p class="gg-files">📄 <code>ContextMenuRegistrar.cs</code> の <code>Register</code>、<code>ShellMenu.json</code>、<code>Essentials\\ShellMenu\\src\\ShellMenu.cpp</code>、<code>App.xaml.cs</code> の <code>OnStartup</code></p>'),
       stepA(1, '① 1つにまとめる(SingleInstance)',
-        '<p>3つの exe のうち、<b>最初に起動した1つ</b>(名前付き mutex を取れたもの)が「まとめ役」になります。ほかの2つは、自分のパスを<b>名前付きパイプ</b>でまとめ役へ送って、すぐ終了します。</p>' +
+        '<p>ShellMenu は選んだパスをまとめて1回で渡すので、ふつうは起動は1つで済みます。コマンドラインが長すぎて分けて起動された場合や、旧方式の名残で別々に起動された場合の保険として、<b>最初に起動した1つ</b>(名前付き mutex を取れたもの)が「まとめ役」になります。ほかの起動は、自分のパスを<b>名前付きパイプ</b>でまとめ役へ送って、すぐ終了します。</p>' +
         '<ul><li>まとめ役は、最後のパスを受け取ってから<b>700 ミリ秒</b>、新しい起動が来なければ「集め終わり」とする</li>' +
         '<li>同じパスは1つにして、<b>名前順</b>に並べる</li>' +
         '<li>動詞ごとに別の mutex・パイプなので、「圧縮」と「解凍」を同時に使っても混ざらない</li></ul>' +
