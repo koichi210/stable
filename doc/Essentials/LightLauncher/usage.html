@@ -24,11 +24,12 @@
     dragsec: ['drag-section', 420, 560, [12.2, 4.2, 0], 'セクションのドラッグ（Web → 趣味）'],
     record:  ['gesture-record', 576, 559, [19.6, 4.2, 0], 'ジェスチャーを記録'],
     tray:    ['menu-tray', 370, 308, [-12, -2.4, 0], 'トレイのアイコンの右クリック'],
-    app:     ['menu-app', 370, 280, [-6.6, -2.4, 0], '≡ のメニュー'],
+    app:     ['menu-app', 370, 330, [-6.6, -2.4, 0], '≡ のメニュー'],
     mitem:   ['menu-item', 171, 148, [-2.2, -2.4, 0], 'チップの右クリック'],
     msec:    ['menu-section', 305, 164, [1.6, -2.4, 0], 'セクションの右クリック'],
     mcirc:   ['menu-circle', 276, 98, [5.6, -2.1, 0], '魔法陣の右クリック'],
     dlg:     ['dialog-item', 496, 209, [10.6, -2.4, 0], '項目の編集'],
+    reg:     ['dialog-register', 536, 429, [0.2, -7.2, 0], '＋ の登録画面'],
     hotkey:  ['dialog-hotkey', 456, 199, [-6.6, -6.4, 0], 'ホットキーの変更'],
   };
   function shot(k) { return SHOTS[k]; }
@@ -49,7 +50,7 @@
   GameGuide.start({
     title: 'LightLauncher 使い方',
     back: 'index.html',
-    subtitle: '実際の画面（ダミー設定）で、常駐 → 円で出す → 起動 → 編集・並べ替え → ホットキーの変更 → ジェスチャーの記録、を1歩ずつ',
+    subtitle: '実際の画面（ダミー設定）で、常駐 → 円で出す → 起動 → ＋で登録 → 編集・並べ替え → ホットキーの変更 → ジェスチャーの記録、を1歩ずつ',
     camera: WIDE,
     floor: false,
 
@@ -59,7 +60,8 @@
         LC.panel(g, 'p-' + k, s[0], s[1], s[2], s[3], S, s[4]);
       });
       // 画面の見かた(座標は main.png の上のピクセル)
-      F(g, 'f-head', 'main', [9, 35, 383, 60], '#b8b2d6', '検索欄');
+      F(g, 'f-head', 'main', [9, 35, 341, 60], '#b8b2d6', '検索欄');
+      F(g, 'f-add', 'main', [345, 35, 377, 60], '#ff9f43', '＋');
       F(g, 'f-menu', 'main', [379, 35, 411, 60], '#ffd166', '≡');
       F(g, 'f-circle', 'main', [9, 68, 97, 94], '#c77dff', '魔法陣');
       F(g, 'f-section', 'main', [15, 96, 107, 122], '#5ee6a8', 'セクション');
@@ -73,12 +75,21 @@
       F(g, 'f-ds-src', 'dragsec', [15, 156, 105, 182], '#ffd166', 'つかんだ');
       F(g, 'f-ds-dst', 'dragsec', [9, 346, 77, 372], '#4fa3ff', '落とす先');
       // ≡ メニュー
-      F(g, 'f-a-gesture', 'app', [0, 0, 370, 46], '#c77dff', null);
-      F(g, 'f-a-hide', 'app', [0, 46, 370, 90], '#5ee6a8', null);
-      F(g, 'f-a-hotkey', 'app', [0, 90, 370, 112], '#4fa3ff', null);
-      F(g, 'f-a-startup', 'app', [0, 112, 370, 134], '#5ee6a8', null);
-      F(g, 'f-a-dark', 'app', [0, 134, 370, 156], '#c77dff', null);
-      F(g, 'f-a-file', 'app', [0, 162, 370, 250], '#ffd166', null);
+      F(g, 'f-a-add', 'app', [0, 0, 370, 46], '#ff9f43', null);
+      F(g, 'f-a-gesture', 'app', [0, 50, 370, 96], '#c77dff', null);
+      F(g, 'f-a-hide', 'app', [0, 96, 370, 140], '#5ee6a8', null);
+      F(g, 'f-a-hotkey', 'app', [0, 140, 370, 162], '#4fa3ff', null);
+      F(g, 'f-a-startup', 'app', [0, 162, 370, 184], '#5ee6a8', null);
+      F(g, 'f-a-dark', 'app', [0, 184, 370, 206], '#c77dff', null);
+      F(g, 'f-a-file', 'app', [0, 212, 370, 300], '#ffd166', null);
+      // ＋ の登録画面(座標は dialog-register.png の上のピクセル)
+      F(g, 'f-g-path', 'reg', [20, 44, 514, 72], '#4fa3ff', null);
+      F(g, 'f-g-name', 'reg', [20, 79, 514, 106], '#b8b2d6', null);
+      F(g, 'f-g-tags', 'reg', [20, 113, 514, 140], '#5ee6a8', null);
+      F(g, 'f-g-chips', 'reg', [20, 147, 514, 183], '#c77dff', null);
+      F(g, 'f-g-emoji', 'reg', [20, 212, 189, 239], '#ffd166', null);
+      F(g, 'f-g-memo', 'reg', [20, 247, 514, 366], '#b8b2d6', null);
+      F(g, 'f-g-ok', 'reg', [332, 382, 516, 411], '#ff9f43', null);
       // ホットキーの変更(座標は dialog-hotkey.png の上のピクセル)
       F(g, 'f-h-box', 'hotkey', [20, 87, 436, 116], '#4fa3ff', null);
       F(g, 'f-h-extra', 'hotkey', [20, 156, 232, 184], '#b8b2d6', null);
@@ -98,7 +109,7 @@
         focus: ALL,
         html:
           '<p><b>LightLauncher</b> は、タスクトレイに常駐して、<b>右ボタンを押しながら時計回りに円</b>を描くとマウスの所に出てくる、軽いランチャーです。</p>' +
-          '<ol><li>PC の起動で自動的に起動して（メニューでチェックを入れたとき）、トレイに常駐</li><li>どの画面の上でも、右ボタンで円を描いて出す</li><li>チップをクリックして起動（窓は隠れる）</li><li>右クリックで追加・編集・削除、ドラッグで並べ替え</li><li>出す形は「ジェスチャーを記録」で好きな形に変えられる</li></ol>' +
+          '<ol><li>PC の起動で自動的に起動して（メニューでチェックを入れたとき）、トレイに常駐</li><li>どの画面の上でも、右ボタンで円を描いて出す</li><li>チップをクリックして起動（窓は隠れる）</li><li>＋ で登録、右クリックで編集・削除、ドラッグで並べ替え</li><li>出す形は「ジェスチャーを記録」で好きな形に変えられる</li></ol>' +
           '<p>登録データは <b>MagicLauncher・WPF 版 Launcher と共通の <code>launcher.json</code></b>。どれで登録・並べ替えしても、ほかの2つにそのまま出ます。</p>' +
           '<p>写っているのは、このガイド用に作った<b>ダミーの設定</b>（メモ帳・電卓・サンプルサイト）を読ませて、テストから描画した実際の画面です。いちばん左の円の絵だけは説明用の絵です。</p>' +
           '<div class="gg-note">3Dはドラッグで回転・ホイールで拡大縮小。上のボタンで好きなステップへ飛べます。</div>' +
@@ -113,7 +124,7 @@
           '<table><tr><th>操作</th><th>結果</th></tr>' +
           '<tr><td>アイコンを左クリック</td><td>窓を出す・隠す</td></tr>' +
           '<tr><td>アイコンを右クリック</td><td>写真のメニュー（いちばん上の「表示」は、トレイのメニューにだけある。ほかは ≡ のメニューと同じ）</td></tr>' +
-          '<tr><td><code>Ctrl+Alt+Space</code></td><td>出す・隠す（ジェスチャーが届かない所用。手順8で変えられる）</td></tr>' +
+          '<tr><td><code>Ctrl+Alt+Space</code></td><td>出す・隠す（ジェスチャーが届かない所用。手順9で変えられる）</td></tr>' +
           '<tr><td>exe をもう一度起動</td><td>動いている方の窓が出る（二重には起動しない）</td></tr></table>' +
           '<pre><code>LightLauncher.exe          常駐して窓を出す\nLightLauncher.exe --tray   窓を出さずに常駐だけ（PC 起動時用）\nLightLauncher.exe --exit   動いている LightLauncher を終了</code></pre>' +
           '<p>PC の起動時に自動で起動したいときは、<code>≡</code> かトレイのメニューの「<b>PC 起動時に自動で起動する</b>」にチェックを入れます。Windows のスタートアップに <code>--tray</code> 付きで登録され、外せば解除されます（LightLauncher 単体で決められるので、秘書さんの <code>StartupLaunch</code> には書きません）。</p>' +
@@ -139,11 +150,12 @@
         title: '3. 窓の見かた',
         camera: cam('main', 10, 0, 0.25),
         focus: ['p-main'],
-        show: ['f-head', 'f-menu', 'f-circle', 'f-section', 'f-chips', 'f-closed'],
+        show: ['f-head', 'f-add', 'f-menu', 'f-circle', 'f-section', 'f-chips', 'f-closed'],
         html:
           '<table><tr><th>場所</th><th>中身</th></tr>' +
           '<tr><td>いちばん上（灰）</td><td><b>検索欄</b>（手順4）。マウスを載せると、使っている設定ファイルの場所が出る。まだ MagicLauncher と共有していないときは「既定の場所。魔法陣ランチャーとはまだ共有していません」と出る</td></tr>' +
-          '<tr><td>≡（黄）</td><td>アプリのメニュー（手順7）</td></tr>' +
+          '<tr><td>＋（橙）</td><td>項目の登録画面を出す（手順5）</td></tr>' +
+          '<tr><td>≡（黄）</td><td>アプリのメニュー（手順8）</td></tr>' +
           '<tr><td>魔法陣（紫）</td><td>MagicLauncher の魔法陣（<code>circles</code>）。最初の魔法陣 → <code>circles</code> の順</td></tr>' +
           '<tr><td>セクション（緑）</td><td>タグ。色はタグの色、横の数字は件数。見出しのクリックで開く・閉じる（この PC だけで覚える）</td></tr>' +
           '<tr><td>チップ（青）</td><td>登録した項目。項目は<b>先頭のタグ</b>のセクションに入る。タグなしは最初の魔法陣の「タグなし」</td></tr></table>' +
@@ -166,7 +178,26 @@
           '<p class="gg-files">📄 <code>LauncherForm.cs</code> の <code>LaunchItem</code> / <code>HideToTray</code>、共有の <code>LaunchService.cs</code></p>',
       },
       {
-        title: '5. 右クリックで追加・編集・削除',
+        title: '5. ＋ で項目を登録する',
+        camera: cam('reg', 8.2),
+        focus: ['p-reg'],
+        show: ['f-g-path', 'f-g-name', 'f-g-tags', 'f-g-chips', 'f-g-emoji', 'f-g-memo', 'f-g-ok'],
+        html:
+          '<p>検索欄の右の <b>＋</b> を押すと、写真の登録画面が出ます。MagicLauncher の「登録」と同じく、<b>1画面で入れて OK</b> で登録できます。</p>' +
+          '<table><tr><th>欄</th><th>中身</th></tr>' +
+          '<tr><td>パス / URL（青）</td><td>exe・フォルダ・ファイル・URL（<code>https://</code>・<code>vscode://</code> など）。「参照...」でファイルを選べる。<code>%USERPROFILE%</code> なども使える。<b>ここだけは必ず入れる</b></td></tr>' +
+          '<tr><td>名前（灰）</td><td>空なら、パスの末尾の名前（URL はホスト名）を出す</td></tr>' +
+          '<tr><td>タグ（緑）</td><td>カンマ（<code>,</code>）で区切って何個でも。<b>先頭のタグのセクション</b>にチップが並ぶ。初めての名前なら、そのセクションが自動でできる（色も自動。置き場所は最初の魔法陣）</td></tr>' +
+          '<tr><td>既存のタグ（紫）</td><td>今あるタグ。クリックするとタグ欄の後ろに足す（入っていれば何もしない）</td></tr>' +
+          '<tr><td>絵文字（黄）</td><td>チップの頭に出す絵文字。空なら自動（URL は 🌐 など）</td></tr>' +
+          '<tr><td>メモ（灰）</td><td>チップにマウスを載せると出る。検索でも引っかかる</td></tr></table>' +
+          '<ul><li>写真は、パスと「Web, ニュース」を入れたところ。OK で「Web」セクションに「example.net」のチップができ、「ニュース」タグも付く</li>' +
+          '<li>セクションの見出しを右クリック →「項目を追加...」でも同じ画面が出る（そのセクションのタグが最初から入っている）</li>' +
+          '<li>≡ のメニューの「＋ 項目を登録...」も同じ。セクション・魔法陣だけを先に作りたいときは「セクション・魔法陣を追加」（手順8）</li></ul>' +
+          '<p class="gg-files">📄 <code>Dialogs.cs</code> の <code>ItemRegisterDialog</code>、<code>LauncherForm.cs</code> の <code>RegisterItem</code>、共有の <code>ConfigService</code> の <code>AddItem</code></p>',
+      },
+      {
+        title: '6. 右クリックで追加・編集・削除',
         camera: camAt(5.6, -2.3, 19),
         focus: ['p-mitem', 'p-msec', 'p-mcirc', 'p-dlg'],
         html:
@@ -175,14 +206,14 @@
           '<tr><td>チップ</td><td>開く / ファイルの場所を開く（URL のときは出ない）/ 編集... / 削除... / 前へ・後ろへ</td></tr>' +
           '<tr><td>セクションの見出し</td><td>項目を追加... / 名前を変更... / 削除... / 上へ・下へ / 魔法陣へ移動</td></tr>' +
           '<tr><td>魔法陣の見出し</td><td>セクションを追加... / 上へ・下へ（魔法陣の並びの入れ替え）</td></tr></table>' +
-          '<p>「編集...」「項目を追加...」では、右の写真のダイアログでタイトルとリンク先を入れます。</p>' +
+          '<p>「編集...」では、右の写真のダイアログで名前とリンク先を直します。「項目を追加...」は手順5の登録画面です。</p>' +
           '<ul><li>セクションの名前を変えると、付いている項目のタグもまとめて変わる（MagicLauncher の「タグの名前を変更」と同じ）</li>' +
           '<li>セクションを削除すると、中の項目も削除される。ただし、ほかのタグも付いている項目は、そのタグのセクションへ移る（確認に件数が出る）</li>' +
           '<li>削除は確認で「はい」を選んだときだけ。魔法陣ランチャーからも消える</li></ul>' +
           '<p class="gg-files">📄 <code>LauncherForm.cs</code> の <code>BuildItemMenu</code> / <code>BuildSectionMenu</code> / <code>BuildCircleMenu</code>、<code>Dialogs.cs</code></p>',
       },
       {
-        title: '6. ドラッグで並べ替え',
+        title: '7. ドラッグで並べ替え',
         camera: camAt(9.3, 4.2, 12.5),
         focus: ['p-drag', 'p-dragsec'],
         show: ['f-d-src', 'f-d-dst', 'f-ds-src', 'f-ds-dst'],
@@ -198,29 +229,30 @@
           '<p class="gg-files">📄 <code>LauncherView.cs</code> の <code>DropKindFor</code>、<code>LauncherForm.cs</code> の <code>Drop</code>、共有の <code>ConfigService</code> の <code>SwapItems</code> / <code>SwapTags</code> / <code>MoveTagToCircle</code> / <code>SetCircleOrder</code></p>',
       },
       {
-        title: '7. ≡ のメニューと、この PC の設定',
+        title: '8. ≡ のメニューと、この PC の設定',
         camera: cam('app', 7.2),
         focus: ['p-app'],
-        show: ['f-a-gesture', 'f-a-hide', 'f-a-hotkey', 'f-a-startup', 'f-a-dark', 'f-a-file'],
+        show: ['f-a-add', 'f-a-gesture', 'f-a-hide', 'f-a-hotkey', 'f-a-startup', 'f-a-dark', 'f-a-file'],
         html:
           '<table><tr><th>メニュー</th><th>中身</th></tr>' +
-          '<tr><td>マウスジェスチャー（紫）</td><td>外すとフックごと外す。「ジェスチャーを記録...」は手順9</td></tr>' +
+          '<tr><td>＋ 項目を登録... / セクション・魔法陣を追加（橙）</td><td>手順5の登録画面を出す。セクションは置き場所の魔法陣を選んで名前を入れる。「新しい魔法陣に...」「魔法陣を追加...」は魔法陣の名前と最初のセクションの名前を入れる（魔法陣はセクションの置き場なので、セクションと一緒にできる）</td></tr>' +
+          '<tr><td>マウスジェスチャー（紫）</td><td>外すとフックごと外す。「ジェスチャーを記録...」は手順10</td></tr>' +
           '<tr><td>隠す・起動したら隠す（緑）</td><td>手順4の「ほかの窓をクリックしたら隠す」「起動したら隠す」のオン・オフ</td></tr>' +
-          '<tr><td>ホットキーを変更...（青）</td><td>いまのホットキーが出ている。押すと手順8の画面</td></tr>' +
+          '<tr><td>ホットキーを変更...（青）</td><td>いまのホットキーが出ている。押すと手順9の画面</td></tr>' +
           '<tr><td>PC 起動時に自動で起動する（緑）</td><td>手順1のとおり、Windows のスタートアップへの登録・解除（チェックの有無はレジストリが正）</td></tr>' +
           '<tr><td>ダークモード（紫）</td><td>窓・メニュー・ダイアログ・スクロールバーを暗い配色にする。選んだ状態は <code>HKCU\\Software\\StandardTemplate\\DarkMode</code> にアプリ名（<code>LightLauncher</code>）ごとに覚える（ほかの Essentials のダークモード対応ツールと同じ仕組み）</td></tr>' +
           '<tr><td>設定ファイル（黄）</td><td>再読み込み / 設定ファイルを開く / 設定ファイルの場所を変更... / この PC の設定を開く</td></tr></table>' +
           '<p><b>設定ファイルの場所</b>は、MagicLauncher と同じ <code>%LOCALAPPDATA%\\MagicLauncher\\settings.json</code> の <code>configPath</code> で決まります。「設定ファイルの場所を変更...」で選ぶと <code>configPath</code> に書くので、MagicLauncher・WPF 版も同じファイルを使うようになります。</p>' +
           '<p><b>この PC の設定</b>（<code>%LOCALAPPDATA%\\LightLauncher\\settings.json</code>。手で書き換えたら再起動。メニューで変えたものはその場で効く）:</p>' +
           '<table><tr><th>値</th><th>中身</th></tr>' +
-          '<tr><td><code>hotkey</code></td><td>出し入れのホットキー（既定 <code>Ctrl+Alt+Space</code>。空なら使わない。手順8が書く）</td></tr>' +
+          '<tr><td><code>hotkey</code></td><td>出し入れのホットキー（既定 <code>Ctrl+Alt+Space</code>。空なら使わない。手順9が書く）</td></tr>' +
           '<tr><td><code>gestureExcludeProcesses</code></td><td>ジェスチャーを見ないアプリの exe 名（右ボタンを押しっぱなしで使うゲーム等）</td></tr>' +
-          '<tr><td><code>gestureStroke</code></td><td>記録したジェスチャー（手順9が書く）</td></tr>' +
+          '<tr><td><code>gestureStroke</code></td><td>記録したジェスチャー（手順10が書く）</td></tr>' +
           '<tr><td><code>collapsed</code> / <code>width</code> / <code>height</code></td><td>閉じたセクション・窓の大きさ</td></tr></table>' +
           '<p class="gg-files">📄 <code>LauncherForm.cs</code> の <code>CreateAppMenu</code>、<code>LocalSettings.cs</code></p>',
       },
       {
-        title: '8. ホットキーを変える',
+        title: '9. ホットキーを変える',
         camera: cam('hotkey', 6.4),
         focus: ['p-hotkey'],
         show: ['f-h-box', 'f-h-extra', 'f-h-ok'],
@@ -234,7 +266,7 @@
           '<p class="gg-files">📄 <code>HotkeyDialog.cs</code>、<code>LauncherForm.cs</code> の <code>ChangeHotkey</code></p>',
       },
       {
-        title: '9. ジェスチャーを記録する（出す形を変える）',
+        title: '10. ジェスチャーを記録する（出す形を変える）',
         camera: cam('record', 9.6),
         focus: ['p-record'],
         show: ['f-r-now', 'f-r-try', 'f-r-canvas', 'f-r-result', 'f-r-buttons'],
