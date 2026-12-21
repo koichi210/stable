@@ -1,0 +1,145 @@
+<!doctype html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>StepCounter 使い方</title>
+<link rel="stylesheet" href="../lib/guide.css">
+<script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/controls/OrbitControls.js"></script>
+<script src="../lib/guide.js"></script>
+<script src="img-data.js"></script>
+<script src="sc-common.js"></script>
+</head>
+<body>
+<script>
+(function () {
+  var C = GameGuide.colors;
+  var X0 = -11, X1 = 0, X2 = 11;        // 3枚のスクショパネルの中心x(左から 起動直後 / 数えたあと / コメントと空行を外したあと)
+
+  GameGuide.start({
+    title: 'StepCounter 使い方',
+    subtitle: '実際の画面で、フォルダを入れる → 含める行と言語を選ぶ → カウント → 表を見る、までを1歩ずつ',
+    back: 'index.html',
+    camera: { pos: [0, 5, 31], target: [0, 4.4, 0] },
+    floor: false,
+
+    build: function (g) {
+      SC.panel(g, 'p-start', 'start', X0);
+      SC.panel(g, 'p-result', 'result', X1);
+      SC.panel(g, 'p-code', 'codeonly', X2);
+      g.label('① 起動直後\n(フォルダを入れた状態)', [X0, SC.H + 1.5, 0.3], { size: 0.5, color: '#fff' });
+      g.label('② 「カウントする」のあと', [X1, SC.H + 1.5, 0.3], { size: 0.5, color: '#fff' });
+      g.label('③ コメント行・空行を外したあと', [X2, SC.H + 1.5, 0.3], { size: 0.5, color: '#fff' });
+      g.arrow([X0 + 5.2, 4.4, 0.3], [X1 - 5.2, 4.4, 0.3], { color: C.gold, lift: 0.5, label: 'カウント', labelSize: 0.3 });
+      g.arrow([X1 + 5.2, 4.4, 0.3], [X2 - 5.2, 4.4, 0.3], { color: C.gold, lift: 0.5, label: 'チェックを外す', labelSize: 0.3 });
+
+      // ステップごとに出す注目枠（ピクセルはスクショ上の座標）
+      SC.hl(g, 'h-targets', X0, 20, 56, 642, 154);
+      SC.hl(g, 'h-tbtn', X0, 648, 62, 754, 142, C.good);
+      SC.hl(g, 'h-include', X0, 20, 172, 760, 256);
+      SC.hl(g, 'h-langs', X0, 20, 266, 760, 372);
+      SC.hl(g, 'h-find', X0, 20, 392, 760, 462);
+      SC.hl(g, 'h-count', X0, 16, 474, 332, 506, C.good);
+      SC.hl(g, 'h-total', X1, 16, 508, 440, 530, C.good);
+      SC.hl(g, 'h-lang-table', X1, 22, 560, 760, 680);
+      SC.hl(g, 'h-heads', X1, 22, 562, 760, 584, C.enemy);
+      SC.hl(g, 'h-steps-col', X2, 252, 562, 352, 680, C.enemy);
+      SC.hl(g, 'h-checks', X2, 28, 190, 240, 216, C.enemy);
+      SC.hl(g, 'h-total2', X2, 16, 508, 440, 530, C.good);
+    },
+
+    steps: [
+      {
+        title: '全体の流れ',
+        camera: { pos: [0, 5, 31], target: [0, 4.4, 0] },
+        html:
+          '<p>ソースコードのステップ数カウンタ <b>StepCounter</b> は、フォルダ以下のソースコードを数えて、<b>全行・コード・コメント・空行</b>に分けて表にする Windows アプリ(WPF)です。</p>' +
+          '<ol><li>数えるフォルダ・ファイルを入れる</li><li>ステップ数に含める行と、数える言語を選ぶ</li><li>「カウントする」</li><li>表を見る(CSV・コピーもできる)</li></ol>' +
+          '<p>写っているのは、このガイド用に作った<b>ダミーのサンプルコード</b>(C#・C++・Python・JavaScript・TypeScript が1本ずつ)です。ドラッグで回転、ホイールで拡大できます。</p>' +
+          '<p class="gg-files">📄 <code>MainWindow.xaml</code> / <code>MainWindow.xaml.cs</code></p>',
+      },
+      {
+        title: '1. 数える対象を入れる',
+        camera: SC.cam(X0, 330, 100, 9.6),
+        show: ['h-targets', 'h-tbtn'],
+        html:
+          '<p>「対象」に、数えたいフォルダやファイルを登録します。<b>複数入れて</b>かまいません。</p>' +
+          '<ul><li><b>フォルダを追加…</b> / <b>ファイルを追加…</b> ボタンで選ぶ</li><li>フォルダやファイルを<b>ウィンドウへドラッグ＆ドロップ</b>(複数可)</li>' +
+          '<li><code>StepCounter.exe "パス"</code> で起動すると、最初から対象に入っている</li>' +
+          '<li><b>選んだ行を外す</b> / <code>Delete</code> キーでリストから外す(<b>ファイル・フォルダ自体は消えません</b>)</li></ul>' +
+          '<div class="gg-note">同じファイルが重なって入っても(フォルダとその中のファイルなど)、1回しか数えません。</div>' +
+          '<p class="gg-files">📄 <code>MainWindow.xaml.cs</code> の <code>AddTarget</code> / <code>Window_PreviewDrop</code>、<code>Scanner.EnumerateFiles</code></p>',
+      },
+      {
+        title: '2. ステップ数に含める行を選ぶ',
+        camera: SC.cam(X0, 390, 215, 9.6),
+        show: ['h-include'],
+        html:
+          '<p>「ステップ数」として足し合わせる行の種類を、チェックで選びます。</p>' +
+          '<table><tr><th>チェック</th><th>数える行</th></tr>' +
+          '<tr><td>コード行</td><td>コードが1文字でもある行。<code>int a; // 説明</code> のような<b>行末コメント付きもコード行</b></td></tr>' +
+          '<tr><td>コメント行</td><td>コメントだけの行。<code>/* */</code> の中の行、Python の docstring を含む</td></tr>' +
+          '<tr><td>空行</td><td>空白だけの行(複数行コメントの中でも、空白だけなら空行)</td></tr></table>' +
+          '<p><b>3つとも入れると「すべての行数」</b>です。コメント・空行を外すと、その行を除いた数になります。</p>' +
+          '<div class="gg-note">表の内訳(全行・コード・コメント・空行)は、チェックにかかわらず<b>常に別々に出ます</b>。チェックを変えても再カウントはいらず、「ステップ数」の列だけがすぐ変わります。</div>' +
+          '<p class="gg-files">📄 <code>MainWindow.xaml.cs</code> の <code>Steps</code> / <code>Include_Changed</code></p>',
+      },
+      {
+        title: '3. 数える言語と、探し方を決める',
+        camera: SC.cam(X0, 390, 330, 10.5),
+        show: ['h-langs', 'h-find'],
+        html:
+          '<p><b>数える言語</b>は、チェックで選びます(既定はすべて)。「すべて選ぶ」「すべて外す」のほか、<b>「主要だけ」</b>で C/C++・C#・Python・JavaScript・TypeScript に絞れます。言語名にマウスを置くと拡張子が出ます。</p>' +
+          '<table><tr><th>探し方</th><th>意味</th></tr>' +
+          '<tr><td>サブフォルダも含める</td><td>既定でON</td></tr>' +
+          '<tr><td>*.min.js・*.min.css・*.bundle.js を除く</td><td>圧縮・まとめ済みのファイルは1行が何万文字にもなるので、既定で除く</td></tr>' +
+          '<tr><td>除くフォルダ名(; 区切り)</td><td>この名前のフォルダには入らない。既定は <code>.git</code> <code>node_modules</code> <code>bin</code> <code>obj</code> <code>dist</code> <code>build</code> など。自分で選んだフォルダ自体には掛からない</td></tr></table>' +
+          '<p class="gg-files">📄 <code>LanguageDefs.cs</code> の <code>Languages.All</code>、<code>Scanner.cs</code> の <code>DefaultExcludeFolders</code> / <code>ScanOptions</code></p>',
+      },
+      {
+        title: '4. 「カウントする」',
+        camera: SC.cam(X0, 170, 490, 9.6),
+        show: ['h-count'],
+        html:
+          '<p><b>カウントする</b>を押すと、別スレッド(<code>Task.Run</code>)でファイルを探して数えるので、画面は固まりません。進み具合は右のメッセージ(<code>123 / 456 ファイルを数えています…</code>)に出ます。</p>' +
+          '<p>終わると、数えたファイル数と、除いたものが出ます。例: <code>5 ファイルを数えました</code>。バイナリは「バイナリ n 件を除外」、20MB を超えるものは「20MB超 n 件を除外」、読めなかったものは「読めなかった n 件」と別に出ます。</p>' +
+          '<p>ダミーでは、<code>app.min.js</code>(圧縮ファイル)と <code>node_modules</code> の中の <code>index.js</code> は数えていません。だから 5 ファイルです。</p>' +
+          '<p class="gg-files">📄 <code>MainWindow.xaml.cs</code> の <code>CountButton_Click</code>、<code>Scanner.Count</code></p>',
+      },
+      {
+        title: '5. 合計と言語別の表',
+        camera: SC.cam(X1, 390, 560, 10.5),
+        show: ['h-total', 'h-lang-table', 'h-heads'],
+        html:
+          '<p>一番上の太字に<b>合計</b>が出ます。例(ダミー): <code>ステップ数 56 (ファイル 5 ／ 全行 56 ・ コード 33 ・ コメント 13 ・ 空行 10)</code></p>' +
+          '<ul><li><b>言語別</b>タブ: 言語ごとのファイル数・ステップ数・全行・コード・コメント・空行。ステップ数の多い順</li>' +
+          '<li><b>ファイル別</b>タブ: 1ファイルずつ。列ヘッダを押すと並べ替え。どのファイルが大きいか探すのに使えます</li></ul>' +
+          '<div class="gg-note">どの行も <b>全行 ＝ コード ＋ コメント ＋ 空行</b> になります(たとえばダミーの C# は 17 ＝ 12 ＋ 3 ＋ 2)。</div>' +
+          '<p class="gg-files">📄 <code>MainWindow.xaml.cs</code> の <code>ShowResults</code> / <code>BuildLanguageRows</code></p>',
+      },
+      {
+        title: '6. コメントと空行を除いた数にする',
+        camera: SC.cam(X2, 330, 330, 11),
+        show: ['h-checks', 'h-steps-col', 'h-total2'],
+        html:
+          '<p>「コメント行」「空行」のチェックを外すと、<b>「ステップ数」の列がコード行だけの数</b>に変わります。上の合計も <code>ステップ数 33</code> になります。</p>' +
+          '<p>全行・コード・コメント・空行の列は<b>そのまま</b>です(見比べられます)。「コメントだけ外して空行は入れる」のような組み合わせも選べます。</p>' +
+          '<p class="gg-files">📄 <code>MainWindow.xaml.cs</code> の <code>Steps(LineCount)</code></p>',
+      },
+      {
+        title: '7. CSV・コピー・設定',
+        camera: { pos: [0, 5, 31], target: [0, 4.4, 0] },
+        html:
+          '<ul><li><b>CSVに保存…</b>: ファイル別の全行と、最後に合計の行。Excel で文字化けしないよう <b>BOM 付き UTF-8</b></li>' +
+          '<li><b>合計をコピー</b>: 言語別の表をタブ区切りでクリップボードへ。Excel・スプレッドシートにそのまま貼れる</li>' +
+          '<li>設定(チェック・選んだ言語・除くフォルダ名)は終了時に <code>%LOCALAPPDATA%\\StepCounter\\settings.json</code> へ保存し、次の起動で戻す</li>' +
+          '<li>ダークモードは、タイトルバー左上のメニューから切り替える</li></ul>' +
+          '<p class="gg-files">📄 <code>MainWindow.xaml.cs</code> の <code>CsvButton_Click</code> / <code>CopyButton_Click</code> / <code>LoadSettings</code> / <code>Window_Closing</code></p>',
+      },
+    ],
+  });
+})();
+</script>
+</body>
+</html>

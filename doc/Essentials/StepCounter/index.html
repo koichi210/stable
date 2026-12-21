@@ -1,0 +1,82 @@
+<!doctype html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>StepCounter — stable</title>
+<meta name="theme-color" content="#07040f">
+<link rel="stylesheet" href="../../../portal/portal.css">
+<script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/controls/OrbitControls.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/shaders/CopyShader.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/shaders/LuminosityHighPassShader.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/postprocessing/EffectComposer.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/postprocessing/RenderPass.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/postprocessing/ShaderPass.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/postprocessing/UnrealBloomPass.js"></script>
+<script src="../../../portal/catalog.js"></script>
+<script src="../../../portal/magic.js"></script>
+<script src="../../../portal/toolpage.js"></script>
+</head>
+<body>
+<script>
+ToolPage.start({
+  root: '../../../',
+  id: 'StepCounter',
+  caption: 'ソースコードのステップ数を、全行・コード・コメント・空行に分けて数える',
+  lead: 'フォルダ以下のソースコードの<b>行数（ステップ数）</b>を数える Windows 用ツールです（C# / WPF）。' +
+        'C/C++・C#・Python・JavaScript・TypeScript をはじめ、Java・Go・Rust・PHP・SQL など<b>24言語</b>に対応します。' +
+        '各行を<b>コード／コメント／空行</b>に分けて数え、ステップ数に<b>どの行を含めるか</b>をチェックで選べます。',
+  say: ['プロジェクトの規模(ステップ数)を知りたい', 'コメントや空行を除いた「実コード」の行数を出したい', '言語ごとの内訳を表やCSVにしたい'],
+  sayTitle: 'こんなときに',
+  shot: { src: 'img/2-result.png', title: '数えたあとの画面', cap: '実際の画面（ダミーのサンプルコードで撮影）' },
+  nodes: [
+    { id: 'user', type: 'person', label: '使う人', at: [-8.6, 0], desc: '数えたいフォルダを入れ、ステップ数に含める行と言語を選んで「カウントする」を押す人。' },
+    { id: 'ui', type: 'screen', label: 'メイン画面', sub: '対象・条件・結果の表', at: [-4.8, -3.6], img: 'img/2-result.png',
+      desc: '対象（フォルダ・ファイル）、ステップ数に含める行、数える言語、探し方を決める画面。下に言語別・ファイル別の表が出る。' },
+    { id: 'settings', type: 'store', label: 'settings.json', sub: '前回の設定', at: [-4.8, 3.6],
+      desc: 'チェックの状態・除くフォルダ名・選んだ言語。既定の置き場は <code>%LOCALAPPDATA%\\StepCounter\\</code>。' },
+    { id: 'app', type: 'main', label: 'StepCounter', at: [0, 0],
+      desc: 'C# / WPF の画面（<code>MainWindow</code>）。数える処理は別スレッドで走らせ、結果を表にする。' },
+    { id: 'disk', type: 'os', label: 'ソースコード', sub: '対象フォルダ', at: [0, -5],
+      desc: '数える相手。拡張子で言語を決め、<code>node_modules</code> や <code>bin</code> などは中に入らない。' },
+    { id: 'scanner', type: 'code', label: 'Scanner', sub: '探す・読む', at: [4.8, -3.4],
+      desc: 'フォルダをたどってファイルを集め（<code>EnumerateFiles</code>）、並列で読んで数える（<code>Count</code>）。バイナリ・20MB超は除外。' },
+    { id: 'counter', type: 'code', label: 'LineCounter', sub: '行を3種に分ける', at: [8.8, 0.2],
+      desc: '文字を頭から1回なぞり、各行を空行／コード行／コメント行に分ける。文字列の中の <code>//</code> はコメントにしない。' },
+    { id: 'langs', type: 'data', label: 'LanguageDefs', sub: '24言語の目印', at: [4.8, 3.6],
+      desc: '言語ごとの「行コメント・ブロックコメント・文字列」の始まりと終わりの目印。足すのは1行でよい。' },
+    { id: 'table', type: 'data', label: '言語別・ファイル別の表', at: [8.8, 4.2],
+      desc: '全行・コード・コメント・空行と、チェックで決めた「ステップ数」。CSV 保存・コピーもできる。' },
+  ],
+  links: [['user', 'ui'], ['ui', 'app'], ['app', 'scanner'], ['disk', 'scanner'], ['scanner', 'counter'], ['langs', 'counter'],
+          ['counter', 'table'], ['table', 'app', true], ['app', 'settings']],
+  steps: [
+    { by: 'user', title: '数えるフォルダを入れる', flow: [['user', 'ui']], shot: 'img/1-start.png',
+      text: 'フォルダ・ファイルをドラッグ＆ドロップするか、「フォルダを追加…」「ファイルを追加…」で登録する。複数入れてよい。' },
+    { by: 'user', title: '含める行と言語を選んで「カウントする」', flow: [['ui', 'app'], ['app', 'scanner']],
+      text: 'ステップ数に含める行（コード・コメント・空行）と、数える言語、サブフォルダを含めるか・除くフォルダ名を決めて押す。数える処理は別スレッドで走るので画面は固まらない。' },
+    { by: 'scanner', title: 'ファイルを集めて読む', flow: [['disk', 'scanner']],
+      text: '拡張子で言語を決め、選んだ言語のファイルだけを集める。<code>node_modules</code>・<code>bin</code>・<code>obj</code>・<code>.git</code> などのフォルダと <code>*.min.js</code> は飛ばす。文字コードは BOM → UTF-8 → Shift_JIS の順に判定し、NUL を含むもの（バイナリ）は除く。',
+      note: 'ジャンクション・シンボリックリンクはたどらない（ぐるぐる回るのを防ぐ）' },
+    { by: 'counter', title: '各行を「空行・コード・コメント」に分ける', flow: [['scanner', 'counter'], ['langs', 'counter']],
+      text: '言語ごとの目印を見ながら文字を1回なぞり、行を分ける。空白だけの行は空行、コードが1文字でもあればコード行（行末コメント付きもコード行）、コメントだけの行はコメント行。',
+      note: '全行 ＝ コード ＋ コメント ＋ 空行（必ず足すと一致する）' },
+    { by: 'table', title: '表に出す', flow: [['counter', 'table'], ['table', 'app']], shot: 'img/2-result.png',
+      text: '言語別・ファイル別の表に、全行・コード・コメント・空行を常に別々に出す。「ステップ数」の列だけ、チェックを入れた種類の合計になる。' },
+    { by: 'user', title: 'コメントと空行を除いた数にする', flow: [['user', 'ui'], ['ui', 'app']], shot: 'img/4-codeonly.png',
+      text: 'コメント行・空行のチェックを外すと、再カウントなしで「ステップ数」の列がコード行だけの数に変わる（内訳の列はそのまま）。' },
+    { by: 'app', title: 'CSV・コピーと前回の設定', flow: [['table', 'app'], ['app', 'settings']],
+      text: '「CSVに保存…」（Excel で文字化けしない UTF-8）と「合計をコピー」（タブ区切り）で表を持ち出せる。終了するときにチェック・言語・除くフォルダ名を <code>settings.json</code> に保存し、次の起動で戻す。' },
+  ],
+  pages: [
+    { href: 'usage.html', icon: '🖱️', title: '使い方', desc: '実際の画面で、フォルダを入れる → 含める行と言語 → カウント → 表の見かた、までを1歩ずつ' },
+    { href: 'dataflow.html', icon: '🌊', title: 'データの流れ', desc: 'ファイルの絞り込みから、1行ずつ「コード・コメント・空行」に分けて、ステップ数にまとめるまでをブロックの動きで' },
+    { href: 'architecture.html', icon: '🧱', title: '内部設計', desc: '画面・探す処理・行を分ける処理・言語の定義の層と、実際のクラスの役割' },
+    { href: 'https://github.com/koichi210/Essentials/tree/main/StepCounter/StepCounter/bin/Release', icon: '📦', title: 'ビルド済み exe（Release フォルダ）', desc: 'ビルド済みの exe を置いている GitHub のフォルダ（いつも最新）。.NET 10 のランタイムが必要' },
+  ],
+  note: 'ソースは <code>Essentials/StepCounter</code>（共通部品は <code>Essentials/_Common</code>）。画面のスクリーンショットは、このガイド用に作ったダミーのサンプルコードだけを使っています。',
+});
+</script>
+</body>
+</html>

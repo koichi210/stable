@@ -1,0 +1,225 @@
+<!doctype html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>StepCounter データの流れ</title>
+<link rel="stylesheet" href="../lib/guide.css">
+<script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/controls/OrbitControls.js"></script>
+<script src="../lib/guide.js"></script>
+</head>
+<body>
+<script>
+(function () {
+  var T = THREE, C = GameGuide.colors;
+  var SX = 12;                          // ステージ(工程)どうしの間隔
+  var GREY = new T.Color('#4d4a63');
+  var CODE = '#4fa3ff', COMMENT = '#ffd166', BLANK = '#8a86a6', PLAIN = '#d9d5ec';
+
+  // ---- ①〜③で流れるファイル(説明用のダミー)。d = 脱落する工程(99=最後まで残る) ----
+  var F = [
+    { l: 'Program.cs', c: '#4fa3ff', d: 99 },
+    { l: 'Engine.cpp', c: '#5ee6a8', d: 99 },
+    { l: 'tool.py', c: '#ffd166', d: 99 },
+    { l: 'app.js', c: '#ff9f43', d: 99 },
+    { l: 'app.ts', c: '#c77dff', d: 99 },
+    { l: 'app.min.js', c: '#ff9f43', d: 1 },
+    { l: 'node_modules\n/index.js', c: '#ff9f43', d: 1 },
+    { l: 'memo.txt', c: '#b8b2d6', d: 1 },
+    { l: 'data.cpp\n(NUL入り)', c: '#5ee6a8', d: 2 },
+  ];
+  var DROP_WHY = { 1: '除外フォルダ・*.min.js・\n数えない言語(.txt)は\nここで外れる', 2: 'NUL を含む＝バイナリは\n読んだ時点で外れる' };
+
+  // ---- ③〜⑤で流れる「Program.cs の10行」。t = コード(c)・コメント(m)・空行(b) ----
+  var L = [
+    { s: 'using System;', t: 'c' },
+    { s: '', t: 'b' },
+    { s: 'namespace Sample', t: 'c' },
+    { s: '// 起動の入口', t: 'm' },
+    { s: '/* あいさつを出す', t: 'm' },
+    { s: '   複数行コメント */', t: 'm' },
+    { s: 'string url = "http://…"; // 文字列', t: 'c' },
+    { s: '', t: 'b' },
+    { s: 'Console.WriteLine("hello"); // 行末', t: 'c' },
+    { s: '}', t: 'c' },
+  ];
+  var TCOL = { c: CODE, m: COMMENT, b: BLANK };
+  var BIN_Z = { c: -3.6, m: 0, b: 3.6 };         // 箱(④)のz
+  var BINN = { c: 5, m: 3, b: 2 };
+
+  function gridPos(i) { return [-3.6 + (i % 3) * 3.6, 0.45, -3.6 + Math.floor(i / 3) * 3.6]; }
+  function linePos(i) { return [-1.6, 0.25, -4.8 + i * 1.07]; }
+  // 箱の中の積み方
+  var binIndex = (function () { var n = { c: 0, m: 0, b: 0 }; return L.map(function (l) { return n[l.t]++; }); })();
+  function binPos(i) { var t = L[i].t; return [1.5, 0.3 + binIndex[i] * 0.42, BIN_Z[t]]; }
+
+  var files = [], lines = [];
+
+  function stagePlates(g) {
+    var titles = ['⓪ 対象', '① ファイルを集める', '② 読む', '③ 1行ずつ種類を決める', '④ 種類ごとに数える', '⑤ チェックで足す'];
+    for (var k = 0; k <= 5; k++) {
+      g.plate({ id: 'st' + k, size: [11, 12.5], pos: [SX * k, 0.03, 0], color: '#211e33', label: titles[k], labelSize: 0.5, labelOffset: [0, 0.3, -6.6], labelColor: '#ffffff' });
+      if (k < 5) {
+        g.arrow([SX * k + 5.8, 0.5, 0], [SX * (k + 1) - 5.8, 0.5, 0], { id: 'ar' + k, color: C.gold, lift: 0.4, head: 0.4 });
+        g.flow([SX * k + 5.8, 0.5, 0], [SX * (k + 1) - 5.8, 0.5, 0], { id: 'fl' + k, color: C.data, lift: 0.4, count: 4, size: 0.12 });
+      }
+    }
+  }
+
+  function look(k) {
+    var x = SX * k;
+    return { pos: [x, 15, 13], target: [x, 0.3, 0] };
+  }
+
+  function tick(g, t, k) {
+    var i, m, c, ph, tint, col, lab;
+    // ---- ファイル(⓪〜②)。③以降は消える ----
+    for (i = 0; i < F.length; i++) {
+      m = files[i];
+      var show = k <= 2;
+      m.visible = show;
+      lab = m.userData.label; if (lab) lab.visible = show;
+      if (!show) continue;
+      var p = gridPos(i);
+      m.position.set(SX * k + p[0], p[1], p[2]);
+      tint = k > F[i].d ? 1 : k === F[i].d ? g.phase(t, 0.8, 0.9) : 0;
+      col = new T.Color(F[i].c).lerp(GREY, tint);
+      m.material.color.copy(col);
+      m.scale.setScalar(1 - 0.3 * tint);
+    }
+    // 脱落の理由
+    ['why1', 'why2'].forEach(function (id, n) { g.get(id).visible = (k === n + 1); });
+
+    // ---- 行(③〜⑤) ----
+    var reveal = k === 3 ? Math.floor((t - 0.6) / 0.45) + 1 : k > 3 ? 99 : 0;   // 何行目まで色が付いたか
+    g.get('scan').visible = k === 3;
+    if (k === 3) { var sc = Math.min(Math.max(reveal, 0), L.length); g.get('scan').position.set(SX * 3 - 4.6, 0.3, -4.8 + sc * 1.07 - 0.3); }
+    for (i = 0; i < L.length; i++) {
+      m = lines[i];
+      lab = m.userData.label;
+      var vis = k >= 3;
+      m.visible = vis; if (lab) lab.visible = (k === 3);
+      if (!vis) continue;
+      var a = linePos(i), b = binPos(i);
+      var pos;
+      if (k === 3) pos = [SX * 3 + a[0], a[1], a[2]];
+      else if (k === 4) { ph = g.phase(t, 0.4 + 0.12 * i, 1.0); pos = [SX * 3 + a[0] + (SX + b[0] - a[0]) * ph, a[1] + (b[1] - a[1]) * ph, a[2] + (b[2] - a[2]) * ph]; }
+      else pos = [SX * 4 + b[0], b[1], b[2]];
+      m.position.set(pos[0], pos[1], pos[2]);
+      var colored = i < reveal;
+      col = new T.Color(colored ? TCOL[L[i].t] : PLAIN);
+      if (k === 5) {
+        // コメント・空行のチェックを外すと灰色になる(後半)
+        var off = g.phase(t, 1.2, 1.0);
+        if (L[i].t !== 'c') col.lerp(GREY, off);
+      }
+      m.material.color.copy(col);
+      m.scale.set(k >= 4 ? 0.34 : 1, 1, k >= 4 ? 0.5 : 1);
+    }
+    // ④⑤の箱のラベル・合計
+    ['bin-c', 'bin-m', 'bin-b'].forEach(function (id) { g.get(id).visible = k >= 4; });
+    g.get('sum-all').visible = k === 4;
+    g.get('sum-code').visible = k === 5;
+    g.get('chk').visible = k === 5;
+  }
+
+  function step(k, title, html, extra) {
+    return {
+      title: title, html: html, camera: look(k),
+      update: function (g, t) { tick(g, t, k); if (extra) extra(g, t); },
+    };
+  }
+
+  GameGuide.start({
+    title: 'StepCounter データの流れ',
+    subtitle: 'フォルダ → 数えるファイルだけ集める → 読む → 1行ずつ「コード・コメント・空行」に分ける → 数える → チェックで足す',
+    back: 'index.html',
+    camera: { pos: [30, 56, 54], target: [30, 0, 0] },
+    floor: false,
+
+    build: function (g) {
+      g.scene.fog = null;
+      g.controls.maxDistance = 120;
+      stagePlates(g);
+
+      // ファイルのブロック
+      F.forEach(function (f, i) {
+        var p = gridPos(i);
+        files[i] = g.box({ id: 'f' + i, size: [2.6, 0.9, 2.2], pos: [p[0], p[1], p[2]], color: f.c, radius: 0.1,
+          label: f.l, labelSize: 0.3, labelOffset: [0, 1.0, 0], labelBg: '#000000aa' });
+      });
+      g.label(DROP_WHY[1], [SX + 0, 0.5, 6.1], { id: 'why1', size: 0.34, color: C.enemy, bg: '#000000cc' });
+      g.label(DROP_WHY[2], [SX * 2 + 0, 0.5, 6.1], { id: 'why2', size: 0.34, color: C.enemy, bg: '#000000cc' });
+      g.label('色 = 言語\n(説明用のダミー)', [0, 0.5, 6.1], { size: 0.34, color: '#ffffff' });
+
+      // ③ 行の棒
+      L.forEach(function (l, i) {
+        var a = linePos(i);
+        lines[i] = g.box({ id: 'ln' + i, size: [6.6, 0.4, 0.86], pos: [SX * 3 + a[0], a[1], a[2]], color: PLAIN, radius: 0.06,
+          label: l.s || '(空白だけの行)', labelSize: 0.26, labelOffset: [0, 0.5, 0], labelBg: '#000000aa' });
+      });
+      g.box({ id: 'scan', size: [0.3, 0.3, 0.3], pos: [SX * 3 - 4.6, 0.3, -4.8], color: C.good, emissive: C.good, emissiveIntensity: 0.6, edges: false });
+      g.label('文字を頭から1回なぞる\n・// や /* の始まり → コメント\n・"…" の中 → 文字列(コメントにしない)', [SX * 3 + 0, 0.5, 6.2], { size: 0.32, color: C.good, bg: '#000000cc' });
+
+      // ④⑤ 3つの箱
+      var BN = { c: ['bin-c', 'コード行 5', CODE], m: ['bin-m', 'コメント行 3', COMMENT], b: ['bin-b', '空行 2', BLANK] };
+      Object.keys(BN).forEach(function (k) {
+        var b = BN[k];
+        g.plate({ id: b[0] + '-p', size: [3.6, 2.9], pos: [SX * 4 + 1.5, 0.06, BIN_Z[k]], color: '#2d2944', emissive: b[2], emissiveIntensity: 0.15 });
+        g.label(b[1], [SX * 4 + 1.5, 0.5, BIN_Z[k] + 1.9], { id: b[0], size: 0.4, color: b[2], bg: '#000000cc' });
+      });
+      g.label('全行 10 = 5 + 3 + 2', [SX * 4, 3.0, 0], { id: 'sum-all', size: 0.5, color: '#ffffff', bg: '#000000cc' });
+      g.label('☑ コード行   ☐ コメント行   ☐ 空行', [SX * 5, 3.2, -5], { id: 'chk', size: 0.36, color: C.good, bg: '#000000cc' });
+      g.label('ステップ数 = 5\n(コメント・空行を外したとき)\n3つとも入れると 10', [SX * 5, 3.0, 0], { id: 'sum-code', size: 0.5, color: '#ffffff', bg: '#000000cc' });
+    },
+
+    steps: [
+      {
+        title: '全体の流れ',
+        camera: { pos: [30, 56, 54], target: [30, 0, 0] },
+        update: function (g, t) { tick(g, t, 0); g.get('why1').visible = true; g.get('why2').visible = true; },
+        html:
+          '<p>左から右へ、<b>ファイルを絞り込み → 読み → 1行ずつ種類を決め → 数える</b>、という流れです。</p>' +
+          '<ol><li>⓪〜② ファイルのブロック: 数えないものが灰色になって外れる</li><li>③ <code>Program.cs</code> の10行: 1行ずつ「コード(青)・コメント(黄)・空行(灰)」に色が付く</li><li>④ 種類ごとの箱に集めて数える</li><li>⑤ チェックを入れた種類だけを足して「ステップ数」にする</li></ol>' +
+          '<p>ここに出てくるファイルと行は、説明用のダミーです。ドラッグで回転、ホイールで拡大できます。</p>',
+      },
+      step(0, '⓪ 対象のフォルダ',
+        '<p>「対象」に入れたフォルダ(ここでは9つのファイルが入っている想定)です。色は言語の違いを表します。</p>' +
+        '<p>この時点では、まだ何も読んでいません。</p>' +
+        '<p class="gg-files">📄 <code>MainWindow.xaml.cs</code> の <code>AddTarget</code> / <code>BuildOptions</code></p>'),
+      step(1, '① 数えるファイルだけ集める',
+        '<p><code>Scanner.EnumerateFiles</code> がフォルダを深くたどって、ファイル名(拡張子)だけで絞ります。<b>中身はまだ読みません</b>。</p>' +
+        '<ul><li>拡張子から言語を決め、<b>選んだ言語のファイルだけ</b>残す(<code>memo.txt</code> は対象外の言語)</li>' +
+        '<li><code>node_modules</code>・<code>bin</code>・<code>obj</code>・<code>.git</code> など、<b>除くフォルダ名</b>の中には入らない</li>' +
+        '<li><code>*.min.js</code> などの圧縮ファイルは除く(既定)</li>' +
+        '<li>ジャンクション・シンボリックリンクはたどらない。同じファイルが2回入っても1回だけ</li></ul>' +
+        '<p class="gg-files">📄 <code>Scanner.cs</code> の <code>EnumerateFiles</code> / <code>Walk</code> / <code>IsMinified</code>、<code>LanguageDefs.cs</code> の <code>Languages.FromPath</code></p>'),
+      step(2, '② 読む(文字コードとバイナリの判定)',
+        '<p><code>Scanner.Count</code> が、残ったファイルを<b>並列で</b>(コア数ぶん同時に)読みます。<code>LineCounter.ReadText</code> が文字に直します。</p>' +
+        '<ul><li><b>BOM</b> があればそれに従う(UTF-8・UTF-16)</li><li>なければ <b>UTF-8</b>(厳密)を試し、だめなら <b>Shift_JIS</b>(CP932)で読む</li>' +
+        '<li>先頭8000バイトに <b>NUL</b> があればバイナリとみなして除外(「バイナリ n 件を除外」に数える)</li><li>20MB を超えるものも除外</li></ul>' +
+        '<p>読めなかったファイル(アクセス拒否など)は「読めなかった n 件」に数えて、残りは続けます。</p>' +
+        '<p class="gg-files">📄 <code>LineCounter.cs</code> の <code>ReadText</code>、<code>Scanner.cs</code> の <code>Count</code></p>'),
+      step(3, '③ 1行ずつ、コード・コメント・空行に分ける',
+        '<p>ここからは1ファイル(<code>Program.cs</code> の10行)の中の話です。<code>LineCounter.Count</code> が<b>文字を頭から1回だけなぞり</b>、いまコメントの中か・文字列の中かを覚えながら進みます。</p>' +
+        '<ul><li><b>空行(灰)</b>: 空白だけの行。複数行コメントの中でも、空白だけなら空行</li>' +
+        '<li><b>コード行(青)</b>: コードが1文字でもある行。<code>Console.WriteLine("hello"); // 行末</code> のような行末コメント付きもコード</li>' +
+        '<li><b>コメント行(黄)</b>: コメントだけの行。<code>/* */</code> の2行目も、行頭から始まる Python の <code>"""…"""</code>(docstring)もコメント</li></ul>' +
+        '<div class="gg-note"><code>string url = "http://…"</code> の <code>//</code> は<b>文字列の中</b>なので、コメントにしません。これが「文字を1回なぞる」理由です(行の先頭だけ見る方法では間違えます)。</div>' +
+        '<p class="gg-files">📄 <code>LineCounter.cs</code> の <code>Count</code> / <code>FindOpener</code> / <code>EndLine</code>、<code>LanguageDefs.cs</code> の <code>Opener</code></p>'),
+      step(4, '④ 種類ごとに数える',
+        '<p>10行が3つの箱に分かれて、<b>コード 5 ＋ コメント 3 ＋ 空行 2 ＝ 全行 10</b> になります。<code>LineCount</code>(<code>Total</code> / <code>Code</code> / <code>Comment</code> / <code>Blank</code>)がファイルごとの結果です。</p>' +
+        '<p>全ファイルの結果は <code>ScanReport</code> に集まり、言語ごとの合計は <code>LineCount.Add</code> で足し合わせます。<b>必ず 全行 ＝ コード＋コメント＋空行</b> になります(1行は3種類のどれか1つにしか入らない)。</p>' +
+        '<p class="gg-files">📄 <code>LineCounter.cs</code> の <code>LineCount</code>、<code>Scanner.cs</code> の <code>ScanReport</code> / <code>FileResult</code></p>'),
+      step(5, '⑤ チェックを入れた種類だけ足して「ステップ数」',
+        '<p>画面の「ステップ数に含める行」のチェックで、足す箱を選びます(<code>MainWindow.Steps</code>)。</p>' +
+        '<ul><li>3つとも入れる → 10(すべての行数)</li><li>コメント・空行を外す(後半の動き) → <b>5</b>(コード行だけ)</li></ul>' +
+        '<p>数え直しはいりません。結果の <code>LineCount</code> は残っているので、チェックを変えるたびに表を作り直すだけです(<code>Include_Changed</code> → <code>ShowResults</code>)。</p>' +
+        '<p class="gg-files">📄 <code>MainWindow.xaml.cs</code> の <code>Steps</code> / <code>Include_Changed</code> / <code>ShowResults</code></p>'),
+    ],
+  });
+})();
+</script>
+</body>
+</html>
