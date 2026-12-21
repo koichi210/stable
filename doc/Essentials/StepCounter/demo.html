@@ -1,0 +1,241 @@
+<!doctype html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>StepCounter 機能デモ</title>
+<!--
+  StepCounter(ソースコードのステップ数カウンタ)の機能ごとのデモ(1機能=1本の短い動画風ページ)。demo.html?f=langs のように機能を指定します。
+  ・実際のアプリ(Release の exe)を起動し、UI Automation で操作して撮った画面に、カーソル・ズーム・字幕を重ねています。
+  ・数えているフォルダ(D:\Temp\claude\mirai-work\ 以下の SampleApp・SampleApi)は、撮影用に作った架空のサンプルコードです。実際のソースコードは一切使っていません。
+  ・素材は demo-img/ (スクショ)と demo-pts.js (要素の座標。スクショ上の画素)。画面を変えたら撮り直してください。
+  ・再生部品は ../lib/demo-player.js(Essentials共通)。
+-->
+<script src="../lib/demo-player.js"></script>
+<script src="demo-pts.js"></script>
+</head>
+<body>
+<script>
+(function () {
+  var FW = 764, FH = 721;
+  var DUMMY = '※ 数えているのは、デモ用に作った架空のサンプルコードです(C#・C++・Python・JavaScript・TypeScript・Java・Go・SQL・HTML・CSS)。';
+
+  // ---- 台本の小道具(座標は demo-pts.js から。推測の座標は使わない) ----
+  function P(s, k) { var r = (window.SC_PTS[s] || {})[k]; if (!r) throw new Error('座標なし: ' + s + '/' + k); return r; }
+  function U() { // 複数の要素を囲む枠(s, k1, k2, ...)
+    var s = arguments[0], x1 = 1e9, y1 = 1e9, x2 = -1e9, y2 = -1e9;
+    for (var i = 1; i < arguments.length; i++) { var r = P(s, arguments[i]); x1 = Math.min(x1, r.x); y1 = Math.min(y1, r.y); x2 = Math.max(x2, r.x + r.w); y2 = Math.max(y2, r.y + r.h); }
+    return { x: x1, y: y1, w: x2 - x1, h: y2 - y1, cx: (x1 + x2) / 2, cy: (y1 + y2) / 2 };
+  }
+  function to(d, s, k, o) { var r = P(s, k); o = o || {}; d.cursor(r.cx + (o.dx || 0), r.cy + (o.dy || 0), { dur: o.dur }); }
+  function tap(d, s, k, o) { to(d, s, k, o); d.wait(120); d.click(); }
+  function zoomR(d, r, o) { // 矩形 r が収まる範囲へズーム(画面と同じ縦横比)
+    o = o || {}; var pad = (o.pad != null ? o.pad : 24), minW = (o.minW || 440);
+    var w = Math.max(r.w + pad * 2, minW), h = w * FH / FW;
+    if (h < r.h + pad * 2) { h = r.h + pad * 2; w = h * FW / FH; }
+    if (w >= FW) { d.cam(null, { dur: o.dur }); return; }
+    var cx = r.x + r.w / 2, cy = r.y + r.h / 2;
+    var x = Math.min(Math.max(cx - w / 2, 0), FW - w), y = Math.min(Math.max(cy - h / 2, 0), FH - h);
+    d.cam({ x: x, y: y, w: w, h: h }, { dur: o.dur });
+  }
+  function zoom(d, s) { var ks = Array.prototype.slice.call(arguments, 2); zoomR(d, U.apply(null, [s].concat(ks))); }
+  function markR(d, r, label, dur) { d.mark({ x: r.x - 4, y: r.y - 3, w: r.w + 8, h: r.h + 6 }, { label: label || '', dur: dur || 3200 }); }
+  function mark(d, s, k, label, dur) { markR(d, P(s, k), label, dur); }
+  function begin(d, x, y) { d.cursor(x == null ? 380 : x, y == null ? 380 : y, { dur: 0 }); }
+  // 字幕を出して、文字数に応じた時間だけ待つ
+  function say(d, text, ms) { d.cap(text); d.wait(ms || Math.max(3200, 1800 + text.length * 80)); }
+
+  // ================= 台本 =================
+  var SCRIPTS = {};
+
+  // ---------- 全体紹介 ----------
+  SCRIPTS.overview = function (d) {
+    d.chapter('はじめに'); d.scene('empty.jpg'); begin(d);
+    say(d, DUMMY + '\nStepCounter は、フォルダの中のソースコードの「ステップ数(行数)」を数えるツールです。', 9000);
+    say(d, 'ただ全部の行を数えるだけでなく、「コード」「コメント」「空行」を別々に数えて、ステップ数にどれを入れるかを選べます。', 8200);
+
+    d.chapter('数えるものを入れる'); d.scene('targets.jpg');
+    d.cap('数えたいフォルダやファイルを、「対象」の欄に入れます。\nエクスプローラーからのドラッグ&ドロップか、「フォルダを追加…」で入れて、複数入れてもかまいません。');
+    markR(d, P('targets', 'TargetList'), '数えるフォルダ(複数可)', 4800); to(d, 'targets', 'n:フォルダを追加…', { dur: 1100 }); d.wait(8500);
+
+    d.chapter('含める行と言語');
+    d.cap('「ステップ数に含める行」は、コード行・コメント行・空行のうち、足し合わせるものを選ぶチェックです。\n初期設定は3つともオンで、「すべての行数」になります。');
+    markR(d, U('targets', 'IncludeCode', 'IncludeBlank'), 'ステップ数に含める行', 4800); to(d, 'targets', 'IncludeComment', { dur: 1000 }); d.wait(8500);
+    d.cap('「数える言語」も選べます。C/C++・C#・Python・JavaScript・TypeScript をはじめ、24の言語に対応しています。');
+    markR(d, U('targets', 'n:C/C++', 'n:SCSS/Less'), '数える言語', 4600); d.wait(6800);
+
+    d.chapter('カウントする');
+    d.cap('「カウントする」を押します。');
+    tap(d, 'targets', 'CountButton', { dur: 1000 }); d.wait(500);
+    d.scene('result-lang.jpg', { fade: 450 });
+    d.cap('数え終わると、一番上に合計が出ます。\n「ステップ数 105」の内訳が、全行・コード・コメント・空行です。');
+    zoom(d, 'result-lang', 'StatusText', 'TotalText'); mark(d, 'result-lang', 'TotalText', '合計', 5000); d.wait(8200);
+    d.cam(null, { dur: 700 });
+
+    d.chapter('言語別とファイル別');
+    d.cap('下の表は、「言語別」と「ファイル別」の2つです。\nどの言語がどれだけあるか、どのファイルが大きいかが分かります。');
+    markR(d, P('result-lang', 'LanguageGrid'), '言語別', 3600); d.wait(5200);
+    tap(d, 'result-lang', 'n:ファイル別', { dur: 1000 }); d.scene('result-files.jpg');
+    mark(d, 'result-files', 'FileGrid', 'ファイル別', 3600); d.wait(5600);
+
+    d.chapter('コメントと空行を除く');
+    d.cap('「コメント行」「空行」のチェックを外すと、「ステップ数」の列が、コードだけの行数に変わります。\n数え直す必要はありません。');
+    tap(d, 'result-files', 'n:言語別', { dur: 900 }); d.scene('result-lang.jpg');
+    tap(d, 'result-lang', 'IncludeBlank', { dur: 1000 }); d.scene('inc-noblank.jpg');
+    tap(d, 'inc-noblank', 'IncludeComment', { dur: 900 }); d.scene('inc-codeonly.jpg');
+    zoom(d, 'inc-codeonly', 'TotalText'); mark(d, 'inc-codeonly', 'TotalText', 'ステップ数 = コード行だけ', 5000); d.wait(8800);
+    d.cam(null, { dur: 700 });
+
+    d.chapter('おわり');
+    d.cap('「CSVに保存…」で表をファイルに、「合計をコピー」でExcelなどに貼れる形にして持ち出せます。\n以上が、StepCounter の基本の使い方です。機能ごとのデモもあわせてご覧ください。');
+    mark(d, 'inc-codeonly', 'CsvButton', '', 3000); d.wait(9500);
+  };
+
+  // ---------- 対象を入れる ----------
+  SCRIPTS.targets = function (d) {
+    d.chapter('入れる'); d.scene('empty.jpg'); begin(d);
+    say(d, DUMMY + '\n最初は「対象」の欄が空です。ここに、数えたいフォルダやファイルを入れます。', 8000);
+    markR(d, P('empty', 'TargetList'), '対象', 3600); d.wait(1500);
+    say(d, '入れかたは3つあります。\n①エクスプローラーからフォルダ・ファイルをドラッグ&ドロップ(複数まとめて可)\n②「フォルダを追加…」\n③「ファイルを追加…」');
+    tap(d, 'empty', 'n:フォルダを追加…', { dur: 1000 }); mark(d, 'empty', 'n:フォルダを追加…', '', 2000);
+    to(d, 'empty', 'n:ファイルを追加…', { dur: 900 }); mark(d, 'empty', 'n:ファイルを追加…', '', 2000); d.wait(6000);
+    d.scene('targets.jpg', { fade: 400 });
+    say(d, '2つのフォルダを入れた状態です。2つぶんがまとめて数えられます。\n同じファイルが重なっても(フォルダと、その中のファイルなど)、1回しか数えません。');
+    zoomR(d, P('targets', 'TargetList')); markR(d, P('targets', 'TargetList'), '2つ入れた', 4200); d.wait(2500);
+    d.cam(null, { dur: 700 });
+    say(d, 'まちがえて入れたものは、行を選んで「選んだ行を外す」(Delete キーでも可)で外せます。\nリストから外すだけで、フォルダやファイルは消えません。');
+    mark(d, 'targets', 'n:選んだ行を外す', '', 3600); to(d, 'targets', 'n:選んだ行を外す', { dur: 1000 }); d.wait(1500);
+    say(d, '起動するときに StepCounter.exe にフォルダのパスを渡しても、最初から対象に入ります。');
+  };
+
+  // ---------- 含める行 ----------
+  SCRIPTS.include = function (d) {
+    d.chapter('3つの種類'); d.scene('result-lang.jpg'); begin(d);
+    say(d, DUMMY + '\nStepCounter は、各行を「コード行」「コメント行」「空行」のどれか1つに分けて数えます。', 8200);
+    markR(d, U('result-lang', 'IncludeCode', 'IncludeBlank'), 'ステップ数に含める行', 4200); d.wait(500);
+    say(d, '・コード行: コードが1文字でもある行(行末にコメントが付いた行もここ)\n・コメント行: コメントだけの行(/* */ の中の行を含む)\n・空行: 空白だけの行', 12000);
+
+    d.chapter('表の内訳');
+    d.cap('表の「全行・コード・コメント・空行」の列は、チェックにかかわらず、いつも別々に出ます。\n3つを足すと、全行になります。');
+    zoom(d, 'result-lang', 'row1'); markR(d, U('result-lang', 'row1'), '17 = 12 + 3 + 2', 4800); d.wait(8200);
+    d.cam(null, { dur: 700 });
+
+    d.chapter('空行を除く');
+    d.cap('「空行」のチェックを外してみます。');
+    tap(d, 'result-lang', 'IncludeBlank', { dur: 1100 }); d.scene('inc-noblank.jpg'); d.wait(500);
+    d.cap('「ステップ数」の列が、空行を引いた数に変わりました(合計は 105 → 88)。\n「全行」「空行」の列はそのままです。');
+    zoom(d, 'inc-noblank', 'TotalText'); mark(d, 'inc-noblank', 'TotalText', '88', 4200); d.wait(8200);
+    d.cam(null, { dur: 700 });
+
+    d.chapter('コメントも除く');
+    d.cap('さらに「コメント行」も外すと、コードだけの行数になります。\nプログラムの「実質的な大きさ」を知りたいときに使えます。');
+    tap(d, 'inc-noblank', 'IncludeComment', { dur: 1000 }); d.scene('inc-codeonly.jpg');
+    zoom(d, 'inc-codeonly', 'TotalText'); mark(d, 'inc-codeonly', 'TotalText', '62', 4600); d.wait(8600);
+    d.cam(null, { dur: 700 });
+    d.cap('3つとも外すと、ステップ数は 0 になります。コメントだけの行数を数えたいときは、コメント行だけを入れます。');
+    d.scene('inc-none.jpg'); d.wait(7500);
+    d.cap('チェックを変えても、数え直しはいりません。保存された結果から、すぐに表が変わります。'); d.wait(5200);
+  };
+
+  // ---------- 言語 ----------
+  SCRIPTS.langs = function (d) {
+    d.chapter('言語を選ぶ'); d.scene('targets.jpg'); begin(d);
+    say(d, DUMMY + '\n「数える言語」のチェックで、数える言語を選びます。初期設定はすべてオンです。', 8200);
+    markR(d, U('targets', 'n:C/C++', 'n:SCSS/Less'), '24の言語', 4200); d.wait(1500);
+    say(d, 'C/C++・C#・Python・JavaScript・TypeScript・Java・Kotlin・Go・Rust・Swift・Dart・Scala・PHP・Ruby・シェル・PowerShell・バッチ・VB・SQL・Lua・HTML/XML・CSS・SCSS/Less が対象です。', 10500);
+    d.cap('言語名にマウスを置くと、その言語として数えるファイルの拡張子(.cpp .h など)が出ます。'); d.wait(5600);
+
+    d.chapter('すべて外して、選ぶ');
+    d.cap('「すべて外す」で全部オフにして、数えたい言語だけを入れてみます。');
+    tap(d, 'targets', 'n:すべて外す', { dur: 1000 }); d.scene('lang-none.jpg'); d.wait(1500);
+    tap(d, 'lang-none', 'n:C#', { dur: 1000 }); tap(d, 'lang-none', 'n:Python', { dur: 700 }); d.scene('lang-two.jpg'); d.wait(1500);
+    d.cap('C# と Python だけにしました。「カウントする」を押します。');
+    tap(d, 'lang-two', 'CountButton', { dur: 1000 }); d.scene('lang-two-result.jpg', { fade: 450 }); d.wait(600);
+    d.cap('この2つの言語のファイルだけが数えられました(2ファイル)。\n拡張子が .cs と .py のファイルが対象で、ほかのファイルは数えません。');
+    zoom(d, 'lang-two-result', 'TotalText', 'row2'); mark(d, 'lang-two-result', 'LanguageGrid', '', 4800); d.wait(8800);
+    d.cam(null, { dur: 700 });
+
+    d.chapter('主要だけ・すべて');
+    d.cap('「主要だけ」を押すと、C/C++・C#・Python・JavaScript・TypeScript の5つだけになります。');
+    tap(d, 'lang-two-result', 'n:主要だけ(C/C++・C#・Python・JS・TS)', { dur: 1100 }); d.scene('lang-main.jpg'); markR(d, U('lang-main', 'n:C/C++', 'n:TypeScript'), '', 3800); d.wait(6500);
+    d.cap('「すべて選ぶ」で全部オンに戻ります。');
+    tap(d, 'lang-main', 'n:すべて選ぶ', { dur: 1000 }); d.scene('lang-all.jpg'); d.wait(4200);
+    d.cap('なお、チェックを変えただけでは表は変わりません。もう一度「カウントする」を押すと、いまの選択で数え直します。\n選んだ言語は、次に起動したときにも覚えています。');
+    mark(d, 'lang-all', 'n:カウントする', '', 3800); d.wait(8000);
+  };
+
+  // ---------- 探し方 ----------
+  SCRIPTS.find = function (d) {
+    d.chapter('探し方の設定'); d.scene('result-lang.jpg'); begin(d);
+    say(d, DUMMY + '\n「探し方」では、フォルダのどこまで探すか・何を数えないかを決めます。', 8000);
+    markR(d, U('result-lang', 'RecurseCheck', 'ExcludeBox'), '探し方', 4200); d.wait(1000);
+    say(d, '・サブフォルダも含める(初期設定はオン)\n・*.min.js などの圧縮ファイルを除く(初期設定はオン)\n・除くフォルダ名(;区切り)', 9500);
+
+    d.chapter('除外をゆるめる');
+    d.cap('いま 10 ファイルが数えられています。\n圧縮ファイルの除外を外し、除くフォルダ名を「bin;obj」だけにして、数え直してみます。');
+    tap(d, 'result-lang', 'SkipMinCheck', { dur: 1000 }); to(d, 'result-lang', 'ExcludeBox', { dur: 800 }); d.click(); d.scene('find-typed.jpg');
+    markR(d, U('find-typed', 'SkipMinCheck', 'ExcludeBox'), '', 4200); d.wait(8200);
+    tap(d, 'find-typed', 'CountButton', { dur: 1000 }); d.scene('find-result.jpg', { fade: 450 }); d.wait(600);
+    d.cap('12 ファイルに増えました。\napp.min.js(圧縮した JavaScript)と、node_modules の中の index.js が、新しく数えられたものです。');
+    zoom(d, 'find-result', 'StatusText', 'TotalText'); mark(d, 'find-result', 'StatusText', '12ファイル', 4200); d.wait(8800);
+    d.cam(null, { dur: 700 });
+    d.cap('node_modules・bin・obj・.git のような「他人のコード・ビルドの出力」は、ふだんは数えたくないので、初期設定ではすべて除いています。');
+    d.wait(8000);
+
+    d.chapter('サブフォルダを含めない');
+    d.cap('「サブフォルダも含める」を外すと、選んだフォルダの直下のファイルだけを数えます。');
+    tap(d, 'find-result', 'RecurseCheck', { dur: 1000 }); d.scene('find-norecurse-typed.jpg'); d.wait(2500);
+    tap(d, 'find-norecurse-typed', 'CountButton', { dur: 1000 }); d.scene('find-norecurse.jpg', { fade: 450 }); d.wait(600);
+    d.cap('この2つのフォルダは、直下にはソースファイルがないので、0 ファイルでした。\nフォルダの中のファイルを1つずつ数えるときは、「ファイルを追加…」で個別に入れることもできます。');
+    mark(d, 'find-norecurse', 'StatusText', '0ファイル', 4200); d.wait(9500);
+    d.cap('そのほか、読めないファイル・バイナリ・20MB を超えるファイルは数えず、ステータスの欄にその件数が出ます。'); d.wait(7000);
+  };
+
+  // ---------- 結果の見かた ----------
+  SCRIPTS.results = function (d) {
+    d.chapter('合計'); d.scene('result-lang.jpg'); begin(d);
+    say(d, DUMMY + '\n数え終わると、一番上に合計が出ます。', 6500);
+    zoom(d, 'result-lang', 'StatusText', 'TotalText'); markR(d, U('result-lang', 'TotalText'), '', 4200); d.wait(500);
+    say(d, '「ステップ数 105(ファイル 10 ／ 全行 105・コード 62・コメント 26・空行 17)」\n= 数えたファイルの数と、全行・コード・コメント・空行の合計です。', 10000);
+    d.cam(null, { dur: 700 });
+    mark(d, 'result-lang', 'StatusText', '数えたファイル数', 3600);
+    say(d, 'ボタンの右の「10 ファイルを数えました」などは、数えたファイルの数です。バイナリや20MB超を除いたときは、その件数もここに出ます。');
+
+    d.chapter('言語別');
+    d.cap('「言語別」の表です。言語ごとのファイル数・ステップ数・全行・コード・コメント・空行が、ステップ数の多い順に並びます。');
+    zoomR(d, P('result-lang', 'LanguageGrid')); markR(d, P('result-lang', 'LanguageGrid'), '言語別', 4000); d.wait(7000);
+    d.cap('どの言語がコードの中心か、コメントが多い言語はどれか、が一目で分かります。'); d.wait(5600);
+    d.cam(null, { dur: 700 });
+
+    d.chapter('ファイル別');
+    d.cap('「ファイル別」のタブに切り替えます。');
+    tap(d, 'result-lang', 'n:ファイル別', { dur: 1000 }); d.scene('result-files.jpg');
+    d.cap('1ファイルごとの数が出ます。大きいファイルや、コメントだらけのファイルを探すのに使えます。\n列の見出し(「ステップ数」など)を押すと、その列で並べ替えられます。');
+    zoomR(d, P('result-files', 'FileGrid')); markR(d, P('result-files', 'hdr'), '見出しを押して並べ替え', 4600); d.wait(9500);
+    d.cam(null, { dur: 700 });
+
+    d.chapter('持ち出す');
+    d.cap('「CSVに保存…」は、ファイル別の結果と、最後の合計の行を CSV にします。Excel で文字化けしない形式です。');
+    mark(d, 'result-files', 'CsvButton', 'CSVに保存', 3600); to(d, 'result-files', 'CsvButton', { dur: 1000 }); d.wait(7000);
+    d.cap('「合計をコピー」は、言語別の表を、Excel やスプレッドシートにそのまま貼れる形(タブ区切り)でコピーします。');
+    mark(d, 'result-files', 'CopyButton', 'コピー', 3600); to(d, 'result-files', 'CopyButton', { dur: 900 }); d.wait(7000);
+    d.cap('このデモでは、保存やコピーは実行していません。'); d.wait(3500);
+  };
+
+  DesktopDemo.start({
+    title: 'StepCounter 機能デモ', icon: '🧮', back: 'index.html', backLabel: '← StepCounter の図解にもどる',
+    lead: '最初に全体紹介(約2分)を見ると、使い方のひととおりが分かります。そのあと、気になる機能を1本ずつの短いデモで見られます。実際のアプリの画面を使っています。数えているのは、デモ用に作った架空のサンプルコードです。',
+    frame: { w: FW, h: FH, title: 'StepCounter ― サンプルコードで動作' }, imgBase: 'demo-img/',
+    features: [
+      { id: 'overview', icon: '🎬', title: '全体紹介', desc: 'フォルダを入れてから、ステップ数を数えて、表を見るまでの流れを、通しで見ます。', sec: 'まずは全体を見る', script: SCRIPTS.overview },
+      { id: 'targets', icon: '📁', title: '数えるものを入れる', desc: 'フォルダ・ファイルの追加、ドラッグ&ドロップ、外しかた。', sec: '機能ごとのデモ', script: SCRIPTS.targets },
+      { id: 'include', icon: '☑️', title: 'ステップ数に含める行', desc: 'コード行・コメント行・空行の違いと、除いたときの数の変わりかた。', sec: '機能ごとのデモ', script: SCRIPTS.include },
+      { id: 'langs', icon: '🔤', title: '数える言語', desc: '24言語の選びかた、「すべて外す」「主要だけ」「すべて選ぶ」。', sec: '機能ごとのデモ', script: SCRIPTS.langs },
+      { id: 'find', icon: '🔎', title: '探し方', desc: 'サブフォルダ・圧縮ファイル・除くフォルダ名。', sec: '機能ごとのデモ', script: SCRIPTS.find },
+      { id: 'results', icon: '📊', title: '結果の見かた', desc: '合計・言語別・ファイル別の表、CSV 保存とコピー。', sec: '機能ごとのデモ', script: SCRIPTS.results }
+    ]
+  });
+})();
+</script>
+</body>
+</html>
