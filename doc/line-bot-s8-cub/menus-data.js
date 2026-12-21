@@ -254,22 +254,16 @@ window.CUB_MENUS = {
   "layout": [
    [
     {
-     "label": "👤 メンバ編集",
+     "label": "✅ 出欠",
+     "color": "#FFF59D",
+     "kind": "liff",
+     "view": "attendance"
+    },
+    {
+     "label": "✏️ 編集",
      "color": "#FFE0B2",
      "kind": "switch",
-     "target": "admins"
-    },
-    {
-     "label": "👥 グループ編集",
-     "color": "#B3E5FC",
-     "kind": "switch",
-     "target": "groups"
-    },
-    {
-     "label": "🏕️ 組編集",
-     "color": "#FFE082",
-     "kind": "liff",
-     "view": "units-add"
+     "target": "edit"
     }
    ],
    [
@@ -294,31 +288,59 @@ window.CUB_MENUS = {
    ]
   ]
  },
+ "edit": {
+  "name": "s8-cub 編集サブメニュー",
+  "rowHeight": null,
+  "layout": [
+   [
+    {
+     "label": "👤 メンバ編集",
+     "color": "#FFE0B2",
+     "kind": "switch",
+     "target": "admins"
+    },
+    {
+     "label": "👥 グループ編集",
+     "color": "#B3E5FC",
+     "kind": "switch",
+     "target": "groups"
+    }
+   ],
+   [
+    {
+     "label": "🏕️ 組編集",
+     "color": "#FFE082",
+     "kind": "liff",
+     "view": "units-add"
+    },
+    {
+     "label": "◀ 戻る",
+     "color": "#CFD8DC",
+     "kind": "switch",
+     "target": "admin"
+    }
+   ]
+  ]
+ },
  "events": {
   "name": "s8-cub 活動内容サブメニュー",
   "rowHeight": null,
   "layout": [
    [
     {
-     "label": "✅ 出欠",
-     "color": "#FFF59D",
-     "kind": "liff",
-     "view": "attendance"
-    },
-    {
      "label": "活動編集",
      "color": "#DCEDC8",
      "kind": "switch",
      "target": "events-edit"
-    }
-   ],
-   [
+    },
     {
      "label": "予定一覧",
      "color": "#C8E6C9",
      "kind": "message",
      "text": "予定一覧"
-    },
+    }
+   ],
+   [
     {
      "label": "予定表",
      "color": "#A5D6A7",
@@ -437,7 +459,7 @@ window.CUB_MENUS = {
      "label": "◀ 戻る",
      "color": "#CFD8DC",
      "kind": "switch",
-     "target": "admin"
+     "target": "edit"
     }
    ]
   ]
@@ -471,7 +493,7 @@ window.CUB_MENUS = {
      "label": "◀ 戻る",
      "color": "#CFD8DC",
      "kind": "switch",
-     "target": "admin"
+     "target": "edit"
     }
    ]
   ]
