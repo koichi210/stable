@@ -324,9 +324,9 @@
         '<p>名前が決まったら <code>FileMng.Move(src, dst)</code> で<b>実際に改名</b>します(ファイルは <code>File.Move</code>、フォルダは <code>Directory.Move</code>)。</p>' +
         '<ul><li>成功した1件ごとに <code>AddRestoreItem(src, dst)</code> で<b>復元スタック</b>へ積む(図の黄色い板)</li>' +
         '<li>失敗した件は <code>FileMng.GetErrorText</code> で <code>Src=… / Dst=…</code> にして集め、最後に<b>エラー一覧のダイアログ</b>で見せる</li>' +
-        '<li>全件が終わったら <code>IncrementSerialNumber()</code> で<b>操作の番号を1つ進める</b>。同じ番号の記録=「1回の操作」</li></ul>' +
+        '<li>全件が終わったら <code>FinishExecution()</code> で<b>操作の番号を1つ進める</b>。同じ番号の記録=「1回の操作」。戻せる記録が無い実行(コピーなど)では進めない</li></ul>' +
         '<p>復元用の記録は、<code>StcProcessMemory</code>(<code>_Common\\ProcessMemory.cs</code>)が持つ <code>List&lt;RestoreStruct&gt;</code>。<b>メモリ上だけ</b>なので、アプリを閉じると消えます。</p>' +
-        '<p class="gg-files">📄 <code>FileMng.Move</code>、<code>StcProcessMemory.AddRestoreItem</code> / <code>IncrementSerialNumber</code></p>',
+        '<p class="gg-files">📄 <code>FileMng.Move</code>、<code>FileMng.FinishExecution</code>、<code>StcProcessMemory.AddRestoreItem</code></p>',
         ['n-stackA', 'n-stackA2', 'n-stackA3', 'sA0', 'sA1', 'sA2', 'sA3']),
       step(6, '⑥ 一覧を更新する',
         '<p>エラーがあればダイアログを出し、最後に <code>UpdateListBox()</code> で<b>一覧を作り直し</b>ます(① と同じ処理)。</p>' +
@@ -341,7 +341,7 @@
         '<ol><li><code>DecrementSerialNumber()</code>: 番号を1つ戻す(0なら「これ以上復元できません」)</li>' +
         '<li><code>HasRestoreItem()</code> が真の間(=<b>直前の操作と同じ番号</b>の記録がある間)、<code>PopRestoreItem</code> で<b>後に積んだものから</b>取り出す</li>' +
         '<li>取り出した <code>(src, dst)</code> を <code>Move(dst, src)</code> で<b>逆向きに</b>移動</li></ol>' +
-        '<p>押すたびに1回分ずつ、さらに前の操作へ戻れます。<code>Rename</code> と <code>Function</code> は<b>別々の記録</b>(それぞれの <code>FileMng</code>)を持っています。タイムスタンプの更新・コピー・空フォルダ削除は記録しないので戻せません。</p>' +
+        '<p>押すたびに1回分ずつ、さらに前の操作へ戻れます。<code>Rename</code> と <code>Function</code> は<b>別々の記録</b>(それぞれの <code>FileMng</code>)を持っています。タイムスタンプの更新・コピー・空フォルダ削除は記録しないので戻せません(「復元」を押すと、その前の、戻せる操作が戻ります)。</p>' +
         '<p class="gg-files">📄 <code>FileMng.RestoreAll</code>、<code>MainWindow.button_Restore_Click</code></p>',
         ['n-list2', 'n-stackB', 'n-stackB2', 'n-stackB3', 'sB0', 'sB1', 'sB2', 'sB3']),
       {

@@ -102,7 +102,7 @@
           '<li>.NET <code>System.IO</code>: 実際のファイル操作</li>' +
           '<li>共通部品 <code>StcProcessMemory.AddRestoreItem</code>: 「元に戻す」用に記録</li>' +
           '<li>画面 <code>ListupRenameTargetDirectory</code>: 一覧を取り直す</li></ol>' +
-          '<p class="gg-note">1回の実行が終わると <code>IncrementSerialNumber</code> で「1回分」を確定します。</p>',
+          '<p class="gg-note">1回の実行が終わると <code>CommitBatch</code> で「1回分」を確定します(何も変わらなかった実行は数えません)。</p>',
       },
       {
         title: '③ 連番にする：いったん別名にしてから',
@@ -193,7 +193,7 @@
         title: 'テスト：画面を開かずに確かめる',
         nodes: ['logic', 'sorter', 'mover', 'history', 'scan'],
         html:
-          '<p>名前の決め方などは<b>画面を知らない部品</b>なので、テストから直接呼べます。<b>123件</b>のテストがあります。</p>' +
+          '<p>名前の決め方などは<b>画面を知らない部品</b>なので、テストから直接呼べます。<b>126件</b>のテストがあります。</p>' +
           '<ul><li>リネームや復元は、<b>一時フォルダに本物のファイル</b>を作って確かめる</li><li>本物の設定やフォルダには触らない</li></ul>',
         detail:
           '<p>画面から切り離した、このアプリだけの規則と部品です(<code>InternalsVisibleTo</code> でテストから呼べる)。</p><table>' +
@@ -202,12 +202,12 @@
           '<tr><td><code>DirectoryScanner</code></td><td>MoveDir 専用。<code>FindFirstFileEx</code> でフォルダを1回だけ読み、階層ごとに並列(最大16)で「直下にファイルがあるフォルダ」を集める。リンクは辿らず、長いパス対応</td></tr>' +
           '<tr><td><code>Utils : StcUtils</code></td><td>重複回避(<code>AvoidFolderNameConflict</code> / <code>AvoidFileNameConflict</code>)、大文字小文字だけ違う改名(<code>RenameDirectory</code>)、一覧の行検索(<code>FindRow</code>)</td></tr>' +
           '<tr><td><code>FileSorter</code></td><td>フォルダ内を <code>000.ext</code>… に連番リネーム(2段階)。<code>Restore</code> で元に戻す</td></tr>' +
-          '<tr><td><code>ProcessMemoryExtensions</code></td><td>履歴を逆順に戻す <code>RestoreLastBatch</code>(拡張メソッド)</td></tr>' +
+          '<tr><td><code>ProcessMemoryExtensions</code></td><td>1回分を確定する <code>CommitBatch</code> と、履歴を逆順に戻す <code>RestoreLastBatch</code>(拡張メソッド)</td></tr>' +
           '<tr><td><code>ListViewRow</code></td><td>一覧の1行(<code>row[0]</code>…)。値を書き換えると画面にも反映(INotifyPropertyChanged)</td></tr>' +
           '<tr><td><code>WorkerParams.cs</code></td><td><code>MoveFileWorkerParam</code> / <code>PartitionWorkerParam</code>。別スレッドへ渡す値のまとまり</td></tr>' +
           '<tr><td><code>WpfControlHelper</code></td><td>選択行の取得・列の一括設定・コンボからの検索</td></tr></table>' +
           '<table><tr><th>テスト(<code>Tests/FileArranger.Tests</code>)</th><th>件数</th></tr>' +
-          '<tr><td><code>LogicTests</code></td><td>39</td></tr><tr><td><code>UtilsTests</code></td><td>24</td></tr><tr><td><code>SaveRestoreTests</code></td><td>18</td></tr><tr><td><code>FileSorterTests</code></td><td>12</td></tr><tr><td><code>WpfControlHelperTests</code></td><td>11</td></tr><tr><td><code>MoveDirectoryTabTests</code></td><td>8</td></tr><tr><td><code>ProcessMemoryTests</code></td><td>6</td></tr><tr><td><code>RenameDirectoryTabTests</code></td><td>5</td></tr></table>',
+          '<tr><td><code>LogicTests</code></td><td>39</td></tr><tr><td><code>UtilsTests</code></td><td>24</td></tr><tr><td><code>SaveRestoreTests</code></td><td>18</td></tr><tr><td><code>FileSorterTests</code></td><td>13</td></tr><tr><td><code>WpfControlHelperTests</code></td><td>11</td></tr><tr><td><code>MoveDirectoryTabTests</code></td><td>9</td></tr><tr><td><code>ProcessMemoryTests</code></td><td>6</td></tr><tr><td><code>RenameDirectoryTabTests</code></td><td>6</td></tr></table>',
       },
       {
         title: 'ファイル一覧とビルド',

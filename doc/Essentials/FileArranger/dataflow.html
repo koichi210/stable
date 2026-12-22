@@ -328,7 +328,7 @@
   STEPS.push(mk('history', '履歴と「元に戻す」',
     '<p>RenameDir と SortFileName は、操作を <code>StcProcessMemory</code> に記録します(メモリ上だけ。アプリを閉じると消えます)。</p><ul>' +
     '<li>リネームのたび <code>AddRestoreItem(src, dest)</code> で1件ずつ積む</li>' +
-    '<li>1回の実行が終わると <code>IncrementSerialNumber</code> で「1回分」を確定</li>' +
+    '<li>1回の実行が終わると <code>CommitBatch</code> で「1回分」を確定(何も変わらなかった実行は数えない)</li>' +
     '<li>「復元」は <code>RestoreLastBatch</code>: 番号を1つ戻し、積んだものを<b>逆順</b>に取り出して <code>move(dest, src)</code></li></ul>' +
     '<p>SortFileName は「一時名にする」「最終名にする」の2段階を1件ずつ積むので、逆順に戻すと元の名前に戻ります。</p>' +
     '<p>MoveDir / MoveFile / PartitionFile には復元はありません。</p>'));

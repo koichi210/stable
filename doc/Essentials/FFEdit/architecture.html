@@ -97,9 +97,9 @@
         detail:
           '<ol><li><code>button_Execute_Click</code> が、いま開いているタブで分岐。名称変換なら入力を確かめて(<code>IsFirstNumberValid</code> / <code>IsExtensionValid</code> / <code>IsPadNumberValid</code>)<code>ChangeName()</code> へ</li>' +
           '<li><code>ChangeName()</code> が <code>_rename</code> に <code>BaseDir</code> / <code>FileList</code>(<code>GetFileList()</code>)/ <code>Type</code> / <code>Param1,2</code> / <code>FirstNumber</code> / <code>PaddingDigits</code> / <code>KeepOriginalName</code> を詰め、<code>Execute()</code></li>' +
-          '<li><code>Rename.Execute()</code>: 1件ごとに新しい名前を計算し、<code>FileMng.Move</code>。成功なら <code>AddRestoreItem</code>、失敗ならエラー文字列に追加。最後に <code>IncrementSerialNumber()</code></li>' +
+          '<li><code>Rename.Execute()</code>: 1件ごとに新しい名前を計算し、<code>FileMng.Move</code>。成功なら <code>AddRestoreItem</code>、失敗ならエラー文字列に追加。最後に <code>FinishExecution()</code> で「1回分」を確定(戻せる記録が無い実行は数えない)</li>' +
           '<li>戻ってきた文字列が空でなければ <code>ErrorMsg</code> を表示。最後に <code>UpdateListBox()</code> で一覧を更新</li></ol>' +
-          '<p>「復元」は逆向き: <code>button_Restore_Click</code> → <code>Rename.Restore()</code> → <code>FileMng.RestoreAll()</code>。画面側は「戻せたか(bool)」だけを見て、戻せなければ「これ以上復元できません」を出します。</p>' +
+          '<p>「復元」は逆向き: <code>button_Restore_Click</code> → <code>Rename.Restore()</code> → <code>FileMng.RestoreAll()</code>。画面側は「戻せたか(bool)」だけを見て、戻せなければ「これ以上復元できません」を出します。タイムスタンプのタブでは「タイムスタンプの変更は復元できません」と知らせます。</p>' +
           '<p class="gg-files">📄 <code>MainWindow.xaml.cs</code> の <code>button_Execute_Click</code> / <code>ChangeName</code>、<code>Rename.cs</code> の <code>Execute</code></p>',
       },
       {
@@ -183,11 +183,11 @@
         title: 'テスト：本当に名前を変えて確かめる',
         nodes: ['rename', 'func', 'ts', 'exif', 'fm', 'history'],
         html:
-          '<p><b>90件</b>のテストがあります。一時フォルダに本物のファイルを作り、<b>実際に名前や日時を変えて</b>、結果を確かめます。</p>' +
+          '<p><b>93件</b>のテストがあります。一時フォルダに本物のファイルを作り、<b>実際に名前や日時を変えて</b>、結果を確かめます。</p>' +
           '<p>漢数字の変換や0埋めのように<b>文字だけで決まるもの</b>は、ファイルを使わずに確かめます。</p>',
         detail:
           '<p><b>FFEdit.csproj</b>: 従来形式(ToolsVersion 14)で、<code>WinExe</code>、WPF、<code>v4.0</code> Client、<b>x64固定</b>。NuGet は <code>PackageReference</code>(Newtonsoft.Json 13.0.4 / WindowsAPICodePack-Shell 1.1.1)。WinForms版FFEditと同じ設定ファイル形式のまま移植してあります。</p>' +
-          '<p><b>FFEdit.Tests</b>(MSTest 2.2.10、テストだけ <code>v4.7.2</code>): <code>RenameTests</code> / <code>NameConverterTests</code> / <code>FunctionTests</code> / <code>TimeStampTests</code> / <code>ExifDateTests</code> / <code>FileMngTests</code> / <code>ProcessMemoryTests</code> / <code>TimeTextTests</code> / <code>SaveRestoreTests</code> / <code>MainWindowTests</code>(テストメソッド計90)。<code>InternalsVisibleTo("FFEdit.Tests")</code> で <code>internal</code> のクラスを直接テストします。</p>' +
+          '<p><b>FFEdit.Tests</b>(MSTest 2.2.10、テストだけ <code>v4.7.2</code>): <code>RenameTests</code> / <code>NameConverterTests</code> / <code>FunctionTests</code> / <code>TimeStampTests</code> / <code>ExifDateTests</code> / <code>FileMngTests</code> / <code>ProcessMemoryTests</code> / <code>TimeTextTests</code> / <code>SaveRestoreTests</code> / <code>MainWindowTests</code>(テストメソッド計93)。<code>InternalsVisibleTo("FFEdit.Tests")</code> で <code>internal</code> のクラスを直接テストします。</p>' +
           '<ul><li>名前の計算は <code>private</code> なので、<code>Execute()</code> を通して<b>実際に一時フォルダでリネーム</b>し、ディスク上の結果で確かめる</li>' +
           '<li><code>MainWindowTests</code> は WPF のウィンドウを動かすため、専用の STA 実行補助(<code>_Common\\Wpf\\Tests\\StaRunner.cs</code>)を使う</li></ul>' +
           '<p>画面から切り離した <code>Rename</code> / <code>Function</code> / <code>TimeStamp</code> / <code>FileMng</code> を作ってあるのは、このためです。</p>' +
