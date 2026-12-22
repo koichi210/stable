@@ -31,8 +31,8 @@
 
     // ---- 試作ゲーム ----
     { id: 'FeasibilityStudy', name: 'FeasibilityStudy', emoji: '🔭', group: 'fs', href: 'doc/FeasibilityStudy/', center: true,
-      tech: '試作ゲーム10本 / Three.js 図解・遊び方',
-      summary: '試作ゲームの置き場。ゲームごとの仕組み図解と遊び方チュートリアル。' },
+      tech: '試作ゲーム10本 / Three.js 遊び方・内部設計',
+      summary: '試作ゲームの置き場。ゲームごとの遊び方チュートリアルと内部設計。' },
 
     // ---- 常駐・Web ----
     { id: 'SecretaryGadget', name: 'SecretaryGadget', emoji: '🗂️', group: 'side', href: 'doc/Essentials/SecretaryGadget/',
@@ -126,9 +126,9 @@
   var GAMES = [
     { id: 'ArcanaExplosion', name: 'ArcanaExplosion', emoji: '🃏', genre: 'card', href: FS + 'ArcanaExplosion/',
       tech: 'カードバトル / Python + Flask + HTML/JS',
-      summary: 'トランプ52枚がキャラクターとアイテムに化けるカードバトル。仕組み図解・設計図・遊び方がある。' },
+      summary: 'トランプ52枚がキャラクターとアイテムに化けるカードバトル。遊び方と内部設計がある。' },
     { id: 'TrumpTriBattle', name: 'トランプ三戦場バトル', emoji: '♠️', genre: 'card', href: FS + 'トランプ三戦場バトル/',
-      tech: 'トランプ対戦 / HTML/JS（1台版）+ Python・Flask（CPU/LAN版）',
+      tech: 'トランプ対戦 / Python・Flask（CPU戦・LAN対戦）',
       summary: '3つの戦場に同時に1枚ずつ出して、取った枚数で競うトランプ対戦。' },
     { id: 'haken', name: '覇権戦国', emoji: '⚔️', genre: 'board', href: FS + '覇権戦国/',
       tech: '駒の戦国バトル / TypeScript + Vite + Node(Express/ws)',

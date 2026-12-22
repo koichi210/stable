@@ -3,479 +3,234 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>スライム建国記 | 仕組み図解</title>
-<link rel="stylesheet" href="./guide.css">
+<title>スライム建国記 内部設計</title>
+<link rel="stylesheet" href="../../Essentials/lib/guide.css">
 <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
 <script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/controls/OrbitControls.js"></script>
-<script src="./guide.js"></script>
+<script src="../../Essentials/lib/guide.js"></script>
+<script src="../../Essentials/lib/arch-scene.js"></script>
 </head>
 <body>
 <script>
 (function () {
   var C = GameGuide.colors;
-  // 勢力の色（ゲーム本体のダークテーマの色に合わせる）
-  var COL = { player: '#3fb98d', neutral: '#8f8a72', ironhammer: '#d9b968', obsidian: '#d97e53' };
-  // index.html の AXIAL と TERRITORY_DATA をそのまま写したもの
-  var TERR = [
-    [0, 0, '始まりの森', 'player', 0, '魔素'], [1, 0, '陽だまりの畑', 'neutral', 22, '食料'], [1, -1, '鉄鎚の街道', 'ironhammer', 42, '木材'],
-    [0, -1, '銀霜の高地', 'neutral', 30, '魔素'], [-1, 0, '涸れ川の里', 'neutral', 25, '食料'], [-1, 1, '霧影の谷', 'neutral', 28, '木材'],
-    [0, 1, '蒼月の丘', 'neutral', 24, '魔素'], [2, 0, '黒曜の岩窟', 'obsidian', 50, '魔素'], [2, -1, '風切の砦', 'ironhammer', 38, '木材'],
-    [1, 1, '沼渦の底', 'neutral', 33, '食料'], [-1, 2, '朽木の砦', 'neutral', 27, '木材'], [-2, 1, '灰塵の廃墟', 'obsidian', 48, '魔素'],
-    [2, -2, '終焉の荒野', 'obsidian', 66, '魔素'],
-  ];
-  var R = 1.2; // 六角形の外接半径（3D）
-  function hexPos(q, r) { return [Math.sqrt(3) * R * (q + r / 2) - 0.5, 0, 1.5 * R * r]; }
-  function hexH(i) { return i === 0 ? 0.3 : 0.25 + TERR[i][4] / 30; }
-  function top(i, extra) { var p = hexPos(TERR[i][0], TERR[i][1]); p[1] = hexH(i) + (extra || 0); return p; }
-  var ARCH = 24;
-  var RES_X = -9;
-  var RES = [['mana', '魔素', '#9b84ff', 40, 8], ['food', '食料', '#5ee6a8', 60, 12], ['wood', '木材', '#c9955b', 50, 10]];
 
-  var shown = {};
-  function setL(g, id, text, o) {
-    if (shown[id] === text) return;
-    shown[id] = text;
-    g.setLabel(id, text, o);
-  }
-  function setColumn(g, key, v, max) {
-    var c = g.get('col-' + key), h = Math.max(0.02, v / 40);
-    c.scale.y = h; c.position.y = h / 2;
-  }
-
-  GameGuide.start({
-    title: 'スライム建国記',
-    back: '../index.html',
-    subtitle: '六角形の地図を交渉と制圧で塗り替える国造りシミュレーション（index.html をダブルクリックで遊べる・サーバー不要）',
-    camera: { pos: [0, 12, 11], target: [0, 0, 0] },
-
-    build: function (g) {
-      // ---------- 世界地図（13マス） ----------
-      g.group('map', {});
-      TERR.forEach(function (t, i) {
-        var p = hexPos(t[0], t[1]), h = hexH(i);
-        g.cylinder({ id: 'hex' + i, parent: 'map', radius: R * 0.93, height: h, segments: 6, pos: [p[0], h / 2, p[2]], color: COL[t[3]], roughness: 0.8 });
-        g.label(t[2] + (i === 0 ? '\n本拠地' : '\n強さ ' + t[4]), [p[0], h + 0.55, p[2]], { id: 'hl' + i, parent: 'map', size: 0.22, color: '#ffffff', bg: '#00000077' });
-      });
-      // 本拠地のスライム
-      g.group('slime', { pos: top(0) });
-      g.sphere({ id: 'slime-body', parent: 'slime', radius: 0.42, pos: [0, 0.32, 0], color: '#4fd6a0', emissive: '#2f9e78', emissiveIntensity: 0.25, roughness: 0.3 });
-      g.sphere({ parent: 'slime', radius: 0.06, pos: [-0.14, 0.42, 0.37], color: '#1a1a1a' });
-      g.sphere({ parent: 'slime', radius: 0.06, pos: [0.14, 0.42, 0.37], color: '#1a1a1a' });
-      // 凡例
-      g.group('legend', { pos: [0, 0, 6.2] });
-      [['自国', 'player'], ['無所属の村', 'neutral'], ['鉄鎚商業連合', 'ironhammer'], ['黒曜の残党', 'obsidian']].forEach(function (l, i) {
-        var x = (i - 1.5) * 3.2;
-        g.cylinder({ parent: 'legend', radius: 0.3, height: 0.12, segments: 6, pos: [x - 0.8, 0.06, 0], color: COL[l[1]] });
-        g.label(l[0], [x + 0.35, 0.3, 0], { parent: 'legend', size: 0.26, color: '#ffffff' });
-      });
-      g.label('柱の高さ＝勢力の強さ（strength）', [0, 0.3, 1.0], { id: 'lbl-height', parent: 'legend', size: 0.26, color: '#cfd8ff' });
-
-      // ---------- 資源の柱（左） ----------
-      RES.forEach(function (r, i) {
-        var z = (i - 1) * 1.6;
-        g.cylinder({ id: 'col-' + r[0], radius: 0.5, height: 1, pos: [RES_X, 0.5, z], color: r[2], emissive: r[2], emissiveIntensity: 0.15 });
-        g.label(r[1] + ' ' + r[3], [RES_X - 1.6, 0.6, z], { id: 'cl-' + r[0], size: 0.28, bg: '#000000aa', color: '#ffffff' });
-      });
-      ['mana', 'food', 'wood'].forEach(function (k) { setColumn(g, k, k === 'mana' ? 40 : k === 'food' ? 60 : 50); });
-      g.flow(top(0, 0.2), [RES_X + 0.5, 1.6, -1.6], { id: 'f-mana', color: '#9b84ff', lift: 1.4, count: 4 });
-      g.flow(top(0, 0.2), [RES_X + 0.5, 1.6, 0], { id: 'f-food', color: '#5ee6a8', lift: 1.4, count: 4 });
-      g.flow(top(0, 0.2), [RES_X + 0.5, 1.6, 1.6], { id: 'f-wood', color: '#c9955b', lift: 1.4, count: 4 });
-      g.flow(top(1, 0.2), [RES_X + 0.5, 1.8, 0], { id: 'f-bonus', color: '#5ee6a8', lift: 2.6, count: 5 });
-      g.label('陽だまりの畑を取ると\n食料 +3（2＋22÷12）', [1.5, 3.4, 0.4], { id: 'lbl-bonus', size: 0.26, bg: '#000000aa', color: '#5ee6a8' });
-
-      // ---------- 「次の日へ」の進行表示 ----------
-      g.label('', [-2, 5.2, -1], { id: 'phase-lbl', size: 0.36, bg: '#000000bb', color: C.gold });
-      g.label('', [0, 0, 0], { id: 'event-lbl', size: 0.28, bg: '#000000aa', color: '#ffffff' });
-
-      // ---------- 交渉・制圧のサイコロ（右） ----------
-      g.group('roll', { pos: [8, 0, 1.5] });
-      g.box({ parent: 'roll', size: [5, 0.2, 0.6], pos: [0, 0.1, 0], color: '#3a2a2a' });
-      g.box({ id: 'roll-ok', parent: 'roll', size: [5 * 0.42, 0.24, 0.62], pos: [-2.5 + 2.5 * 0.42, 0.12, 0], color: C.good, edges: false });
-      g.label('0', [-2.5, 0.35, 0.65], { parent: 'roll', size: 0.22, color: '#ffffff' });
-      g.label('100', [2.5, 0.35, 0.65], { parent: 'roll', size: 0.22, color: '#ffffff' });
-      g.label('この中に入れば成功（42%）', [-1.45, 0.4, -0.8], { parent: 'roll', size: 0.24, color: C.good });
-      g.cylinder({ id: 'roll-mark', parent: 'roll', radius: 0.12, radiusTop: 0.02, height: 0.6, pos: [0, 0.55, 0], color: '#ffffff', emissive: '#ffffff', emissiveIntensity: 0.4, rot: [Math.PI, 0, 0] });
-      g.label('', [0, 1.6, 0], { id: 'roll-lbl', parent: 'roll', size: 0.3, bg: '#000000aa', color: '#ffffff' });
-      g.arrow(top(0, 0.5), top(1, 0.4), { id: 'arr-take', color: C.good, lift: 1.2 });
-
-      // ---------- 施設と仲間（手前） ----------
-      g.group('base', { pos: [0, 0, 9.5] });
-      var B = [['集落庁舎', '全生産 ×(1＋0.15×Lv)', '#b8b2d6', null], ['農場', '食料 +3/Lv', '#5ee6a8', '牧人\nミュー\n食料 +2/Lv'],
-        ['工房', '木材 +3/Lv', '#c9955b', '匠\nドナ\n木材 +2/Lv'], ['魔導書庫', '魔素 +3/Lv\n交渉力 +5/Lv', '#9b84ff', '知恵袋\nソアレ\n交渉力 +6/Lv'],
-        ['訓練場', '制圧力 +7/Lv\n（守りにも効く）', '#ff8f6b', '猛将\nガロン\n制圧力 +6/Lv']];
-      B.forEach(function (b, i) {
-        var x = (i - 2) * 3.4;
-        g.box({ id: 'bld' + i, parent: 'base', size: [1.6, 1.2, 1.4], pos: [x, 0.6, 0], color: b[2], label: b[0] + ' Lv1\n' + b[1], labelSize: 0.3, labelBg: '#000000aa' });
-        if (b[3]) {
-          g.sphere({ id: 'cmp' + i, parent: 'base', radius: 0.35, pos: [x, 0.35, 1.6], color: '#4fd6a0', roughness: 0.4 });
-          g.label(b[3], [x, 0.3, 2.9], { parent: 'base', size: 0.28, color: '#cfffe5' });
-        }
-      });
-
-      // ---------- 進化（奥） ----------
-      g.group('evo', { pos: [0, 0, -9] });
-      var STAGES = [['名もなきスライム', 0], ['意思を宿すスライム', 30], ['森の盟主', 80], ['王権を纏う者', 160], ['終焉を統べるもの', 280]];
-      STAGES.forEach(function (s, i) {
-        var x = (i - 2) * 3.2, r = 0.3 + i * 0.14;
-        g.sphere({ id: 'evo' + i, parent: 'evo', radius: r, pos: [x, r, 0], color: i === 4 ? '#ffd166' : '#4fd6a0', emissive: i === 4 ? '#ffd166' : '#2f9e78', emissiveIntensity: 0.15 + i * 0.07, roughness: 0.3 });
-        g.label(s[0] + '\n経験 ' + s[1] + '〜\n力 +' + (i * 8), [x, 2 * r + 0.75, 0], { parent: 'evo', size: 0.22, color: '#ffffff', bg: '#00000077' });
-      });
-      g.box({ parent: 'evo', size: [13, 0.06, 0.12], pos: [0, 0.03, 1.4], color: '#4a4466', edges: false });
-      g.sphere({ id: 'evo-mark', parent: 'evo', radius: 0.18, pos: [-6.4, 0.2, 1.4], color: C.gold, emissive: C.gold, emissiveIntensity: 0.6 });
-      g.label('経験', [-6.4, 0.8, 1.4], { id: 'evo-lbl', parent: 'evo', size: 0.26, bg: '#000000aa', color: C.gold });
-
-      // ---------- 勢力AI ----------
-      g.arrow(top(7, 0.4), top(1, 0.4), { id: 'arr-ai1', color: COL.obsidian, lift: 1.4, radius: 0.06 });
-      g.arrow(top(1, 0.4), top(6, 0.4), { id: 'arr-ai2', color: COL.obsidian, lift: 1.2, radius: 0.06 });
-      g.label('', [0, 0, 0], { id: 'ai-lbl', size: 0.28, bg: '#000000bb', color: '#ffd0b8' });
-
-      // ---------- 外交の関係値バー（右手前） ----------
-      g.group('dip', { pos: [9.5, 0, 3.6] });
-      [['鉄鎚商業連合', COL.ironhammer, 0], ['黒曜の残党', COL.obsidian, 1.8]].forEach(function (f, i) {
-        g.box({ parent: 'dip', size: [5, 0.16, 0.5], pos: [0, 0.08, f[2]], color: '#2a2638' });
-        g.label(f[0], [-3.6, 0.35, f[2]], { parent: 'dip', size: 0.24, color: f[1] });
-        g.sphere({ id: 'dip-m' + i, parent: 'dip', radius: 0.2, pos: [(i === 0 ? 15 : -15) * 0.025, 0.3, f[2]], color: f[1], emissive: f[1], emissiveIntensity: 0.4 });
-      });
-      g.box({ parent: 'dip', size: [0.06, 0.5, 2.6], pos: [60 * 0.025, 0.25, 0.9], color: C.good, edges: false });
-      g.label('60：同盟を申し込める', [60 * 0.025, 0.3, 2.95], { parent: 'dip', size: 0.22, color: C.good });
-      g.label('−100', [-2.5, 0.3, 2.5], { parent: 'dip', size: 0.2, color: '#ffffff' });
-      g.label('0', [0, 0.3, 2.5], { parent: 'dip', size: 0.2, color: '#ffffff' });
-      g.label('100', [2.5, 0.3, 2.5], { parent: 'dip', size: 0.2, color: '#ffffff' });
-      g.label('', [0, 1.4, 0], { id: 'dip-lbl', parent: 'dip', size: 0.28, bg: '#000000bb', color: '#ffffff' });
-
-      // ---------- アーキテクチャ図（x=24 付近） ----------
-      var A = ARCH;
-      g.plate({ id: 'arch-file', size: [13, 12.6], pos: [A, 0.02, 0], color: '#26223a', opacity: 0.85, label: 'スライム建国記 フォルダ（index.html をダブルクリック）', labelSize: 0.36, labelOffset: [0, 1.5, -6.5] });
-      // 上半分：ファイルの分け方
-      g.box({ id: 'arch-html', size: [11.5, 0.4, 1.0], pos: [A, 0.2, -5.2], color: '#4a6fa5', label: 'index.html  画面の骨組み（パネルの「空の入れ物」）＋ <script> を5本読む', labelSize: 0.3, labelBg: '#000000aa' });
-      g.box({ id: 'arch-css', size: [11.5, 0.4, 1.0], pos: [A, 0.2, -3.8], color: '#7b5cff', label: 'style.css  見た目（色はCSS変数・ダークモード対応）', labelSize: 0.3, labelBg: '#000000aa' });
-      var JS = [['data', 'data.js\n固定データ', '#2b9a6b'], ['rules', 'rules.js\nルール', C.enemy], ['store', 'store.js\n状態とセーブ', '#c9955b'],
-        ['view', 'view.js\n画面', '#4fa3ff'], ['main', 'main.js\nつなぎ役', C.third]];
-      JS.forEach(function (j, i) {
-        g.box({ id: 'js-' + j[0], size: [2.1, 0.6, 1.2], pos: [A + (i - 2) * 2.4, 0.3, -1.9], color: j[2], label: j[1], labelSize: 0.28, labelBg: '#000000aa' });
-        if (i < 4) g.flow([A + (i - 2) * 2.4 + 1.05, 0.5, -1.9], [A + (i - 1) * 2.4 - 1.05, 0.5, -1.9], { id: 'af-load' + i, color: '#ffffff', lift: 0.3, count: 2 });
-      });
-      g.label('js/ の5本を、この順に ふつうの <script> で読む', [A, 0.3, -0.75], { id: 'lbl-order', size: 0.22, color: '#ffffff', bg: '#00000088' });
-      // 下半分：行動 → commit の流れ（箱の色＝その処理があるファイルの色）
-      g.box({ id: 'arch-btn', size: [2.8, 0.5, 1.0], pos: [A - 4.6, 0.25, 4.9], color: '#4a4466', label: 'ボタン・地図の\nクリック', labelSize: 0.26, labelBg: '#000000aa' });
-      g.box({ id: 'arch-act', size: [2.6, 0.6, 1.2], pos: [A - 4.6, 0.3, 2.2], color: C.third, label: 'act()\n行動を呼ぶ', labelSize: 0.28, labelBg: '#000000aa' });
-      g.box({ id: 'arch-logic', size: [2.8, 0.6, 1.2], pos: [A - 1.5, 0.3, 2.2], color: C.enemy, label: '行動の関数\nstate を書きかえ\n変わったら true', labelSize: 0.28, labelBg: '#000000aa' });
-      g.box({ id: 'arch-state', size: [2.4, 0.9, 1.2], pos: [A + 1.6, 0.45, 2.2], color: C.gold, label: 'state\n（ゲームの全部）', labelSize: 0.3, labelBg: '#000000aa' });
-      g.cylinder({ id: 'arch-ls', radius: 0.8, height: 0.9, pos: [A + 4.6, 0.45, 2.2], color: '#8a6d3b', label: 'localStorage\nslime-nation-save-v3', labelSize: 0.28, labelBg: '#000000aa' });
-      g.plate({ id: 'arch-commit', size: [8.4, 1.9], pos: [A + 1.0, 0.03, 4.9], color: '#3a2f55', opacity: 0.9, label: 'commit()（main.js）：いつもこの順番', labelSize: 0.28, labelOffset: [0, 0.3, 1.3] });
-      g.box({ id: 'arch-settle', size: [2.4, 0.5, 1.1], pos: [A - 1.5, 0.25, 4.9], color: C.enemy, label: '① settle()\n進化・節目', labelSize: 0.26, labelBg: '#000000aa' });
-      g.box({ id: 'arch-render', size: [2.4, 0.5, 1.1], pos: [A + 1.0, 0.25, 4.9], color: '#4fa3ff', label: '② render()\n画面を更新', labelSize: 0.26, labelBg: '#000000aa' });
-      g.box({ id: 'arch-save', size: [2.4, 0.5, 1.1], pos: [A + 3.5, 0.25, 4.9], color: '#c9955b', label: '③ save()\n保存', labelSize: 0.26, labelBg: '#000000aa' });
-      g.flow([A - 4.6, 0.6, 4.4], [A - 4.6, 0.7, 2.8], { id: 'af-click', color: C.data, lift: 0.4, count: 3 });
-      g.flow([A - 3.3, 0.6, 2.2], [A - 2.9, 0.6, 2.2], { id: 'af-mut', color: C.third, lift: 0.4, count: 2 });
-      g.flow([A - 0.1, 0.6, 2.2], [A + 0.4, 0.8, 2.2], { id: 'af-write', color: C.enemy, lift: 0.4, count: 2 });
-      g.flow([A - 1.5, 0.6, 2.8], [A - 1.5, 0.5, 4.35], { id: 'af-commit', color: C.third, lift: 0.4, count: 3 });
-      g.flow([A - 0.3, 0.5, 4.9], [A - 0.2, 0.5, 4.9], { id: 'af-s2r', color: '#ffffff', lift: 0.3, count: 2 });
-      g.flow([A + 2.2, 0.5, 4.9], [A + 2.3, 0.5, 4.9], { id: 'af-r2s', color: '#ffffff', lift: 0.3, count: 2 });
-      g.flow([A + 1.6, 0.9, 2.8], [A + 1.0, 0.5, 4.35], { id: 'af-read', color: C.gold, lift: 0.5, count: 3 });
-      g.flow([A + 3.9, 0.5, 4.35], [A + 4.5, 0.9, 2.9], { id: 'af-save', color: '#c9955b', lift: 0.5, count: 3 });
-      g.label('true のときだけ', [A - 2.6, 0.9, 3.6], { id: 'al-true', size: 0.22, color: '#e2d4ff', bg: '#00000088' });
-      // セーブの中身
-      g.group('save-demo', { pos: [A + 9.6, 0, 2.2] });
-      g.label('{\n  turn: 12,\n  resources: {mana, food, wood},\n  exp: 74, lastStage: 1,\n  territories: [13個],\n  factions: {ironhammer, obsidian},\n  buildings: {...}, companions: {...},\n  selected: null,\n  milestones: {...}, log: [最大60件]\n}', [0, 1.8, 0], { parent: 'save-demo', size: 0.32, color: '#e8e2c0', bg: '#000000cc', bold: false });
-    },
+  ArchScene.start({
+    title: 'スライム建国記 内部設計',
+    subtitle: 'ボタンを押してから地図の色が変わるまで、どのファイルがどう動くか',
+    back: './index.html',
+    zones: [
+      { id: 'out', label: '🌏 外（人・起動・ブラウザの保存）', x: -18, z: -3.5, w: 9, d: 23 },
+      { id: 'game', label: '🟢 ゲームの中（ブラウザ）', x: 6, z: -3.5, w: 32, d: 23 },
+    ],
+    nodes: [
+      ['srv', -18, -12, '🚀 起動の入口\nbat → serve.mjs', C.server],
+      ['user', -18, -4, '🧑 遊ぶ人', C.me],
+      ['ls', -18, 5, '💾 ブラウザの保存\nlocalStorage', C.data],
+      ['view', -6, -12, '🎨 画面を描く\nview.js', C.third],
+      ['main', -6, -4, '🔗 つなぎ役\nmain.js', C.server],
+      ['store', -6, 5, '🩹 セーブと修復\nstore.js', C.neutral],
+      ['data', 6, -12, '📋 変わらない設定\ndata.js', C.gold],
+      ['rules', 6, -4, '⚖️ ルール\nrules.js', C.good],
+      ['state', 6, 5, '📦 ゲームの状態\nstate', C.data],
+      ['ai', 18, -4, '👹 まわりの勢力\nfactionAiTurn()', '#ff8fb1'],
+    ],
+    links: [
+      ['serve', 'srv', 'user', '画面を配る', C.server],
+      ['click', 'user', 'main', 'クリック', C.me],
+      ['act', 'main', 'rules', '行動を頼む', C.server],
+      ['settle', 'main', 'rules', '進化・節目', C.server],
+      ['cost', 'data', 'rules', '費用・強さ', C.gold],
+      ['change', 'rules', 'state', '書きかえる', C.good],
+      ['done', 'rules', 'main', '変わった？', C.good, 3.4],
+      ['draw', 'main', 'view', '描いて', C.server],
+      ['show', 'view', 'user', '新しい画面', C.third],
+      ['save', 'main', 'store', '保存して', C.server],
+      ['write', 'store', 'ls', 'JSONで書く', C.neutral],
+      ['read', 'ls', 'store', 'セーブを読む', C.data, 3.4],
+      ['fix', 'store', 'state', '直して作る', C.neutral],
+      ['turn', 'rules', 'ai', '勢力の番', C.good],
+      ['attack', 'ai', 'state', '土地をうばう', '#ff8fb1'],
+      ['map', 'data', 'view', '六角の座標', C.gold],
+    ],
 
     steps: [
       {
-        title: 'どんなゲーム？',
+        title: '全体像：5つのファイルの分担',
         html:
-          '<p>小さなスライムが森で目を覚まし、まわりの土地を仲間にして <b>国を広げていく</b> 1人用のシミュレーション。</p>' +
-          '<ul><li>地図は <b>六角形13マス</b>。最初の自国は真ん中の「始まりの森」だけ</li>' +
-          '<li>となりの土地を <b>交渉</b> か <b>制圧</b> で自国にする</li>' +
-          '<li>「次の日へ」ボタンで1日進むと、資源が増え、まわりの勢力も動く</li>' +
-          '<li>資源は <b>魔素・食料・木材</b> の3つ（最初は 40・60・50）</li></ul>' +
-          '<p>はっきりした「勝ち・負け」はなく、<b>発展度</b>（領地数×10＋施設Lvの合計×3＋経験）を伸ばしていく遊び。全13マスを取ると年代記にお祝いの一文が出る。</p>' +
-          '<p class="gg-files">📄 <code>js/store.js</code> の <code>freshState()</code> ／ <code>js/rules.js</code> の <code>developmentScore()</code></p>',
-        camera: { pos: [0, 12, 11], target: [0, 0, 0] },
-        focus: ['map', 'slime', 'legend'],
-        update: function (g, t) { g.get('slime').scale.set(1 + 0.06 * Math.sin(t * 3), 1 - 0.06 * Math.sin(t * 3), 1 + 0.06 * Math.sin(t * 3)); },
+          '<p>ブラウザだけで動くゲームです。<b>ルールは画面を知らず、画面はルールを変えません</b>。間をつなぐのは1か所だけです。</p>' +
+          '<table><tr><th>部品</th><th>受け持ち</th></tr>' +
+          '<tr><td>📋 設定</td><td>領地・費用など変わらない数字</td></tr>' +
+          '<tr><td>⚖️ ルール</td><td>成功率・生産・勢力の動き</td></tr>' +
+          '<tr><td>🎨 画面</td><td>状態を受け取って描くだけ</td></tr>' +
+          '<tr><td>🔗 つなぎ役</td><td>ボタン → ルール → 画面 → 保存</td></tr></table>' +
+          '<p>次のステップから、<b>白い荷物</b>が処理の順に運ばれます。</p>',
+        detail:
+          '<p><code>index.html</code> は空の入れ物(パネル)と <code>&lt;script&gt;</code> 5行だけ。読む順は <code>data.js → rules.js → store.js → view.js → main.js</code> で、<b>後のファイルが前のファイルを使います</b>。</p>' +
+          '<ul><li>それぞれが <code>window.SlimeNation</code> に自分の部品(<code>data</code> / <code>rules</code> / <code>store</code> / <code>view</code>)を登録する</li>' +
+          '<li><code>import</code> / <code>export</code>(ES modules)を使わないのは、ダブルクリック(<code>file://</code>)で開くと読み込めなくなるため</li>' +
+          '<li>ゲームの進み具合は全部 <code>state</code> という1つのオブジェクトの中。持ち主は <code>main.js</code></li></ul>' +
+          '<p class="gg-note">ドラッグで回転・ホイールで拡大。ステップごとに注目する箱が明るくなります。</p>',
       },
       {
-        title: '世界地図：六角形の13マス',
+        title: '① ボタン1つ：押してから状態が変わるまで',
+        run: ['click', 'act', 'cost', 'change', 'done'],
         html:
-          '<p>マスの場所は <b>アキシャル座標 (q, r)</b> という六角形用の座標で決めている。</p>' +
-          '<pre><code>となり ＝ (q+1,r) (q+1,r-1) (q,r-1)\n         (q-1,r) (q-1,r+1) (q,r+1)</code></pre>' +
-          '<p>となりの番号は座標から <b>最初に1回だけ</b> 計算して <code>NEIGHBOR_IDS</code> にしまっておく（マスの場所は変わらないので）。</p>' +
-          '<p>手を出せるのは <b>自国のどれかと接しているマスだけ</b>（ゲームでは点線で光る）。最初は真ん中のまわり6マスが対象。</p>' +
-          '<p>マスごとに <b>勢力の強さ</b>（22〜66）と <b>特産</b>（魔素・食料・木材）がある。いちばん強いのは右上の果て「終焉の荒野」（66）。</p>' +
-          '<p>画面の地図は、この座標を <code>x = 大きさ×√3×(q + r/2)</code>、<code>y = 大きさ×1.5×r</code>（大きさ＝15）でピクセルに直して SVG で描いている。</p>' +
-          '<p class="gg-files">📄 <code>js/data.js</code> の <code>AXIAL</code> / <code>NEIGHBOR_IDS</code> ／ <code>js/rules.js</code> の <code>isAdjacentToOwned()</code> / <code>canTarget()</code> ／ <code>js/view.js</code> の <code>axialToPixel()</code></p>',
-        camera: { pos: [0.5, 11, 8], target: [0.5, 0.5, 0] },
-        focus: ['map', 'slime', 'legend'],
-        update: function (g, t) {
-          for (var i = 1; i <= 6; i++) {
-            var h = hexH(i), s = 1 + 0.12 * (0.5 + 0.5 * Math.sin(t * 4 + i));
-            var m = g.get('hex' + i);
-            m.scale.y = s; m.position.y = h * s / 2;
-          }
-        },
+          '<ol><li>つなぎ役が、押されたボタンの印を見て<b>行動の関数</b>を選ぶ</li>' +
+          '<li>ルールが「できるか」と「足りるか」を確かめる</li>' +
+          '<li>状態を書きかえ、<b>変わったら true</b> を返す</li></ol>' +
+          '<div class="gg-note">何も起きなかったら false。そのときは画面も保存も動きません。</div>',
+        detail:
+          '<ul><li><code>act(fn)</code>: 行動の関数を包み、<code>fn(state, …)</code> が <code>true</code> のときだけ <code>commit()</code> を呼ぶ。<code>nextTurn</code>・<code>doDiplomacy</code>・<code>doConquest</code>・<code>sendGift</code>・<code>proposeCeasefire</code>・<code>proposeAlliance</code>・<code>upgradeBuilding</code>・<code>trainCompanion</code> が全部この形</li>' +
+          '<li><b>イベント委任</b>: <code>onButton(box, attr, fn)</code> が外側の箱に1回だけ登録する。ボタンが描き直されても効く。印は <code>data-action</code> / <code>data-diplo</code> / <code>data-build</code> / <code>data-train</code></li>' +
+          '<li>地図のマスは <code>data-id</code>。クリックのほか Enter・Space でも選べる。選ぶだけなら <code>renderSelection()</code>(地図と詳細だけ)で、保存はしない</li>' +
+          '<li>押せるかどうかは <code>canSendGift</code> などを<b>画面とルールの両方</b>で使うので、判断がずれない</li></ul>' +
+          '<p class="gg-files">📄 <code>js/main.js</code> の <code>act()</code> / <code>bindEvents()</code></p>',
       },
       {
-        title: '「次の日へ」で起きること',
+        title: '② 後片付け：いつも同じ順で終わる',
+        run: ['settle', 'draw', 'show', 'save', 'write'],
         html:
-          '<p>ボタンを押すと、まず <code>rules.js</code> の <code>nextTurn()</code> が ①〜⑤ を、そのあと <code>main.js</code> の <code>commit()</code> が ⑥〜⑧ をする。</p>' +
-          '<ol><li>資源の生産（左の柱が伸びる）</li><li>経験 +1、日付 +1</li>' +
-          '<li>2つの勢力がそれぞれ行動（AI。停戦の残り日数もここで1減る）</li><li>同盟相手からの収入（+4）</li>' +
-          '<li><b>30%</b> の確率でランダムイベント（5種類）</li><li>進化したかチェック</li>' +
-          '<li>領地数の節目（5・10・13）チェック</li><li>画面を描き直して保存</li></ol>' +
-          '<p>⑥〜⑧ は「次の日へ」だけでなく、交渉・制圧・外交・施設の強化・仲間を鍛えるときにも、<b>同じ順番で</b> 通る。</p>' +
-          '<table><tr><th>イベント</th><th>効果</th></tr>' +
-          '<tr><td>行商人</td><td>木材 +8</td></tr><tr><td>行き倒れの魔物</td><td>経験 +6</td></tr>' +
-          '<tr><td>地割れ</td><td>木材 −6</td></tr><tr><td>豊作</td><td>食料 +10</td></tr><tr><td>怪しい影</td><td>なにも起きない</td></tr></table>' +
-          '<p class="gg-files">📄 <code>js/rules.js</code> の <code>nextTurn()</code> ／ <code>js/data.js</code> の <code>EVENTS</code> ／ <code>js/main.js</code> の <code>commit()</code></p>',
-        camera: { pos: [-3.5, 12, 13], target: [-3.5, 0.8, 0] },
-        show: ['phase-lbl', 'event-lbl', 'col-mana', 'col-food', 'col-wood', 'cl-mana', 'cl-food', 'cl-wood'],
-        enter: function () { shown['phase-lbl'] = null; shown['event-lbl'] = null; shown['cl-mana'] = shown['cl-food'] = shown['cl-wood'] = null; },
-        update: function (g, t) {
-          var k = t % 9.6, ph = Math.floor(k / 1.2), day = 1 + Math.floor(t / 9.6) + (ph >= 1 ? 1 : 0);
-          var names = ['① 生産', '② 経験+1・日付+1', '③ 勢力AI（2勢力）', '④ 同盟の贈り物', '⑤ 30%でイベント', '⑥ 進化チェック', '⑦ 節目チェック', '⑧ 描画して保存'];
-          setL(g, 'phase-lbl', (day) + '日目　' + names[ph], { size: 0.36, bg: '#000000bb', color: C.gold });
-          var grow = g.phase(k, 0, 1.0), loops = Math.floor(t / 9.6);
-          RES.forEach(function (r) {
-            var v = r[3] + r[4] * loops + Math.round(r[4] * grow);
-            setColumn(g, r[0], v);
-            g.get('cl-' + r[0]).position.y = v / 40 + 0.35;
-            setL(g, 'cl-' + r[0], r[1] + ' ' + v + (ph === 0 ? '（+' + r[4] + '）' : ''), { size: 0.28, bg: '#000000aa', color: '#ffffff' });
-          });
-          // ③ 勢力の土地は 50% で強さ +1
-          [2, 7, 8, 11, 12].forEach(function (i) {
-            var m = g.get('hex' + i), h = hexH(i), s = ph === 2 ? 1 + 0.08 * Math.sin(t * 10) : 1;
-            m.scale.y = s; m.position.y = h * s / 2;
-          });
-          var ev = g.get('event-lbl');
-          ev.visible = ph === 4;
-          setL(g, 'event-lbl', '豊作の兆し！ 食料 +10', { size: 0.28, bg: '#000000aa', color: '#5ee6a8' });
-          ev.position.set(RES_X, 3.6, 0);
-          g.get('slime-body').scale.setScalar(ph === 1 ? 1 + 0.1 * Math.sin(t * 8) : 1);
-        },
+          '<p>状態が変わったあとは、どの行動でも必ずこの順です。</p>' +
+          '<ol><li>進化したか、領地の節目に届いたかを調べる</li><li>画面を描き直す</li><li>保存する</li>' +
+          '<li>全部の領地がそろった<b>その時だけ</b>、クリア画面を出す</li></ol>' +
+          '<div class="gg-note">1か所にまとめたので、どこで経験が増えても進化を見のがしません。</div>',
+        detail:
+          '<pre><code>commit()\n  settle(state)  … checkEvolution → checkMilestones\n  render(state)\n  save(state)\n  クリアした瞬間なら showClear(state)</code></pre>' +
+          '<ul><li><code>checkEvolution</code>: 経験から出した段階(<code>stageIndexFor</code>)と <code>lastStage</code>(記録済みの段階)を比べ、上がっていたら年代記に書く</li>' +
+          '<li><code>checkMilestones</code>: <code>MILESTONES</code>(5・10・13領地)を1回ずつ記録。最後の <code>m13</code> が今 true になったときだけ <code>true</code> を返す</li>' +
+          '<li>クリア後も「このまま続ける」で同じ状態のまま遊べる</li></ul>' +
+          '<p class="gg-files">📄 <code>js/main.js</code> の <code>commit()</code> ／ <code>js/rules.js</code> の <code>settle()</code></p>',
       },
       {
-        title: '生産量の計算',
+        title: '③ 交渉と制圧：1つの関数で両方動かす',
+        run: ['act', 'cost', 'change', 'done'],
         html:
-          '<p>1日ごとの生産はこう決まる。</p>' +
-          '<pre><code>魔素 = 4 + 魔導書庫Lv×3\n食料 = 5 + 農場Lv×3 + 牧人Lv×2\n木材 = 4 + 工房Lv×3 + 匠Lv×2\n      ＋ 取った領地の特産ボーナス\nそれぞれ × (1 + 集落庁舎Lv×0.15) して四捨五入</code></pre>' +
-          '<p>領地のボーナスは <b>2 ＋ 強さ÷12（切り捨て）</b>。強い土地ほどたくさん生む。本拠地はボーナスなし。</p>' +
-          '<p>最初の状態だと <b>魔素 +8／食料 +12／木材 +10</b>。集落庁舎はLv1でもう ×1.15 がかかっている。</p>' +
-          '<p>例：「陽だまりの畑」（食料・強さ22）を取ると、食料が 5+3+2+<b>3</b>=13 → ×1.15 で <b>+15</b> に増える。</p>' +
-          '<p class="gg-files">📄 <code>js/rules.js</code> の <code>productionPerTurn()</code></p>',
-        camera: { pos: [-4.5, 9, 10], target: [-4, 0.8, 0] },
-        focus: ['map', 'col-mana', 'col-food', 'col-wood', 'cl-mana', 'cl-food', 'cl-wood', 'f-mana', 'f-food', 'f-wood', 'f-bonus', 'lbl-bonus', 'slime'],
-        show: ['f-mana', 'f-food', 'f-wood', 'f-bonus', 'lbl-bonus', 'col-mana', 'col-food', 'col-wood', 'cl-mana', 'cl-food', 'cl-wood'],
-        enter: function (g) { shown['cl-mana'] = shown['cl-food'] = shown['cl-wood'] = null; },
-        update: function (g, t) {
-          g.setColor('hex1', COL.player);
-          setL(g, 'cl-mana', '魔素 +8/日', { size: 0.28, bg: '#000000aa', color: '#ffffff' });
-          setL(g, 'cl-food', '食料 +15/日', { size: 0.28, bg: '#000000aa', color: '#5ee6a8' });
-          setL(g, 'cl-wood', '木材 +10/日', { size: 0.28, bg: '#000000aa', color: '#ffffff' });
-          g.pulse('hex1', t, 0.04);
-        },
-      },
-      {
-        title: '交渉と制圧：成功率の式',
-        html:
-          '<p>となりのマスを選ぶと、2つのやり方が選べる。</p>' +
-          '<pre><code>交渉力 = 領地数×3 + 魔導書庫Lv×5\n       + 知恵袋Lv×6 + 進化段階×8\n制圧力 = 領地数×3 + 訓練場Lv×7\n       + 猛将Lv×6 + 進化段階×8\n\n成功率 = 基本 + (力 − 相手の強さ) × 1.2\n         （8%〜92% に収める）\n基本：交渉 52 / 制圧 46</code></pre>' +
+          '<p>2つは流れが同じなので、<b>ちがう所だけを表</b>にして、1つの関数で動かします。</p>' +
           '<table><tr><th></th><th>交渉</th><th>制圧</th></tr>' +
-          '<tr><td>費用</td><td>魔素(15＋強さ×0.3)・食料(10＋強さ×0.2)</td><td>木材(15＋強さ×0.3)・魔素(10＋強さ×0.2)</td></tr>' +
-          '<tr><td>成功したら</td><td>経験+10・特産を強さ×0.5</td><td>経験+16・特産を強さ×0.6</td></tr>' +
-          '<tr><td>勢力との関係</td><td>成功 −8／失敗 −3</td><td>成功 −25／失敗 −5</td></tr></table>' +
-          '<p>最初に「陽だまりの畑」（強さ22）を狙うと、交渉 <b>42%</b>（魔素22・食料14）、制圧 <b>39%</b>（木材22・魔素14）。失敗しても費用は戻らない。</p>' +
-          '<p>勢力の土地に交渉するときは、その勢力との <b>関係値×0.25</b> が交渉力に足される。</p>' +
-          '<p>交渉と制圧は流れが同じなので、ちがうところ（費用・確率・経験・関係の変化）だけを <code>TERRITORY_ACTIONS</code> に書き、<code>actOnTerritory()</code> 1つで両方を動かしている。判定は、ボタンに出ていた成功率そのままで行う。</p>' +
-          '<p class="gg-files">📄 <code>js/rules.js</code> の <code>chance()</code> / <code>diplomacyPower()</code> / <code>conquestPower()</code> / <code>actOnTerritory()</code></p>',
-        camera: { pos: [3.8, 10, 12.5], target: [3.8, 0.5, 0.5] },
-        focus: ['hex0', 'hex1', 'hl0', 'hl1', 'slime', 'roll', 'arr-take'],
-        show: ['roll', 'arr-take'],
-        enter: function () { shown['roll-lbl'] = null; },
-        update: function (g, t) {
-          var k = t % 8, second = k >= 4, s = k % 4;
-          var land = second ? 0.25 : 0.70;
-          var x;
-          if (s < 1.6) x = Math.sin(s * 9) * 0.5 + 0.5 * Math.sin(s * 3.3); // ゆれる
-          else x = land * 2 - 1;
-          x = Math.max(-1, Math.min(1, x));
-          g.get('roll-mark').position.x = 2.5 * x;
-          var txt = s < 1.6 ? '交渉 42%… サイコロ中' : second ? '25 < 42 → 成功！\n経験 +10・食料 +11' : '70 ≧ 42 → 決裂…\n費用だけ失う';
-          setL(g, 'roll-lbl', txt, { size: 0.3, bg: '#000000aa', color: s < 1.6 ? '#ffffff' : second ? C.good : '#ff8f8f' });
-          if (second && s >= 1.6) { g.setColor('hex1', COL.player); g.pulse('hex1', t, 0.05); }
-        },
+          '<tr><td>基本の成功率</td><td>52</td><td>46</td></tr>' +
+          '<tr><td>もらえる経験</td><td>10</td><td>16</td></tr>' +
+          '<tr><td>勢力との関係</td><td>−8（失敗 −3）</td><td>−25（失敗 −5）</td></tr></table>' +
+          '<p>判定は、<b>ボタンに出ていた成功率そのまま</b>で行います。</p>',
+        detail:
+          '<pre><code>成功率 = 基本 + (力 − 土地の強さ) × 1.2   → 8〜92 に収める\n力の共通部分 = 領地数×3 + 進化段階×8\n交渉力 = 共通 + 魔導書庫Lv×5 + 知恵袋Lv×6\n制圧力 = 共通 + 訓練場Lv×7 + 猛将Lv×6</code></pre>' +
+          '<ul><li><code>TERRITORY_ACTIONS</code> に費用・確率・経験・特産の割合(0.5 / 0.6)・関係の変化・年代記の文を置き、<code>actOnTerritory(s, kind, id)</code> が読む</li>' +
+          '<li>順番: 狙えるか(<code>canTarget</code>)→ 払えるか → <b>成功率を計算</b> → 停戦・同盟を破る処理(<code>breakProtectionIfNeeded</code>、関係 −25)→ 支払い → 判定。破って関係が悪くなる前に計算するので、表示とずれない</li>' +
+          '<li>勢力の土地に交渉するときは、関係値×0.25 を交渉力に足す</li></ul>' +
+          '<p class="gg-files">📄 <code>js/rules.js</code> の <code>chance()</code> / <code>actOnTerritory()</code></p>',
       },
       {
-        title: '施設と仲間で力を伸ばす',
+        title: '④ 「次の日へ」：1日ぶんを順に進める',
+        run: ['click', 'act', 'change', 'turn', 'attack', 'done'],
         html:
-          '<p>本拠地には5つの施設、そして4人の仲間がいる。どれも資源を払ってLvを上げる。</p>' +
-          '<table><tr><th>施設</th><th>効果（1Lvあたり）</th></tr>' +
-          '<tr><td>集落庁舎</td><td>全生産 ×0.15</td></tr><tr><td>農場</td><td>食料 +3</td></tr><tr><td>工房</td><td>木材 +3</td></tr>' +
-          '<tr><td>魔導書庫</td><td>魔素 +3・交渉力 +5</td></tr><tr><td>訓練場</td><td>制圧力 +7（守りにも使われる）</td></tr></table>' +
-          '<pre><code>施設の費用 = 基本費用 × 1.55^(Lv−1)\n仲間の費用 = 食料(10＋Lv×8)・木材(6＋Lv×6)</code></pre>' +
-          '<p>施設は Lv が上がるたびに 1.55倍ずつ高くなるので、だんだん重くなる。仲間の名前は自由に書きかえられる（<b>10文字まで</b>。前後の空白は消え、空にすると元の名前に戻る）。</p>' +
-          '<p>名前の入力中は画面を描き直さず、保存だけする（描き直すと入力中の文字やカーソルが消えてしまうため）。画面に出すときは <code>escapeHtml()</code> を通すので、<code>&lt;</code> などを入れても表示がこわれない。</p>' +
-          '<p class="gg-files">📄 <code>js/data.js</code> の <code>BUILDINGS_META</code> / <code>COMPANION_META</code> ／ <code>js/rules.js</code> の <code>buildingCost()</code> / <code>companionCost()</code> / <code>normalizeName()</code></p>',
-        camera: { pos: [0, 9, 25.5], target: [0, 0.8, 10.2] },
-        show: ['base'],
-        focus: ['base'],
-        update: function (g, t) {
-          for (var i = 0; i < 5; i++) g.pulse('bld' + i, t + i * 0.7, 0.03);
-          [1, 2, 3, 4].forEach(function (i) { g.get('cmp' + i).position.y = 0.35 + 0.12 * Math.abs(Math.sin(t * 3 + i)); });
-        },
+          '<ol><li>画面の「＋○ /日」と<b>同じ量</b>の資源を受け取る</li>' +
+          '<li>経験と日付を1ずつ進める</li>' +
+          '<li>2つの勢力が、順番に動く</li>' +
+          '<li>30% の確率で、できごとを1つ起こす</li></ol>' +
+          '<div class="gg-note">資源は<b>勢力が動く前</b>に受け取ります。その日に土地をうばわれても、表示した分は必ず届きます。</div>',
+        detail:
+          '<pre><code>魔力 = 4 + 魔導書庫Lv×3\n食料 = 5 + 農場Lv×3 + 牧人Lv×2\n木材 = 4 + 工房Lv×3 + 匠Lv×2\n  + 取った領地の特産 (2 + 強さ÷12 の切り捨て)\nそれぞれ × (1 + 集落庁舎Lv×0.15) を四捨五入</code></pre>' +
+          '<ul><li>特産の量は、<code>data.js</code> に書いた<b>もともとの強さ</b>で決まる。うばわれて強くなった土地を取り返しても増えない。本拠地は対象外</li>' +
+          '<li>同盟の収入(<code>ALLIANCE_INCOME</code> = 4)は <code>allianceIncomePerTurn()</code>。<code>dailyIncome()</code> が生産と合計し、<b>画面とルールの両方</b>が使う</li>' +
+          '<li>できごと(<code>EVENTS</code>)は、文と <code>effect: s =&gt; {…}</code> の組が5つ。設定の側に効果まで書いてある</li>' +
+          '<li>施設の費用は <code>基本 × 1.55^(Lv−1)</code>、仲間は 食料 <code>10+Lv×8</code>・木材 <code>6+Lv×6</code></li></ul>' +
+          '<p class="gg-files">📄 <code>js/rules.js</code> の <code>nextTurn()</code> / <code>productionPerTurn()</code> / <code>dailyIncome()</code></p>',
       },
       {
-        title: 'スライムの進化',
+        title: '⑤ まわりの勢力の考え方',
+        run: ['turn', 'attack'],
         html:
-          '<p>経験がたまると、スライムが5段階で進化する。</p>' +
-          '<table><tr><th>段階</th><th>必要な経験</th></tr>' +
-          '<tr><td>名もなきスライム</td><td>0</td></tr><tr><td>意思を宿すスライム</td><td>30</td></tr><tr><td>森の盟主</td><td>80</td></tr>' +
-          '<tr><td>王権を纏う者</td><td>160</td></tr><tr><td>終焉を統べるもの</td><td>280</td></tr></table>' +
-          '<p>経験のもらい方：<b>1日 +1</b>、交渉成功 <b>+10</b>、制圧成功 <b>+16</b>、イベントで +6。</p>' +
-          '<p>進化するたびに <b>交渉力と制圧力が +8ずつ</b>（段階×8）。制圧力は攻められたときの守りにも使われるので、国全体が強くなる。</p>' +
-          '<p>進化したかどうかは、経験がどこで増えても見のがさないように、<b>行動のたびに</b>（<code>commit()</code> の中で）調べて年代記に書く。</p>' +
-          '<p>経験は発展度にもそのまま足される。</p>' +
-          '<p class="gg-files">📄 <code>js/rules.js</code> の <code>checkEvolution()</code> / <code>stageIndexFor()</code> ／ <code>js/view.js</code> の <code>renderEvolution()</code></p>',
-        camera: { pos: [0, 12, 1.5], target: [0, 0.8, -9] },
-        show: ['evo'],
-        focus: ['evo'],
-        enter: function () { shown['evo-lbl'] = null; },
-        update: function (g, t) {
-          var exp = Math.floor(((t * 30) % 330));
-          var th = [0, 30, 80, 160, 280], idx = 0;
-          th.forEach(function (v, i) { if (exp >= v) idx = i; });
-          // 経験を x に（各段階の位置の間を線形に）
-          var x;
-          if (idx === 4) x = 6.4;
-          else x = (idx - 2) * 3.2 + 3.2 * (exp - th[idx]) / (th[idx + 1] - th[idx]);
-          g.get('evo-mark').position.x = x;
-          var lb = g.get('evo-lbl'); lb.position.x = x;
-          setL(g, 'evo-lbl', '経験 ' + exp, { size: 0.26, bg: '#000000aa', color: C.gold });
-          for (var i = 0; i < 5; i++) g.get('evo' + i).scale.setScalar(i === idx ? 1 + 0.08 * Math.sin(t * 6) : 1);
-        },
+          '<ol><li>停戦の残り日数を1減らす</li><li>自分の土地を、それぞれ50%で強くする</li>' +
+          '<li>今日攻めるかを決める（好戦的 35%・商人 18%）</li>' +
+          '<li>となりで<b>守りがいちばん弱い</b>土地を攻める</li></ol>' +
+          '<div class="gg-note">本拠地の強さは0なので、ねらえると真っ先に取られて何もできなくなります。だから<b>攻める候補から外して</b>あります。</div>',
+        detail:
+          '<ul><li><b>守りの値</b>: ふつうの土地は <code>strength</code>、遊ぶ人の土地は <code>conquestPower(s)</code>(制圧力)。比べるたびに数え直さないよう1回だけ計算する</li>' +
+          '<li><b>攻める力</b>: <code>factionPower()</code> = 持ち土地の強さの平均。<code>trait</code> が <code>aggressive</code> なら +12</li>' +
+          '<li><b>成功率</b>: <code>chance(攻める力, 守り, 38)</code>。うばった土地の強さは、今の値と「攻める力×0.85」の大きい方</li>' +
+          '<li><b>停戦・同盟中</b>は遊ぶ人の土地を候補に入れない。停戦が<b>今日切れた</b>勢力も、今日だけは攻めない(<code>tickCeasefire</code> の返り値で判断)</li>' +
+          '<li>土地が0になった勢力は滅亡(<code>isFallen</code>)。AI も外交も同盟の収入も止まる</li>' +
+          '<li>関係値は −100〜100(<code>changeRelation</code> が収める)。停戦は8日、切れると −10</li></ul>' +
+          '<p class="gg-files">📄 <code>js/rules.js</code> の <code>factionAiTurn()</code> / <code>tickCeasefire()</code></p>',
       },
       {
-        title: 'まわりの勢力も動く（勢力AI）',
+        title: '⑥ 開いたとき：セーブを読み、直して使う',
+        run: ['read', 'fix'],
         html:
-          '<p>地図には2つの勢力がいて、毎日 <code>factionAiTurn()</code> で動く。最初はどちらも <b>敵対中</b>。</p>' +
-          '<table><tr><th></th><th>鉄鎚商業連合</th><th>黒曜の残党</th></tr>' +
-          '<tr><td>性格</td><td>商人（trade）</td><td>好戦的（aggressive）</td></tr>' +
-          '<tr><td>攻めてくる確率</td><td>毎日 18%</td><td>毎日 35%</td></tr>' +
-          '<tr><td>攻撃力</td><td>持ち土地の強さの平均</td><td>平均 ＋12</td></tr></table>' +
-          '<ul><li>自分の土地は毎日 50% で強さ +1（最大99）。放っておくと手ごわくなる</li>' +
-          '<li>攻めるのは、となりのマスの中で <b>いちばん弱いところ</b>。無所属の村も、もう一方の勢力も、あなたの国も狙う</li>' +
-          '<li>成功率は <code>chance(攻撃力, 守り, 38)</code>。あなたの国を守るのは <b>制圧力</b>。奪った土地の強さは「攻撃力×0.85」まで上がる</li>' +
-          '<li>停戦・同盟中の相手は、あなたの土地を狙わない</li>' +
-          '<li>領地を全部なくした勢力は <b>滅亡</b>。もう動かず、外交の相手にもならない</li></ul>' +
-          '<p>黒曜の残党の攻撃力は (50+48+66)÷3＋12 ≒ 67。強さ22の「陽だまりの畑」なら成功率は上限の <b>92%</b>。早めに取らないと持っていかれる。</p>' +
-          '<div class="gg-note">本拠地「始まりの森」は強さが <b>0</b>。ねらえると真っ先に奪われて、自国が0マスになり何もできなくなる。だから今のコードでは <b>本拠地は攻撃の対象から外して</b> いる（古いセーブで奪われていた場合も、読み込むときに取り戻す）。</div>' +
-          '<p class="gg-files">📄 <code>js/rules.js</code> の <code>factionAiTurn()</code> / <code>factionPower()</code> / <code>isFallen()</code></p>',
-        camera: { pos: [6, 10, 8], target: [2, 0.8, -0.4] },
-        focus: ['map', 'slime', 'arr-ai1', 'arr-ai2', 'ai-lbl'],
-        show: ['arr-ai1', 'arr-ai2', 'ai-lbl'],
-        enter: function () { shown['ai-lbl'] = null; },
-        update: function (g, t) {
-          var k = t % 8;
-          g.get('arr-ai1').visible = k > 0.5 && k < 3.2;
-          g.get('arr-ai2').visible = k > 4.2;
-          if (k >= 2.2) g.setColor('hex1', COL.obsidian);
-          if (k >= 2.2 && k < 3.4) g.pulse('hex1', t * 2, 0.08);
-          var lbl = k < 2.2 ? '黒曜の残党：いちばん弱い隣は\n陽だまりの畑（22）→ 92%' : k < 4.2 ? '陽だまりの畑が奪われた\n強さは 攻撃力×0.85 ≒ 57 に' : '本拠地（強さ0）はねらわない\n次の標的は 蒼月の丘（24）';
-          setL(g, 'ai-lbl', lbl, { size: 0.28, bg: '#000000bb', color: '#ffd0b8' });
-          g.get('ai-lbl').position.set(5.2, 4.8, -2.2);
-          if (k >= 2.2) setL(g, 'hl1', '陽だまりの畑\n強さ 57', { size: 0.22, color: '#ffffff', bg: '#00000077' });
-          else setL(g, 'hl1', '陽だまりの畑\n強さ 22', { size: 0.22, color: '#ffffff', bg: '#00000077' });
-        },
+          '<p>セーブは、<b>最初の状態に1つずつ写す</b>方法で読みます。足りない項目や変な値は、初期値のまま残ります。</p>' +
+          '<ul><li>領地が13個そろっていなければ、新しく始める</li>' +
+          '<li>本拠地は、いつも自分のものに戻す</li>' +
+          '<li><b>開いただけでは保存しない</b>（こわれたセーブをすぐ上書きしないため）</li></ul>',
+        detail:
+          '<pre><code>localStorage["slime-nation-save-v3"] = JSON.stringify(state)\n\nstate = { turn, resources:{mana,food,wood}, exp, lastStage,\n  territories:[13], factions:{…}, buildings:{…},\n  companions:{…}, selected, milestones:{…}, log:[最大60] }</code></pre>' +
+          '<ul><li><code>freshState()</code>: 勢力・施設・仲間・節目を <code>data.js</code> の一覧から作る。項目を足すときは <code>data.js</code> だけでよい</li>' +
+          '<li><code>restoreState(raw)</code>: 数は <code>toNumber</code>(範囲も見る)、持ち主は <code>VALID_OWNERS</code> で確かめる。領地の名前や説明は<b>セーブからは使わず</b>、いつも <code>data.js</code> のもの</li>' +
+          '<li>読み込んだ時点の段階は記録済みとみなす(開くたびに進化の文が出ないように)</li>' +
+          '<li>キー末尾の <code>v3</code> は形式の版。変えると今までのセーブが読めなくなる。<code>state</code> に種類のちがう項目を足したら <code>restoreState()</code> にも足す</li>' +
+          '<li>保存できない環境(プライベートモードなど)では、何もせず遊び続けられる</li></ul>' +
+          '<p class="gg-files">📄 <code>js/store.js</code></p>',
       },
       {
-        title: '外交：贈り物・停戦・同盟',
+        title: '⑦ 画面の工夫：変わった所だけ描く',
+        run: ['map', 'draw', 'show'],
         html:
-          '<p>勢力とは <b>関係値</b>（−100〜100）でつながっている。最初は 鉄鎚 <b>+15</b>、黒曜 <b>−15</b>。</p>' +
-          '<table><tr><th>行動</th><th>費用</th><th>効果</th></tr>' +
-          '<tr><td>贈り物</td><td>魔素18・食料18・木材12</td><td>関係 +12（必ず成功）</td></tr>' +
-          '<tr><td>停戦</td><td>魔素24・食料16</td><td>成功率 35＋関係×0.6。成功で <b>8日間</b> 攻めてこない・関係+8</td></tr>' +
-          '<tr><td>同盟</td><td>魔素55・食料45・木材35</td><td>関係60以上で申し込める。成功率 25＋(関係−60)×1.6。成功で関係100・毎日 +4 の収入</td></tr></table>' +
-          '<p>停戦は敵対中だけ申し込める。失敗したときは、停戦なら関係 +2（気持ちは少し伝わる）、同盟なら関係 −10。成功率は停戦 5〜95%、同盟 10〜95% に収める。</p>' +
-          '<p>停戦・同盟中の相手の土地に手を出すと、その約束は <b>自分から破った</b> ことになり、敵対に戻って関係 −25。</p>' +
-          '<p>停戦が切れると敵対に戻り、関係 −10。滅亡した勢力には、贈り物も停戦も同盟もできない（同盟の収入も止まる）。</p>' +
-          '<p class="gg-files">📄 <code>js/rules.js</code> の <code>sendGift()</code> / <code>proposeCeasefire()</code> / <code>proposeAlliance()</code> / <code>breakProtectionIfNeeded()</code> ／ <code>js/data.js</code> の <code>GIFT_COST</code> など</p>',
-        camera: { pos: [9.5, 8, 12.5], target: [9.5, 0.4, 4.4] },
-        show: ['dip'],
-        focus: ['dip'],
-        enter: function () { shown['dip-lbl'] = null; },
-        update: function (g, t) {
-          var k = t % 12;
-          // 鉄鎚との関係：15 →(贈り物)27 →(停戦成功)35 →(贈り物)47 → 59 → 71 →(同盟)100
-          var seq = [[0, 15, 'はじめ：関係 15（敵対中）'], [1.5, 27, '贈り物 → +12'], [3, 35, '停戦成功(51%) → +8\n8日間は攻めてこない'],
-            [4.5, 47, '贈り物 → +12'], [6, 59, '贈り物 → +12'], [7.5, 71, '贈り物 → 71\n60以上なので同盟を申し込める'], [9, 100, '同盟成功(43%) → 関係100\n毎日 +4 の収入']];
-          var cur = seq[0];
-          seq.forEach(function (s) { if (k >= s[0]) cur = s; });
-          var prev = seq[Math.max(0, seq.indexOf(cur) - 1)];
-          var v = prev[1] + (cur[1] - prev[1]) * g.phase(k, cur[0], 0.6);
-          g.get('dip-m0').position.x = v * 0.025;
-          setL(g, 'dip-lbl', cur[2], { size: 0.28, bg: '#000000bb', color: '#ffffff' });
-          g.get('dip-lbl').position.x = Math.max(-1.2, Math.min(1.2, v * 0.025));
-        },
+          '<ul><li>地図の六角形は<b>最初に1回だけ</b>作り、あとは色と印を変えるだけ</li>' +
+          '<li>パネルは、前と同じ中身なら書きかえない</li>' +
+          '<li>年代記は、増えた分を上に足し、60件をこえた分を下から消す</li>' +
+          '<li>仲間の名前を入力している間は描き直さない</li></ul>' +
+          '<p>押したボタンの選択や、点線の動きが途切れません。タイマーも使っていません。</p>',
+        detail:
+          '<ul><li><b>六角形の座標</b>: アキシャル座標 <code>(q, r)</code>。となりは <code>(q+1,r) (q+1,r−1) (q,r−1) (q−1,r) (q−1,r+1) (q,r+1)</code> で、<code>NEIGHBOR_IDS</code> に最初に1回だけ計算しておく</li>' +
+          '<li><b>画面の位置</b>: <code>x = 15×√3×(q + r/2)</code>、<code>y = 15×1.5×r</code>(<code>axialToPixel</code>)。SVG の <code>&lt;polygon&gt;</code> で描く</li>' +
+          '<li><code>setHtml</code> / <code>setText</code>: 前に書いた文字と比べ、同じなら何もしない。<code>classList.toggle</code> も値が同じなら変化しないので、点線アニメが戻らない</li>' +
+          '<li><b>名前の入力</b>: <code>input</code> のたびに保存だけ(本当に変わったときだけ)。前後の空白は消し、10文字まで、空なら元の名前(<code>normalizeName</code>)。入力を終えたら保存された名前にそろえる</li>' +
+          '<li>画面に出す文字は <code>escapeHtml()</code> を通すので、<code>&lt;</code> を入れても表示がこわれない</li></ul>' +
+          '<p class="gg-files">📄 <code>js/view.js</code> の <code>buildMap()</code> / <code>renderMap()</code> / <code>renderChronicle()</code></p>',
       },
       {
-        title: 'プログラムの全体構成（5つのjs）',
+        title: '確かめ方：画面なしでルールを試す',
+        nodes: ['data', 'rules', 'store', 'view', 'ai'],
         html:
-          '<p>ゲームは <code>index.html</code>（骨組み）・<code>style.css</code>（見た目）・<code>js/</code>（処理）に分かれている。<code>index.html</code> をダブルクリックで開けば遊べて、サーバーもインストールもいらない。</p>' +
-          '<table><tr><th>ファイル</th><th>やること</th></tr>' +
-          '<tr><td><code>data.js</code></td><td>変わらない設定値だけ（13の領地・2つの勢力・施設・仲間・進化・イベント・費用）。バランス調整はここ</td></tr>' +
-          '<tr><td><code>rules.js</code></td><td>ルール（成功率・生産・交渉や制圧・外交・勢力AI）。<b>画面にはさわらない</b></td></tr>' +
-          '<tr><td><code>store.js</code></td><td>最初の状態づくりと、セーブ／ロード</td></tr>' +
-          '<tr><td><code>view.js</code></td><td>状態を受け取って画面を描くだけ。<b>ルールは変えない</b></td></tr>' +
-          '<tr><td><code>main.js</code></td><td>つなぎ役。ボタン → ルール → 画面 → 保存 をまとめる</td></tr></table>' +
-          '<p>5本は <b>この順番</b> で、ふつうの <code>&lt;script&gt;</code> として読む。後のファイルが前のファイルの部品を使うので、順番が大事。それぞれが <code>window.SlimeNation</code> に自分の部品（data / rules / store / view）を登録していく。</p>' +
-          '<div class="gg-note"><code>import</code> / <code>export</code>（ES modules）を使わないのは、ダブルクリック（<code>file://</code>）で開いたときに読み込めなくなるのを防ぐため。</div>' +
-          '<p class="gg-files">📄 <code>index.html</code> の最後の <code>&lt;script&gt;</code> 5行 ／ <code>README.md</code> の「中身」</p>',
-        camera: { pos: [ARCH, 10.5, 5.5], target: [ARCH, 0, -2.8] },
-        focus: ['arch-file', 'arch-css', 'arch-html', 'js-data', 'js-rules', 'js-store', 'js-view', 'js-main', 'af-load0', 'af-load1', 'af-load2', 'af-load3', 'lbl-order'],
-        update: function (g, t) { ['data', 'rules', 'store', 'view', 'main'].forEach(function (k, i) { g.pulse('js-' + k, t * 1.5 - i * 0.6, 0.04); }); },
+          '<p>ルールが画面を知らないので、<b>ブラウザなし</b>でほとんど確かめられます。</p>' +
+          '<table><tr><th>テスト</th><th>見ること</th></tr>' +
+          '<tr><td>data・economy</td><td>設定のつじつま、生産と費用</td></tr>' +
+          '<tr><td>territory・diplomacy・ai</td><td>交渉と制圧、外交、勢力</td></tr>' +
+          '<tr><td>save</td><td>こわれたセーブの修復</td></tr>' +
+          '<tr><td>autoplay</td><td>何百日も自動で遊ばせる</td></tr>' +
+          '<tr><td>browser</td><td>本物の Chrome でボタンを押す</td></tr></table>',
+        detail:
+          '<ul><li><code>tests/_load.mjs</code> が <code>node:vm</code> の「にせものの window」に <code>data → rules → store → view</code> を読み込む。<code>main.js</code> だけは画面が要るので、ブラウザのテストで確かめる</li>' +
+          '<li><code>Math.random</code> を決まった値に差しかえるので、何回やっても同じ結果になる</li>' +
+          '<li><code>autoplay.test.mjs</code> の最後は「今の動き」を丸ごと写したもの。ここだけ失敗したら、計算か乱数を使う順番が変わった合図</li>' +
+          '<li>Chrome がない PC では、ブラウザのテストだけ飛ばす</li></ul>' +
+          '<pre><code>node --test "tests/*.test.mjs"</code></pre>' +
+          '<p class="gg-files">📄 <code>tests/</code>(8ファイルと道具箱1つ)</p>',
       },
       {
-        title: '行動のあとは必ず commit',
+        title: 'ファイル一覧と動かし方',
+        run: ['serve'],
         html:
-          '<p>ボタンの処理は、どれも同じ道を通る。</p>' +
-          '<ol><li>ボタンを押す → <code>main.js</code> の <code>act()</code> が、<code>rules.js</code> の行動（<code>doConquest()</code> など）を呼ぶ</li>' +
-          '<li>行動の関数は <b>state を書きかえ</b>、変わったら <code>true</code> を返す（費用が足りないなど、何もしなかったら <code>false</code>）</li>' +
-          '<li><code>true</code> のときだけ <code>commit()</code>：① 進化・節目のチェック → ② <code>render()</code> で画面を更新 → ③ <code>save()</code> で保存</li></ol>' +
-          '<p>箱の色は、その処理がある <b>ファイルの色</b>（赤＝rules.js・青＝view.js・茶＝store.js・紫＝main.js）。</p>' +
-          '<p><code>render()</code> は各パネルを描き直すけど、地図の六角形は <b>最初に1回だけ作って</b>、あとは色や点線の印だけを書きかえる。年代記も、記録が増えたときだけ描き直す（毎回作り直すと重く、点線のアニメも途切れるため）。</p>' +
-          '<p>ボタンは描き直しても消えないように、外側の箱に1回だけ登録している（イベント委任）。</p>' +
-          '<p class="gg-files">📄 <code>js/main.js</code> の <code>act()</code> / <code>commit()</code> / <code>bindEvents()</code> ／ <code>js/view.js</code> の <code>render()</code> / <code>buildMap()</code></p>',
-        camera: { pos: [ARCH, 10, 13.5], target: [ARCH, 0, 3.4] },
-        focus: ['arch-btn', 'arch-act', 'arch-logic', 'arch-state', 'arch-ls', 'arch-commit', 'arch-settle', 'arch-render', 'arch-save',
-          'af-click', 'af-mut', 'af-write', 'af-commit', 'af-s2r', 'af-r2s', 'af-read', 'af-save', 'al-true'],
-        update: function (g, t) {
-          var seq = ['arch-btn', 'arch-act', 'arch-logic', 'arch-settle', 'arch-render', 'arch-save'], k = Math.floor(t / 0.8) % seq.length;
-          seq.forEach(function (id, i) {
-            var o = g.get(id);
-            if (i === k) g.pulse(o, t * 3, 0.08);
-            else if (o.userData.pulseBase) o.scale.copy(o.userData.pulseBase);
-          });
-        },
-      },
-      {
-        title: 'セーブデータの仕組み',
-        html:
-          '<p>ゲームの状態は全部 <code>state</code> という1つのオブジェクトに入っている。それを丸ごとJSONにして、ブラウザの <code>localStorage</code> に保存する（<code>store.js</code> の仕事）。</p>' +
-          '<pre><code>localStorage.setItem("slime-nation-save-v3",\n  JSON.stringify(state));</code></pre>' +
-          '<ul><li>状態が変わる行動のたびに自動で保存（<code>commit()</code> の ③）。仲間の名前を書きかえたときも保存する</li>' +
-          '<li>開いたときは <code>load()</code> でセーブを読み、なければ <code>freshState()</code> で最初から。開いただけでは保存しない（こわれたセーブをすぐ上書きしないため）</li>' +
-          '<li>読み込むときは <code>restoreState()</code> が中身を1つずつ確かめる。足りない項目やおかしな値は <b>初期値で補って直す</b>。領地が13個そろっていないときだけ、新しいゲームとして始める</li>' +
-          '<li>領地の名前や説明文はセーブからは使わず、いつも <code>data.js</code> のものを使う（セーブから読むのは持ち主と強さなど）</li>' +
-          '<li>キーの末尾 <code>v3</code> は形式のバージョン。名前を変えると今までのセーブが読めなくなる。セーブに項目を足したら <code>restoreState()</code> にも足す</li>' +
-          '<li>年代記（ログ）は新しい順に最大60件まで</li></ul>' +
-          '<div class="gg-note">保存先はブラウザの中なので、別のブラウザや別のPCではセーブを引き継げない（README にも注意書きあり）。</div>' +
-          '<p class="gg-files">📄 <code>js/store.js</code> の <code>freshState()</code> / <code>restoreState()</code> / <code>save()</code> / <code>load()</code> ／ <code>js/main.js</code> の <code>resetGame()</code></p>',
-        camera: { pos: [ARCH + 6.5, 9, 12.5], target: [ARCH + 6.5, 1, 2] },
-        focus: ['arch-state', 'arch-ls', 'arch-save', 'af-save', 'js-store', 'save-demo'],
-        show: ['save-demo'],
+          '<table><tr><th>ファイル</th><th>中身</th></tr>' +
+          '<tr><td><code>index.html</code></td><td>画面の骨組み</td></tr>' +
+          '<tr><td><code>style.css</code></td><td>見た目</td></tr>' +
+          '<tr><td><code>js/</code></td><td>処理5本</td></tr>' +
+          '<tr><td><code>serve.mjs</code></td><td>画面を配る小さなサーバー</td></tr>' +
+          '<tr><td><code>tests/</code></td><td>自動テスト</td></tr></table>' +
+          '<p><code>index.html</code> の<b>ダブルクリックだけ</b>で動きます。bat から開く方法もあります（Node.js が必要）。</p>',
+        detail:
+          '<table><tr><th>起動</th><th>動き</th></tr>' +
+          '<tr><td><code>ひとりで遊ぶ.bat</code></td><td><code>node serve.mjs</code>。この PC だけ(ポート5100)</td></tr>' +
+          '<tr><td><code>みんなで遊ぶ（LAN対戦）.bat</code></td><td><code>node serve.mjs --lan</code>。同じ Wi-Fi の端末からも開ける(ポート80、使えなければ5100)</td></tr></table>' +
+          '<ul><li>サーバーは<b>ファイルを配るだけ</b>で、ゲームの状態は持たない。LAN で開いても、それぞれの端末で別々に遊ぶ形になる</li>' +
+          '<li>ゲームのフォルダの外や <code>node_modules</code>・<code>tools</code> などは見せない。キャッシュさせないので、直したら再読み込みだけで反映される</li>' +
+          '<li>保存は開き方(アドレス)ごとに別。ダブルクリックと bat では、セーブは共有されない</li>' +
+          '<li>外部パッケージは使わない。文字のフォントだけネットから後で読み、なくても遊べる</li></ul>',
       },
     ],
   });
+
+  // 共通の guide.js が付けるタブの名前を、このページの名前に直す
+  document.addEventListener('DOMContentLoaded', function () { document.title = 'スライム建国記 内部設計'; });
 })();
 </script>
 </body>

@@ -24,7 +24,7 @@ ToolPage.start({
   root: '../../../',
   id: 'ArcanaExplosion',
   caption: 'トランプ52枚がキャラクターとアイテムに化ける、2人対戦のカードバトル',
-  lead: 'トランプの<b>数字札がキャラクター</b>、<b>絵札とジョーカーがアイテム</b>になるカードバトルです。' +
+  lead: 'トランプ1組が<b>1人ずつのキャラクター</b>に、もう1組が<b>2人で共有するアイテム</b>になるカードバトルです。' +
         'ルールは Python の <code>engine/</code> だけが知っていて、Flask のサーバーが「部屋」と「席」を管理し、ブラウザは届いた盤面を描くだけ。' +
         'CPU 対戦も LAN（スマホもOK）対戦も、同じ部屋の仕組みで動きます。',
   say: ['ひとりで CPU と対戦したい', '同じ Wi-Fi の家族や友だちと対戦したい', 'ルールと画面を分けた作りを見たい'],
@@ -34,7 +34,7 @@ ToolPage.start({
     { id: 'p0', type: 'person', label: 'プレイヤー（席0）', at: [-8.5, 2.6], desc: '部屋を作った人。ブラウザで遊ぶ。' },
     { id: 'p1', type: 'person', label: '相手（席1）', sub: '人 or CPU', at: [-8.5, -2.6], desc: '同じ部屋に入った人。CPU 対戦では、ここに CPU（<code>engine/ai.py</code>）が座る。' },
     { id: 'web', type: 'screen', label: 'ブラウザの画面', sub: 'web/app.js・js/*.js', at: [-4.2, 0], img: 'img/play.png',
-      desc: '盤面を描き、押せるボタンを並べる画面。ルールは持っていない。<code>/api/room/state</code> を 1.2 秒ごとに取りに行く（ポーリング）。' },
+      desc: '盤面を描き、押せるボタンを並べる画面。ルールは持っていない。<code>/api/room/state</code> を、LAN 対戦では 1.2 秒ごとに取りに行く（ポーリング）。' },
     { id: 'server', type: 'main', label: 'server/app.py', sub: 'Flask・rooms.py', at: [0, 0],
       desc: 'Flask の入り口。<code>rooms.py</code> が部屋と席を管理し、行動を engine に渡して、席ごとの見え方に直した盤面を返す。' },
     { id: 'engine', type: 'code', label: 'engine/', sub: 'game.py・combat.py・ai.py', at: [4.4, 0],
@@ -57,15 +57,14 @@ ToolPage.start({
     { by: 'server', title: '相手の手札は送る前に消す', flow: [['server', 'web']], focus: ['server', 'web', 'p1'],
       text: '相手の手札やベンチの中身は、席ごとの見え方（<code>room.view(席)</code>）に直してから返す。自分あてには中身、相手あてには枚数だけ。',
       note: 'ブラウザで隠しているのではないので、通信をのぞいても中身は分からない' },
-    { by: 'web', title: '1.2 秒ごとに盤面を取りに行く', flow: [['web', 'server'], ['server', 'web']],
+    { by: 'web', title: 'LAN 対戦は 1.2 秒ごとに確認', flow: [['web', 'server'], ['server', 'web']],
       text: 'ターン制なので WebSocket は使わず、ポーリングで相手の動きを受け取る。' },
     { by: 'sim', title: 'CPU 同士でバランスを測る', flow: [['sim', 'engine'], ['engine', 'balance']],
       text: '<code>py -3 simulate.py --games 400</code> のように CPU 同士を自動対戦させて、先攻の勝率や試合の長さを数字で確かめながら調整する。' },
   ],
   pages: [
     { href: 'tutorial.html', icon: '🎓', title: '遊び方チュートリアル', desc: 'カードの強さ・攻撃とダメージ・疲労と退場・技とアイテム・第三勢力の乱入・ネットワーク対戦まで（全15ステップ）' },
-    { href: 'game-guide.html', icon: '🧩', title: '仕組み図解', desc: 'トランプがキャラクターになる計算式から、サーバーとブラウザの分担・カンニング対策・バランス調整まで、立体図で' },
-    { href: 'design.html', icon: '📐', title: '設計図', desc: 'アーキテクチャ・シーケンス図・ステートマシン図・ER図（Mermaid）。部屋・通信・ターン進行・データモデルの内部設計' },
+    { href: 'game-guide.html', icon: '🧱', title: '内部設計', desc: '1回の操作で動く部品・攻撃1回の中身・ターンの進み方・CPU の考え方・LAN 対戦の同期とカンニング対策・部屋の一生・画面の移り変わり・データの形・動かし方3パターンを、動く立体図で（全12ステップ）' },
   ],
   note: 'ソースは非公開の <code>FeasibilityStudy/ArcanaExplosion</code>。カード名・技名はスキン（着せ替え）によって変わるため、このページには載せていません。',
 });

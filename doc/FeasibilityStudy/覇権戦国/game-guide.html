@@ -3,463 +3,252 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>覇権戦国 | 仕組み図解</title>
-<link rel="stylesheet" href="./guide.css">
+<title>覇権戦国 内部設計</title>
+<link rel="stylesheet" href="../../Essentials/lib/guide.css">
 <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
 <script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/controls/OrbitControls.js"></script>
-<script src="./guide.js"></script>
+<script src="../../Essentials/lib/guide.js"></script>
+<script src="../../Essentials/lib/arch-scene.js"></script>
 </head>
 <body>
 <script>
 (function () {
   var C = GameGuide.colors;
-  var P1 = '#ff6b6b', P2 = '#4ecdc4';   // ゲーム画面 / Prefect.getColor() と同じ色
-  var DX = 14;     // 説明用の小さい盤（7×7）
-  var ARCH = 30;   // プログラム構成の図
-  var MAPX = -26;  // 構想中の日本地図
 
-  // src/game/data/pieces.ts の INITIAL_LAYOUT を写したもの（[駒の字, 兵数]）
-  var P1_ROWS = [
-    [['王', 3000], ['槍', 1200], ['弓', 1000], ['馬', 1100], ['歩', 1000], ['馬', 1100], ['弓', 1000], ['槍', 1200], ['槍', 1200]],
-    [['槍', 1200], ['弓', 1000], ['馬', 1100], ['歩', 1000], ['飛', 2500], ['歩', 1000], ['馬', 1100], ['弓', 1000], ['槍', 1200]],
-  ];
-  var P2_ROWS = [
-    [['歩', 1000], ['歩', 1000], ['歩', 1000], ['歩', 1000], ['角', 2500], ['歩', 1000], ['歩', 1000], ['歩', 1000], ['歩', 1000]],
-    [['槍', 1200], ['弓', 1000], ['馬', 1100], ['歩', 1000], ['飛', 2500], ['歩', 1000], ['馬', 1100], ['弓', 1000], ['王', 3000]],
-  ];
-  // src/data/prefectures.json（id, 名前, x, y, 持ち主, 兵, 首都, 隣）
-  var MAPD = [
-    [1,'北海道',650,80,'1',5000,1,[2]], [2,'青森県',700,140,'1',3000,0,[1,3,5]], [3,'岩手県',700,180,'1',2500,0,[2,4,5,6]],
-    [4,'宮城県',750,200,'1',2800,0,[3,5,7,8]], [5,'秋田県',670,180,'1',2200,0,[2,3,4,6]], [6,'山形県',720,220,'1',2400,0,[3,5,4,7,9]],
-    [7,'福島県',770,240,'1',2600,0,[4,6,8,9,10,11]], [8,'茨城県',820,260,'1',2700,0,[4,7,9,10,12]], [9,'栃木県',780,280,'n',2500,0,[6,7,8,10,11,13]],
-    [10,'群馬県',730,300,'n',2400,0,[7,8,9,11,13,14]], [11,'埼玉県',800,310,'n',2800,0,[7,9,10,12,14,15]], [12,'千葉県',870,300,'n',2900,0,[8,11,15,16]],
-    [13,'東京都',820,340,'n',3500,0,[10,11,14,15,22]], [14,'神奈川県',780,360,'n',3000,0,[10,11,13,15,21]], [15,'山梨県',750,340,'n',2100,0,[11,13,14,21,22,23,24]],
-    [16,'茂城県',880,340,'n',2400,0,[12,13,17]], [17,'千葉県',920,360,'n',2300,0,[16]], [18,'長野県',700,320,'n',2200,0,[10,15,21,23,24,25,26]],
-    [19,'新潟県',680,260,'n',2500,0,[6,7,10,18,24]], [20,'富山県',650,300,'n',2000,0,[19,25,26]], [21,'静岡県',760,380,'2',3000,0,[14,15,22,23]],
-    [22,'愛知県',720,400,'2',3200,0,[13,15,21,23,24,27]], [23,'岐阜県',700,360,'2',2600,0,[15,18,21,22,24,25,27]], [24,'滋賀県',680,380,'2',2500,0,[15,18,19,22,23,25,27,28]],
-    [25,'石川県',650,320,'n',2000,0,[18,20,23,24,26]], [26,'福井県',680,340,'n',1900,0,[18,20,25,27,28]], [27,'三重県',740,420,'2',2800,0,[22,23,24,28,29]],
-    [28,'京都府',700,400,'2',2700,1,[24,26,27,29,30]], [29,'奈良県',720,440,'2',2300,0,[27,28,30,31,32]], [30,'大阪府',700,420,'2',3300,0,[28,29,31,33]],
-    [31,'和歌山県',720,480,'n',2000,0,[29,30,32]], [32,'兵庫県',670,440,'2',2900,0,[29,30,31,33,34]], [33,'岡山県',680,480,'n',2500,0,[30,32,34,35,36]],
-    [34,'兵庫県東部',650,460,'n',2400,0,[32,33,35]], [35,'広島県',650,500,'n',2700,0,[33,34,36,37,38]], [36,'鳥取県',700,460,'n',2000,0,[33,35,37]],
-    [37,'島根県',630,480,'n',1950,0,[35,36,38]], [38,'山口県',620,540,'n',2400,0,[35,37,39,40]], [39,'福岡県',580,580,'n',3000,0,[38,40,41,42]],
-    [40,'佐賀県',630,600,'n',2200,0,[38,39,41]], [41,'長崎県',560,620,'n',2100,0,[39,40,42]], [42,'熊本県',600,640,'n',2400,0,[39,41,43,44]],
-    [43,'大分県',660,620,'n',2300,0,[42,44,45]], [44,'宮崎県',680,660,'n',2200,0,[42,43,45]], [45,'鹿児島県',630,680,'n',2100,0,[43,44]],
-    [46,'沖縄県',600,750,'n',1800,0,[]], [47,'香川県',740,480,'n',2100,0,[30,33,36]],
-  ];
-
-  function B(x, y, h) { return [x - 4, h == null ? 0.16 : h, y - 4]; }          // 本盤のマス (x,y) → 3D
-  function D(i, j, h) { return [DX + i - 3, h == null ? 0.16 : h, j - 3]; }     // 説明盤のマス
-  function M(p, h) { return [MAPX + (p[2] - 740) / 28, h || 0, (p[3] - 415) / 28]; }
-
-  var cache = {};
-  function setText(g, id, text, o) { if (cache[id] !== text) { g.setLabel(id, text, o); cache[id] = text; } }
-  var PL = { size: 0.3, bg: '#000000bb', color: '#ffffff' };
-
-  // 駒＝円盤＋字ラベル。id でまとめて動かせるよう group にする
-  function piece(g, id, pos, color, ch, o) {
-    o = o || {};
-    g.group(id, { pos: pos, parent: o.parent });
-    g.cylinder({ id: id + '-body', parent: id, radius: 0.36, height: 0.2, pos: [0, 0, 0], color: color, opacity: o.opacity, emissive: o.gold ? '#ffd166' : '#000000', emissiveIntensity: 0.4 });
-    g.label(ch, [0, 0.42, 0], { id: id + '-lbl', parent: id, size: o.size || 0.3, bg: '#000000aa', color: '#ffffff' });
-  }
-
-  GameGuide.start({
-    title: '覇権戦国',
-    back: '../index.html',
-    subtitle: '兵数を持った駒で戦う「将棋版」戦国バトル（開発初期）。TypeScript（src/）を Vite で js/game.js 1本にまとめ、LAN 対戦は Node（Express＋ws）の server.js が中継',
-    camera: { pos: [0, 11, 10], target: [0, 0, 0.3] },
-
-    build: function (g) {
-      // ---------- 本盤 9×9 ----------
-      for (var y = 0; y < 9; y++) for (var x = 0; x < 9; x++) {
-        g.plate({ size: [0.94, 0.94], pos: B(x, y, 0.03), color: y < 4.5 ? '#4a2a32' : '#24423f', opacity: 0.95, radius: 0.06 });
-      }
-      g.label('プレイヤー1（あなた）', [0, 0.4, -5.2], { id: 'lbl-p1', size: 0.34, color: P1 });
-      g.label('プレイヤー2（CPU）', [0, 0.4, 5.2], { id: 'lbl-p2', size: 0.34, color: P2 });
-      P1_ROWS.forEach(function (row, yy) { row.forEach(function (p, xx) { piece(g, 'a' + xx + '-' + yy, B(xx, yy), P1, p[0]); }); });
-      P2_ROWS.forEach(function (row, yy) { row.forEach(function (p, xx) { piece(g, 'b' + xx + '-' + (yy + 6), B(xx, yy + 6), P2, p[0]); }); });
-      // プレイヤー1にはいない「角」
-      g.group('p1-missing', {});
-      piece(g, 'm4', B(4, 2), '#888888', '角', { parent: 'p1-missing', opacity: 0.35 });
-      g.label('プレイヤー1には「角」がいない（初期配置に書かれていない）', [0, 1.3, -2], { id: 'lbl-missing', parent: 'p1-missing', size: 0.28, bg: '#000000cc', color: '#ffd166' });
-      g.label('王将「北海道」', [-4, 1.25, -4], { id: 'lbl-k1', size: 0.26, bg: '#000000aa', color: P1 });
-      g.label('王将「沖縄県」', [4, 1.25, 3], { id: 'lbl-k2', size: 0.26, bg: '#000000aa', color: P2 });
-
-      // 成りゾーン
-      g.plate({ id: 'zone-p1', size: [9, 3], pos: [0, 0.07, 3], color: P1, opacity: 0.35, radius: 0.1, label: 'プレイヤー1が成れる場所（y ≥ 6）', labelOffset: [0, 0.4, 1.9], labelSize: 0.28 });
-      g.plate({ id: 'zone-p2', size: [9, 3], pos: [0, 0.07, -3], color: P2, opacity: 0.35, radius: 0.1, label: 'プレイヤー2が成れる場所（y ≤ 2）', labelOffset: [0, 0.4, -1.9], labelSize: 0.28 });
-      piece(g, 'promo', B(2, 3), P2, '弓\n1000', { size: 0.24 });
-
-      // ---------- 説明用の盤 7×7（x = DX） ----------
-      g.group('hl', {});
-      for (var j = 0; j < 7; j++) for (var i = 0; i < 7; i++) {
-        g.plate({ size: [0.94, 0.94], pos: D(i, j, 0.03), color: '#2d2944', opacity: 0.95, radius: 0.06 });
-        g.plate({ id: 'h' + i + j, parent: 'hl', size: [0.8, 0.8], pos: D(i, j, 0.08), color: '#7ef0ff', opacity: 0.75, radius: 0.08 });
-      }
-      g.label('説明用の盤', [DX, 0.4, -4], { id: 'lbl-demo', size: 0.3, color: '#b8b2d6' });
-      piece(g, 'dm', D(3, 3), P2, '歩');
-      piece(g, 'dOwn', D(3, 1), P2, '槍');
-      piece(g, 'dEn', D(5, 3), P1, '弓');
-      piece(g, 'dA', D(3, 4), P2, '歩\n1000', { size: 0.24 });
-      piece(g, 'dD', D(3, 3), P1, '槍\n1200', { size: 0.24 });
-      g.label('', D(3, 3, 2.1), { id: 'dmsg', size: 0.3, bg: '#000000cc', color: '#ffd166' });
-      // 能力の範囲ダメージ用の的
-      [[3, 2], [2, 3], [4, 4], [3, 5], [5, 3], [1, 1]].forEach(function (c, k) { piece(g, 't' + k, D(c[0], c[1]), P1, '歩'); });
-
-      // 相性の輪
-      g.group('adv', { pos: [DX, 0, 0] });
-      var AD = [['槍', '#e67e22'], ['歩', '#95a5a6'], ['弓', '#27ae60'], ['馬', '#8e44ad']];
-      AD.forEach(function (a, k) {
-        var ang = -Math.PI / 2 + k * Math.PI / 2;
-        g.cylinder({ id: 'adv' + k, parent: 'adv', radius: 0.7, height: 0.4, pos: [Math.cos(ang) * 2.4, 0.5, Math.sin(ang) * 2.4], color: a[1], label: a[0] + '兵', labelSize: 0.4, labelOffset: [0, 0.75, 0] });
-      });
-      for (var k = 0; k < 4; k++) {
-        var a0 = -Math.PI / 2 + k * Math.PI / 2 + 0.36, a1 = -Math.PI / 2 + (k + 1) * Math.PI / 2 - 0.36;
-        g.arrow([Math.cos(a0) * 2.4, 0.7, Math.sin(a0) * 2.4], [Math.cos(a1) * 2.4, 0.7, Math.sin(a1) * 2.4], { parent: 'adv', id: 'adva' + k, lift: 0.6, color: C.gold, label: '被害÷1.3', labelSize: 0.26 });
-      }
-      g.label('矢印の向き＝「攻めると有利（被害が減る）」', [0, 0.3, 3.9], { parent: 'adv', id: 'adv-l', size: 0.3, color: '#ffd166' });
-
-      // アイテムカード
-      var CARDS = [['援軍', '全駒+500\n×5'], ['奇襲', '次の攻撃2倍\n×5'], ['兵力UP', '1駒+1000\n×5'], ['ダメ軽減', '受ダメ50%\n×5'], ['援軍II', '全駒+800\n×4'],
-        ['全攻撃', '全駒1.5倍\n×3'], ['全守備', '受ダメ70%\n×3'], ['快進撃', '移動+1\n×4'], ['回復', '+2000\n×3'], ['連撃', '2回攻撃\n×3']];
-      g.group('cards', { pos: [0, 0, 6.6] });
-      CARDS.forEach(function (c, k) {
-        g.card({ id: 'cd' + k, parent: 'cards', pos: [(k - 4.5) * 0.95, 0.05, 0], w: 0.85, text: c[0], sub: c[1], color: '#2b9a6b' });
-      });
-      g.label('アイテムカード 40枚（10種）', [0, 0.4, 1.4], { parent: 'cards', id: 'cards-l', size: 0.3, color: '#cfffe5' });
-      g.card({ id: 'cd-fly', pos: [0, 0.05, 6.6], w: 0.85, text: '奇襲', sub: '次の攻撃2倍', color: '#2b9a6b' });
-      g.label('使うと…手札から消えるだけ\n（効果は「後で実装」）', [0, 3.2, 5.6], { id: 'cd-msg', size: 0.3, bg: '#000000cc', color: '#ffd166' });
-
-      // CPU 難易度の階段
-      g.group('cpu', { pos: [DX, 0, 0] });
-      [['初級', 'ランダム'], ['中級', '王に近づく'], ['上級', '点数で選ぶ'], ['鬼級', '点数＋成り']].forEach(function (c, k) {
-        var h = 0.6 + k * 0.7;
-        g.box({ id: 'cpu' + k, parent: 'cpu', size: [1.6, h, 1.6], pos: [(k - 1.5) * 1.9, h / 2, 0], color: ['#5ee6a8', '#4fa3ff', '#ff9f43', '#ff5f6d'][k], label: c[0] + '\n' + c[1], labelSize: 0.3 });
-      });
-
-      // ---------- プログラム構成（x = ARCH） ----------
-      // 上の段：ブラウザが読むもの と サーバー
-      g.box({ id: 'ar-html', size: [3.6, 0.7, 1.6], pos: [ARCH - 6, 0.35, -2.6], color: '#7b5cff', label: 'index.html\n画面の部品と見た目（CSS）', labelSize: 0.3, labelBg: '#000000aa' });
-      g.box({ id: 'ar-js', size: [3.6, 0.8, 1.6], pos: [ARCH - 2, 0.4, -2.6], color: '#9b7bff', label: 'js/game.js\nsrc/ を Vite で1本に', labelSize: 0.3, labelBg: '#000000aa' });
-      g.box({ id: 'ar-server', size: [3.6, 0.8, 1.6], pos: [ARCH + 5, 0.4, -2.6], color: C.server, label: 'server.js\nExpress＋ws（:3000）', labelSize: 0.3, labelBg: '#000000aa' });
-      // 中の段：src/ の TypeScript
-      g.box({ id: 'ar-app', size: [3.6, 0.6, 1.6], pos: [ARCH - 6, 0.3, 1.0], color: '#4fa3ff', label: 'src/app.ts\n画面切りかえ・ボタン', labelSize: 0.3, labelBg: '#000000aa' });
-      g.box({ id: 'ar-game', size: [3.6, 0.7, 1.6], pos: [ARCH - 2, 0.35, 1.0], color: '#ff9f43', label: 'src/game/\ncontroller・state\nrules・ai・config・data', labelSize: 0.3, labelBg: '#000000aa' });
-      g.box({ id: 'ar-ui', size: [3.6, 0.6, 1.6], pos: [ARCH + 2, 0.3, 1.0], color: '#5ee6a8', label: 'src/ui/gameView.ts\n盤・手札・ログの表示', labelSize: 0.3, labelBg: '#000000aa' });
-      g.box({ id: 'ar-net', size: [3.6, 0.6, 1.6], pos: [ARCH + 6, 0.3, 1.0], color: '#4ecdc4', label: 'src/net/\nprotocol・lanClient', labelSize: 0.3, labelBg: '#000000aa' });
-      // 下の段：今は使われていない試作
-      g.box({ id: 'ar-src', size: [3.6, 0.5, 1.4], pos: [ARCH - 4.5, 0.25, 4.6], color: '#4a4466', opacity: 0.7, label: 'src/main.ts（Phaser）\n試作の画面だけ', labelSize: 0.3, labelBg: '#000000aa' });
-      g.box({ id: 'ar-ent', size: [3.6, 0.5, 1.4], pos: [ARCH, 0.25, 4.6], color: '#4a4466', opacity: 0.7, label: 'src/entities/\nMap.ts・Prefect.ts', labelSize: 0.3, labelBg: '#000000aa' });
-      g.box({ id: 'ar-json', size: [3.6, 0.5, 1.4], pos: [ARCH + 4.5, 0.25, 4.6], color: '#2b9a6b', opacity: 0.7, label: 'src/data/prefectures.json\n47県の仮データ', labelSize: 0.3, labelBg: '#000000aa' });
-      g.box({ id: 'ar-plan', size: [3.6, 0.5, 1.3], pos: [ARCH, 0.25, 7.6], color: '#3a3555', label: 'CLAUDE.md・TODO.md\n計画と残りの作業', labelSize: 0.3, labelBg: '#000000aa' });
-      g.label('いま遊べる本体（将棋版）', [ARCH - 4, 1.6, -4.0], { id: 'ar-l1', size: 0.3, color: '#ffd166' });
-      g.label('日本地図版の試作（今は使われていない）', [ARCH, 0.2, 6.0], { id: 'ar-l2', size: 0.28, color: '#b8b2d6' });
-      g.arrow([ARCH - 2, 0.8, 0.1], [ARCH - 2, 0.9, -1.7], { id: 'af1', color: C.gold, lift: 0.7, label: 'npm run build', labelSize: 0.22 });
-      g.flow([ARCH - 3.7, 0.8, -2.6], [ARCH - 4.3, 0.8, -2.6], { id: 'af2', color: C.data, lift: 0.4, count: 3 });
-      g.arrow([ARCH + 6, 0.7, 0.1], [ARCH + 5.6, 0.9, -1.7], { id: 'af3', color: C.good, lift: 0.6, label: 'WebSocket /ws', labelSize: 0.22 });
-      g.flow([ARCH + 4.6, 0.9, -1.7], [ARCH + 5.0, 0.7, 0.1], { id: 'af4', color: C.data, lift: 0.4, count: 3 });
-
-      // LAN 図（z = -9 付近）
-      g.box({ id: 'lan-host', size: [3, 1.2, 1.6], pos: [ARCH - 5, 0.6, -9], color: P1, label: 'ホスト（席0）\nプレイヤー1', labelSize: 0.28 });
-      g.box({ id: 'lan-srv', size: [3, 1.2, 1.6], pos: [ARCH, 0.6, -9], color: C.server, label: 'server.js\n部屋 = Room（2席）', labelSize: 0.28 });
-      g.box({ id: 'lan-guest', size: [3, 1.2, 1.6], pos: [ARCH + 5, 0.6, -9], color: P2, label: 'ゲスト（席1）\nプレイヤー2', labelSize: 0.28 });
-      g.arrow([ARCH - 3.4, 1.0, -9.4], [ARCH - 1.6, 1.0, -9.4], { id: 'la1', color: C.gold, lift: 0.8, label: '① 部屋を作る＋{type:"host"}', labelSize: 0.22 });
-      g.arrow([ARCH + 3.4, 1.0, -9.4], [ARCH + 1.6, 1.0, -9.4], { id: 'la2', color: C.data, lift: 0.8, label: '② {type:"join", code}', labelSize: 0.22 });
-      g.arrow([ARCH - 1.6, 0.8, -8.5], [ARCH - 3.4, 0.8, -8.5], { id: 'la3b', color: C.good, lift: -0.2, label: '③ playerJoined', labelSize: 0.22 });
-      g.arrow([ARCH + 1.6, 0.8, -8.5], [ARCH + 3.4, 0.8, -8.5], { id: 'la3', color: C.good, lift: -0.2, label: '③ playerJoined', labelSize: 0.22 });
-      g.flow([ARCH - 4.2, 1.3, -9.9], [ARCH + 4.2, 1.3, -9.9], { id: 'la4', color: '#ffd166', lift: 2.2, count: 4 });
-      g.label('④ boardState（最初の盤面）→ move / ability / card / endTurn\n中身は見ずに相手へ中継', [ARCH, 3.9, -9.9], { id: 'la-x', size: 0.26, bg: '#000000cc', color: '#ffd166' });
-
-      // ---------- 構想中の日本地図（x = MAPX） ----------
-      g.group('map', {});
-      var byId = {};
-      MAPD.forEach(function (p) { byId[p[0]] = p; });
-      var seen = {};
-      MAPD.forEach(function (p) {
-        p[7].forEach(function (n) {
-          var key = Math.min(p[0], n) + '-' + Math.max(p[0], n);
-          if (seen[key] || !byId[n]) return;
-          seen[key] = 1;
-          g.line([M(p, 0.05), M(byId[n], 0.05)], { parent: 'map', color: '#6f6a8f', opacity: 0.6 });
-        });
-      });
-      MAPD.forEach(function (p) {
-        var col = p[4] === '1' ? P1 : p[4] === '2' ? P2 : '#ffd700';
-        var h = p[5] / 1600;
-        var pos = M(p, h / 2);
-        g.cylinder({ id: 'mp' + p[0], parent: 'map', radius: 0.26, height: h, pos: pos, color: col, opacity: 0.92,
-          label: (p[6] ? '★' : '') + p[1].replace(/[県府都]$/, ''), labelOffset: [0, h / 2 + 0.35, 0], labelSize: p[6] ? 0.4 : 0.3 });
-      });
-      g.label('柱の高さ = troops（兵）／色 = owner（赤 player1・青 player2・金 neutral）', [MAPX, 0.3, 14.2], { id: 'map-l', size: 0.34, color: '#ffffff' });
-    },
+  ArchScene.start({
+    title: '覇権戦国 内部設計',
+    subtitle: '駒を1つ動かしてから盤が変わるまで、どの部品がどう動くか',
+    back: './index.html',
+    zones: [
+      { id: 'out', label: '🌏 外（人・サーバー・相手）', x: -18, z: -4, w: 8, d: 26 },
+      { id: 'app', label: '♟️ ゲームの中（ブラウザで動く）', x: 6, z: -4, w: 32, d: 26 },
+    ],
+    nodes: [
+      ['rival', -18, -14, '🧑‍🤝‍🧑 相手のブラウザ\n(LAN 対戦のとき)', C.me],
+      ['server', -18, -4, '📡 部屋と中継\nserver.js', C.server],
+      ['user', -18, 6, '🧑 遊ぶ人', C.me],
+      ['app', -6, -14, '🚪 入口とボタン\napp.ts', C.server],
+      ['net', -6, -4, '🔌 LAN の窓口\nlanClient / protocol', C.server],
+      ['view', -6, 6, '🎨 盤・手札・ログ\nindex.html / gameView.ts', C.third],
+      ['ai', 6, -14, '🤖 CPU の考え\nai.ts', '#ff8fb1'],
+      ['ctrl', 6, -4, '🎮 進行役\ncontroller.ts', C.good],
+      ['bundle', 6, 6, '📦 まとめた1本\njs/game.js', C.neutral],
+      ['data', 18, -14, '📄 数字・駒・カード\nconfig.ts / data/', C.data],
+      ['state', 18, -4, '♟️ 今の対局\nstate.ts', C.gold],
+      ['rules', 18, 6, '⚖️ ルールの計算\nrules.ts', C.good],
+    ],
+    links: [
+      ['click', 'user', 'view', 'クリック', C.me],
+      ['show', 'view', 'user', '盤を表示', C.third, 3.4],
+      ['press', 'view', 'ctrl', 'マスの番号', C.third],
+      ['draw', 'ctrl', 'view', '描き直す', C.good, 4],
+      ['ask', 'ctrl', 'state', '動ける所は？', C.good],
+      ['move', 'ctrl', 'state', '駒を動かす', C.good],
+      ['use', 'ctrl', 'state', '能力を使う', C.good],
+      ['back', 'state', 'ctrl', '結果', C.gold, 4.2],
+      ['calc', 'state', 'rules', '計算を頼む', C.gold],
+      ['ans', 'rules', 'state', '計算の答え', C.good, 3.4],
+      ['setup', 'data', 'state', '数字と駒', C.data],
+      ['begin', 'app', 'ctrl', '対局を始める', C.server],
+      ['abil', 'app', 'ctrl', '能力ボタン', C.server],
+      ['think', 'ctrl', 'ai', '手を聞く', C.good],
+      ['legal', 'ai', 'state', '動かせる手', '#ff8fb1'],
+      ['best', 'ai', 'ctrl', '決めた1手', '#ff8fb1', 3.4],
+      ['enter', 'app', 'net', '部屋に入る', C.server],
+      ['ready', 'net', 'app', '2人そろった', C.server, 3.4],
+      ['snap', 'ctrl', 'net', '最初の盤面', C.good],
+      ['op', 'ctrl', 'net', '操作だけ', C.good],
+      ['up', 'net', 'server', '送る', C.server],
+      ['join', 'rival', 'server', 'コード', C.me, 3.4],
+      ['full', 'server', 'net', '開始の合図', C.server, 3.4],
+      ['down', 'server', 'rival', 'そのまま渡す', C.server],
+      ['pack', 'ctrl', 'bundle', 'Vite でまとめる', C.neutral],
+      ['load', 'bundle', 'view', '読み込む', C.neutral],
+    ],
 
     steps: [
       {
-        title: 'どんなゲーム？（いまの姿）',
+        title: '全体像：画面・進行・ルールの分担',
         html:
-          '<p>戦国時代っぽい世界で、<b>相手の王将を取ったら勝ち</b> の2人対戦ボードゲーム。将棋の盤に「兵数」と「兵種の相性」を足したような遊びになっている。</p>' +
-          '<ul><li>9×9の盤。手前が CPU（プレイヤー2）、奥があなた（プレイヤー1）</li>' +
-          '<li>駒には <b>兵数</b>（1000〜3000）があり、戦うと減っていく</li>' +
-          '<li>モードは CPU対戦（4段階）と LAN対戦（同じ Wi-Fi の2人。<code>server.js</code> が操作を中継する）</li></ul>' +
-          '<p><code>index.html</code> をダブルクリックで開けば CPU対戦ができる。LAN対戦は <code>npm start</code> でサーバーを起動してから開く。</p>' +
-          '<div class="gg-note"><b>まだ開発初期</b>。設計メモ（<code>CLAUDE.md</code>）では「日本地図の県を取り合うリアルタイム戦略」を目指していて、いま遊べるのはその前段の <b>「将棋版」</b>（画面タイトルも「覇権戦国 - 将棋版」）。<code>TODO.md</code> の進捗は「将棋版が CPU対戦・LAN対戦で遊べる（2026-10 にリファクタリング済み）。Phaser 版は試作のみ」。</div>' +
-          '<p class="gg-files">📄 <code>index.html</code>（画面の部品と見た目）＋ <code>js/game.js</code>（<code>src/</code> の TypeScript を1本にまとめたもの）</p>',
-        camera: { pos: [0, 11, 10], target: [0, 0, 0.3] },
-        show: ['lbl-k1', 'lbl-k2'],
+          '<p>9×9の盤で戦うゲームです。<b>画面はルールを知らず</b>、進行役が対局の係に聞いて、答えを描かせます。</p>' +
+          '<table><tr><th>部品</th><th>受け持ち</th></tr>' +
+          '<tr><td>🎨 画面</td><td>盤・手札・ログ</td></tr>' +
+          '<tr><td>🎮 進行役</td><td>クリック・CPU・相手の操作</td></tr>' +
+          '<tr><td>♟️ 今の対局</td><td>盤・手番・手札・山札</td></tr>' +
+          '<tr><td>⚖️ ルール</td><td>動ける所と戦いの計算</td></tr></table>' +
+          '<p>次のステップから、<b>白い荷物</b>が処理の順に運ばれます。</p>',
+        detail:
+          '<p>TypeScript で書き、画面はふつうの HTML です。ゲームエンジンは使っていません。</p>' +
+          '<table><tr><th>ファイル</th><th>知らないこと</th></tr>' +
+          '<tr><td><code>rules.ts</code></td><td>画面・通信・手番（計算だけ）</td></tr>' +
+          '<tr><td><code>state.ts</code></td><td>画面・通信・CPU</td></tr>' +
+          '<tr><td><code>ai.ts</code></td><td>画面・通信。盤は読むだけで変えない</td></tr>' +
+          '<tr><td><code>gameView.ts</code></td><td>手番の決まり。渡された <code>ViewModel</code> を描くだけ</td></tr></table>' +
+          '<p>マスは <code>Cell { x, y, piece }</code> が81個の1列の配列で、番号は <code>y × 9 + x</code>。駒は <code>Piece { type, troop, name, units, player, promoted, … }</code> で、駒の種類（王・飛・角・兵）と兵種（槍・弓・馬・歩）を別に持ちます。</p>' +
+          '<p>開発メモにある「日本地図の陣取り」は計画だけです。前にあった試作のコードは、使っていなかったので消してあります。</p>' +
+          '<p class="gg-note">ドラッグで回転・ホイールで拡大。ステップごとに注目する箱が明るくなります。</p>',
       },
       {
-        title: '盤と駒の初期配置',
+        title: '① 駒を選ぶ：動けるマスが光る',
+        run: ['click', 'press', 'ask', 'calc', 'ans', 'back', 'draw', 'show'],
         html:
-          '<p>両者とも <b>18駒</b>。プレイヤー1は上の2行、プレイヤー2は y=6〜7 の2行に並ぶ。</p>' +
-          '<table><tr><th>駒</th><th>兵数</th><th>兵種</th></tr>' +
-          '<tr><td>王（王将）</td><td>3000</td><td>槍</td></tr><tr><td>飛（飛車）</td><td>2500</td><td>馬</td></tr>' +
-          '<tr><td>角</td><td>2500</td><td>弓</td></tr><tr><td>槍兵</td><td>1200</td><td>槍</td></tr>' +
-          '<tr><td>騎兵（馬）</td><td>1100</td><td>馬</td></tr><tr><td>弓兵・歩兵</td><td>1000</td><td>弓・歩</td></tr></table>' +
-          '<p>王将には県の名前がついていて、プレイヤー1は <b>北海道</b>、プレイヤー2は <b>沖縄県</b>。</p>' +
-          '<p>並びは <code>pieces.ts</code> に1行9文字で書いてある（<code>K</code>=王 <code>R</code>=飛 <code>B</code>=角 <code>s</code>=槍 <code>b</code>=弓 <code>c</code>=馬 <code>i</code>=歩）。プレイヤー1は <code>Ksbcicbss</code> と <code>sbciRicbs</code> の2行。</p>' +
-          '<div class="gg-note"><b>プレイヤー1には角がいない</b>。昔のコードが「1人18駒まで」しか置かなかったときの並びを、そのまま残しているため。これでいいかは <code>TODO.md</code> で「決める」ことになっている。また「手動配置」ボタンはあるけど、今は自動配置と同じ動きになる（ログに「手動配置はまだ作りかけ」と出る）。</div>' +
-          '<p class="gg-files">📄 <code>src/game/data/pieces.ts</code> の <code>INITIAL_LAYOUT</code> / <code>createInitialPieces()</code>、<code>src/game/rules.ts</code> の <code>createInitialBoard()</code></p>',
-        camera: { pos: [-0.5, 10, 8.5], target: [0, 0, -0.8] },
-        show: ['p1-missing', 'lbl-k1', 'lbl-k2'],
-        update: function (g, t) { g.get('p1-missing').position.y = 0.15 + 0.1 * Math.sin(t * 2.5); },
+          '<ol><li>画面は「何番のマスが押されたか」だけを伝える</li>' +
+          '<li>自分の番で、自分の駒なら、動ける所を計算する</li>' +
+          '<li>その結果を渡して、描き直してもらう</li></ol>' +
+          '<p>画面は81マスを最初に1回だけ作り、あとは<b>変わった所だけ</b>書きかえます。</p>',
+        detail:
+          '<ul><li><code>GameView</code> はイベントを盤全体に1つずつだけ付け、<code>closest(\'.cell\')</code> でどのマスかを調べる。ドラッグでも同じ道すじ</li>' +
+          '<li><code>GameController.onCellClick()</code> → <code>selectOrUseAbility()</code> → <code>GameState.movableCells()</code> → <code>getMovableCells()</code></li>' +
+          '<li>王と兵はまわり8マス。飛と角は、ぶつかるまで1マスずつ伸ばす。敵のマスは入れて、その先は行けない</li>' +
+          '<li>能力の反動（<code>lock</code>）があると、<code>noAction</code> は行き先なし、<code>noAttack</code> は敵のマスを除く</li>' +
+          '<li>画面が受け取るのは <code>{ board, currentPlayer, selected, movable, abilityMode, hand }</code> だけ</li></ul>' +
+          '<p class="gg-files">📄 <code>src/ui/gameView.ts</code>、<code>src/game/controller.ts</code>、<code>src/game/rules.ts</code></p>',
       },
       {
-        title: '駒の動き',
+        title: '② 動かす：戦って、番を渡す',
+        run: ['click', 'press', 'move', 'calc', 'ans', 'back', 'draw'],
         html:
-          '<p>1ターンに動かせる駒は1つ。動かすと自動で相手の番になる。</p>' +
-          '<ul><li><b>王・兵（槍・弓・馬・歩）</b>：まわり8方向に1マス</li>' +
-          '<li><b>飛</b>：縦横にどこまでも</li><li><b>角</b>：斜めにどこまでも</li></ul>' +
-          '<p>飛・角は、<b>味方の駒の手前で止まる</b>。<b>敵の駒のマスまでは進めて</b>（＝攻撃）、その先へは行けない。</p>' +
-          '<p>クリックで選んで行き先をクリックしても、<b>ドラッグ＆ドロップ</b> で動かしてもいい。</p>' +
-          '<div class="gg-note">本物の将棋と違って、歩も横や後ろに動ける。「成る」と兵数は増えるけど、動き方は変わらない。能力の反動で「攻撃できない」「動けない」番になった駒は、そのぶん行き先が減る（くわしくは能力のステップ）。</div>' +
-          '<p class="gg-files">📄 <code>src/game/rules.ts</code> の <code>getMovableCells()</code></p>',
-        camera: { pos: [DX, 8.5, 6.5], target: [DX, 0, 0] },
-        focus: ['hl', 'dm', 'dOwn', 'dEn', 'lbl-demo'],
-        show: ['hl', 'dm', 'dOwn', 'dEn'],
-        update: function (g, t) {
-          var mode = Math.floor(t / 3) % 3;
-          var cells = {};
-          var i, j;
-          if (mode === 0) {
-            for (i = 2; i <= 4; i++) for (j = 2; j <= 4; j++) if (!(i === 3 && j === 3)) cells[i + '' + j] = 1;
-          } else {
-            var dirs = mode === 1 ? [[0, 1], [0, -1], [1, 0], [-1, 0]] : [[1, 1], [1, -1], [-1, 1], [-1, -1]];
-            dirs.forEach(function (d) {
-              for (var s = 1; s < 7; s++) {
-                var x = 3 + d[0] * s, y = 3 + d[1] * s;
-                if (x < 0 || x > 6 || y < 0 || y > 6) break;
-                if (x === 3 && y === 1) break;           // 味方の槍
-                cells[x + '' + y] = 1;
-                if (x === 5 && y === 3) break;           // 敵の弓
-              }
-            });
-          }
-          for (i = 0; i < 7; i++) for (j = 0; j < 7; j++) {
-            var h = g.get('h' + i + j);
-            h.visible = !!cells[i + '' + j];
-            if (h.visible) g.setColor(h, (i === 5 && j === 3) ? '#ff6b6b' : '#7ef0ff');
-          }
-          setText(g, 'dm-lbl', ['歩', '飛', '角'][mode], { size: 0.3, bg: '#000000aa', color: '#ffffff' });
-          g.get('dm').position.y = 0.16 + 0.08 * Math.abs(Math.sin(t * 3));
-        },
+          '<p>敵のいるマスなら、先に戦いを計算します。<b>後ろからなら必ず倒し</b>、前や横なら兵の数で決まります。</p>' +
+          '<ul><li>守りが残ったら、攻めた駒は元のマスへ戻る</li>' +
+          '<li>敵陣に入ったら、成るかどうかを聞く</li>' +
+          '<li>終わったら番を渡し、次の人がカードを1枚引く</li></ul>',
+        detail:
+          '<pre><code>向き  … 前に進んだ=front ／ 同じ行=side ／ ほか=back\n倍率  … 攻める側の相性 ÷ 守る側の相性 × 突撃\nback  … 守り=0、攻め −250÷倍率\nfront・side …\n  兵の少ない側 −max(差, 250)、多い側 −250\n  （攻めの被害は ÷倍率、守りの被害は ×倍率）\n王を攻めた … その場で勝ち</code></pre>' +
+          '<ul><li>相性の表は <code>ADVANTAGE</code>（1.3倍）。攻める側・守る側どちらの有利も入る。小数は切り捨て</li>' +
+          '<li><code>resolveBattle()</code> は兵を減らして <code>{ kingDown, defenderDefeated, attackerDefeated }</code> を返すだけ。盤から取り除くのは <code>applyMove()</code></li>' +
+          '<li>成り：<code>canPromote()</code>（王は成れない・1回だけ）と <code>isInPromotionZone()</code>（相手側の3段）。成るかどうかは<b>関数で受け取る</b>ので、人は確認の窓、CPU は「いつも成る」、LAN は届いた答え、と差しかえられる</li>' +
+          '<li><code>endTurn()</code>：プレイヤー1の番が来るたびにターン数 ＋1。カードの「1ターン1枚」を戻し、山札から1枚引く</li></ul>' +
+          '<p class="gg-files">📄 <code>src/game/state.ts</code> の <code>applyMove()</code>、<code>src/game/rules.ts</code> の <code>resolveBattle()</code></p>',
       },
       {
-        title: '戦闘：攻めた側が必ずマスを取る',
+        title: '③ 能力とカード：データから決まる',
+        run: ['abil', 'use', 'setup', 'back', 'draw'],
         html:
-          '<p>敵の駒のマスに動くと戦闘。<b>守った駒は必ず盤から消え、攻めた駒がそのマスに入る</b>。勝ち負けではなく「攻めた側がどれだけ兵を失うか」が決まる。</p>' +
-          '<table><tr><th>攻め方</th><th>攻めた側の被害</th></tr>' +
-          '<tr><td>正面（前へ進んで取る）・自分が少ない</td><td>250</td></tr>' +
-          '<tr><td>正面・自分が多い</td><td>兵数の差</td></tr>' +
-          '<tr><td>正面・同じ</td><td>250（相打ち）</td></tr>' +
-          '<tr><td>奇襲（横・後ろに動いて取る）</td><td>250</td></tr></table>' +
-          '<p>相性が有利なときや能力「突撃」のあとは、被害がその倍率で <b>割られて減る</b>（1.3なら 250 → 192）。兵数は0より下にならない（0でも駒は残る）。</p>' +
-          '<p>例：歩1000が正面の槍1200を取る → 被害250で <b>750</b>。馬1100が横から弓1000を取る → 奇襲で被害250 → <b>850</b>。</p>' +
-          '<div class="gg-note">「多いほうが差の分だけ被害を受ける」のは少し不思議な式で、<code>TODO.md</code> でも「共同開発者に確認」になっている。守った側のダメージも計算してログに出すけど、駒はどのみち消える。王将を取った時点でゲーム終了。最低ダメージ250は <code>config.ts</code> の <code>MIN_BATTLE_DAMAGE</code>。</div>' +
-          '<p class="gg-files">📄 <code>src/game/rules.ts</code> の <code>resolveBattle()</code> / <code>isFrontAttack()</code>、<code>src/game/state.ts</code> の <code>applyMove()</code></p>',
-        camera: { pos: [DX + 1, 7.5, 6], target: [DX, 0.3, 0] },
-        focus: ['dA', 'dD', 'dmsg', 'lbl-demo'],
-        show: ['dA', 'dD', 'dmsg'],
-        update: function (g, t) {
-          var side = Math.floor(t / 5) % 2 === 1, k = t % 5;
-          var from = side ? D(4, 3) : D(3, 4);
-          var mv = g.phase(k, 0.8, 0.7);
-          g.lerpPos('dA', from, D(3, 3), mv);
-          g.get('dA').position.y += Math.sin(Math.PI * mv) * 0.5;
-          var s = k < 1.4 ? 1 : Math.max(0.001, 1 - (k - 1.4) * 3);
-          g.get('dD').scale.set(s, s, s);
-          var A = side ? ['馬', 1100, 850] : ['歩', 1000, 750];
-          setText(g, 'dA-lbl', A[0] + '\n' + (k < 1.6 ? A[1] : A[2]), { size: 0.24, bg: '#000000aa', color: '#ffffff' });
-          setText(g, 'dD-lbl', side ? '弓\n1000' : '槍\n1200', { size: 0.24, bg: '#000000aa', color: '#ffffff' });
-          setText(g, 'dmsg', k < 1.4 ? (side ? '横から攻める＝奇襲' : '前へ攻める＝正面') : (side ? '奇襲：被害250' : '正面・少ない側：被害250'), { size: 0.3, bg: '#000000cc', color: '#ffd166' });
-        },
+          '<p>能力の名前・効き目・数字は、<b>データの表</b>に書いてあります。対局の係は、表の「効き目の種類」を見て処理を選びます。</p>' +
+          '<ul><li>王・飛・角は駒の種類、ふつうの兵は兵種で決まる</li>' +
+          '<li>使ったら、その人は3ターンに1回だけ</li>' +
+          '<li>カードは<b>作りかけ</b>で、使うと手札から消えるだけ</li></ul>',
+        detail:
+          '<table><tr><th>effect</th><th>すること</th></tr>' +
+          '<tr><td><code>attack_boost</code></td><td>駒に <code>attackBoost</code> を付け、次の戦いで使って消す</td></tr>' +
+          '<tr><td><code>area_damage</code></td><td><code>applyAreaDamage()</code>。ななめも1マスと数える（<code>ringDistance()</code>）</td></tr>' +
+          '<tr><td><code>unit_boost</code> / <code>rook_charge</code></td><td>兵を増やし、次の自分の番に <code>lock</code></td></tr>' +
+          '<tr><td><code>heal</code></td><td>兵を増やす</td></tr>' +
+          '<tr><td><code>global_boost</code></td><td>味方ぜんぶの兵を増やす（<code>maxUses</code> 3回）</td></tr></table>' +
+          '<ul><li>待ちターンと勝負がついたかは <code>useAbility()</code> の中で確かめる。LAN で届いた操作も、同じ確認を通る</li>' +
+          '<li>範囲攻撃で王が倒れることもあるので、最後に <code>checkGameOver()</code></li>' +
+          '<li>カードは10種類40枚（<code>cards.ts</code>）。偏りのない切り方（Fisher–Yates）でまぜ、5枚ずつ配って残りが山札。<code>effect</code> と <code>param</code> は用意してあるが、<code>useCard()</code> はまだ読んでいない</li></ul>' +
+          '<p class="gg-files">📄 <code>src/game/data/abilities.ts</code>、<code>src/game/data/cards.ts</code></p>',
       },
       {
-        title: '兵種の相性',
+        title: '④ CPU の番：手を決めるだけ',
+        run: ['think', 'legal', 'best', 'move', 'back', 'draw'],
         html:
-          '<p>兵種は4つ。じゃんけんのように回っていて、有利な相手を攻めると <b>倍率1.3</b>（攻めた側の被害が 1.3 で割られる）。</p>' +
-          '<pre><code>槍 → 歩 → 弓 → 馬 → 槍\n（槍は歩に強い、歩は弓に強い、\n  弓は馬に強い、馬は槍に強い）</code></pre>' +
-          '<p>王は槍、飛は馬、角は弓の兵種として扱われる。</p>' +
-          '<div class="gg-note">守った駒はどのみち消えるので、相性が効くのは <b>攻めた側の被害</b>。たとえば槍1200が正面の歩1000を取ると、被害は差の200 ÷ 1.3 = <b>153</b>（端数切り捨て）で、残りは1047。見るのは「攻める側が有利か」だけで、守る側が有利でも何も起きない。</div>' +
-          '<p class="gg-files">📄 <code>src/game/data/pieces.ts</code> の <code>ADVANTAGE</code>、<code>src/game/rules.ts</code> の <code>resolveBattle()</code></p>',
-        camera: { pos: [DX, 8, 7], target: [DX, 0.4, 0.3] },
-        focus: ['adv'],
-        show: ['adv'],
-        update: function (g, t) {
-          var k = Math.floor(t / 1.2) % 4;
-          for (var i = 0; i < 4; i++) {
-            g.get('adv' + i).scale.set(1, 1, 1);
-            g.get('adva' + i).visible = true;
-          }
-          g.pulse('adv' + k, t, 0.15);
-        },
+          '<p>CPU は、動かせる手を全部集めて1つ選びます。<b>盤は変えず</b>、決めた手は人と同じ道すじで動かします。</p>' +
+          '<table><tr><th>強さ</th><th>選び方</th></tr>' +
+          '<tr><td>初級</td><td>全部でたらめ</td></tr>' +
+          '<tr><td>中級</td><td>でたらめな駒を、王に近づける</td></tr>' +
+          '<tr><td>上級 / 鬼級</td><td>全部の手に点数をつける</td></tr></table>',
+        detail:
+          '<table><tr><th>点数（<code>CPU_SCORES</code>）</th><th>上級</th><th>鬼級</th></tr>' +
+          '<tr><td>敵を倒せる</td><td>＋1000</td><td>＋1000</td></tr>' +
+          '<tr><td>王を取る</td><td>＋10000</td><td>＋50000</td></tr>' +
+          '<tr><td>飛・角を取る</td><td>—</td><td>＋500</td></tr>' +
+          '<tr><td>成れる</td><td>—</td><td>＋200</td></tr>' +
+          '<tr><td>王までの距離1マス</td><td>−10</td><td>−5</td></tr>' +
+          '<tr><td>倒せない攻撃</td><td colspan="2">−1000</td></tr></table>' +
+          '<ul><li>倒せるかは <code>attackWins()</code> が、駒の<b>写し</b>で本物の戦闘の計算を試して調べる</li>' +
+          '<li>同じ点なら、先に見つけた手。成れるときは必ず成る。能力とカードは使わない</li>' +
+          '<li><code>scheduleCpuTurnIfNeeded()</code> が約1.1秒待ってから考え、動いた0.5秒後に番を戻す。タイマーは <code>timers</code> にまとめて持ち、リセットで全部止める</li></ul>' +
+          '<p class="gg-files">📄 <code>src/game/ai.ts</code> の <code>chooseCpuMove()</code>、<code>controller.ts</code> の <code>runCpuTurn()</code></p>',
       },
       {
-        title: '成り：敵陣に入ると兵数2倍',
+        title: '⑤ LAN：部屋を作って、盤をそろえる',
+        run: ['enter', 'up', 'join', 'full', 'ready', 'begin', 'snap', 'up', 'down'],
         html:
-          '<p>敵の陣地（相手側の3行）に入ると <b>成る</b> ことができ、兵数が <b>2倍</b> になる。1つの駒は1回だけ。</p>' +
-          '<ul><li>プレイヤー1：y が 6 以上のマス</li><li>プレイヤー2：y が 2 以下のマス</li>' +
-          '<li>人は「成りますか？」の確認ダイアログで選ぶ。CPU は必ず成る</li></ul>' +
-          '<p>例：手前の青い弓兵1000が奥の陣に入る → <b>2000</b>。</p>' +
-          '<p>段数（3）と倍率（2）は <code>config.ts</code> の <code>PROMOTION_ROWS</code> / <code>PROMOTION_UNIT_MULTIPLIER</code>。LAN対戦では「成ったかどうか」も相手に送る。</p>' +
-          '<p class="gg-files">📄 <code>src/game/rules.ts</code> の <code>isInPromotionZone()</code>、<code>src/game/state.ts</code> の <code>applyMove()</code></p>',
-        camera: { pos: [0, 10.5, 8.5], target: [0, 0, -0.5] },
-        show: ['zone-p1', 'zone-p2', 'promo'],
-        focus: ['zone-p1', 'zone-p2', 'promo'],
-        update: function (g, t) {
-          var k = t % 5;
-          var mv = g.phase(k, 0.8, 0.8);
-          g.lerpPos('promo', B(2, 3), B(2, 2), mv);
-          g.get('promo').position.y += Math.sin(Math.PI * mv) * 0.6;
-          var done = k > 1.8;
-          g.setColor('promo-body', done ? '#ffd166' : P2);
-          setText(g, 'promo-lbl', done ? '成り！\n弓 2000' : '弓\n1000', { size: 0.26, bg: '#000000aa', color: done ? '#ffd166' : '#ffffff' });
-          if (done) g.pulse('promo', t, 0.08);
-        },
+          '<ol><li>ホストが部屋を作ると、<b>4文字のコード</b>が出る</li>' +
+          '<li>相手がコードを入れて席につく</li>' +
+          '<li>2人そろうと、サーバーが開始を知らせる</li>' +
+          '<li>ホストが<b>最初の盤面</b>を送り、相手はそれに合わせる</li></ol>' +
+          '<div class="gg-note">手札は乱数で配るので、はじめに1回そろえておく必要があります。</div>',
+        detail:
+          '<ul><li>部屋作りは <code>POST /api/room/create</code>。そのあと <code>/ws</code> につなぎ、<code>{type:"host"|"join", code, name}</code> で席0・席1に座る。席0がプレイヤー1</li>' +
+          '<li>コードには、見まちがえやすい I・L・O・0・1 を使わない</li>' +
+          '<li>2人そろうと <code>playerJoined</code>。ホストは <code>boardState</code>（盤・手札・山札・手番・ターン数の <code>GameSnapshot</code>）を送る</li>' +
+          '<li>5分たっても始まらない部屋は消す。どちらかが切れたら <code>opponentDisconnected</code> を送って部屋を消し、最初の画面へ戻る</li>' +
+          '<li>名前は20文字、メッセージは1つ256KBまで</li></ul>' +
+          '<p class="gg-files">📄 <code>server.js</code> の <code>Room</code> と <code>takeSeat()</code>、<code>src/app.ts</code> の <code>connectLan()</code>、<code>src/net/lanClient.ts</code></p>',
       },
       {
-        title: '駒ごとの能力',
+        title: '⑥ LAN：操作だけを送り、両方で計算',
+        run: ['press', 'move', 'back', 'op', 'up', 'down'],
         html:
-          '<p>「能力を使う」ボタン → 自分の駒を選ぶと、その駒の能力が発動する（手番は終わらない）。</p>' +
-          '<table><tr><th>駒</th><th>能力</th><th>効果</th></tr>' +
-          '<tr><td>槍</td><td>突撃</td><td>次の戦闘の倍率×1.5（被害が1.5で割られる）</td></tr>' +
-          '<tr><td>弓</td><td>爆撃</td><td>距離1の敵に500ダメージ</td></tr>' +
-          '<tr><td>馬</td><td>突進</td><td>兵+700。次の自分の番は攻撃できない（移動はできる）</td></tr>' +
-          '<tr><td>歩</td><td>鼓舞</td><td>兵+1500</td></tr>' +
-          '<tr><td>王</td><td>統率</td><td>味方全員 兵+500（1ゲーム3回まで）</td></tr>' +
-          '<tr><td>飛</td><td>強行突破</td><td>兵+1000。次の自分の番は動けない</td></tr>' +
-          '<tr><td>角</td><td>範囲砲撃</td><td>距離2以内の敵に250ダメージ</td></tr></table>' +
-          '<p><b>王・飛・角は駒の種類</b>、ふつうの兵は <b>兵種</b> で能力が決まる（<code>getAbility()</code>）。「距離」は縦＋横のマス数（斜め1マスは距離2）。</p>' +
-          '<p>どれか1つの駒で使うと、そのプレイヤーは <b>3ターン後</b> まで、どの駒の能力も使えない（<code>ABILITY_COOLDOWN_TURNS</code>。1ターン目に使ったら、次は4ターン目）。</p>' +
-          '<div class="gg-note"><code>config.ts</code> には「1ターンに3回まで」という決まりもあるけど、3ターン待ちがあるので実際は1回しか使えず、効かない。どちらにするかは <code>TODO.md</code> で確認待ち。CPU は能力を使わない。</div>' +
-          '<p class="gg-files">📄 <code>src/game/data/abilities.ts</code>、<code>src/game/state.ts</code> の <code>useAbility()</code> / <code>abilityBlockReason()</code>、<code>src/game/rules.ts</code> の <code>applyAreaDamage()</code></p>',
-        camera: { pos: [DX, 8.5, 6.5], target: [DX, 0, 0] },
-        focus: ['hl', 'dm', 'lbl-demo', 't0', 't1', 't2', 't3', 't4', 't5'],
-        show: ['hl', 'dm', 't0', 't1', 't2', 't3', 't4', 't5'],
-        update: function (g, t) {
-          var bishop = Math.floor(t / 3.5) % 2 === 1, k = t % 3.5;
-          var r = bishop ? 2 : 1, dmg = bishop ? 250 : 500;   // 弓の「爆撃」／角の「範囲砲撃」
-          setText(g, 'dm-lbl', bishop ? '角' : '弓', { size: 0.3, bg: '#000000aa', color: '#ffffff' });
-          for (var i = 0; i < 7; i++) for (var j = 0; j < 7; j++) {
-            var d = Math.abs(i - 3) + Math.abs(j - 3);
-            var h = g.get('h' + i + j);
-            h.visible = d > 0 && d <= r && k > 0.6;
-            if (h.visible) g.setColor(h, '#ff5f6d');
-          }
-          var T = [[3, 2], [2, 3], [4, 4], [3, 5], [5, 3], [1, 1]];
-          T.forEach(function (c, n) {
-            var d = Math.abs(c[0] - 3) + Math.abs(c[1] - 3);
-            var hit = d <= r && k > 1.2;
-            setText(g, 't' + n + '-lbl', hit ? '-' + dmg : '歩', { size: 0.3, bg: '#000000aa', color: hit ? '#ff6b6b' : '#ffffff' });
-            g.get('t' + n).position.y = 0.16 + (hit && k < 1.6 ? Math.sin(t * 40) * 0.05 : 0);
-          });
-        },
+          '<p>始まったあとは、盤面ではなく「どこからどこへ動かしたか」のような<b>操作だけ</b>を送ります。受け取った側も、同じルールで計算します。</p>' +
+          '<ul><li>戦いに乱数が無いので、2台の答えは同じになる</li>' +
+          '<li>サーバーは<b>ルールを知らず</b>、決まった種類だけを相手へ渡す</li></ul>',
+        detail:
+          '<pre><code>move     { from, to, promote }  … 成ったかも送る\nability  { index }\ncard     { cardIndex }\nendTurn</code></pre>' +
+          '<ul><li>受け取りは <code>GameController.handleRemote()</code>。相手の番でないときの操作は無視する</li>' +
+          '<li>動かせないはずの手が届いたら無視して、ログに「相手との盤面がずれた可能性があります」と出す</li>' +
+          '<li>中継する種類は、<code>server.js</code> の <code>RELAYED_MESSAGE_TYPES</code> と <code>protocol.ts</code> の <code>GAME_MESSAGE_TYPES</code> を同じにしておく決まり</li>' +
+          '<li>LAN 対戦中はリセットできない</li></ul>' +
+          '<p class="gg-files">📄 <code>src/net/protocol.ts</code>、<code>src/game/controller.ts</code></p>',
       },
       {
-        title: 'アイテムカード（効果はこれから）',
+        title: '工夫：1本にまとめ、数字は1か所に',
+        run: ['pack', 'load', 'show'],
+        nodes: ['data', 'state'],
         html:
-          '<p>40枚のカード（10種類）をシャッフルして、最初に <b>5枚ずつ</b> 配る。残りの30枚が山札になり、自分の番が来るたびに山札から1枚引く。</p>' +
-          '<table><tr><th>カード</th><th>書いてある効果</th><th>枚数</th></tr>' +
-          '<tr><td>援軍 / 援軍II</td><td>味方全駒 +500 / +800</td><td>5 / 4</td></tr>' +
-          '<tr><td>奇襲</td><td>次の攻撃2倍</td><td>5</td></tr><tr><td>兵力UP</td><td>選んだ駒 +1000</td><td>5</td></tr>' +
-          '<tr><td>ダメ軽減</td><td>次のターン受ダメ50%</td><td>5</td></tr><tr><td>全攻撃 / 全守備</td><td>1.5倍 / 受ダメ70%</td><td>3 / 3</td></tr>' +
-          '<tr><td>快進撃</td><td>移動範囲+1</td><td>4</td></tr><tr><td>回復</td><td>+2000</td><td>3</td></tr><tr><td>連撃</td><td>2回攻撃</td><td>3</td></tr></table>' +
-          '<div class="gg-note"><b>効果はまだ未実装</b>：カードは1ターンに1枚使えるけど、今は <b>使うと手札から消えるだけ</b>（ログにも「効果はまだ未実装」と出る。<code>TODO.md</code> の残りの作業の1つ目）。CPU はカードを使わない。</div>' +
-          '<p class="gg-files">📄 <code>src/game/data/cards.ts</code> の <code>ITEM_CARDS</code>、<code>src/game/state.ts</code> の <code>reset()</code> / <code>useCard()</code> / <code>endTurn()</code></p>',
-        camera: { pos: [0, 7.5, 14.5], target: [0, 0.8, 5.4] },
-        focus: ['cards', 'cd-fly', 'cd-msg'],
-        show: ['cards', 'cd-fly', 'cd-msg'],
-        update: function (g, t) {
-          var k = t % 4;
-          var up = g.phase(k, 0.6, 1.0);
-          g.setPos('cd-fly', [0.5, 0.06 + up * 2.2, 6.6 - up * 0.8]);
-          
-          var s = k > 2.6 ? Math.max(0.001, 1 - (k - 2.6) * 2) : 1;
-          g.get('cd-fly').scale.set(s, s, s);
-          g.get('cd-msg').visible = k > 1.6;
-        },
+          '<p><code>src/</code> の全部を <b>1本の js</b> にまとめておくので、<code>index.html</code> を<b>ダブルクリックするだけ</b>で CPU 対戦ができます。</p>' +
+          '<ul><li>最低ダメージや CPU の点数などの数字は <code>config.ts</code> に集める</li>' +
+          '<li>駒の並びは、9文字の列で書く</li></ul>' +
+          '<div class="gg-note"><code>src/</code> を直したら、まとめ直さないと画面に出ません。</div>',
+        detail:
+          '<pre><code>プレイヤー1  y=1  KbciRicbs\n             y=2  iiiiBiiii\nプレイヤー2  y=6  iiiiBiiii\n             y=7  sbciRicbK\nK=王 R=飛 B=角 s=槍 b=弓 c=馬 i=歩</code></pre>' +
+          '<ul><li>2人は同じ駒の並びで、盤のまん中を中心に180度まわした形（<code>INITIAL_LAYOUT</code>）</li>' +
+          '<li>まとめ方は Vite の <code>iife</code> 形式（<code>vite.config.ts</code>）。ふつうの <code>&lt;script&gt;</code> で読めるので、サーバー無しの <code>file://</code> でも動く</li>' +
+          '<li><code>js/game.js</code> が読めないと、「読み込み中…」の文が消えずに残り、作り直し方が分かるようにしてある</li>' +
+          '<li>セーブはない。「手動配置」も作りかけで、自動配置と同じ動きになる</li></ul>' +
+          '<p class="gg-files">📄 <code>src/game/config.ts</code>、<code>src/game/data/pieces.ts</code>、<code>vite.config.ts</code></p>',
       },
       {
-        title: 'CPUの4つの難易度',
+        title: '確かめ方：CPU どうしで最後まで戦わせる',
+        nodes: ['rules', 'state', 'ai', 'ctrl', 'server', 'data'],
         html:
-          '<p>CPU は自分の駒の「動ける手」を全部集めて、難易度ごとのやり方で1手選ぶ（考える時間は約1秒）。</p>' +
-          '<table><tr><th>難易度</th><th>選び方</th></tr>' +
-          '<tr><td>初級</td><td>駒も行き先も完全ランダム</td></tr>' +
-          '<tr><td>中級</td><td>駒はランダム。行き先は相手の王に一番近いマス</td></tr>' +
-          '<tr><td>上級</td><td>全部の手に点数をつけて最高点を選ぶ</td></tr>' +
-          '<tr><td>鬼級</td><td>上級の点数＋大駒狙い＋成りボーナス</td></tr></table>' +
-          '<pre><code>上級: 敵を取る +1000（王なら さらに +10000）\n      王までの距離 × −10\n鬼級: 敵を取る +1000（王 +50000、飛・角 +500）\n      敵陣に入る +200、距離 × −5</code></pre>' +
-          '<p>鬼級の「敵陣に入る」は、<b>まだ成っていない駒</b> が敵陣へ動くときだけ点が入る。点数が同じなら先に見つけた手を選ぶ。</p>' +
-          '<div class="gg-note">CPU が決めるのは「どの駒をどこへ動かすか」だけ。<b>能力やカードは使わない</b>。決まった手は人と同じ道すじ（<code>applyMove()</code>）で盤に入り、成れるときは必ず成る。</div>' +
-          '<p class="gg-files">📄 <code>src/game/ai.ts</code> の <code>chooseCpuMove()</code>、<code>src/game/controller.ts</code> の <code>runCpuTurn()</code></p>',
-        camera: { pos: [DX, 7.5, 11], target: [DX, 1.2, 0] },
-        focus: ['cpu'],
-        show: ['cpu'],
-        update: function (g, t) { g.pulse('cpu' + (Math.floor(t / 1.5) % 4), t, 0.06); },
+          '<p>自動テストが<b>10ファイル</b>あります。ルールが画面から離れているので、計算だけを細かく試せます。</p>' +
+          '<ul><li>乱数の順番を決めて CPU どうしを戦わせ、<b>前と同じ試合</b>になるかを見る</li>' +
+          '<li>本物のサーバーに2人つないで、1手を中継する</li>' +
+          '<li>画面なしの Chrome で遊び、エラーが無いかを見る</li></ul>',
+        detail:
+          '<table><tr><th>ファイル</th><th>見ていること</th></tr>' +
+          '<tr><td><code>data</code> / <code>movement</code> / <code>combat</code> / <code>abilities</code></td><td>データ、動ける場所と向き、戦闘と相性、7つの能力</td></tr>' +
+          '<tr><td><code>turn</code> / <code>ai</code> / <code>simulation</code></td><td>番・カード・成り・勝ち負け、CPU の好み、通しの試合</td></tr>' +
+          '<tr><td><code>controller</code> / <code>lan-server</code></td><td>クリックから CPU まで、LAN の送受信</td></tr>' +
+          '<tr><td><code>browser</code></td><td><code>index.html</code> を開いて遊ぶ</td></tr></table>' +
+          '<ul><li><code>npm test</code> で全部動く（Node.js 24）</li>' +
+          '<li><code>GameState</code> と <code>chooseCpuMove()</code> は乱数の関数を引数で受け取るので、テストで差しかえられる</li></ul>' +
+          '<p class="gg-files">📄 <code>tests/*.test.ts</code></p>',
       },
       {
-        title: 'プログラムの構成',
+        title: 'ファイル一覧と動かし方',
         html:
-          '<p>ルールは <b>TypeScript の <code>src/</code></b> に役割ごとに分かれている。<code>npm run build</code>（Vite）で1本の <code>js/game.js</code> にまとめ、<code>index.html</code> はそれを読むだけ。だからダブルクリックでも、<code>server.js</code> から開いても動く。</p>' +
-          '<ul><li><code>index.html</code>：画面の部品と見た目（CSS）だけ</li>' +
-          '<li><code>src/app.ts</code>：スタート地点。画面の切りかえとボタンの登録</li>' +
-          '<li><code>src/game/</code>：<code>controller.ts</code>（進行役：クリック・CPU の番・LAN の相手の操作を state につなぐ）、<code>state.ts</code>（盤・手番・手札・山札）、<code>rules.ts</code>（移動・戦闘・成りの計算）、<code>ai.ts</code>（CPU）、<code>config.ts</code>（数値ルール）、<code>data/</code>（駒・カード40枚・能力）</li>' +
-          '<li><code>src/ui/gameView.ts</code>：盤・手札・ログの表示。DOM をさわるのはここだけで、マスは最初に1回作って中身だけ書きかえる</li>' +
-          '<li><code>src/net/</code>：LAN のメッセージの形（<code>protocol.ts</code>）と WebSocket 接続（<code>lanClient.ts</code>）</li>' +
-          '<li><code>server.js</code>：Express で画面を配りつつ、部屋の作成とメッセージの中継（ポート3000、WebSocket は <code>/ws</code>）</li></ul>' +
-          '<div class="gg-note">下の段の <code>src/main.ts</code>（Phaser の試作画面）・<code>src/entities/</code>（県と地図のクラス）・<code>src/data/prefectures.json</code>（47県の仮データ）は日本地図版の試作で、<b>今は使われていない</b>（型チェックの対象外）。<code>package.json</code> に <code>phaser</code> が入っていないので、動かすにはまず追加が必要。<code>npm run dev</code> なら保存するとすぐ反映されるけど、LAN対戦はできない。</div>',
-        camera: { pos: [ARCH, 17, 11.5], target: [ARCH, 0, 2.2] },
-        focus: ['ar-html', 'ar-js', 'ar-server', 'ar-app', 'ar-game', 'ar-ui', 'ar-net', 'ar-src', 'ar-ent', 'ar-json', 'ar-plan', 'ar-l1', 'ar-l2', 'af1', 'af2', 'af3', 'af4'],
-      },
-      {
-        title: 'LAN対戦のしくみ',
-        html:
-          '<p>LAN対戦は <code>npm start</code> で <code>server.js</code> を起動し、<code>http://&lt;このPCのIP&gt;:3000</code> を開いて使う（ダブルクリックで開いたときや <code>npm run dev</code> では部屋を作れない）。</p>' +
-          '<ol><li>ホストが <code>POST /api/room/create</code> → 4文字のコード（I・L・O・0・1 のような紛らわしい文字は使わない）。続けて WebSocket（<code>/ws</code>）で <code>{type:"host", code}</code> を送って席0に座る</li>' +
-          '<li>ゲストがコードを入れて <code>{type:"join", code}</code> → 席1に座る</li>' +
-          '<li>2人そろうと、サーバーが <code>playerJoined</code> を2人に配って対戦開始</li>' +
-          '<li>ホストが最初の盤面・手札・山札（<code>boardState</code>）を送り、ゲストはそれに合わせる</li>' +
-          '<li>あとは操作だけを送る：<code>move</code>（成ったかも）・<code>ability</code>・<code>card</code>・<code>endTurn</code></li></ol>' +
-          '<p><code>server.js</code> はルールを持たず、<b>中身を見ずに相手へ中継するだけ</b>。受け取った側も自分の <code>state</code> で同じ戦闘・成りの計算をする。ホストがプレイヤー1、ゲストがプレイヤー2。</p>' +
-          '<div class="gg-note">相手の番でないときのメッセージや、正しくない移動が届いたら無視して「盤面がずれた可能性があります」と出す。どちらかが切断すると相手に知らせて部屋を消し、最初の画面にもどる。部屋は5分たっても始まらなければ消える。LAN対戦中はリセットできない。</div>' +
-          '<p class="gg-files">📄 <code>server.js</code> の <code>Room</code> クラスと <code>wss.on(\'connection\')</code>、<code>src/net/protocol.ts</code> / <code>lanClient.ts</code>、<code>src/game/controller.ts</code> の <code>handleRemote()</code>、<code>src/app.ts</code></p>',
-        camera: { pos: [ARCH, 10, 3], target: [ARCH, 0.8, -9] },
-        focus: ['lan-host', 'lan-srv', 'lan-guest', 'la1', 'la2', 'la3', 'la3b', 'la4', 'la-x'],
-        update: function (g, t) { g.pulse('lan-srv', t, 0.04); },
-      },
-      {
-        title: 'これからの構想：日本地図の陣取り',
-        html:
-          '<p>設計メモが目指しているのは、<b>日本の県を舞台にした陣取り</b>。その下準備として県データと地図クラスが用意されている。</p>' +
-          '<pre><code>{ "id": 1, "name": "北海道", "x": 650, "y": 80,\n  "terrain": "plain", "owner": "player1",\n  "population": 10000, "troops": 5000,\n  "isCapital": true, "neighbors": [2] }</code></pre>' +
-          '<ul><li>最初の持ち主：東北（北海道〜茨城）が player1、近畿・東海の一部が player2、残りは中立</li>' +
-          '<li>首都（★）は北海道と京都府。将棋版の王将「北海道」はここから来ている</li>' +
-          '<li>県1つにつき1ターン100の資源（<code>Prefect.resourcePerTurn</code>）を予定</li></ul>' +
-          '<p><b>計画のみ（未実装）</b>：県の境界線・クリックで選択・ユニットのドラッグ配置・ターンごとの資源・ユニットの衝突判定・地図版のLAN同期・CPU戦略（<code>TODO.md</code> の Phase 1〜3 は全部未チェック）。</p>' +
-          '<div class="gg-note">データはまだ下書き。「千葉県」が2つあったり「茂城県」「兵庫県東部」がいたり、沖縄は隣の県が空っぽ。座標も実際の地図とはずれているので、使う前に整える必要がある。</div>' +
-          '<p class="gg-files">📄 <code>src/data/prefectures.json</code>、<code>src/entities/Prefect.ts</code> / <code>Map.ts</code>、<code>CLAUDE.md</code>、<code>TODO.md</code></p>',
-        camera: { pos: [MAPX + 1, 23, 21], target: [MAPX + 1, 0, 1.5] },
-        focus: ['map', 'map-l'],
-        update: function (g, t) { g.pulse('mp1', t, 0.12); g.pulse('mp28', t + 1, 0.12); },
+          '<table><tr><th>ファイル</th><th>中身</th></tr>' +
+          '<tr><td><code>index.html</code></td><td>画面の部品と見た目</td></tr>' +
+          '<tr><td><code>src/app.ts</code></td><td>画面の切りかえとボタン</td></tr>' +
+          '<tr><td><code>src/game/</code></td><td>進行・対局・ルール・CPU</td></tr>' +
+          '<tr><td><code>src/ui/</code></td><td>表示</td></tr>' +
+          '<tr><td><code>src/net/</code></td><td>LAN の通信</td></tr>' +
+          '<tr><td><code>server.js</code></td><td>配信と中継</td></tr></table>' +
+          '<p>ひとりなら <b>ひとりで遊ぶ.bat</b>、2人なら <b>みんなで遊ぶ（LAN対戦）.bat</b> で始まります。</p>',
+        detail:
+          '<table><tr><th>コマンド</th><th>すること</th></tr>' +
+          '<tr><td><code>npm run build</code></td><td><code>js/game.js</code> を作り直す</td></tr>' +
+          '<tr><td><code>npm run dev</code></td><td>開発用。<code>src/</code> を直接使い、保存するとすぐ出る。LAN 対戦はできない</td></tr>' +
+          '<tr><td><code>npm run typecheck</code></td><td>型の確かめ</td></tr>' +
+          '<tr><td><code>node server.js</code></td><td>この PC だけで遊ぶ（<code>npm start</code> も同じ）</td></tr>' +
+          '<tr><td><code>node server.js --lan</code></td><td>同じ Wi-Fi の端末からも入れる</td></tr></table>' +
+          '<ul><li>ポートは 3000（環境変数 <code>PORT</code> で変えられる）。<code>--no-browser</code> でブラウザを自動で開かない</li>' +
+          '<li>外部の部品は、サーバー用の <code>express</code> と <code>ws</code> だけ。ゲームの中では何も使っていない</li></ul>',
       },
     ],
   });

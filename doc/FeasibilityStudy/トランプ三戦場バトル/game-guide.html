@@ -3,390 +3,251 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>トランプ三戦場バトル | 仕組み図解</title>
-<link rel="stylesheet" href="./guide.css">
+<title>トランプ三戦場バトル 内部設計</title>
+<link rel="stylesheet" href="../../Essentials/lib/guide.css">
 <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
 <script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/controls/OrbitControls.js"></script>
-<script src="./guide.js"></script>
+<script src="../../Essentials/lib/guide.js"></script>
+<script src="../../Essentials/lib/arch-scene.js"></script>
 </head>
 <body>
 <script>
 (function () {
   var C = GameGuide.colors;
-  var RED = '#e0457b', BLACK = '#2b2b44';
-  // 盤面の座標（プレイヤー1＝手前 z+、プレイヤー2＝奥 z-）
-  var BF_X = [-3, 0, 3];
-  var P1_SLOT_Z = 1.2, P2_SLOT_Z = -1.2;
-  function handPos(i, z) { return [(i - 2.5) * 1.15, 0.05, z]; }
-  var P1_HAND_Z = 4.5, P2_HAND_Z = -4.5;
-  var CAP1 = [6.4, 0.05, 2.2], CAP2 = [6.4, 0.05, -2.2];
-  var DECK = [-6.4, 0.3, 0];
-  var CPU_Z = 11;   // CPU の選び方デモは手前 z=11 付近
-  var ARCH = 20;    // アーキテクチャ図は x=20 付近
 
-  // プレイヤー1の手札（サーバー版は6枚）。最初の3枚を出す
-  var P1 = [['♠K', 13], ['♥5', 5], ['♣9', 9], ['♦3', 3], ['♠7', 7], ['♥J', 11]];
-  // プレイヤー2が出す3枚＋残り
-  var P2 = [['♦Q', 12], ['♠5', 5], ['♥10', 10], ['♣2', 2], ['♦8', 8], ['♠A', 14]];
-  // 戦場ごとの結果：1=P1勝ち、2=P2勝ち、0=相打ち
-  var RESULT = [1, 0, 2];
-
-  function colorOf(t) { return /[♥♦]/.test(t) ? RED : BLACK; }
-  function rankText(r) { return '強さ ' + r; }
-
-  var shown = {};
-  function setLbl(g, id, txt, o) {
-    if (shown[id] === txt) return;
-    g.setLabel(id, txt, o);
-    shown[id] = txt;
-  }
-
-  // 結果の行き先：戦場 i の P1 カード / P2 カードが最後にどこへ行くか
-  function destOf(i, who) {
-    var r = RESULT[i];
-    var toP1 = r === 1 || (r === 0 && who === 1);
-    var base = toP1 ? CAP1 : CAP2;
-    var k = toP1 ? (i === 0 ? (who === 1 ? 0 : 1) : 2) : (i === 1 ? 0 : who === 1 ? 1 : 2);
-    return [base[0] + (k - 1) * 0.25, 0.06 + k * 0.04, base[2] + (k - 1) * 0.15];
-  }
-
-  GameGuide.start({
-    title: 'トランプ三戦場バトル',
-    back: '../index.html',
-    subtitle: '3つの戦場に同時に1枚ずつ出して、取った枚数で競うトランプ対戦（HTML/JS の1台版 ＋ Python・Flask のCPU/LAN版）',
-    camera: { pos: [0, 12, 11], target: [0, 0, 0] },
-
-    build: function (g) {
-      // ---------- 盤面 ----------
-      g.plate({ id: 'mat-p1', size: [11.6, 4.4], pos: [0, 0.01, 3.3], color: '#1d2a44', opacity: 0.85 });
-      g.plate({ id: 'mat-p2', size: [11.6, 4.4], pos: [0, 0.01, -3.3], color: '#3a1d2a', opacity: 0.85 });
-      for (var b = 0; b < 3; b++) {
-        g.plate({ id: 'bf' + b, size: [2.3, 4.4], pos: [BF_X[b], 0.04, 0], color: '#5a527a', opacity: 0.55,
-          label: '戦場 ' + (b + 1), labelOffset: [0, 0.35, 0], labelSize: 0.3 });
-        g.plate({ id: 'slot1-' + b, size: [1.15, 1.5], pos: [BF_X[b], 0.06, P1_SLOT_Z], color: C.me, opacity: 0.3 });
-        g.plate({ id: 'slot2-' + b, size: [1.15, 1.5], pos: [BF_X[b], 0.06, P2_SLOT_Z], color: C.enemy, opacity: 0.3 });
-        g.label('', [BF_X[b], 1.3, 0], { id: 'res' + b, size: 0.36, bg: '#000000aa' });
-      }
-      g.label('プレイヤー1の手札', [0, 0.35, 5.75], { id: 'lbl-h1', size: 0.26, color: '#cfd8ff' });
-      g.label('プレイヤー2の手札（相手からは見えない）', [0, 0.35, -5.75], { id: 'lbl-h2', size: 0.26, color: '#ffd0da' });
-
-      P1.forEach(function (c, i) {
-        g.card({ id: 'h1-' + i, pos: handPos(i, P1_HAND_Z), text: c[0], sub: rankText(c[1]), color: colorOf(c[0]) });
-      });
-      P2.forEach(function (c, i) {
-        g.card({ id: 'h2-' + i, pos: handPos(i, P2_HAND_Z), rot: [0, Math.PI, 0], faceDown: true, text: c[0], sub: rankText(c[1]), color: colorOf(c[0]), backColor: '#6b2340' });
-      });
-
-      // 獲得したカード置き場
-      g.plate({ id: 'cap1', size: [1.6, 2.0], pos: [CAP1[0], 0.03, CAP1[2]], color: C.me, opacity: 0.35, label: '獲得したカード（P1）', labelOffset: [0, 0.3, 1.35], labelSize: 0.24 });
-      g.plate({ id: 'cap2', size: [1.6, 2.0], pos: [CAP2[0], 0.03, CAP2[2]], color: C.enemy, opacity: 0.35, label: '獲得したカード（P2）', labelOffset: [0, 0.3, -1.35], labelSize: 0.24 });
-      g.label('P1 合計 6枚', [CAP1[0], 1.6, CAP1[2] + 0.2], { id: 'tot1', size: 0.3, color: '#cfe0ff', bg: '#000000aa' });
-      g.label('P2 合計 6枚', [CAP2[0], 1.6, CAP2[2] - 0.2], { id: 'tot2', size: 0.3, color: '#ffd0da', bg: '#000000aa' });
-
-      // 山札（サーバー版）
-      g.box({ id: 'deck', size: [0.95, 0.5, 1.3], pos: DECK, color: '#4a4466', label: '山札（サーバー版）\n46枚', labelSize: 0.24 });
-      for (var d = 0; d < 3; d++) {
-        g.card({ id: 'draw1-' + d, pos: DECK, faceDown: true, text: '?', backColor: '#2f4a8a' });
-        g.card({ id: 'draw2-' + d, pos: DECK, faceDown: true, text: '?', backColor: '#6b2340' });
-      }
-      g.label('相手の初期手札と同じ6枚が\n山札にも入っている', [DECK[0], 1.9, DECK[2]], { id: 'dup-note', size: 0.24, color: C.gold, bg: '#000000aa' });
-      g.label('1台版：最初に26枚ずつ配って補充なし', [0, 0.4, 7.0], { id: 'local-note', size: 0.26, color: C.gold });
-
-      // ---------- CPU の選び方デモ（z=11 付近） ----------
-      g.group('cpu-demo', { pos: [0, 0, CPU_Z] });
-      var SORTED = [['♦3', 3], ['♥5', 5], ['♠7', 7], ['♣9', 9], ['♥J', 11], ['♠K', 13]];
-      SORTED.forEach(function (c, i) {
-        g.card({ parent: 'cpu-demo', id: 'cpu-c' + i, pos: [(i - 2.5) * 1.15, 0.05, 0], text: c[0], sub: rankText(c[1]), color: colorOf(c[0]) });
-      });
-      g.label('CPUの手札（強さ順に並べたところ）', [0, 0.35, 1.35], { parent: 'cpu-demo', size: 0.26, color: '#cfd8ff' });
-      g.label('中級', [0, 2.4, 0], { parent: 'cpu-demo', id: 'cpu-lvl', size: 0.36, bg: '#000000aa', color: C.gold });
-
-      // ---------- アーキテクチャ図（x=20 付近） ----------
-      g.box({ id: 'arch-lobby', size: [2.8, 1.1, 1.5], pos: [ARCH - 4.2, 0.55, 5], color: C.me, label: 'web/index.html\nロビー（CPU・部屋作成・参加）', labelSize: 0.36 });
-      g.box({ id: 'arch-game', size: [2.8, 1.1, 1.5], pos: [ARCH + 2.2, 0.55, 5], color: C.me, label: 'web/game.html + game.js\n対戦画面（1秒ごとに取得）', labelSize: 0.36 });
-      g.box({ id: 'arch-run', size: [1.8, 0.8, 1.2], pos: [ARCH - 5.6, 0.4, 0.8], color: '#4a4466', label: 'run.py\nポート5000で起動', labelSize: 0.36 });
-      g.box({ id: 'arch-server', size: [3.4, 1.1, 1.6], pos: [ARCH - 1, 0.55, 0.8], color: C.server, label: 'server/app.py（Flask）\nURLの受付と token 確認', labelSize: 0.36 });
-      g.box({ id: 'arch-rooms', size: [3.4, 1.0, 1.5], pos: [ARCH - 1, 0.5, -3.2], color: '#c77dff', label: 'server/rooms.py\nRoom（部屋）と RoomRegistry', labelSize: 0.36 });
-      g.box({ id: 'arch-engine', size: [3.8, 1.2, 1.7], pos: [ARCH - 1, 0.6, -7.2], color: '#7b5cff', label: 'engine/game.py\nCard・Game（ルールの本体）', labelSize: 0.36 });
-      g.box({ id: 'arch-local', size: [3.0, 1.0, 1.6], pos: [ARCH + 4.6, 0.5, -5.2], color: '#2b9a6b', label: 'index.html + game.js\n1台版（サーバー不要）', labelSize: 0.36 });
-      g.label('同じルールを JS でも\n別に書いている', [ARCH + 4.6, 2.9, -5.2], { id: 'lbl-local', size: 0.28, color: '#bff5d9', bg: '#00000088' });
-      g.flow([ARCH - 4.2, 1.1, 4.2], [ARCH - 2, 1.1, 1.6], { id: 'flow-lobby', color: C.data, lift: 0.7 });
-      g.flow([ARCH + 1.6, 1.1, 4.2], [ARCH, 1.1, 1.6], { id: 'flow-g2s', color: C.data, lift: 0.7 });
-      g.flow([ARCH + 0.6, 1.1, 1.6], [ARCH + 2.8, 1.1, 4.2], { id: 'flow-s2g', color: C.good, lift: 0.9 });
-      g.flow([ARCH - 1.4, 1.0, 0], [ARCH - 1.4, 1.0, -2.5], { id: 'flow-s2r', color: C.gold, lift: 0.5 });
-      g.flow([ARCH - 1.4, 1.0, -3.9], [ARCH - 1.4, 1.0, -6.4], { id: 'flow-r2e', color: C.gold, lift: 0.5 });
-      g.flow([ARCH - 4.7, 0.8, 0.8], [ARCH - 2.7, 0.8, 0.8], { id: 'flow-run', color: '#b8b2d6', lift: 0.4, count: 3 });
-      g.label('POST /api/room/<code>/view\nPOST /api/room/<code>/select', [ARCH + 4.2, 2.4, 2.2], { id: 'lbl-api', size: 0.28, color: C.data, bg: '#00000088' });
-
-      // 部屋のデモ
-      g.group('room-demo', { pos: [ARCH + 11, 0, 1.5] });
-      g.box({ parent: 'room-demo', id: 'room-box', size: [3.6, 0.3, 2.6], pos: [0, 0.15, 0], color: '#3a3555', label: '部屋コード  K7QM', labelSize: 0.34, labelOffset: [0, 0.6, -1.2] });
-      g.cylinder({ parent: 'room-demo', id: 'seat0', radius: 0.5, height: 0.4, pos: [-0.9, 0.5, 0.2], color: C.me, label: '席0（作った人）\ntoken: 12バイトの乱数', labelSize: 0.2 });
-      g.cylinder({ parent: 'room-demo', id: 'seat1', radius: 0.5, height: 0.4, pos: [0.9, 0.5, 0.2], color: C.enemy, label: '席1（参加者 or CPU）\ntoken: 参加時に発行', labelSize: 0.2 });
-      g.label('待機5分・放置3時間・決着30分で自動削除', [0, 0.4, 1.8], { parent: 'room-demo', size: 0.22, color: '#e8e4ff' });
-
-      // 手札を隠すデモ
-      g.group('hide-demo', { pos: [ARCH + 11, 0, -4.6] });
-      [['♠K', 13], ['♥5', 5], ['♣9', 9]].forEach(function (c, i) {
-        g.card({ parent: 'hide-demo', id: 'hd' + i, pos: [-1.2 + i * 0.9, 0.05, -1.1], text: c[0], sub: rankText(c[1]), color: colorOf(c[0]), w: 0.7 });
-      });
-      for (var n = 0; n < 3; n++) {
-        g.box({ parent: 'hide-demo', id: 'hn' + n, size: [0.7, 0.04, 0.98], pos: [-1.2 + n * 0.9, 0.05, 1.3], color: '#55506e', edgeColor: '#aaaaaa' });
-      }
-      g.label('サーバーの中の本物の手札', [-0.3, 0.4, -2.25], { parent: 'hide-demo', size: 0.22 });
-      g.label('相手に届くのは [null, null, null]', [-0.3, 0.45, 2.3], { parent: 'hide-demo', size: 0.24, color: C.enemy, bg: '#000000aa' });
-      g.arrow([-0.3, 0.3, -0.3], [-0.3, 0.3, 0.6], { parent: 'hide-demo', color: C.enemy, lift: 0.4 });
-
-      // 伸びしろ（バグ）マーカー
-      g.label('⚠ 3か所', [ARCH - 1, 2.9, -7.2], { id: 'warn-engine', size: 0.45, color: '#ffb36b', bg: '#000000aa' });
-      g.label('⚠ 1か所', [ARCH + 2.2, 2.6, 5], { id: 'warn-web', size: 0.45, color: '#ffb36b', bg: '#000000aa' });
-    },
+  ArchScene.start({
+    title: 'トランプ三戦場バトル 内部設計',
+    subtitle: '3枚えらんでから結果が出るまで、ブラウザとサーバーがどう動くか',
+    back: './index.html',
+    zones: [
+      { id: 'out', label: '🌏 外（遊ぶ人）', x: -22, z: -3.5, w: 8, d: 23 },
+      { id: 'web', label: '🌐 ブラウザの中（web/）', x: -11, z: -3.5, w: 9, d: 23 },
+      { id: 'srv', label: '🐍 サーバーの中（Python）', x: 5.5, z: -3.5, w: 19, d: 23 },
+    ],
+    nodes: [
+      ['user', -22, -4, '🧑 遊ぶ人', C.me],
+      ['play', -11, -12, '🃏 対戦の画面\nweb/game.js', C.third],
+      ['store', -11, -4, '🔑 合言葉の控え\nsessionStorage', C.data],
+      ['lobby', -11, 5, '🚪 部屋えらびの画面\nweb/lobby.js', C.third],
+      ['reg', 0, -12, '🏨 部屋の置き場\nRoomRegistry', C.server],
+      ['app', 0, -4, '📮 受付\nserver/app.py', C.server],
+      ['ai', 0, 5, '🤖 CPU の考え方\nengine/ai.py', C.good],
+      ['room', 11, -12, '🏠 部屋と2つの席\nRoom（rooms.py）', C.server],
+      ['game', 11, -4, '⚖️ ルールと勝ち負け\nengine/game.py', C.good],
+      ['cards', 11, 5, '🎴 52枚のカード\nengine/cards.py', C.gold],
+    ],
+    links: [
+      ['enter', 'user', 'lobby', 'ボタンを押す', C.me],
+      ['pick', 'user', 'play', '3枚えらぶ', C.me],
+      ['show', 'play', 'user', '結果を表示', C.third, 3.4],
+      ['create', 'lobby', 'app', '部屋を作る', C.third],
+      ['token', 'app', 'lobby', '席の合言葉', C.server, 3.4],
+      ['keep', 'lobby', 'store', 'しまう', C.third],
+      ['read', 'store', 'play', '取り出す', C.data],
+      ['send', 'play', 'app', 'カードの番号', C.third],
+      ['back', 'app', 'play', '席ごとの盤面', C.server, 3.4],
+      ['poll', 'play', 'app', '1秒ごとに確認', C.third],
+      ['find', 'app', 'reg', '部屋をさがす', C.server],
+      ['make', 'reg', 'room', '作る・片付ける', C.server],
+      ['sel', 'app', 'room', '席と番号', C.server],
+      ['res', 'room', 'app', 'その席の盤面', C.server, 3.4],
+      ['rule', 'room', 'game', '3枚を渡す', C.server],
+      ['view', 'game', 'room', '見せてよい分', C.good, 3.4],
+      ['think', 'game', 'ai', '手札と記録', C.good],
+      ['ans', 'ai', 'game', '出す3枚', C.good, 3.4],
+      ['deck', 'cards', 'game', '52枚', C.gold],
+    ],
 
     steps: [
       {
-        title: 'どんなゲーム？',
+        title: '全体像：画面・部屋・ルールの分担',
         html:
-          '<p>2人で遊ぶトランプの対戦ゲーム。場には <b>戦場が3つ</b> あって、毎ラウンド <b>3つ同時に</b> 勝負する。</p>' +
-          '<ul><li>手前の青い側がプレイヤー1、奥の赤い側がプレイヤー2</li>' +
-          '<li>カードの <b>数字が大きい方が勝ち</b>。勝つと相手のカードももらえる</li>' +
-          '<li><b>持っているカードの枚数（手札＋獲得）で相手を上回ったら勝ち</b></li></ul>' +
-          '<p>プログラムは2種類ある。</p>' +
-          '<table><tr><th>版</th><th>遊び方</th></tr>' +
-          '<tr><td>1台版<br><code>index.html</code></td><td>1つの画面を2人で渡し合う。26枚ずつ配る</td></tr>' +
-          '<tr><td>サーバー版<br><code>run.py</code></td><td>CPU対戦・LAN対戦。手札6枚＋山札から補充</td></tr></table>',
-        camera: { pos: [0, 12, 11], target: [0, 0, 0] },
-        show: [],
-        enter: function (g) { shown = {}; },
+          '<p>ブラウザで遊ぶ2人用のゲームです。<b>ルールを知っているのは「ルールと勝ち負け」だけ</b>。画面は、届いた盤面を描いて、選んだカードの番号を送るだけです。</p>' +
+          '<table><tr><th>部品</th><th>受け持ち</th></tr>' +
+          '<tr><td>🚪🃏 画面</td><td>表示とボタン</td></tr>' +
+          '<tr><td>📮 受付</td><td>通信の入り口</td></tr>' +
+          '<tr><td>🏠 部屋</td><td>だれがどの席か</td></tr>' +
+          '<tr><td>⚖️ ルール</td><td>配る・くらべる・勝敗</td></tr></table>' +
+          '<p>次のステップから、<b>白い荷物</b>が処理の順に運ばれます。</p>',
+        detail:
+          '<p>Python(Flask)と、部品を使わない素の JavaScript で作っています。呼ぶ向きは <b>web → server → engine</b> の一方通行で、<code>engine/</code> は通信も画面も知りません。</p>' +
+          '<table><tr><th>まとまり</th><th>ファイル</th></tr>' +
+          '<tr><td>画面</td><td><code>web/index.html</code>＋<code>lobby.js</code>(部屋えらび)、<code>game.html</code>＋<code>game.js</code>(対戦)、<code>common.js</code>(通信 <code>Api</code> と控え <code>Session</code>)</td></tr>' +
+          '<tr><td>受付</td><td><code>server/app.py</code></td></tr>' +
+          '<tr><td>部屋</td><td><code>server/rooms.py</code> の <code>Room</code> / <code>RoomRegistry</code></td></tr>' +
+          '<tr><td>ルール</td><td><code>engine/game.py</code> の <code>Game</code></td></tr>' +
+          '<tr><td>CPU・カード</td><td><code>engine/ai.py</code>、<code>engine/cards.py</code></td></tr></table>' +
+          '<p>CPU 対戦も LAN 対戦も<b>同じ「部屋」</b>です。違いは、席1に座るのが CPU か人かだけ(<code>Room.mode</code> が <code>"cpu"</code> か <code>"lan"</code>)。</p>' +
+          '<p class="gg-note">ドラッグで回転・ホイールで拡大。ステップごとに注目する箱が明るくなります。</p>',
       },
       {
-        title: '強さは数字だけ。スートは関係なし',
+        title: '① 部屋を作る：席の合言葉をもらう',
+        run: ['enter', 'create', 'find', 'make', 'token', 'keep', 'read'],
         html:
-          '<p>カードの強さは <b>数字（rank）だけ</b> で決まる。♠♥♦♣ のマークは見た目だけで、勝ち負けには使わない。</p>' +
-          '<pre><code>2 < 3 < … < 10 < J(11) < Q(12) < K(13) < A(14)</code></pre>' +
-          '<p><b>A は 14 として一番強い</b>。プログラムでも 2〜14 の数字で持っていて、表示のときだけ J・Q・K・A に置き換えている。</p>' +
-          '<p>ジョーカーは入れず、<b>4マーク×13枚＝52枚</b> を作ってシャッフルする。</p>' +
-          '<p class="gg-files">📄 <code>engine/game.py</code> の <code>Card</code> / <code>make_deck()</code>、<code>game.js</code> の <code>makeDeck()</code></p>',
-        camera: { pos: [0, 4.5, 8.8], target: [0, 0, 4.2] },
-        focus: ['h1-0', 'h1-1', 'h1-2', 'h1-3', 'h1-4', 'h1-5', 'lbl-h1'],
-        update: function (g, t) {
-          // 強さの順に1枚ずつ光らせる
-          var order = [3, 1, 4, 2, 5, 0];
-          var k = Math.floor(t / 0.8) % 7;
-          order.forEach(function (idx, j) {
-            g.get('h1-' + idx).position.y = j === k ? 0.35 : 0.05;
-          });
-        },
+          '<ol><li>難易度か「部屋を作成」を押すと、受付が<b>4文字の部屋コード</b>の部屋を作る</li>' +
+          '<li>その人だけの<b>席の合言葉</b>を返す</li>' +
+          '<li>ブラウザがしまい、対戦の画面が取り出して使う</li></ol>' +
+          '<div class="gg-note">席は合言葉で決まります。ほかの人の席のふりはできません。</div>',
+        detail:
+          '<ul><li><b>作る</b>: <code>POST /api/room/create</code>(<code>mode</code>・<code>name</code>・<code>cpu_level</code>)→ <code>{ code, token, seat: 0 }</code></li>' +
+          '<li><b>入る</b>: <code>POST /api/room/&lt;code&gt;/join</code> → <code>seat: 1</code>。2人目が入った瞬間に <code>Room.start_game()</code> で開始。CPU 対戦は作った時点で開始</li>' +
+          '<li><b>待っている部屋の一覧</b>: <code>GET /api/rooms/waiting</code> を3秒ごと(<code>WAITING_POLL_MS</code>)</li>' +
+          '<li><b>部屋コード</b>: <code>ABCDEFGHJKMNPQRSTUVWXYZ23456789</code> から4文字。見間違えやすい I・L・O・0・1 は入れない</li>' +
+          '<li><b>合言葉(token)</b>: <code>secrets.token_urlsafe(12)</code>。くらべるときは <code>secrets.compare_digest</code>。合わなければ <b>403</b>、部屋が無ければ <b>404</b></li></ul>' +
+          '<p>控えは <code>Session.save</code> が <code>ttb:部屋コード</code> という名前で、<code>sessionStorage</code> と <code>localStorage</code> の両方に書きます。先に読む <code>sessionStorage</code> は<b>タブごとに別</b>なので、同じパソコンの2つのタブで対戦しても席が混ざりません。<code>localStorage</code> は開き直したとき用の予備です。</p>',
       },
       {
-        title: '3枚を選んで、3つの戦場に伏せる',
+        title: '② 3枚を出す：決定から結果まで',
+        run: ['pick', 'send', 'sel', 'rule', 'view', 'res', 'back', 'show'],
         html:
-          '<p>各ラウンド、2人とも手札から <b>ちょうど3枚</b> 選ぶ。1枚目が戦場1、2枚目が戦場2、3枚目が戦場3 に行く。</p>' +
-          '<ul><li>1台版：プレイヤー1が選ぶ → 「プレイヤー2に画面を渡してください」 → プレイヤー2が選ぶ</li>' +
-          '<li>サーバー版：それぞれの画面で選んで「決定！」</li></ul>' +
-          '<p>どの戦場に強いカードを置くか、相手の読み合いがこのゲームのポイント。</p>' +
-          '<div class="gg-note">戦場の順番の決まり方が版で違う。1台版は <b>クリックした順</b>、サーバー版は <code>sorted(self.selections[player])</code> で <b>手札の左からの順</b> に並べ直している。</div>' +
-          '<p class="gg-files">📄 <code>game.js</code> の <code>confirmSelection()</code>、<code>engine/game.py</code> の <code>select_cards()</code> / <code>resolve_round()</code></p>',
-        camera: { pos: [0, 9, 9.5], target: [0, 0, 0.5] },
-        update: function (g, t) {
-          var k = t % 4.5;
-          for (var i = 0; i < 3; i++) {
-            var a = g.phase(k, 0.3 + i * 0.35, 0.7);
-            g.arcPos('h1-' + i, handPos(i, P1_HAND_Z), [BF_X[i], 0.08, P1_SLOT_Z], a, 1.2);
-            g.flip('h1-' + i, a);
-            var b = g.phase(k, 1.8 + i * 0.35, 0.7);
-            g.arcPos('h2-' + i, handPos(i, P2_HAND_Z), [BF_X[i], 0.08, P2_SLOT_Z], b, 1.2);
-          }
-        },
+          '<ol><li>送るのは<b>カードの番号3つだけ</b>（えらんだ順＝戦場1・2・3）</li>' +
+          '<li>部屋が「どの席の人か」を付けて、ルールへ渡す</li>' +
+          '<li>2人分そろったら勝負して、カードを動かす</li>' +
+          '<li>その席から見た盤面を、<b>返事に入れて</b>返す</li></ol>' +
+          '<p>返事に結果が入っているので、もう一度聞きに行かなくて済みます。</p>',
+        detail:
+          '<p><code>POST /api/room/&lt;code&gt;/select</code> に <code>{ token, indices: [手札の番号×3] }</code> を送ります。</p>' +
+          '<ol><li><code>submitSelection</code>(game.js)→ <code>api_select</code>(app.py)→ <code>Room.select</code> → <code>Game.select_cards</code></li>' +
+          '<li><code>_validate_indices</code> が「3枚か」「手札の範囲か」「同じ番号が2つないか」を確かめる。だめなら 400 とメッセージ</li>' +
+          '<li>選んだ3枚を <code>selections[席]</code> に置く。CPU の席は <code>_auto_select_cpus</code> がその場で選ぶ</li>' +
+          '<li>2人分そろえば <code>resolve_round</code>。まだなら <code>waiting: true</code></li>' +
+          '<li><code>Room</code> が <code>rev</code> を1増やし、<code>view</code>(その席の盤面)を結果に足して返す</li></ol>' +
+          '<p>画面は届いた盤面を <code>applyView</code> で受け取ります。中身が前と同じなら描き直しません。</p>',
       },
       {
-        title: 'オープン！ 大きい方が2枚とももらう',
+        title: '③ 1ラウンドの解決と、勝ち負け',
+        run: ['deck', 'rule', 'view'],
         html:
-          '<p>両方そろったら一斉にめくって、戦場ごとに数字を比べる。</p>' +
-          '<table><tr><th>結果</th><th>カードの行き先</th></tr>' +
-          '<tr><td>数字が大きい方の勝ち</td><td><b>自分のカード＋相手のカード</b> を2枚とも獲得</td></tr>' +
-          '<tr><td>同じ数字（相打ち）</td><td>お互い <b>自分のカードだけ</b> 獲得置き場へ</td></tr></table>' +
-          '<p>例：戦場1 は ♠K(13) が ♦Q(12) に勝ち、戦場2 は 5 と 5 で相打ち、戦場3 は ♣9 が ♥10 に負け。</p>' +
-          '<p>獲得したカードはもう場に出せない。でも <b>枚数としては自分の持ち物</b> に数える。</p>' +
-          '<p class="gg-files">📄 <code>engine/game.py</code> の <code>resolve_round()</code>、<code>game.js</code> の <code>resolveRound()</code></p>',
-        camera: { pos: [2, 10.5, 9], target: [1.6, 0, 0.2] },
-        focus: ['bf0', 'bf1', 'bf2', 'slot1-0', 'slot1-1', 'slot1-2', 'slot2-0', 'slot2-1', 'slot2-2', 'h1-0', 'h1-1', 'h1-2', 'h2-0', 'h2-1', 'h2-2', 'res0', 'res1', 'res2', 'cap1', 'cap2', 'tot1', 'tot2'],
-        enter: function (g) { shown = {}; },
-        update: function (g, t) {
-          var k = t % 7;
-          var open = g.phase(k, 0.4, 0.6);
-          var marks = ['P1の勝ち', '相打ち', 'P2の勝ち'];
-          for (var i = 0; i < 3; i++) {
-            g.setPos('h1-' + i, [BF_X[i], 0.08, P1_SLOT_Z]);
-            g.setPos('h2-' + i, [BF_X[i], 0.08, P2_SLOT_Z]);
-            g.flip('h1-' + i, 0);
-            g.flip('h2-' + i, 1 - open);
-            g.get('res' + i).visible = k > 1.4;
-            setLbl(g, 'res' + i, marks[i], { size: 0.32, bg: '#000000aa', color: RESULT[i] === 1 ? '#8fc4ff' : RESULT[i] === 2 ? '#ff9aa6' : '#e8e4ff' });
-            var m = g.phase(k, 2.6 + i * 0.6, 0.8);
-            if (m > 0) {
-              g.arcPos('h1-' + i, [BF_X[i], 0.08, P1_SLOT_Z], destOf(i, 1), m, 1.2);
-              g.arcPos('h2-' + i, [BF_X[i], 0.08, P2_SLOT_Z], destOf(i, 2), m, 1.2);
-            }
-          }
-          var c1 = k < 3.4 ? 0 : k < 4 ? 2 : 3;
-          var c2 = k < 4 ? 0 : k < 4.6 ? 1 : 3;
-          setLbl(g, 'tot1', '獲得 ' + c1 + '枚', { size: 0.3, color: '#cfe0ff', bg: '#000000aa' });
-          setLbl(g, 'tot2', '獲得 ' + c2 + '枚', { size: 0.3, color: '#ffd0da', bg: '#000000aa' });
-        },
+          '<ol><li>戦場ごとに数字をくらべ、カードを動かす</li>' +
+          '<li>手札が6枚になるまで、<b>1枚ずつ交互に</b>山札から引く</li>' +
+          '<li>あと何ラウンドできるかを数える</li>' +
+          '<li>0なら枚数で決着。<b>差が「6 × のこり」より大きければ</b>、もう逆転できないのでそこで決着</li></ol>',
+        detail:
+          '<p><b>Game の状態</b>: <code>deck</code>(山札)、<code>hands[席]</code>、<code>captured[席]</code>(獲得)、<code>current_round</code>、<code>round_history</code>、<code>selections[席]</code>、<code>phase</code>、<code>winner</code>。</p>' +
+          '<table><tr><th>状態(<code>phase</code>)</th><th>移り変わり</th></tr>' +
+          '<tr><td><code>waiting</code></td><td>部屋だけあってゲームが無い(LAN の相手待ち)→ 2人目が入ると <code>select</code></td></tr>' +
+          '<tr><td><code>select</code></td><td>選んでいる。決着しなければ、次のラウンドもそのまま <code>select</code></td></tr>' +
+          '<tr><td><code>over</code></td><td>決着。<code>winner</code> は 0 / 1 / -1(引き分け)</td></tr></table>' +
+          '<ul><li><b>強さ</b>は <code>Card.rank</code>(2〜14、A=14)だけ。マークは見た目だけ</li>' +
+          '<li><b>勝ち</b>は2枚とも、<b>相打ち</b>は自分の1枚だけを <code>captured</code> へ</li>' +
+          '<li><b>枚数</b>は <code>total_count</code> = 手札＋獲得。1ラウンドで縮められる差は最大6(<code>MAX_SWING</code> = 3つの戦場 × 2枚)</li>' +
+          '<li><b>引く順番</b>は <code>_draw_order</code>。2人とも引きたいのに1枚しか無ければ、その1枚は引かない(片方だけ増えないように)</li>' +
+          '<li><b>のこりのラウンド</b>は <code>_count_rounds</code> が枚数だけで先読みする。答えは <code>lru_cache</code> で覚えて使い回す。最初は8</li></ul>' +
+          '<p>配るときは <code>deck[:6]</code> と <code>deck[6:12]</code>、残り40枚が山札です。52枚の <code>Card</code> は起動時に1回だけ作り(<code>ALL_CARDS</code>)、どの部屋でも使い回します。</p>',
       },
       {
-        title: '勝ち負けの判定：差がついた瞬間に終わり',
+        title: '④ CPU の番：相手のクセを読む',
+        run: ['think', 'ans'],
         html:
-          '<p>毎ラウンドの最後に <b>合計枚数 ＝ 手札 ＋ 獲得したカード</b> を比べて、<b>違っていたらその場で決着</b>。</p>' +
-          '<pre><code>if p1_total != p2_total:\n    winner = 0 if p1_total > p2_total else 1</code></pre>' +
-          '<p>勝った戦場は +2枚、相打ちは +1枚、負けは 0枚。だから実は <b>そのラウンドの勝った戦場の数が違えば終わり</b>。</p>' +
-          '<table><tr><th>3つの戦場</th><th>合計（サーバー版）</th><th>結果</th></tr>' +
-          '<tr><td>勝ち・相打ち・負け</td><td>9 対 9</td><td>続行</td></tr>' +
-          '<tr><td>相打ち×3</td><td>9 対 9</td><td>続行</td></tr>' +
-          '<tr><td>勝ち・勝ち・負け</td><td>10 対 8</td><td><b>P1の勝ち</b></td></tr>' +
-          '<tr><td>勝ち・相打ち・相打ち</td><td>10 対 8</td><td><b>P1の勝ち</b></td></tr></table>' +
-          '<p>どちらかの手札が3枚未満になったら、その時点で <b>引き分け</b>。</p>' +
-          '<div class="gg-note">エンジンにランダムな手で2万回対戦させたら、<b>約92%が1ラウンド目で決着</b> した。「何ラウンドも続く勝負」にしたいなら、ここが調整ポイントになりそう。</div>',
-        camera: { pos: [2.8, 10, 8.5], target: [2.4, 0, 0.2] },
-        focus: ['bf0', 'bf1', 'bf2', 'res0', 'res1', 'res2', 'tot1', 'tot2', 'cap1', 'cap2'],
-        enter: function (g) { shown = {}; },
-        update: function (g, t) {
-          var SC = [
-            [[1, 0, 2], '9枚', '9枚', '同点 → 次のラウンドへ'],
-            [[0, 0, 0], '9枚', '9枚', '同点 → 次のラウンドへ'],
-            [[1, 1, 2], '10枚', '8枚', '差がついた → P1の勝ち！'],
-            [[1, 0, 0], '10枚', '8枚', '差がついた → P1の勝ち！'],
-          ];
-          var s = SC[Math.floor(t / 2.6) % SC.length];
-          var names = { 1: 'P1の勝ち\n+2枚', 2: 'P2の勝ち\nP1は+0', 0: '相打ち\n+1枚ずつ' };
-          for (var i = 0; i < 3; i++) {
-            g.get('res' + i).visible = true;
-            var r = s[0][i];
-            setLbl(g, 'res' + i, names[r], { size: 0.3, bg: '#000000aa', color: r === 1 ? '#8fc4ff' : r === 2 ? '#ff9aa6' : '#e8e4ff' });
-          }
-          setLbl(g, 'tot1', 'P1 合計 ' + s[1] + '\n' + s[3], { size: 0.28, color: '#cfe0ff', bg: '#000000aa' });
-          setLbl(g, 'tot2', 'P2 合計 ' + s[2], { size: 0.28, color: '#ffd0da', bg: '#000000aa' });
-          
-        },
+          '<p>CPU に渡すのは、<b>自分の手札・これまでの結果・相手の手札の枚数</b>だけ。相手のカードは渡しません。</p>' +
+          '<table><tr><th>難易度</th><th>出す3枚</th><th>置く場所</th></tr>' +
+          '<tr><td>初級</td><td>でたらめ</td><td>でたらめ</td></tr>' +
+          '<tr><td>中級</td><td>強い3枚</td><td>強い順に1・2・3</td></tr>' +
+          '<tr><td>上級</td><td>強い3枚</td><td>相手のクセを読む</td></tr>' +
+          '<tr><td>鬼級</td><td>最初だけ弱い3枚</td><td>最初だけでたらめ。あとは上級と同じ</td></tr></table>',
+        detail:
+          '<p>入り口は <code>choose_cards(hand, level, count, rng, history, seat, opponent_hand_count)</code>。ルールの判定はせず、番号を3つ返すだけです。</p>' +
+          '<p><b>上級の置き方</b>(<code>_place</code>)</p>' +
+          '<ol><li><code>_opponent_habit</code>: 相手が「いちばん強いカード・2番目・3番目」をどの戦場に置いたかを集める。同じ置き方が<b>2回以上、かつ見たうちの3分の2以上</b>ならクセとみなす(<code>HABIT_MIN_ROUNDS</code> / <code>HABIT_RATE</code>)</li>' +
+          '<li><code>_unseen_ranks</code>: 自分の手札と、もう出たカードを除いた「まだ見えていない数字」を並べる</li>' +
+          '<li><code>_guess_fields</code>: そこから相手の手札を<b>30通り</b>想像し(<code>GUESSES</code>)、クセの場所に置く。残りが相手の手札の枚数以下なら、全部わかるので1通り</li>' +
+          '<li>自分の3枚の並べ方6通りを、「勝ち − 負け」の合計でくらべて、いちばん良いものにする。相手の強いカードには弱いカードを当てて捨てる、という手が自然に出る</li></ol>' +
+          '<p>クセが見えないあいだは、自分も読まれないように、でたらめに置きます。鬼級が1ラウンド目に弱い3枚を出すのは、相手の強いカードがいちばん出やすい所で、強いカードをぶつけ合わないためです。</p>',
       },
       {
-        title: 'サーバー版の手札：6枚から始めて山札で補充',
+        title: '⑤ LAN 対戦：1秒ごとに様子を見る',
+        run: ['poll', 'sel', 'view', 'res', 'back'],
         html:
-          '<p>サーバー版は最初の手札が <b>6枚</b>。ラウンドが終わるたびに、<b>手札が6枚になるまで山札から引く</b>（プレイヤー1が先）。</p>' +
-          '<pre><code>while len(self.hands[player]) < 6 and self.deck:\n    self.hands[player].append(self.deck.pop())</code></pre>' +
-          '<p>1台版は補充なしで、最初に <b>26枚ずつ全部配る</b>。</p>' +
-          '<div class="gg-note">配り方に小さなズレがある。<code>start()</code> が <code>self.deck = deck[6:]</code> にしているので、プレイヤー2に配った6枚（<code>deck[6:12]</code>）が <b>山札にも残っている</b>。山札は46枚で、同じカードが2枚出てくることがある。<code>deck[12:]</code> にすると直る。</div>' +
-          '<p class="gg-files">📄 <code>engine/game.py</code> の <code>start()</code> / <code>resolve_round()</code></p>',
-        camera: { pos: [-2.5, 11, 10], target: [-1.5, 0, 0] },
-        focus: ['deck', 'dup-note', 'draw1-0', 'draw1-1', 'draw1-2', 'draw2-0', 'draw2-1', 'draw2-2', 'h1-3', 'h1-4', 'h1-5', 'h2-3', 'h2-4', 'h2-5', 'lbl-h1', 'lbl-h2', 'local-note'],
-        show: ['draw1-0', 'draw1-1', 'draw1-2', 'draw2-0', 'draw2-1', 'draw2-2', 'dup-note', 'local-note'],
-        enter: function (g) {
-          for (var i = 0; i < 3; i++) { g.get('h1-' + i).visible = false; g.get('h2-' + i).visible = false; }
-        },
-        update: function (g, t) {
-          var k = t % 5;
-          for (var i = 0; i < 3; i++) {
-            var a = g.phase(k, 0.3 + i * 0.4, 0.7);
-            g.arcPos('draw1-' + i, DECK, handPos(i, P1_HAND_Z), a, 1.5);
-            var b = g.phase(k, 1.6 + i * 0.4, 0.7);
-            g.arcPos('draw2-' + i, DECK, handPos(i, P2_HAND_Z), b, 1.5);
-          }
-        },
+          '<p>つなぎっぱなしの通信は使わず、<b>1秒ごとに「盤面をください」と聞く</b>だけの作りです。</p>' +
+          '<ul><li>状態が変わるたびに増える番号で、<b>遅れて届いた古い返事を捨てる</b></li>' +
+          '<li>15秒アクセスが無い席は「接続が切れているかも」と出す</li>' +
+          '<li>CPU 対戦は、返事に結果が入っているので聞きに行かない</li></ul>',
+        detail:
+          '<ul><li><b>聞く</b>: <code>POST /api/room/&lt;code&gt;/view</code>(<code>refresh</code>、間隔は <code>POLL_MS</code> = 1000)。聞かれるたびに <code>Room.touch(席)</code> が最終アクセスの時刻を残す</li>' +
+          '<li><b>止める</b>: <code>needsPolling</code> が、CPU 対戦と決着のあとは <code>false</code> を返す</li>' +
+          '<li><b>重なりを防ぐ</b>: 通信中(<code>state.polling</code>)にもう一度呼ばれたら、終わってから1回だけやり直す(<code>pollAgain</code>)。返事が来てから次の1秒を数えるので、遅い回線でも要求がたまらない</li>' +
+          '<li><b>古い返事</b>: <code>applyView</code> は、<code>rev</code> が今の盤面より小さければ捨てる</li>' +
+          '<li><b>切れたとき</b>: 403 / 404 なら止めて「ホームから入り直してね」。それ以外の失敗は表示だけして聞き続ける</li></ul>' +
+          '<p>盤面に付く部屋の情報は <code>code</code>・<code>mode</code>・<code>seat</code>・<code>rev</code>・<code>opponent_name</code>・<code>opponent_online</code> です。</p>',
       },
       {
-        title: 'CPUの4つの性格',
+        title: '⑥ 相手のカードは、はじめから送らない',
+        run: ['view', 'res', 'back'],
         html:
-          '<p>CPU対戦では、席1のCPUが <code>cpu_select()</code> で3枚を選ぶ。難易度は4段階。</p>' +
-          '<table><tr><th>難易度</th><th>選び方</th></tr>' +
-          '<tr><td>初級 easy</td><td>ランダムに3枚</td></tr>' +
-          '<tr><td>中級 normal</td><td>弱い順に3枚（強いカードは温存）</td></tr>' +
-          '<tr><td>上級 hard</td><td>強さ順に並べて、真ん中の1/3</td></tr>' +
-          '<tr><td>鬼級 oni</td><td>強い順に3枚（全力）</td></tr></table>' +
-          '<p>どの難易度も <b>相手の手は見ていない</b>。自分の手札の並びだけで決めるシンプルなAI。</p>' +
-          '<div class="gg-note">上級は <code>sorted_idx[len//3 : len//3*2]</code>。手札6枚だと <code>[2:4]</code> で <b>2枚しか選ばれない</b>（光っているのが2枚なのはそのせい）。3枚になるよう範囲を広げる必要がある。</div>' +
-          '<p class="gg-files">📄 <code>engine/game.py</code> の <code>cpu_select()</code></p>',
-        camera: { pos: [0, 6, CPU_Z + 6.5], target: [0, 0.5, CPU_Z] },
-        focus: ['cpu-demo'],
-        enter: function (g) { shown = {}; },
-        update: function (g, t) {
-          var LV = [
-            ['初級：ランダムに3枚', [[0, 3, 5], [1, 2, 4], [0, 4, 5]][Math.floor(t / 10) % 3]],
-            ['中級：弱い順に3枚', [0, 1, 2]],
-            ['上級：真ん中の1/3 → [2:4]\n（2枚しか選ばれない）', [2, 3]],
-            ['鬼級：強い順に3枚', [3, 4, 5]],
-          ];
-          var lv = LV[Math.floor(t / 2.5) % 4];
-          setLbl(g, 'cpu-lvl', lv[0], { size: 0.34, bg: '#000000aa', color: C.gold });
-          var k = (t % 2.5) / 2.5;
-          var up = g.phase(k, 0.1, 0.25);
-          for (var i = 0; i < 6; i++) {
-            var on = lv[1].indexOf(i) >= 0;
-            g.get('cpu-c' + i).position.set((i - 2.5) * 1.15, on ? 0.05 + up * 0.6 : 0.05, on ? -up * 0.3 : 0);
-          }
-        },
+          '<p>盤面は、返す前に<b>その席の人が見てよい形</b>に作り直します。</p>' +
+          '<table><tr><th>情報</th><th>相手に届くもの</th></tr>' +
+          '<tr><td>手札</td><td>枚数だけ</td></tr>' +
+          '<tr><td>選んだ3枚</td><td>「もう選んだか」だけ</td></tr>' +
+          '<tr><td>前のラウンドの結果</td><td>そのまま（もう公開済み）</td></tr></table>' +
+          '<div class="gg-note">画面で隠しているのではないので、通信をのぞいても中身は分かりません。</div>',
+        detail:
+          '<p><code>Game.view(seat)</code> が返す形です。並びはすべて<b>席の番号順</b>で、自分の手札は <code>hands[seat]</code> に入ります。</p>' +
+          '<pre><code>{ names, round, hands: [[…], [null, null, …]],\n  captured_counts, totals, deck_count, phase,\n  can_play, rounds_left,\n  selected: [true, false], my_selection,\n  last_round, winner }</code></pre>' +
+          '<ul><li>相手の手札は <code>[None] * 枚数</code> に置きかえる</li>' +
+          '<li>選んだ番号は、自分の分だけ <code>my_selection</code> に入れる</li>' +
+          '<li>カード1枚は <code>{ suit, color, rank, label }</code></li></ul>' +
+          '<p>画面(<code>battlefieldPlan</code>)は、相手が選び終わっていれば裏向きの札を、結果が届いたら表の札を並べます。</p>',
       },
       {
-        title: 'プログラムの全体構成（サーバー版）',
+        title: '⑦ 部屋の一生と、同時に来たときの守り',
+        run: ['find', 'make'],
         html:
-          '<p>サーバー版は <b>ルール（engine）</b>・<b>部屋の管理（server）</b>・<b>画面（web）</b> の3層に分かれている。</p>' +
-          '<ul><li><code>engine/game.py</code>：カード・配る・勝負・勝敗・CPU。画面のことは知らない</li>' +
-          '<li><code>server/rooms.py</code>：部屋と2つの席、合言葉、古い部屋の掃除</li>' +
-          '<li><code>server/app.py</code>：Flask で URL を受けて、JSON を返す</li>' +
-          '<li><code>web/</code>：ロビーと対戦画面。ブラウザは <b>1秒ごとに盤面を取りに行く</b>（ポーリング）</li></ul>' +
-          '<p>CPU対戦もLAN対戦も同じ「部屋」の形。違いは <b>席1がCPUか人か</b> だけ。</p>' +
-          '<div class="gg-note">右奥の緑の箱が1台版。サーバーを使わず、同じルールを JavaScript でもう一度書いている。ルールを変えるときは <b>両方直す</b> 必要がある。</div>' +
-          '<p class="gg-files">📄 <code>run.py</code>（<code>0.0.0.0:5000</code> で起動）、<code>requirements.txt</code>（Flask 2.3.3）</p>',
-        camera: { pos: [ARCH - 0.3, 13.5, 11], target: [ARCH - 0.3, 0, -1.6] },
-        focus: ['arch-lobby', 'arch-game', 'arch-run', 'arch-server', 'arch-rooms', 'arch-engine', 'arch-local', 'lbl-local',
-          'flow-lobby', 'flow-g2s', 'flow-s2g', 'flow-s2r', 'flow-r2e', 'flow-run', 'lbl-api'],
+          '<p>部屋は<b>サーバーのメモリの中だけ</b>にあります。サーバーを閉じると消えます。</p>' +
+          '<table><tr><th>片付けるとき</th><th>時間</th></tr>' +
+          '<tr><td>相手待ちで、作った人も見に来ない</td><td>5分</td></tr>' +
+          '<tr><td>決着したあと</td><td>30分</td></tr>' +
+          '<tr><td>だれも見に来ない</td><td>3時間</td></tr></table>' +
+          '<p>同時に置ける部屋は50まで。2人が同時に押しても壊れないよう、<b>部屋ごとに鍵</b>をかけて1人ずつ処理します。</p>',
+        detail:
+          '<ul><li><b>片付け</b>: <code>Room.should_clean</code>。専用の時計は持たず、部屋を作るときと、待っている部屋の一覧を返すときに <code>RoomRegistry</code> がまとめて調べる</li>' +
+          '<li><b>時間の測り方</b>: 作ってからではなく「最後のアクセスから」(<code>last_seen</code>)。決着だけは <code>finished_at</code> から</li>' +
+          '<li><b>鍵</b>: 部屋の中は <code>Room.lock</code>(<code>threading.RLock</code>)、部屋の一覧は <code>RoomRegistry.lock</code></li>' +
+          '<li><b>定数</b>: <code>WAITING_TTL</code> / <code>FINISHED_TTL</code> / <code>ROOM_TTL</code> / <code>OFFLINE_AFTER</code>(15秒) / <code>MAX_ROOMS</code></li></ul>' +
+          '<p>名前は <code>_clean_name</code> で前後の空白を取り、20文字まで。画面では <code>textContent</code> で入れるので、名前に HTML を書かれても動きません。通信の返事は <code>no-store</code>、画面のファイルは毎回「変わった？」と確かめさせます(<code>no-cache</code>)。</p>',
       },
       {
-        title: '部屋コードと token',
+        title: '確かめ方：ルール・CPU・通信を別々に',
+        nodes: ['game', 'ai', 'cards', 'room', 'app', 'play'],
         html:
-          '<p>部屋を作ると、<b>4文字の部屋コード</b> と、席ごとの <b>token（合言葉）</b> がもらえる。</p>' +
-          '<ul><li>コードの文字は <code>ABCDEFGHJKMNPQRSTUVWXYZ23456789</code>。<b>I・L・O・0・1</b> は見間違えやすいので外してある</li>' +
-          '<li>token は <code>secrets.token_urlsafe(12)</code>。ブラウザの localStorage に保存して、毎回のリクエストに付ける</li>' +
-          '<li>サーバーは token が席と合わないと <b>403</b> で断る（他人の席に座れない）</li></ul>' +
-          '<table><tr><th>掃除のルール</th><th>時間</th></tr>' +
-          '<tr><td>相手を待ったまま放置</td><td>5分</td></tr><tr><td>誰もアクセスしない</td><td>3時間</td></tr>' +
-          '<tr><td>決着したあと</td><td>30分</td></tr><tr><td>部屋の数の上限</td><td>50部屋</td></tr></table>' +
-          '<p>15秒アクセスがない席は「オフライン」扱い。</p>' +
-          '<p class="gg-files">📄 <code>server/rooms.py</code> の <code>RoomRegistry.create()</code> / <code>Room.should_clean()</code></p>',
-        camera: { pos: [ARCH + 11, 6, 7.5], target: [ARCH + 11, 0.5, 1.2] },
-        focus: ['room-demo', 'arch-server', 'arch-rooms'],
-        update: function (g, t) { g.pulse('seat0', t, 0.06); g.pulse('seat1', t + 0.6, 0.06); },
-        enter: function (g) { g.get('seat0').scale.set(1, 1, 1); g.get('seat1').scale.set(1, 1, 1); },
+          '<p>部品が分かれているので、<b>画面なしでルールだけ</b>を試せます。</p>' +
+          '<table><tr><th>テスト</th><th>確かめること</th></tr>' +
+          '<tr><td>ルール・カード</td><td>配り方、相打ち、決着</td></tr>' +
+          '<tr><td>CPU</td><td>強さが 初級＜中級＜上級＜鬼級 か</td></tr>' +
+          '<tr><td>部屋・通信</td><td>席、片付け、変な入力</td></tr>' +
+          '<tr><td>画面</td><td>表示と、通しプレイ</td></tr></table>',
+        detail:
+          '<pre><code>py -3 -B -m unittest discover -s tests\nnode --test</code></pre>' +
+          '<table><tr><th>ファイル(<code>tests/</code>)</th><th>中身</th></tr>' +
+          '<tr><td><code>test_game_rules.py</code> / <code>test_cards.py</code></td><td>ルールとカード</td></tr>' +
+          '<tr><td><code>test_ai.py</code></td><td>難易度ごとの作戦と、CPU どうしの勝率の順番</td></tr>' +
+          '<tr><td><code>test_simulation.py</code></td><td>CPU どうしをたくさん戦わせ、カードが増えたり消えたりしていないかを毎ラウンド調べる</td></tr>' +
+          '<tr><td><code>test_rooms.py</code> / <code>test_api.py</code></td><td>部屋の管理と API</td></tr>' +
+          '<tr><td><code>test_server_process.py</code></td><td>本物のサーバーを起動して LAN 対戦を1回通す</td></tr>' +
+          '<tr><td><code>web_game.test.mjs</code>(<code>fake_dom.mjs</code>)</td><td>にせものの画面で <code>game.js</code> の表示と送信を調べる</td></tr>' +
+          '<tr><td><code>browser_smoke.test.mjs</code></td><td>画面なしの Chrome で決着まで遊び、エラーが無いことを見る</td></tr></table>' +
+          '<p>乱数の種を決めてあるので、何回動かしても同じ試合になります(<code>Game</code> は <code>rng</code> を外から受け取れる)。</p>',
       },
       {
-        title: '相手の手札は送らない',
+        title: 'ファイル一覧と動かし方',
         html:
-          '<p>盤面を返す <code>Game.view(seat)</code> は、<b>相手の手札を <code>None</code> の並びに置き換えて</b> から返す。</p>' +
-          '<pre><code>hands_display = [\n  [card.to_dict() for card in self.hands[0]],\n  [None] * len(self.hands[1]),\n]</code></pre>' +
-          '<p>相手のブラウザに届くのは <b>枚数だけ</b>。通信をのぞいても中身は分からない。</p>' +
-          '<p>伏せたカードも同じで、対戦画面は <code>phase</code> が <code>reveal</code> か <code>over</code> になるまで裏向きで描く。</p>' +
-          '<div class="gg-note">「隠したい情報はそもそも送らない」はオンライン対戦の基本。</div>' +
-          '<p class="gg-files">📄 <code>engine/game.py</code> の <code>view()</code>、<code>web/game.js</code> の <code>renderBattlefields()</code></p>',
-        camera: { pos: [ARCH + 11, 6.5, 2.1], target: [ARCH + 10.8, 0.2, -4.6] },
-        focus: ['hide-demo', 'arch-engine'],
-        update: function (g, t) {
-          for (var i = 0; i < 3; i++) g.get('hn' + i).position.y = 0.05 + 0.08 * Math.max(0, Math.sin(t * 3 - i));
-        },
-      },
-      {
-        title: '動かして分かった「伸びしろ」',
-        html:
-          '<p>エンジンを Python で直接動かしてみたら、サーバー版にはまだ通しで遊べない所があった。</p>' +
-          '<table><tr><th>場所</th><th>今のコードの動き</th></tr>' +
-          '<tr><td><code>select_cards()</code></td><td>プレイヤー1が選ぶと <code>phase</code> が <code>play1_wait</code> になる。でも2人目（CPUも）の選択は <code>phase != "select"</code> で <b>「今は選択できません」</b> になる</td></tr>' +
-          '<tr><td><code>cpu_select()</code></td><td>上級が2枚しか選ばない（前のステップ）</td></tr>' +
-          '<tr><td><code>start()</code></td><td>プレイヤー2の初期手札が山札にも残る</td></tr>' +
-          '<tr><td><code>web/game.js</code></td><td><code>view()</code> は自分の手札を必ず <code>hands[0]</code> に入れるのに、画面は <code>hands[seat]</code> を読むので、席1の人には手札が出ない</td></tr></table>' +
-          '<p>1台版（<code>index.html</code>）はこの影響を受けないので、<b>今すぐ遊ぶなら1台版</b>。</p>' +
-          '<div class="gg-note">直し方の例：2人目の選択も受け付けるように <code>play1_wait</code> を許可する／<code>start()</code> を <code>deck[12:]</code> に／画面側は <code>hands[0]</code> を読む。</div>',
-        camera: { pos: [ARCH - 0.3, 13.5, 11], target: [ARCH - 0.3, 0, -1.6] },
-        focus: ['arch-engine', 'arch-game', 'arch-rooms', 'arch-server', 'warn-engine', 'warn-web', 'arch-local'],
-        show: ['warn-engine', 'warn-web'],
-        update: function (g, t) { g.get('warn-engine').position.y = 2.9 + 0.15 * Math.sin(t * 4); g.get('warn-web').position.y = 2.6 + 0.15 * Math.sin(t * 4 + 1); },
+          '<table><tr><th>場所</th><th>中身</th></tr>' +
+          '<tr><td><code>run.py</code></td><td>起動</td></tr>' +
+          '<tr><td><code>engine/</code></td><td>ルール・CPU・カード</td></tr>' +
+          '<tr><td><code>server/</code></td><td>受付と部屋</td></tr>' +
+          '<tr><td><code>web/</code></td><td>画面</td></tr>' +
+          '<tr><td><code>tests/</code></td><td>自動テスト</td></tr></table>' +
+          '<p>「ひとりで遊ぶ.bat」は<b>このパソコンだけ</b>、「みんなで遊ぶ（LAN対戦）.bat」は<b>同じ Wi-Fi の機器からも</b>開けます。</p>',
+        detail:
+          '<table><tr><th>起動</th><th>待ち受け</th></tr>' +
+          '<tr><td><code>py -3 run.py</code></td><td><code>127.0.0.1:5000</code></td></tr>' +
+          '<tr><td><code>py -3 run.py --lan</code></td><td><code>0.0.0.0:80</code>。80番が使われていたら5000番に切り替える</td></tr>' +
+          '<tr><td><code>py -3 run.py --port 5001</code></td><td>番号を自分で決める</td></tr>' +
+          '<tr><td>環境変数 <code>PORT</code> があるとき</td><td><code>0.0.0.0:PORT</code>(公開サーバー用。ブラウザは開かない)</td></tr></table>' +
+          '<ul><li><code>--no-browser</code> を付けると、ブラウザを自動で開かない</li>' +
+          '<li>必要なもの: Python と Flask 2.3.3(<code>requirements.txt</code>)</li>' +
+          '<li><code>engine/</code>・<code>server/</code> を直したらサーバーを起動し直す。<code>web/</code> は再読み込みだけでよい</li></ul>' +
+          '<p>数字を変えたいときは <code>engine/game.py</code> の先頭: <code>HAND_SIZE</code>(6)、<code>PLAY_COUNT</code>(3)、<code>MAX_SWING</code>。</p>' +
+          '<p>以前フォルダの直下にあった「1台を2人で交代する版」は、使われていなかったので 2026-12-01 に無くなりました。いまのルールは <code>engine/</code> の1か所だけです。</p>',
       },
     ],
   });

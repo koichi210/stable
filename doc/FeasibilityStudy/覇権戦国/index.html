@@ -24,7 +24,7 @@ ToolPage.start({
   root: '../../../',
   id: 'haken',
   caption: '兵数を持った駒で戦う、9×9の盤の「将棋版」戦国バトル（開発初期）',
-  lead: '将棋のような9×9の盤で、<b>兵数を持った駒</b>を動かし、相手の王将を倒したら勝ちの戦国バトルです。いま遊べるのはこの「将棋版」で、日本地図の陣取り（Phaser 版）は準備中。' +
+  lead: '将棋のような9×9の盤で、<b>兵数を持った駒</b>を動かし、相手の王将を倒したら勝ちの戦国バトルです。いま遊べるのはこの「将棋版」で、日本地図の陣取りは計画だけです。' +
         'ルールは TypeScript の <code>src/game/</code> にまとまっていて、Vite で1本にした <code>js/game.js</code> を <code>index.html</code> が読むだけなので、CPU 対戦はダブルクリックで遊べます。' +
         'LAN 対戦では Node の <code>server.js</code> が2人の操作を中継します。',
   say: ['ひとりで CPU と対戦したい', '同じ Wi-Fi の相手と対戦したい', 'ルール・画面・通信を分けた作りを見たい'],
@@ -40,7 +40,7 @@ ToolPage.start({
     { id: 'ctrl', type: 'main', label: 'controller.ts', sub: 'src/game/ の進行役', at: [0, 0],
       desc: 'クリック・CPU の番・LAN の相手の操作を、ゲームの状態（<code>GameState</code>）につなぐ進行役。スタート地点は <code>src/app.ts</code>（画面の切りかえとボタン登録）。' },
     { id: 'server', type: 'service', label: 'server.js', sub: 'Express＋ws', at: [2.2, -4.2],
-      desc: '<code>npm start</code> で起動。部屋を作り（<code>POST /api/room/create</code>）、WebSocket（<code>/ws</code>）で2人のメッセージを中継する。ルールは持っていない。' },
+      desc: '<code>node server.js --lan</code> で起動。部屋を作り（<code>POST /api/room/create</code>）、WebSocket（<code>/ws</code>）で2人のメッセージを中継する。ルールは持っていない。' },
     { id: 'state', type: 'code', label: 'state.ts・rules.ts', sub: '盤・手番・戦闘の計算', at: [4.4, 0],
       desc: '<code>state.ts</code> が盤・手番・手札・山札を持ち、<code>rules.ts</code> が移動・戦闘・成りを計算する。どちらも画面や通信には関係しない。' },
     { id: 'ai', type: 'code', label: 'ai.ts', sub: 'CPU の考え方', at: [7.2, -3.6],
@@ -51,17 +51,17 @@ ToolPage.start({
   links: [['p1', 'view'], ['p2', 'view'], ['view', 'ctrl', true], ['build', 'view'], ['ctrl', 'build'], ['ctrl', 'state', true], ['ctrl', 'ai'], ['ctrl', 'server'], ['state', 'data']],
   steps: [
     { by: 'p1', title: 'CPU 対戦か LAN 対戦を選ぶ', flow: [['p1', 'view'], ['view', 'ctrl']], shot: 'img/title.png',
-      text: '<code>index.html</code> をダブルクリックで開けば CPU 対戦（初級〜鬼級）。LAN 対戦は <code>npm start</code> で server.js を起動して、<code>http://&lt;このPCのIP&gt;:3000</code> を開く。',
+      text: '<code>index.html</code> をダブルクリックで開けば CPU 対戦（初級〜鬼級）。LAN 対戦は「みんなで遊ぶ（LAN対戦）.bat」（<code>node server.js --lan</code>）で server.js を起動して、<code>http://&lt;このPCのIP&gt;:3000</code> を開く。',
       note: 'ダブルクリックで開いたときは LAN 対戦はできない（サーバーが必要）' },
     { by: 'ctrl', title: '駒を選ぶと、動けるマスが光る', flow: [['view', 'ctrl'], ['ctrl', 'state']],
       text: '自分の駒をクリックすると、controller が state に動けるマスを聞いて光らせる。王将と兵はまわり1マス、飛車は縦横、角はななめに、ぶつかるまで何マスでも進める。' },
-    { by: 'state', title: '攻めた側が必ずマスを取る', flow: [['ctrl', 'state'], ['state', 'data']],
-      text: '敵の駒がいるマスへ動くと戦闘。守った駒は盤から消え、攻めた側の兵数が減る。前から攻めたら兵数の差でダメージ、後ろや横からの奇襲なら最低ダメージ（250）だけ。兵種の相性で有利なら1.3倍。相手の王将を倒したら、その場で勝ち。' },
+    { by: 'state', title: '後ろからなら必ず倒す・前と横は兵の数', flow: [['ctrl', 'state'], ['state', 'data']],
+      text: '敵の駒がいるマスへ動くと戦闘。後ろからの奇襲なら、守った駒は必ず消え、攻めた側は最低ダメージ（250）だけ。前や横からなら、兵の少ない側が差のぶん、多い側が250減り、守りが残ったら攻めた駒は押し返される。相性で有利な側は1.3倍得をする。相手の王将を攻めたら、その場で勝ち。' },
     { by: 'state', title: '成り・能力・カード', flow: [['state', 'data'], ['state', 'ctrl']],
-      text: '敵陣（相手側の3段）に入ると「成る」か選べて、成ると兵数が2倍。駒ごとの能力（突撃・爆撃など）は、使ったら3ターン待つ。手番が回ってくるとアイテムカードを1枚引く。',
+      text: '敵陣（相手側の3段）に入ると「成る」か選べて、成ると兵数が2倍（王将は成れない）。駒ごとの能力（突撃・爆撃など）は、使ったら3ターン待つ。手番が回ってくるとアイテムカードを1枚引く。',
       note: 'アイテムカードの効果はまだ作りかけ（使うと手札から消えるだけ）' },
     { by: 'ai', title: 'CPU の番', flow: [['ctrl', 'ai'], ['ai', 'ctrl'], ['ctrl', 'state']], shot: 'img/play.png',
-      text: '手番を終えると、controller が少し待ってから ai.ts に手を聞く。初級はランダム、中級は王将に近づく、上級は敵を倒すのを優先、鬼級は大駒や成りを狙う。決まった手は人と同じ道すじで state に入る。' },
+      text: '手番を終えると、controller が少し待ってから ai.ts に手を聞く。初級はランダム、中級は王将に近づく、上級は敵を倒すのを優先、鬼級は大駒や成りも狙う。どちらも倒せない攻撃はさける。決まった手は人と同じ道すじで state に入る。' },
     { by: 'server', title: 'LAN：部屋を作って2人をつなぐ', flow: [['ctrl', 'server'], ['server', 'ctrl']], focus: ['server', 'ctrl', 'p1', 'p2'],
       text: 'ホストが部屋を作ると4文字の部屋コードが出る。相手がコードを入れて入ると server.js が2人をつなぎ、ホストが最初の盤面（boardState）を送る。' },
     { by: 'ctrl', title: '操作だけを送り、両方で同じ計算', flow: [['ctrl', 'server'], ['server', 'ctrl'], ['ctrl', 'state']],
@@ -72,10 +72,10 @@ ToolPage.start({
       note: 'npm run dev の開発用サーバーでは LAN 対戦はできない' },
   ],
   pages: [
-    { href: 'tutorial.html', icon: '🎓', title: '遊び方チュートリアル', desc: '駒の種類と兵数・動かし方・正面戦闘のダメージ・兵種の相性・成り・能力・アイテムカード・LAN 対戦の始め方まで（全15ステップ）' },
-    { href: 'game-guide.html', icon: '🧩', title: '仕組み図解', desc: '盤と駒の初期配置・戦闘・相性・成り・能力・CPU の4つの難易度から、LAN 対戦のしくみ・日本地図の陣取りの構想まで、立体図で' },
+    { href: 'tutorial.html', icon: '🎓', title: '遊び方チュートリアル', desc: '駒の種類と兵数・動かし方・奇襲と戦いのダメージ・兵種の相性・成り・能力・アイテムカード・LAN 対戦の始め方まで（全15ステップ）' },
+    { href: 'game-guide.html', icon: '🧱', title: '内部設計', desc: 'クリックから戦闘・CPU の番・描き直しまで、どの部品がどう動くかを動く立体図で。操作だけを送る LAN 対戦、1本の js にまとめる作り、テスト、ファイル一覧も（全10ステップ）' },
   ],
-  note: 'ソースは非公開の <code>FeasibilityStudy/覇権戦国</code>。<code>src/main.ts</code>・<code>src/entities/</code> は日本地図版の試作で、今は使われていません。',
+  note: 'ソースは非公開の <code>FeasibilityStudy/覇権戦国</code>。日本地図版の試作のコードは、使っていなかったので消してあります。',
 });
 </script>
 </body>

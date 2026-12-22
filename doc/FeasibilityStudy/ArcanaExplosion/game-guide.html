@@ -3,363 +3,340 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>ArcanaExplosion | 仕組み図解</title>
-<link rel="stylesheet" href="./guide.css">
+<title>ArcanaExplosion 内部設計</title>
+<link rel="stylesheet" href="../../Essentials/lib/guide.css">
 <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
 <script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/controls/OrbitControls.js"></script>
-<script src="./guide.js"></script>
+<script src="../../Essentials/lib/guide.js"></script>
+<script src="../../Essentials/lib/arch-scene.js"></script>
 </head>
 <body>
 <script>
 (function () {
   var C = GameGuide.colors;
-  // 盤面の座標（自分＝手前 z+、相手＝奥 z-）
-  var ME_BATTLE = [0, 0.05, 1.7], OP_BATTLE = [0, 0.05, -1.7];
-  var ME_BENCH = [[-1.3, 0.05, 3.6], [0, 0.05, 3.6], [1.3, 0.05, 3.6]];
-  var OP_BENCH = [[-1.3, 0.05, -3.6], [0, 0.05, -3.6], [1.3, 0.05, -3.6]];
-  var ME_HAND = [[-0.9, 0.05, 5.6], [0, 0.05, 5.6], [0.9, 0.05, 5.6]];
-  var ME_CDECK = [-3.4, 0.25, 3.6], OP_CDECK = [-3.4, 0.25, -3.6];
-  var ITEM_DECK = [-4.2, 0.25, 0], THIRD = [3.6, 0.05, 0];
-  var ME_DISCARD = [3.4, 0.05, 3.6];
-  var ARCH = 20; // アーキテクチャ図は x=20 付近に置く
 
-  var fatigueShown = null, hpShown = null, dmgShown = null;
-
-  function hpPillar(g, id, x, z, color, label) {
-    g.group(id, { pos: [x, 0, z] });
-    g.cylinder({ id: id + '-base', parent: id, radius: 0.42, height: 0.08, pos: [0, 0.04, 0], color: '#3a3555' });
-    g.cylinder({ id: id + '-bar', parent: id, radius: 0.32, height: 1, pos: [0, 0.5, 0], color: color, emissive: color, emissiveIntensity: 0.25 });
-    g.label(label, [0, 2.6, 0], { id: id + '-label', parent: id, size: 0.3, bg: '#00000088' });
-  }
-  function setHp(g, id, hp, label) {
-    var bar = g.get(id + '-bar');
-    var h = Math.max(0.02, hp / 100);
-    bar.scale.y = h;
-    bar.position.y = h / 2 + 0.08;
-    g.setLabel(id + '-label', label + '\nHP ' + hp, { size: 0.3, bg: '#00000088' });
-  }
-
-  GameGuide.start({
-    title: 'ArcanaExplosion',
-    back: '../index.html',
-    subtitle: 'トランプ52枚がキャラクターとアイテムに化けるカードバトル（Python＋Flask＋HTML/JS）',
-    camera: { pos: [0, 11, 11], target: [0, 0, 0.5] },
-
-    build: function (g) {
-      // ---------- 盤面 ----------
-      g.plate({ id: 'mat-me', size: [9.6, 5.6], pos: [0, 0.01, 3.5], color: '#1d2a44', opacity: 0.9 });
-      g.plate({ id: 'mat-op', size: [9.6, 5.6], pos: [0, 0.01, -3.5], color: '#3a1d2a', opacity: 0.9 });
-
-      g.plate({ id: 'slot-me-battle', size: [1.3, 1.65], pos: [0, 0.04, 1.7], color: C.me, opacity: 0.35, label: 'バトル場', labelOffset: [1.25, 0.3, 0], labelSize: 0.26 });
-      g.plate({ id: 'slot-op-battle', size: [1.3, 1.65], pos: [0, 0.04, -1.7], color: C.enemy, opacity: 0.35, label: 'バトル場', labelOffset: [1.25, 0.3, 0], labelSize: 0.26 });
-      g.plate({ id: 'slot-me-bench', size: [4.1, 1.65], pos: [0, 0.04, 3.6], color: C.me, opacity: 0.18, label: 'ベンチ（3枠）', labelOffset: [0, 0.3, 1.1], labelSize: 0.26 });
-      g.plate({ id: 'slot-op-bench', size: [4.1, 1.65], pos: [0, 0.04, -3.6], color: C.enemy, opacity: 0.18, label: 'ベンチ（相手からは伏せ札）', labelOffset: [0, 0.3, -1.1], labelSize: 0.26 });
-
-      // 自分のカード
-      g.card({ id: 'me-battle', pos: ME_BATTLE, text: '♦10', sub: '攻120 / 防80', color: '#e0457b' });
-      g.card({ id: 'me-b0', pos: ME_BENCH[0], text: '♥Q', sub: '聖女クイーン\n防+30', color: '#e0457b' });
-      g.card({ id: 'me-b1', pos: ME_BENCH[1], text: '♣K', sub: '指揮官キング\n攻+30', color: '#2b2b44' });
-      g.card({ id: 'me-b2', pos: ME_BENCH[2], text: '♠5', sub: '攻80 / 防20', color: '#2b2b44' });
-      // 相手のカード（バトル場だけ表、ベンチは伏せ）
-      g.card({ id: 'op-battle', pos: OP_BATTLE, rot: [0, Math.PI, 0], text: '♠8', sub: '攻110 / 防50', color: '#2b2b44' });
-      g.card({ id: 'op-b0', pos: OP_BENCH[0], faceDown: true, text: '♥J', backColor: '#6b2340' });
-      g.card({ id: 'op-b1', pos: OP_BENCH[1], faceDown: true, text: '♦7', backColor: '#6b2340' });
-
-      // 手札
-      g.card({ id: 'me-h0', pos: ME_HAND[0], text: '♣9', sub: '攻90 / 防90', color: '#2b2b44', w: 0.75 });
-      g.card({ id: 'me-h1', pos: ME_HAND[1], text: '♥4', sub: '攻20 / 防60', color: '#e0457b', w: 0.75 });
-      g.label('キャラクター手札（最大7枚）', [0, 0.35, 6.75], { id: 'lbl-hand', size: 0.24, color: '#cfd8ff' });
-      g.card({ id: 'me-i0', pos: [4.2, 0.05, 5.6], text: '♣J', sub: '気付け薬\n疲労回復', color: '#2b9a6b', w: 0.75 });
-      g.label('アイテム手札', [4.2, 0.35, 6.75], { id: 'lbl-item', size: 0.24, color: '#cfffe5' });
-
-      // 山札
-      g.box({ id: 'me-cdeck', size: [0.9, 0.4, 1.26], pos: ME_CDECK, color: '#2f4a8a', label: 'キャラ山札', labelSize: 0.24 });
-      g.box({ id: 'op-cdeck', size: [0.9, 0.4, 1.26], pos: OP_CDECK, color: '#8a2f4a', label: '相手のキャラ山札', labelSize: 0.24 });
-      g.box({ id: 'item-deck', size: [0.9, 0.4, 1.26], pos: ITEM_DECK, color: '#2b9a6b', label: 'アイテム山札\n（2人で共有）', labelSize: 0.24 });
-      g.plate({ id: 'me-discard', size: [1.1, 1.45], pos: [3.4, 0.03, 3.6], color: '#444055', opacity: 0.6, label: '捨て札', labelOffset: [0, 0.3, 1.0], labelSize: 0.24 });
-
-      // トレーナーHP
-      hpPillar(g, 'hp-me', -5.6, 3.2, C.me, 'あなた');
-      hpPillar(g, 'hp-op', -5.6, -3.2, C.enemy, '相手');
-
-      // 動く演出用
-      g.card({ id: 'draw-c', pos: ME_CDECK, faceDown: true, backColor: '#2f4a8a', w: 0.75 });
-      g.card({ id: 'draw-i', pos: ITEM_DECK, faceDown: true, backColor: '#2b9a6b', w: 0.75 });
-      g.label('疲労 0', [0, 0.9, 1.7], { id: 'fatigue', size: 0.34, bg: '#000000aa', color: '#ffd166' });
-      g.label('-60', [0, 1.2, -1.7], { id: 'dmg', size: 0.5, color: '#ff6b6b', bg: '#000000aa' });
-      g.arrow([0, 0.4, 1.0], [0, 0.4, -1.0], { id: 'atk-arrow', color: C.gold, lift: 1.4 });
-      g.card({ id: 'third', pos: THIRD, text: '魔', sub: '第三勢力\nHP130', color: C.third, face: '#f6eeff' });
-      g.arrow([3.4, 0.4, -0.3], [0.6, 0.4, -1.6], { id: 'third-arrow-op', color: C.third, lift: 1.2 });
-      g.arrow([3.4, 0.4, 0.3], [0.6, 0.4, 1.6], { id: 'third-arrow-me', color: C.third, lift: 1.2 });
-      g.group('gods', {});
-      ['神', '神', '神'].forEach(function (t, i) {
-        g.card({ id: 'god' + i, parent: 'gods', pos: ME_BENCH[i], text: t, sub: ['阿修羅神', '守護聖女', '破壊神帝'][i], color: '#d4a017', face: '#fff8e1' });
-      });
-
-      // ---------- アーキテクチャ図（x=20 付近） ----------
-      g.box({ id: 'arch-web1', size: [2.6, 1.2, 1.6], pos: [ARCH - 4, 0.6, 3.2], color: C.me, label: 'ブラウザ（席0）\nweb/app.js', labelSize: 0.28 });
-      g.box({ id: 'arch-web2', size: [2.6, 1.2, 1.6], pos: [ARCH + 4, 0.6, 3.2], color: C.enemy, label: 'ブラウザ（席1）\nor CPU', labelSize: 0.28 });
-      g.box({ id: 'arch-server', size: [3.4, 1.2, 1.8], pos: [ARCH, 0.6, 0.6], color: C.server, label: 'server/app.py（Flask）\nrooms.py：部屋と席', labelSize: 0.28 });
-      g.box({ id: 'arch-engine', size: [4.2, 1.4, 2], pos: [ARCH, 0.7, -2.6], color: '#7b5cff', label: 'engine/（純粋なPython）\ngame.py・cards.py・ai.py', labelSize: 0.28 });
-      g.box({ id: 'arch-balance', size: [1.8, 0.8, 1.2], pos: [ARCH - 4.4, 0.4, -2.6], color: '#2b9a6b', label: 'balance.json\n数値はここだけ', labelSize: 0.26 });
-      g.box({ id: 'arch-skins', size: [1.8, 0.8, 1.2], pos: [ARCH + 4.4, 0.4, -2.6], color: '#c77dff', label: 'skins/*.json\nカード名・技名', labelSize: 0.26 });
-      g.box({ id: 'arch-sim', size: [2.2, 0.9, 1.4], pos: [ARCH, 0.45, -5.6], color: '#4a4466', label: 'simulate.py\nCPU同士で数百戦', labelSize: 0.26 });
-      g.flow([ARCH - 4, 1.2, 2.5], [ARCH - 0.8, 1.2, 1.2], { id: 'flow-act1', color: C.data, lift: 0.8 });
-      g.flow([ARCH + 0.8, 1.2, 1.2], [ARCH + 4, 1.2, 2.5], { id: 'flow-view2', color: C.data, lift: 0.8 });
-      g.flow([ARCH - 0.5, 1.2, 0], [ARCH - 0.5, 1.4, -1.8], { id: 'flow-s2e', color: C.gold, lift: 0.6 });
-      g.flow([ARCH + 0.5, 1.4, -1.8], [ARCH + 0.5, 1.2, 0], { id: 'flow-e2s', color: C.good, lift: 0.6 });
-      g.flow([ARCH - 3.5, 0.8, -2.6], [ARCH - 2.1, 0.8, -2.6], { id: 'flow-bal', color: '#2b9a6b', lift: 0.5, count: 3 });
-      g.flow([ARCH + 3.5, 0.8, -2.6], [ARCH + 2.1, 0.8, -2.6], { id: 'flow-skin', color: '#c77dff', lift: 0.5, count: 3 });
-      g.flow([ARCH, 0.9, -4.9], [ARCH, 0.9, -3.6], { id: 'flow-sim', color: '#b8b2d6', lift: 0.5, count: 4 });
-      g.label('行動 {type:"attack"}', [ARCH - 2.6, 2.4, 2.2], { id: 'lbl-act', size: 0.26, color: C.data });
-      g.label('room.view(席) で\n相手の手札を消してから返す', [ARCH + 3, 2.6, 1.5], { id: 'lbl-view', size: 0.26, color: C.data, bg: '#00000088' });
-      // 隠す仕組み用：手札の中身 → 枚数だけに変換
-      g.group('hide-demo', { pos: [ARCH + 8.5, 0, 0.6] });
-      g.card({ parent: 'hide-demo', id: 'hd0', pos: [-0.6, 0.05, -1.4], text: '♠K', sub: '暴君', color: '#2b2b44', w: 0.7 });
-      g.card({ parent: 'hide-demo', id: 'hd1', pos: [0.3, 0.05, -1.4], text: '♣A', sub: '賢者の杖', color: '#2b9a6b', w: 0.7 });
-      g.card({ parent: 'hide-demo', id: 'hd2', pos: [1.2, 0.05, -1.4], text: '♥3', sub: '攻10/防50', color: '#e0457b', w: 0.7 });
-      g.label('サーバーの中（本物の手札）', [0.3, 0.4, -2.6], { parent: 'hide-demo', size: 0.24 });
-      g.label('hand_count: 3', [0.3, 0.6, 1.4], { parent: 'hide-demo', size: 0.34, color: C.enemy, bg: '#000000aa' });
-      g.label('相手のブラウザに届くのは枚数だけ', [0.3, 0.4, 2.2], { parent: 'hide-demo', size: 0.24 });
-      g.arrow([0.3, 0.3, -0.6], [0.3, 0.3, 0.9], { parent: 'hide-demo', color: C.enemy, lift: 0.5 });
-
-      setHp(g, 'hp-me', 200, 'あなた');
-      setHp(g, 'hp-op', 200, '相手');
-    },
+  ArchScene.start({
+    title: 'ArcanaExplosion 内部設計',
+    subtitle: 'ボタンを1回押してから盤面が動くまで、ブラウザとサーバーがどう働くか',
+    back: './index.html',
+    zones: [
+      { id: 'out', label: '🌏 外（遊ぶ人・ブラウザの保存）', x: -22, z: -3.5, w: 9, d: 23 },
+      { id: 'web', label: '🌐 画面（web/）', x: -11, z: -3.5, w: 8, d: 23 },
+      { id: 'srv', label: '🐍 サーバーの中（server/ と engine/）', x: 5.5, z: -3.5, w: 19, d: 23 },
+      { id: 'file', label: '📁 ファイルと検証', x: 5.5, z: 14, w: 19, d: 6 },
+    ],
+    nodes: [
+      ['store', -22, -12, '🔑 席の控え\nlocalStorage', C.data],
+      ['user', -22, -4, '🧑 遊ぶ人', C.me],
+      ['flow', -11, -12, '🕹️ 画面の流れと通信\nweb/js/flow.js', C.third],
+      ['board', -11, -4, '🎨 盤面と演出\nboard.js・fx.js', C.third],
+      ['app', 0, -12, '📮 受付\nserver/app.py', C.server],
+      ['room', 0, -4, '🏠 部屋と2つの席\nserver/rooms.py', C.server],
+      ['ai', 0, 5, '🤖 CPU の考え方\nengine/ai.py', C.good],
+      ['battle', 11, -12, '⚔️ 戦闘とアイテム\ncombat.py・items.py', '#ff8fb1'],
+      ['game', 11, -4, '⚖️ ルールと進行\nengine/game.py', C.good],
+      ['cards', 11, 5, '🎴 カードを作る\ncards.py・skins.py', C.gold],
+      ['sim', 0, 14, '🧪 自動対戦\nsimulate.py', C.neutral],
+      ['files', 11, 14, '📄 数値と名前\nbalance.json・skins/', C.data],
+    ],
+    links: [
+      ['click', 'user', 'flow', 'ボタン', C.me],
+      ['draw', 'flow', 'board', '届いた盤面', C.third],
+      ['show', 'board', 'user', '盤面と演出', C.third],
+      ['sess', 'flow', 'store', '席を覚える', C.third],
+      ['load', 'store', 'flow', '続きから', C.data, 3.4],
+      ['post', 'flow', 'app', '行動だけ', C.third],
+      ['make', 'flow', 'app', '部屋を作る', C.third],
+      ['step', 'flow', 'app', 'CPU の次の手', C.third],
+      ['poll', 'flow', 'app', '変わった？', C.third],
+      ['ret', 'app', 'flow', '席ごとの盤面', C.server, 3.4],
+      ['auth', 'app', 'room', '席と行動', C.server],
+      ['rv', 'room', 'app', 'その席の盤面', C.server, 3.4],
+      ['act', 'room', 'game', '行動', C.server],
+      ['gv', 'game', 'room', '見せてよい分', C.good, 3.4],
+      ['ask', 'room', 'ai', 'CPU の番', C.server],
+      ['think', 'ai', 'game', 'できる事を聞く', C.good],
+      ['ans', 'ai', 'room', '次の1手', C.good, 3.4],
+      ['fight', 'game', 'battle', '攻撃・アイテム', C.good],
+      ['dmg', 'battle', 'game', '撃破・決着', '#ff8fb1', 3.4],
+      ['deck', 'game', 'cards', '山札を組む', C.good],
+      ['card', 'cards', 'game', '52枚ずつ', C.gold, 3.4],
+      ['read', 'files', 'cards', '数値と名前', C.data],
+      ['simai', 'sim', 'ai', '両方の番', C.neutral],
+    ],
 
     steps: [
       {
-        title: 'どんなゲーム？',
+        title: '全体像：画面・部屋・ルールの3層',
         html:
-          '<p>トランプ52枚を <b>キャラクター</b> と <b>アイテム</b> に読み替えて戦う、2人対戦のカードバトル。</p>' +
-          '<p>勝ち負けはシンプルで、<b>相手のトレーナーHP（200）を0にしたら勝ち</b>。左の青と赤の柱がトレーナーHPだよ。</p>' +
-          '<ul><li>手前の青い側が自分、奥の赤い側が相手</li><li>中央の緑の山はアイテム山札で、2人で1箱を共有する</li></ul>' +
-          '<div class="gg-note">リアルのトランプでも遊べるように作られていて、PC版はそのルールをそのままコードにしたもの。</div>',
-        camera: { pos: [0, 11, 11], target: [0, 0, 0.5] },
-        enter: function (g) { setHp(g, 'hp-me', 200, 'あなた'); setHp(g, 'hp-op', 200, '相手'); },
-        show: [],
+          '<p>ブラウザで遊ぶカードバトルです。<b>ルールを知っているのは <code>engine/</code> だけ</b>。画面は「いま押せるボタン」までサーバーに教えてもらいます。</p>' +
+          '<table><tr><th>部品</th><th>受け持ち</th></tr>' +
+          '<tr><td>🕹️🎨 画面</td><td>通信・描画・演出</td></tr>' +
+          '<tr><td>📮🏠 サーバー</td><td>入り口と、部屋・席</td></tr>' +
+          '<tr><td>⚖️⚔️ ルール</td><td>ターン・戦闘・勝敗</td></tr>' +
+          '<tr><td>📄 ファイル</td><td>数値とカード名</td></tr></table>' +
+          '<p>次のステップから、<b>白い荷物</b>が処理の順に運ばれます。</p>',
+        detail:
+          '<table><tr><th>設計の約束</th><th>どう実現しているか</th><th>うれしいこと</th></tr>' +
+          '<tr><td>ルールと画面を分ける</td><td><code>engine/</code> は Flask もブラウザも import しない。<code>server/</code> と <code>simulate.py</code> が同じ <code>Game</code> を使う</td><td>画面を作り直してもルールは無傷。CPU 同士を何百戦も回せる</td></tr>' +
+          '<tr><td>相手の手札はサーバーで落とす</td><td>返す盤面は必ず <code>Game.view(席)</code> を通す</td><td>通信をのぞいてもカンニングできない</td></tr>' +
+          '<tr><td>画面はルールを知らない</td><td>「今できる操作」は <code>legal_actions()</code> が作り、<code>actions</code> で届く</td><td>ルールを変えても画面を直さなくてよい</td></tr>' +
+          '<tr><td>数値はコードに書かない</td><td><code>balance.json</code>。スキンごとの例外だけ <code>balance_overrides</code></td><td>Python を読まずに調整できる</td></tr>' +
+          '<tr><td>CPU 戦も LAN 戦も同じ「部屋」</td><td>違いは席1が CPU か人か(<code>Room.mode</code>)だけ</td><td>通信・再接続・再戦の仕組みが1つで済む</td></tr></table>' +
+          '<p><code>Game</code> は1つのクラスですが、戦闘(<code>CombatMixin</code>)とアイテム(<code>ItemMixin</code>)を別ファイルから混ぜ込んでいます。状態の入れ物は <code>engine/state.py</code>、カード図鑑のデータは <code>engine/reference.py</code> です。</p>' +
+          '<p class="gg-note">ドラッグで回転・ホイールで拡大。ステップごとに注目する箱が明るくなります。</p>',
       },
       {
-        title: 'トランプがキャラクターになる計算式',
+        title: '① 部屋を作る：山札を組んで席をもらう',
+        run: ['click', 'make', 'auth', 'act', 'deck', 'card', 'gv', 'rv', 'ret', 'sess'],
         html:
-          '<p>キャラクターの強さは、<b>カードの数字とスート（マーク）から自動で決まる</b>。</p>' +
-          '<pre><code>基本値 = 数字 × 10\n攻撃 = 基本値 + スート補正(攻)\n防御 = 基本値 + スート補正(防)</code></pre>' +
-          '<table><tr><th>スート</th><th>攻</th><th>防</th><th>性格</th></tr>' +
-          '<tr><td>♠</td><td>+30</td><td>−30</td><td>超攻撃型</td></tr>' +
-          '<tr><td>♦</td><td>+20</td><td>−20</td><td>攻撃寄り</td></tr>' +
-          '<tr><td>♣</td><td>±0</td><td>±0</td><td>バランス</td></tr>' +
-          '<tr><td>♥</td><td>−20</td><td>+20</td><td>守り寄り</td></tr></table>' +
-          '<p>だから手前の <b>♦10</b> は 攻120／防80。J・Q・K・A には固有の <b>技</b> がついている。</p>' +
-          '<p class="gg-files">📄 <code>engine/cards.py</code> の <code>character_stats()</code>、数値は <code>balance.json</code></p>',
-        camera: { pos: [0, 4.2, 6.2], target: [0, 0, 2.8] },
-        focus: ['me-battle', 'me-b0', 'me-b1', 'me-b2', 'me-h0', 'me-h1'],
-        update: function (g, t) { g.pulse('me-battle', t, 0.06); },
-        enter: function (g) { g.get('me-battle').scale.set(1, 1, 1); },
+          '<ol><li>スキン・ルール・CPU の強さを添えて「部屋を作る」と送る</li>' +
+          '<li>部屋が<b>持ち主のスキンで山札を組み</b>、最初のキャラを並べる</li>' +
+          '<li>部屋コード・<b>席の合言葉</b>・盤面が返る</li>' +
+          '<li>ブラウザが席を覚え、対戦画面を出す</li></ol>' +
+          '<div class="gg-note">LAN 対戦では、2人目が入ったときに2〜4が動きます。</div>',
+        detail:
+          '<p><code>POST /api/room/create</code>(<code>mode</code>・<code>cpu_level</code>・<code>skin</code>・<code>options</code>)→ <code>REGISTRY.create</code> → <code>Room.__init__</code>。CPU 対戦はここで <code>start_game()</code> まで進みます。山札をスキンで作るので、<b>スキンは部屋を作る前に決まっていなければなりません</b>。</p>' +
+          '<ul><li><b>ルールは席ごと</b>: <code>Room.options[席]</code>(技・魔王・アイテムなし)。CPU の席は強さから自動で決まり、初級は技・魔王・アイテムを使わず、キャラの HP も10になる。遊ぶ人の席には影響しない</li>' +
+          '<li><b>CPU のスキン</b>: 試合ごとに、選べるものからランダム</li>' +
+          '<li><b>合言葉</b>: 部屋コードは4文字(0・O・1・I・L は使わない)。席ごとの <code>token</code> は <code>secrets.token_urlsafe(12)</code>。合わなければ 404</li>' +
+          '<li><b>準備</b>(<code>Game.start</code>): キャラの山札は1人1箱、アイテムは共有の1箱、第三勢力は専用の30枚。アイテムを3枚ずつ配り、バトル場1体と控え3体を<b>2人同時に</b>並べる(後攻が何も置けないうちに攻撃されないように)。先攻は席0</li></ul>',
       },
       {
-        title: '場の構成：バトル場とベンチ',
+        title: '② 1回の操作：行動だけ送り、盤面をもらう',
+        run: ['click', 'post', 'auth', 'act', 'gv', 'rv', 'ret', 'draw', 'show'],
         html:
-          '<p>1人が場に出せるのは <b>バトル場1枚＋ベンチ3枚</b>。</p>' +
-          '<ul><li><b>バトル場</b>：攻撃するのも、攻撃されるのもここ。相手にも中身が見える</li>' +
-          '<li><b>ベンチ</b>：直接は戦わないけど、♥Q（防+30）や♣K（攻+30）のように <b>置いておくだけでバトル場を強化</b> するカードがいる</li></ul>' +
-          '<p>相手のベンチは <b>裏向き</b>。何体いるかは分かるけど、中身は分からない。</p>' +
-          '<div class="gg-note">ベンチに置きっぱなしで永久にバフを出せると強すぎるので、ベンチにいられるのは <b>3ターンまで</b>（期限切れで強制退場）。</div>',
-        camera: { pos: [6.5, 7, 6], target: [0, 0, 0] },
-        focus: ['slot-me-battle', 'slot-op-battle', 'slot-me-bench', 'slot-op-bench', 'me-battle', 'op-battle', 'me-b0', 'me-b1', 'me-b2', 'op-b0', 'op-b1'],
-        update: function (g, t) { g.pulse('me-b0', t, 0.07); g.pulse('me-b1', t + 0.6, 0.07); },
-        enter: function (g) { g.get('me-b0').scale.set(1, 1, 1); g.get('me-b1').scale.set(1, 1, 1); },
+          '<ol><li>送るのは<b>「攻撃する」のような行動だけ</b></li>' +
+          '<li>部屋が「この席の番か」を確かめて、ルールへ渡す</li>' +
+          '<li>盤面と、<b>次にできることの一覧</b>が返る</li>' +
+          '<li>画面は一覧をそのままボタンに変え、演出を見せる</li></ol>' +
+          '<p>計算は1つも画面でしません。だから、ルールを変えても画面はそのままで動きます。</p>',
+        detail:
+          '<pre><code>POST /api/room/action\n{ code, token, action: { "type": "attack", "target": "opponent" } }\n\n→ { turn, is_my_turn, me: {…}, opponent: {…},\n    actions: [ { "type": "attack", "label": "…" } ],\n    fx, room: { game_no, … }, rev, accepted }</code></pre>' +
+          '<p>流れは <code>send</code>(flow.js)→ <code>api_room_action</code> → <code>REGISTRY.authed</code>(部屋と席を引く)→ <code>Room.apply</code> → <code>Game.apply_action</code> → <code>Room.view(席)</code>。成功すると <code>rev</code> が1増えます。</p>' +
+          '<table><tr><th>行動(<code>type</code>)</th><th>中身</th></tr>' +
+          '<tr><td><code>attack</code></td><td>相手か第三勢力へ攻撃</td></tr>' +
+          '<tr><td><code>place</code> / <code>swap</code></td><td>手札から配置 / 控えと交代</td></tr>' +
+          '<tr><td><code>item</code></td><td>アイテムを使う</td></tr>' +
+          '<tr><td><code>promote</code> / <code>pick</code></td><td>空いたバトル場へ出す / めくった札から選ぶ</td></tr>' +
+          '<tr><td><code>end_turn</code></td><td>ターン終了</td></tr>' +
+          '<tr><td><code>cpu_step</code></td><td>CPU の手を1つ進める(部屋が受け取る)</td></tr></table>' +
+          '<p><b>演出</b>: 盤面に付く <code>fx.seq</code> が前回と違うときだけ、揺れや口上を1回再生します(<code>beginFxFrame</code>)。次の盤面は、前の演出が終わるのを待って描きます(<code>renderAfterFx</code>)。カードの移動は、描き直す前後の位置の差を使って滑らせます(<code>animateCards</code>)。撃破の表示は <code>defeat_fx</code> で別に持ち、攻撃の演出を上書きしません。</p>',
       },
       {
-        title: 'ターン開始：毎ターン1枚ずつ引く',
+        title: '③ 攻撃1回の中で起きること',
+        run: ['act', 'fight', 'dmg', 'gv'],
         html:
-          '<p>自分の番が来ると、まずサーバーが自動で次の処理をする。</p>' +
-          '<ol><li>行動権のリセット（攻撃1回・交代1回・アイテム1枚）</li><li>疲労カウントを1減らす</li><li>毒・呪いの継続ダメージ</li>' +
-          '<li>バトル場が空ならベンチから一番元気な子が繰り上がる</li><li><b>キャラ山札から1枚</b>、<b>アイテム山札から1枚</b> 引く（各手札は最大7枚）</li></ol>' +
-          '<p>キャラクター手札は、好きなタイミングで空き枠に何枚でも出せる（行動権は使わない）。</p>' +
-          '<p class="gg-files">📄 <code>engine/game.py</code> の <code>_begin_turn()</code></p>',
-        camera: { pos: [-2.5, 6.5, 9.5], target: [-1, 0, 3.6] },
-        focus: ['me-cdeck', 'item-deck', 'draw-c', 'draw-i', 'me-h0', 'me-h1', 'me-i0', 'lbl-hand', 'lbl-item'],
-        show: ['draw-c', 'draw-i'],
-        update: function (g, t) {
-          var k = (t % 3.2) / 3.2;
-          var a = g.phase(k, 0.05, 0.4), b = g.phase(k, 0.35, 0.4);
-          g.arcPos('draw-c', ME_CDECK, [0.9 * 2, 0.06, 5.6], a, 1.4);
-          g.flip('draw-c', 1 - a);
-          g.arcPos('draw-i', ITEM_DECK, [5.1, 0.06, 5.6], b, 1.8);
-          g.flip('draw-i', 1 - b);
-        },
+          '<ol><li>攻撃してよいか確かめる</li>' +
+          '<li>ダメージ ＝ 攻撃 − 防御（最低10）</li>' +
+          '<li>攻撃時の技を出し、相手の HP を減らす</li>' +
+          '<li>倒したら、持ち主のトレーナーに30。<b>減らすたびに勝敗を見る</b></li>' +
+          '<li>反動・疲労・退場の後始末</li></ol>' +
+          '<div class="gg-note">その場で勝敗を見るので、「相打ちで2人とも負け」は起きません。</div>',
+        detail:
+          '<ol><li><code>_apply_action</code>: 「めくって選ぶ」待ち → 「バトル場へ出す」待ち → 行動、の順に確かめる</li>' +
+          '<li><code>_act_attack</code> → <code>_do_attack</code>。相手のバトル場が空なら <code>_damage_trainer</code>(直接攻撃。攻撃力がそのまま入る)</li>' +
+          '<li><code>_effective_atk</code> / <code>_effective_def</code>: 基本値＋装備＋控えの支援カード。<code>_adjust_for_ability</code> が防御半減などを足す</li>' +
+          '<li>攻撃時の技(毒・疲労・範囲攻撃・トレーナーへの追撃)のあと <code>_damage_character</code>。シールドで減らしてから HP を引く</li>' +
+          '<li>HP が0なら <code>_defeat</code>(♥A は1度だけ全快で復活)→ <code>_damage_trainer</code>(30)→ <code>_check_end</code> → <code>_remove</code> → <code>_refill_field</code></li>' +
+          '<li>決着していなければ <code>_apply_attack_recoil</code>(反動)→ <code>_post_attack_upkeep</code>(疲労2、3回攻撃で退場)</li>' +
+          '<li>最後に <code>_trim_bench</code>(空いた特別枠を片付ける)→ <code>_snapshot</code>(リプレイ用に、2人の見え方を1コマずつ保存)</li></ol>' +
+          '<p><b>トレーナーの HP を減らすのは必ず <code>_damage_trainer</code></b>。決着したあとのダメージは無視します。自分の技の反動などで倒れたとき(<code>by_opponent=False</code>)は、30は入りません。</p>' +
+          '<p><b>アイテム</b>は、効果の種類ごとに <code>_item_&lt;種類&gt;</code> というメソッドが1つ。<code>ITEM_HANDLERS</code> の表は名前から自動で作られるので、足すときはメソッドを書くだけです。使える条件は <code>_item_usable</code> にあります。</p>',
       },
       {
-        title: '攻撃とダメージ計算',
+        title: '④ ターンの進み方と、割り込みの「待ち」',
+        run: ['act', 'fight', 'dmg'],
         html:
-          '<p>攻撃は1ターンに1回。バトル場のキャラクター同士でぶつかる。</p>' +
-          '<pre><code>ダメージ = 攻撃力 − 相手の防御力\n（ただし最低でも 10 は通る）</code></pre>' +
-          '<p>例：♦10（攻120）が ♠8（防50）を攻撃 → <b>70ダメージ</b>。キャラクターのHPは全員共通で <b>100</b>。</p>' +
-          '<ul><li>最低保証10があるので、防御が高いカードも無敵にはならない</li><li>倒しきれなかった余りのダメージ（オーバーキル）は貫通しない</li>' +
-          '<li>ベンチの♣K（攻+30）がいれば、攻150 → 100ダメージで一撃！</li></ul>' +
-          '<p class="gg-files">📄 <code>engine/game.py</code> の <code>_do_attack()</code> / <code>_effective_atk()</code></p>',
-        camera: { pos: [6.5, 5.5, 4], target: [0, 0.3, 0] },
-        focus: ['me-battle', 'op-battle', 'atk-arrow', 'dmg', 'me-b1'],
-        show: ['atk-arrow', 'dmg'],
-        enter: function (g) { dmgShown = null; },
-        update: function (g, t) {
-          var k = (t % 3) / 3;
-          var lunge = Math.sin(Math.PI * g.linear(k, 0.15, 0.25));
-          g.setPos('me-battle', [0, 0.05 + lunge * 0.5, 1.7 - lunge * 1.6]);
-          var hit = k > 0.3 && k < 0.9;
-          g.get('dmg').visible = hit;
-          g.get('dmg').position.y = 1.2 + g.linear(k, 0.3, 0.6) * 0.8;
-          var shake = hit && k < 0.45 ? Math.sin(t * 60) * 0.06 : 0;
-          g.setPos('op-battle', [shake, 0.05, -1.7]);
-          var v = '-70';
-          if (dmgShown !== v) { g.setLabel('dmg', v, { size: 0.5, color: '#ff6b6b', bg: '#000000aa' }); dmgShown = v; }
-        },
+          '<p><b>始めの自動処理 → 好きな順に行動 → 終わりの処理</b>をくり返します。行動の途中に、2つの「待ち」が割り込みます。</p>' +
+          '<table><tr><th>待ち</th><th>いつ</th></tr>' +
+          '<tr><td>バトル場へ出す1体を選ぶ</td><td>倒されて空いたとき。<b>相手の番でも</b>起きる</td></tr>' +
+          '<tr><td>めくった札から選ぶ</td><td>一部のアイテム</td></tr></table>' +
+          '<p>選び終わるまで、2人ともほかの操作はできません。CPU は待たせず自動で選びます。</p>',
+        detail:
+          '<p><b>ターンの始め</b>(<code>_begin_turn</code>)</p>' +
+          '<ol><li>攻撃・交代・アイテムの権利を戻す</li><li>予定のターンなら第三勢力が登場</li><li>疲労を1減らす</li><li>毒と呪いのダメージ(ここで決着することもある)</li>' +
+          '<li>期限つきの強化・弱体を1ターン進める(<code>TIMED_MODIFIERS</code>)</li><li>毎ターン回復の技</li><li>バトル場に3ターンいたキャラを退場させる</li><li>支援カードの期限(控えで3ターン)を進める</li>' +
+          '<li>空いたバトル場の繰り上げ → キャラを1枚、アイテムを1枚引く</li></ol>' +
+          '<p><b>ターンの終わり</b>(<code>end_turn</code>): 行動を縛る効果を解く(予約分は次の自分の番へ)→ 第三勢力がどちらかを1回攻撃(初級の CPU 戦では必ず CPU を狙う)→ ターン＋1、手番交代。<b>200ターンを超えたら</b>残り HP で判定(<code>_finish_by_hp</code>。同じなら引き分け)。</p>' +
+          '<table><tr><th>状態</th><th>次へ進むきっかけ</th></tr>' +
+          '<tr><td>準備</td><td><code>start()</code> → ターン1、席0の番</td></tr>' +
+          '<tr><td>行動フェーズ</td><td><code>end_turn</code> → 相手のターン開始</td></tr>' +
+          '<tr><td>選択待ち <code>pending_choice</code></td><td><code>pick</code> で必要な枚数を選び終わる</td></tr>' +
+          '<tr><td>繰り上げ待ち <code>pending_promote</code></td><td><code>promote</code>。控えが全滅したときも解ける</td></tr>' +
+          '<tr><td>決着 <code>winner</code></td><td>トレーナー HP が0、または200ターン超え</td></tr></table>' +
+          '<p><code>pending_promote</code> は席番号の<b>リスト</b>です。2人同時に空くことがあるので、「自分に選ぶ権利があるか」は <code>is_pending(席)</code> で見ます。CPU は、いちばん HP の多いキャラを出します。</p>',
       },
       {
-        title: '疲労と強制退場 — このゲームの核',
+        title: '⑤ CPU の番：1手ずつ取りに行く',
+        run: ['step', 'auth', 'ask', 'think', 'ans', 'act', 'gv', 'rv', 'ret', 'draw'],
         html:
-          '<p>攻撃したキャラクターは <b>疲労カウント2</b> になり、自分のターン開始ごとに1減る。<b>0にならないと攻撃できない</b>。</p>' +
-          '<pre><code>攻撃した        → 疲労 2\n次の自分の番    → 疲労 1（攻撃できない）\nその次の自分の番 → 疲労 0（攻撃できる）</code></pre>' +
-          '<p>さらに <b>通算3回攻撃したら、HPが残っていても強制退場</b>（捨て札へ）。</p>' +
-          '<p>1体でずっと殴り続けることはできないので、<b>自然とカードが入れ替わり続ける</b> 設計になっている。</p>' +
-          '<div class="gg-note">回数は <code>balance.json</code> の <code>fatigue_turns</code> と <code>attacks_before_retire</code>。ドキュメントには旧仕様の「2回」が残っているけど、今のコードは3回。</div>',
-        camera: { pos: [3, 4.2, 6], target: [1.5, 0.3, 2.6] },
-        focus: ['me-battle', 'fatigue', 'me-discard'],
-        show: ['fatigue'],
-        enter: function (g) { fatigueShown = null; },
-        update: function (g, t) {
-          // 0〜9秒で 攻撃→疲労2→1→0→攻撃… を3回繰り返し、最後に捨て札へ
-          var k = t % 11;
-          var cycle = Math.floor(k / 3), inC = k % 3;
-          var txt;
-          if (cycle < 3) {
-            var f = inC < 1 ? 2 : inC < 2 ? 1 : 0;
-            txt = (cycle + 1) + '回目の攻撃\n疲労 ' + f;
-            g.setPos('me-battle', ME_BATTLE);
-            g.get('me-battle').rotation.z = 0;
-            g.get('fatigue').position.set(0, 1.1, 1.7);
-          } else {
-            var m = g.phase(k, 9.1, 1.2);
-            txt = '3回攻撃した\n→ 強制退場';
-            g.arcPos('me-battle', ME_BATTLE, [3.4, 0.08, 3.6], m, 1.2);
-            g.get('fatigue').position.set(1.7 * m, 1.1, 1.7 + m * 1.9);
-          }
-          if (fatigueShown !== txt) { g.setLabel('fatigue', txt, { size: 0.3, bg: '#000000aa', color: '#ffd166' }); fatigueShown = txt; }
-          var dim = cycle < 3 && inC >= 1;
-          g.setColor(g.get('me-battle').userData.card, dim ? '#8a8aa0' : '#ffffff');
-        },
-        leave: null,
+          '<p>CPU の1ターンをまとめて進めず、画面が<b>「次の1手をください」</b>と1つずつ聞きます。まとめると、届くのは終わった後の盤面だけになり、攻撃の動きを見せられないからです。</p>' +
+          '<p><b>考える順番</b>: 配置 → とどめ（上級だけ）→ 価値の高いアイテム → 弱った子と交代 → 攻撃 → 終了</p>' +
+          '<p>初級は、半分の確率でわざと適当な手を選びます。</p>',
+        detail:
+          '<p>返ってきた盤面の <code>room.cpu_thinking</code> が真のあいだ、<code>pumpCpu</code> が <code>{ type: "cpu_step" }</code> を送り続けます(続けて最大80回)。サーバーは <code>Room.cpu_step</code> → <code>choose_action(game, level)</code> → <code>apply_action</code>。もし失敗したら <code>end_turn</code> にして、止まらないようにします。</p>' +
+          '<table><tr><th><code>ai_levels</code></th><th>初級</th><th>中級</th><th>上級</th></tr>' +
+          '<tr><td>適当な手を選ぶ <code>mistake_rate</code></td><td>0.5</td><td>0</td><td>0</td></tr>' +
+          '<tr><td>アイテムを使う点数 <code>item_threshold</code></td><td>25</td><td>15</td><td>8</td></tr>' +
+          '<tr><td>交代する HP の割合 <code>swap_hp_threshold</code></td><td>0.5</td><td>0.35</td><td>0.3</td></tr>' +
+          '<tr><td>回復する HP の割合 <code>heal_hp_threshold</code></td><td>0.75</td><td>0.6</td><td>0.5</td></tr>' +
+          '<tr><td>とどめを優先 <code>lethal_priority</code></td><td>—</td><td>—</td><td>する</td></tr></table>' +
+          '<ul><li><b>手の候補</b>は、人と同じ <code>legal_actions()</code>。だからルール違反の手は選べない</li>' +
+          '<li><b>アイテムの点数</b>は <code>_score_item</code>。効果の種類ごとに、足りない HP や相手の攻撃力から計算する</li>' +
+          '<li><b>交代</b>は、疲れているか HP が割合より少ないとき。控えの中から、攻撃できて元気な子を出す</li>' +
+          '<li><b>とどめ</b>は、相手のバトル場が空で、直接攻撃で HP を0にできるとき(<code>_can_finish_now</code>)</li></ul>' +
+          '<p>人が選ぶ「待ち」のあいだは <code>waiting_for_human_choice</code> が真になり、CPU は進みません。</p>',
       },
       {
-        title: 'トレーナーへのダメージ',
+        title: '⑥ LAN 対戦：1.2秒ごとの確認と、見せない札',
+        run: ['poll', 'auth', 'gv', 'rv', 'ret'],
         html:
-          '<p>トレーナーHPが削れるのは主にこの3パターン。</p>' +
-          '<table><tr><th>きっかけ</th><th>ダメージ</th></tr>' +
-          '<tr><td>自分のキャラクターが相手に倒された（毒で倒れた）</td><td>30</td></tr>' +
-          '<tr><td>相手のバトル場が空のときの <b>直接攻撃</b></td><td>攻撃力そのまま</td></tr>' +
-          '<tr><td>カード固有の効果（♦K 破壊王 など）</td><td>カード次第</td></tr></table>' +
-          '<p>強制退場や自爆など <b>自分のせいで下がった場合はノーダメージ</b>。だから「場を空けない」ことがとても大事。</p>',
-        camera: { pos: [-7.5, 5, 5], target: [-3.5, 0.8, 0] },
-        focus: ['hp-me', 'hp-op', 'op-battle'],
-        enter: function (g) { hpShown = null; },
-        update: function (g, t) {
-          var k = t % 5;
-          var hp = k < 1.5 ? 200 : k < 3 ? 170 : 50;
-          var s = String(hp);
-          if (hpShown !== s) { setHp(g, 'hp-op', hp, '相手'); hpShown = s; }
-          var gone = k >= 1.5;
-          g.get('op-battle').visible = !gone;
-        },
+          '<p>つなぎっぱなしの通信は使わず、<b>1.2秒ごとに「変わった？」と聞きます</b>。変わっていなければ、返事は部屋の情報だけの小さなものです。</p>' +
+          '<table><tr><th>情報</th><th>相手に届くもの</th></tr>' +
+          '<tr><td>手札2種類</td><td>枚数だけ</td></tr>' +
+          '<tr><td>控えの伏せ札</td><td>「いる」ことだけ</td></tr>' +
+          '<tr><td>伏せ札のログ</td><td>名前を伏せた文</td></tr></table>' +
+          '<div class="gg-note">送る前にサーバーで消すので、通信をのぞいても分かりません。</div>',
+        detail:
+          '<p><b>始まるまで</b></p>' +
+          '<ol><li>作った人(席0)は <code>create</code>(<code>mode=lan</code>)で部屋コードをもらい、待機画面へ。この時点ではゲームはまだ無い</li>' +
+          '<li>入る人は、2秒ごとに更新される部屋の一覧(<code>GET /api/room/list</code>)か、コードの入力で <code>join</code></li>' +
+          '<li>2人そろった瞬間に <code>_start_game()</code>。席0は次の確認で <code>waiting: false</code> を受け取り、対戦画面へ(<code>enterGame</code>)</li></ol>' +
+          '<p><b>対戦中の同期</b></p>' +
+          '<ul><li><code>GET /api/room/state?rev=今の番号</code>。<code>rev</code> が同じなら <code>unchanged: true</code> だけ返す(<code>Room.view</code> の <code>known_rev</code>)</li>' +
+          '<li>聞いているあいだに自分が操作したら、その返事は古いかもしれないので捨てる</li>' +
+          '<li>15秒アクセスの無い席は「切断中」(<code>opponent_online</code>)。部屋が無い(404)が4回続いたらメニューへ戻す</li></ul>' +
+          '<p><b>見せない仕組み</b></p>' +
+          '<ul><li><code>Game.view(席)</code> → <code>_side_view(hide_hand=True)</code>: 相手側は <code>hand_count</code> と <code>character_hand_count</code> だけ。控えは <code>{ hidden: true }</code>。一度バトル場に出た札(<code>revealed</code>)は見えたまま</li>' +
+          '<li>ログは <code>LogEntry.private_to</code> で席を絞る。<code>_say_hidden</code> が、持ち主には名前入り、相手には伏せた文を積む</li>' +
+          '<li>めくった候補(<code>pending_choice</code>)も本人にだけ入れる</li></ul>',
       },
       {
-        title: '三つ巴：第三勢力の乱入',
+        title: '⑦ 部屋の一生：作る・遊ぶ・片付ける',
+        nodes: ['app', 'room', 'game'],
+        run: ['auth', 'act'],
         html:
-          '<p>合計 <b>3ターン目</b> になると、どちらの味方でもない <b>第三勢力</b> が1体だけ乱入してくる。</p>' +
-          '<ul><li>専用のターンは持たず、<b>毎ターン終了時に2人のどちらかをランダムに1回攻撃</b></li>' +
-          '<li>プレイヤーは攻撃権を相手ではなく第三勢力に向けてもいい</li>' +
-          '<li>倒したプレイヤーは、そのカードを <b>上位互換版としてベンチにゲット</b>（満杯なら特別枠が1つ増える）</li>' +
-          '<li>倒されたターンから3ターン後に次の1体が登場</li></ul>' +
-          '<p class="gg-files">📄 <code>balance.json</code> の <code>third_force</code>、<code>game.py</code> の <code>_activate_third_force()</code></p>',
-        camera: { pos: [9, 6, 0.5], target: [1.5, 0, 0] },
-        focus: ['third', 'third-arrow-op', 'third-arrow-me', 'me-battle', 'op-battle'],
-        show: ['third', 'third-arrow-op', 'third-arrow-me'],
-        update: function (g, t) {
-          var k = t % 4;
-          var toOp = Math.floor(t / 4) % 2 === 0;
-          g.get('third-arrow-op').visible = toOp && k > 0.8;
-          g.get('third-arrow-me').visible = !toOp && k > 0.8;
-          g.get('third').position.y = 0.05 + 0.15 * Math.sin(t * 2.5);
-          g.get('third').rotation.y = Math.sin(t * 0.8) * 0.3;
-        },
+          '<p>部屋は<b>サーバーのメモリの中だけ</b>にあります。サーバーを止めると消えます。</p>' +
+          '<table><tr><th>状態</th><th>片付ける条件</th></tr>' +
+          '<tr><td>相手待ち</td><td>作った人が5分見に来ない・「やめる」</td></tr>' +
+          '<tr><td>対戦中</td><td>だれも3時間見に来ない</td></tr>' +
+          '<tr><td>決着</td><td>決着から30分</td></tr></table>' +
+          '<p>「もう一度」は、CPU 戦ならすぐ、LAN 戦では<b>2人とも押したとき</b>に始まります。</p>',
+        detail:
+          '<table><tr><th>今</th><th>きっかけ</th><th>次</th></tr>' +
+          '<tr><td>(無し)</td><td><code>create(mode=lan)</code></td><td>相手待ち</td></tr>' +
+          '<tr><td>(無し)</td><td><code>create(mode=cpu)</code></td><td>対戦中(すぐ <code>start_game</code>)</td></tr>' +
+          '<tr><td>相手待ち</td><td><code>join</code></td><td>対戦中</td></tr>' +
+          '<tr><td>相手待ち</td><td><code>leave</code> / <code>WAITING_TTL</code></td><td>削除</td></tr>' +
+          '<tr><td>対戦中</td><td><code>winner</code> が決まる(<code>finished_at</code> を記録)</td><td>決着</td></tr>' +
+          '<tr><td>決着</td><td><code>rematch</code>(<code>game_no</code>＋1)</td><td>対戦中</td></tr>' +
+          '<tr><td>決着 / 対戦中</td><td><code>FINISHED_TTL</code> / <code>ROOM_TTL</code></td><td>削除</td></tr></table>' +
+          '<ul><li>時間は「作ってから」ではなく<b>「最後にだれかが見に来てから」</b>(<code>last_seen</code>)。長い対戦の途中で消さないため</li>' +
+          '<li>片付け(<code>RoomRegistry._cleanup</code>)は、部屋を作るときと一覧を返すときに走る。部屋は50まで(<code>MAX_ROOMS</code>)</li>' +
+          '<li>対戦が始まった LAN の部屋は <code>leave</code> では消せない(相手が困るため)</li>' +
+          '<li>LAN の「もう一度」は <code>rematch_ready[席]</code> に印を付け、両方そろったら開始。画面は <code>game_no</code> が変わったら、前の試合の HP や演出の番号を忘れる</li>' +
+          '<li>サーバーは要求を並行に処理するので、部屋ごとに鍵(<code>Room.lock</code>、<code>RLock</code>)をかけ、処理の途中の盤面を見せない。一覧には別の鍵(<code>_lock</code>)</li></ul>',
       },
       {
-        title: '逆転の切り札：ベンチ総入れ替え',
+        title: '⑧ 画面の移り変わりと「続きから」',
+        run: ['load', 'poll', 'ret', 'draw', 'show'],
         html:
-          '<p>ピンチのときのための、ベンチを丸ごと入れ替えるアイテムがある。</p>' +
-          '<table><tr><th>アイテム</th><th>条件・代償</th><th>出てくるもの</th></tr>' +
-          '<tr><td>♣K 神軍降臨</td><td>自分のHP40以下でだけ使える／HP−10</td><td>J・Q・Kの上位互換の神々を3体</td></tr>' +
-          '<tr><td>♠A 魔神軍降臨</td><td>いつでも使える／HP−50</td><td>♠♦の10・9・8の上位互換を3体</td></tr></table>' +
-          '<p>元々ベンチにいたキャラクターは消えずに <b>キャラクター手札に戻る</b>。</p>' +
-          '<div class="gg-note">♠A をキャラクターとして出すと「魔王」（HP250・攻150・防150・3ターン限定）に変身する技もある。</div>',
-        camera: { pos: [0, 5, 8.5], target: [0, 0, 3.6] },
-        focus: ['gods', 'slot-me-bench', 'me-b0', 'me-b1', 'me-b2', 'me-h0', 'me-h1'],
-        show: ['gods'],
-        update: function (g, t) {
-          var k = t % 4.5;
-          var down = g.phase(k, 0.4, 0.8), up = g.phase(k, 1.4, 0.9);
-          for (var i = 0; i < 3; i++) {
-            g.arcPos('me-b' + i, ME_BENCH[i], [ME_HAND[i][0] * 0.9 + 0.2, 0.08, 5.6 + 0.05 * i], down, 0.8);
-            var gp = g.get('god' + i);
-            gp.position.set(ME_BENCH[i][0], 0.05 + (1 - up) * 3, ME_BENCH[i][2]);
-            gp.rotation.y = (1 - up) * Math.PI * 2;
-          }
-        },
-        enter: function (g) {},
+          '<p>席の控え（部屋コードと合言葉）をブラウザに残すので、<b>再読み込みしても同じ席に戻れます</b>。</p>' +
+          '<ul><li>メニュー（スキン・ルール・遊びかた）→ CPU の強さ、または LAN メニュー → 対戦</li>' +
+          '<li>途中でメニューへ戻っても対戦は捨てず、<b>「中断した対戦にもどる」</b>が出る</li>' +
+          '<li>決着のあとは、もう一度か、1手ずつの見返しへ</li></ul>',
+        detail:
+          '<table><tr><th>今の画面</th><th>きっかけ</th><th>次</th></tr>' +
+          '<tr><td>起動(<code>boot</code>)</td><td>控えが無い / 部屋が消えていた</td><td>メニュー <code>lb-mode</code></td></tr>' +
+          '<tr><td>起動</td><td>控えがあり、対戦中 / 相手待ち</td><td>対戦画面 / 待機 <code>lb-wait</code></td></tr>' +
+          '<tr><td>メニュー</td><td>CPU 対戦 / ネットワーク対戦</td><td>強さ <code>lb-cpulevel</code> / <code>lb-lan</code></td></tr>' +
+          '<tr><td>強さ</td><td>初級・中級・上級</td><td>対戦画面</td></tr>' +
+          '<tr><td>LAN メニュー</td><td>部屋を作る / 部屋に入る</td><td>待機 / 部屋さがし <code>lb-join</code></td></tr>' +
+          '<tr><td>待機</td><td>相手が来た / やめる</td><td>対戦画面 / LAN メニュー</td></tr>' +
+          '<tr><td>部屋さがし</td><td>一覧から選ぶ / コードを入力</td><td>対戦画面</td></tr>' +
+          '<tr><td>対戦画面</td><td><code>winner</code> が届く</td><td>決着の表示</td></tr>' +
+          '<tr><td>決着の表示</td><td>もう一度 / 見返す</td><td>対戦画面 / リプレイ</td></tr>' +
+          '<tr><td>対戦画面</td><td>メニューへ(<code>leaveRoom</code>)</td><td>メニュー。<code>RESUMABLE</code> に残す → <code>resumeGame</code> で戻る</td></tr></table>' +
+          '<p>スキンは決着の画面でも選べて、「もう一度」のときに <code>/api/skin</code> へ送ってから次の試合を始めます。対戦中は変えられません(<code>Room.set_skin</code>)。</p>' +
+          '<p><b>リプレイ</b>は、1手ごとに保存した <code>history</code> を <code>/api/room/replay</code> で受け取り、1コマずつ描くだけ。決着のあとは答え合わせとして、相手の手札も見えます。</p>' +
+          '<p>JavaScript は <code>core → audio → cards → fx → board → flow → app.js</code> の順に普通の <code>&lt;script&gt;</code> で読み込み、関数を共有します。</p>',
       },
       {
-        title: 'プログラムの全体構成',
+        title: '⑨ カードとデータの形：数値と名前はファイルから',
+        run: ['read', 'card'],
         html:
-          '<p>コードは <b>ルール（engine）</b> と <b>画面（web）</b> を完全に分けている。</p>' +
-          '<ul><li><code>engine/</code>：ターン進行・戦闘・勝敗判定。<b>画面のことを一切知らない</b>純粋なPython</li>' +
-          '<li><code>server/app.py</code>：Flaskの入り口。<code>rooms.py</code> が「部屋」と「席」を管理</li>' +
-          '<li><code>web/app.js</code>：サーバーから届いた盤面を描くだけ</li></ul>' +
-          '<p>CPU対戦もLAN対戦も同じ「部屋」の仕組み。違いは <b>席1に座るのがCPUか人間か</b> だけ。</p>' +
-          '<p>ブラウザは <b>1.2秒ごとに盤面を取りに行く（ポーリング）</b>。ターン制なのでWebSocketは使っていない。</p>',
-        camera: { pos: [ARCH, 11, 10], target: [ARCH, 0, -0.5] },
-        focus: ['arch-web1', 'arch-web2', 'arch-server', 'arch-engine', 'arch-balance', 'arch-skins', 'arch-sim',
-          'flow-act1', 'flow-view2', 'flow-s2e', 'flow-e2s', 'flow-bal', 'flow-skin', 'flow-sim', 'lbl-act', 'lbl-view'],
+          '<p>強さは <code>balance.json</code> の数字とマークから計算し、名前や口上は<b>スキン</b>のファイルから付けます。</p>' +
+          '<table><tr><th>山札</th><th>だれのスキン？</th></tr>' +
+          '<tr><td>キャラ（1人1箱）</td><td>持ち主</td></tr>' +
+          '<tr><td>アイテム（2人で1箱）</td><td>引いた人。手札に入るときに作り直す</td></tr>' +
+          '<tr><td>第三勢力（30枚）</td><td>5種類のスキンを混ぜる</td></tr></table>' +
+          '<p>だから、2人が別々のスキンでも、カードは持ち主の見た目のままです。</p>',
+        detail:
+          '<p>データベースは使わず、すべてメモリの中です。</p>' +
+          '<pre><code>RoomRegistry ─ Room（最大50）\n  Room ─ Game（相手待ちの間は無し）\n    Game ─ Player ×2 ／ ThirdForce ×1\n         ─ LogEntry（ログ）／ history（リプレイ）\n         ─ Card（共有のアイテム山札・捨て札）\n    Player ─ Character（バトル場1・控え3＋特別枠）\n           ─ Card（山札・手札2種類・捨て札）\n    ThirdForce ─ Character（場に1体）／ Card（専用の山札）\n    Character ─ Card ─ Ability（技）か ItemEffect（効果）</code></pre>' +
+          '<table><tr><th>入れ物</th><th>主な中身</th></tr>' +
+          '<tr><td><code>Room</code></td><td><code>code</code>・<code>mode</code>、席ごとの <code>tokens</code>・<code>names</code>・<code>skins</code>・<code>options</code>・<code>last_seen</code>・<code>rematch_ready</code>、<code>cpu_level</code>・<code>rev</code>・<code>game_no</code>・<code>finished_at</code>・<code>lock</code></td></tr>' +
+          '<tr><td><code>Game</code></td><td><code>turn</code>・<code>current</code>・<code>winner</code>(0 / 1 / -1 引き分け / None)・<code>pending_promote</code>・<code>pending_choice</code>・<code>fx</code>・<code>defeat_fx</code></td></tr>' +
+          '<tr><td><code>Player</code></td><td><code>idx</code>・<code>name</code>・<code>is_cpu</code>・<code>trainer_hp</code>(最初は200)・<code>item_used</code>・<code>swaps_left</code>・<code>attacked</code>・<code>stunned</code>・<code>skin_id</code></td></tr>' +
+          '<tr><td><code>Character</code></td><td><code>uid</code>・<code>hp</code>・<code>base_atk</code>・<code>base_def</code>・<code>attacks_used</code>・<code>fatigue</code>・<code>poison</code>・<code>battle_turns</code>・<code>revealed</code>・<code>is_demon</code></td></tr>' +
+          '<tr><td><code>ThirdForce</code></td><td><code>active</code>・<code>next_turn</code>・<code>defeated</code>(山札切れ)</td></tr>' +
+          '<tr><td><code>LogEntry</code></td><td><code>text</code>・<code>private_to</code>(見せる席)・<code>actor</code>(だれの行動か)</td></tr>' +
+          '<tr><td><code>Card</code></td><td><code>suit</code>・<code>rank</code>(2〜14、A=14)・<code>kind</code>・<code>name</code>・<code>atk</code>・<code>dfn</code>・<code>skin</code></td></tr>' +
+          '<tr><td><code>Ability</code></td><td><code>id</code>(例 <code>S_K_tyrant</code>)・<code>name</code>・<code>text</code></td></tr>' +
+          '<tr><td><code>ItemEffect</code></td><td><code>type</code>(<code>_item_&lt;type&gt;</code> に対応)・<code>value</code>・<code>extra</code>・<code>text</code>・<code>cry</code></td></tr></table>' +
+          '<ul><li><b>強さの式</b>(<code>character_stats</code>): 数字×10＋マークの補正(<code>suit_modifier</code>)、下限10。A だけは個別の値</li>' +
+          '<li><b>スキン</b>は起動時に全部読み、<code>skin_data(id)</code> で引く(<code>warm_registry</code>)。対戦中に入れ替えないので、ほかの部屋のカード名と混ざらない。スキンだけの数値は <code>balance_overrides</code></li>' +
+          '<li><b>技の中身は <code>id</code> で決まる</b>。スキンが変えるのは名前だけ</li></ul>',
       },
       {
-        title: '「いま何ができるか」はサーバーが教える',
+        title: 'バランスとテスト：画面なしで何百戦も',
+        run: ['simai', 'think', 'fight', 'dmg'],
         html:
-          '<p>ブラウザが送るのは「攻撃する」「交代する」といった <b>行動だけ</b>。</p>' +
-          '<pre><code>POST /api/room/action\n{ "action": { "type": "attack" } }</code></pre>' +
-          '<p>サーバーは engine で処理した結果の盤面と、<b>次に選べる行動の一覧</b>（<code>actions</code>）を返す。</p>' +
-          '<pre><code>{ "turn": 5, "is_my_turn": true,\n  "me": {...}, "opponent": {...},\n  "actions": [ {"type":"attack", ...} ] }</code></pre>' +
-          '<p>ブラウザは <code>actions</code> をボタンに変えるだけなので、<b>ルールを変えてもブラウザ側を直す必要がない</b>。</p>',
-        camera: { pos: [ARCH - 2, 5.5, 7.5], target: [ARCH - 1, 0.8, 0.5] },
-        focus: ['arch-web1', 'arch-server', 'arch-engine', 'flow-act1', 'flow-s2e', 'flow-e2s', 'lbl-act'],
+          '<p>ルールが画面を知らないので、<b>CPU 同士を何百戦も自動で戦わせて</b>、数字で調整できます。</p>' +
+          '<table><tr><th>見る数字</th><th>目安</th></tr>' +
+          '<tr><td>先攻の勝率</td><td>45〜55%</td></tr>' +
+          '<tr><td>試合の長さ</td><td>2人合わせて30〜40ターン</td></tr></table>' +
+          '<p>ほかに、ルール・カード・通信・画面を確かめる自動テストがあります。</p>',
+        detail:
+          '<pre><code>py -3 simulate.py --games 400      … 勝率と長さを出す\npy -3 simulate.py --games 1 -v     … 1戦のログを全部出す\npy -3 -B -m unittest discover -s tests\nnode --test tests/smoke.test.mjs</code></pre>' +
+          '<p><code>simulate.py</code> は <code>Game(cpu=(True, True), record_history=False)</code> を <code>run_cpu_turn</code> で最後まで進めます。リプレイの保存を切って速くし、乱数の種(<code>seed</code>)を決めているので、同じ結果をくり返せます。</p>' +
+          '<table><tr><th>ファイル(<code>tests/</code>)</th><th>中身</th></tr>' +
+          '<tr><td><code>test_rules.py</code> / <code>test_combat.py</code></td><td>ターンの流れ、勝敗、戦闘と技</td></tr>' +
+          '<tr><td><code>test_items.py</code> / <code>test_cards.py</code></td><td>アイテムの効果、カードの作り方</td></tr>' +
+          '<tr><td><code>test_third_force.py</code></td><td>第三勢力の乱入</td></tr>' +
+          '<tr><td><code>test_simulation.py</code></td><td>強さ・スキンを変えて最後まで対戦し、1手ごとにありえない状態が無いか調べる</td></tr>' +
+          '<tr><td><code>test_server.py</code></td><td>部屋・通信・変な入力・公開時に見せない物</td></tr>' +
+          '<tr><td><code>test_data_json.py</code> / <code>test_balance_usage.py</code></td><td>データの書き間違いと、使われていない数字</td></tr>' +
+          '<tr><td><code>test_tools.py</code></td><td>補助スクリプトと、自動生成の文書のずれ</td></tr>' +
+          '<tr><td><code>smoke.test.mjs</code></td><td>画面なしの Chrome で CPU 対戦を始め、エラーが無いことを見る</td></tr></table>',
       },
       {
-        title: 'カンニングできない仕組み',
+        title: 'ファイル一覧と、動かし方3パターン',
         html:
-          '<p>相手の手札やベンチの中身は、<b>サーバー側で消してから送っている</b>（<code>room.view(席)</code> → <code>Game.view(viewer)</code>）。</p>' +
-          '<ul><li>自分あて：<code>"hand": [...]</code>（中身あり）</li><li>相手あて：<code>"hand_count": 3</code>（枚数だけ）</li></ul>' +
-          '<p>ブラウザ側で「隠して表示」しているわけではないので、<b>通信を覗いても中身は分からない</b>。相手向けのログ行も送る前に落としている。</p>' +
-          '<div class="gg-note">オンライン対戦ゲームの基本：「隠したい情報はそもそも送らない」。</div>',
-        camera: { pos: [ARCH + 8.5, 6.5, 6.5], target: [ARCH + 8.5, 0.3, 0.6] },
-        focus: ['hide-demo', 'arch-server', 'arch-web2', 'flow-view2', 'lbl-view'],
-      },
-      {
-        title: '数値はJSON、バランスはCPUに検証させる',
-        html:
-          '<p>HP・ダメージ・手札上限などの数字は全部 <code>balance.json</code> に出してあって、<b>調整にPythonを読む必要がない</b>。</p>' +
-          '<p>カード名や技名は <code>skins/*.json</code> にあって、同じルールのまま見た目だけ着せ替えできる。</p>' +
-          '<p>engine が画面を知らないおかげで、<code>simulate.py</code> で <b>CPU同士を何百戦も自動対戦</b> させてバランスを測れる。</p>' +
-          '<pre><code>py -3 simulate.py --games 400</code></pre>' +
-          '<p>先攻勝率が45〜55%に収まっているか、試合が長すぎないか、を数字で確認しながら調整している。</p>',
-        camera: { pos: [ARCH, 6.5, -10], target: [ARCH, 0.4, -3] },
-        focus: ['arch-engine', 'arch-balance', 'arch-skins', 'arch-sim', 'flow-bal', 'flow-skin', 'flow-sim'],
+          '<table><tr><th>場所</th><th>中身</th></tr>' +
+          '<tr><td><code>run.py</code></td><td>起動</td></tr>' +
+          '<tr><td><code>engine/</code></td><td>ルール・CPU・カード</td></tr>' +
+          '<tr><td><code>server/</code></td><td>受付と部屋</td></tr>' +
+          '<tr><td><code>web/</code></td><td>画面・音・図鑑</td></tr>' +
+          '<tr><td><code>skins/</code></td><td>名前・絵・声のセット</td></tr></table>' +
+          '<p>同じプログラムを、<b>ひとり用・家の Wi-Fi 用・インターネット公開用</b>の3通りで動かせます。</p>',
+        detail:
+          '<table><tr><th></th><th>ひとり</th><th>みんなで(LAN)</th><th>インターネット公開(Render)</th></tr>' +
+          '<tr><td>起動</td><td><code>py -3 run.py</code></td><td><code>py -3 run.py --lan</code></td><td>環境変数 <code>PORT</code> がある環境で <code>run.py</code></td></tr>' +
+          '<tr><td>待ち受け</td><td><code>127.0.0.1:5000</code></td><td><code>0.0.0.0:80</code>(空いていなければ5000)</td><td><code>0.0.0.0:PORT</code></td></tr>' +
+          '<tr><td>開く場所</td><td><code>localhost:5000</code></td><td>PC は <code>http://PC名/</code>、スマホは <code>http://PC名.local/</code> か IP アドレス</td><td>サービスが決める URL</td></tr>' +
+          '<tr><td>ブラウザを自動で開く</td><td>開く</td><td>開く</td><td>開かない</td></tr>' +
+          '<tr><td>公開しないスキン(<code>legacy</code>)</td><td>見える</td><td>見える</td><td><b>見えない</b>。一覧に出さず、画像・音声と全スキン図鑑は 404</td></tr></table>' +
+          '<p><code>PORT</code> があると <code>PUBLIC_MODE</code> になります。部屋はメモリの中なので、再起動・公開先のスリープ(無料プランは15分アクセスが無いと停止)・入れ替えで消えます。同じ理由で、要求ごとに別の場所で動くサーバーレス(Vercel など)には<b>向きません</b>。ブラウザがいつも同じプロセスに聞きに行く必要があるからです。</p>' +
+          '<table><tr><th>残るファイル</th><th>中身</th><th>git</th></tr>' +
+          '<tr><td><code>balance.json</code></td><td>HP・ダメージ・手札の上限・技とアイテムの数値・CPU の強さ</td><td>入れる</td></tr>' +
+          '<tr><td><code>skins/&lt;分類&gt;/*.json</code></td><td>カード名・技名・口上・数値の上書き</td><td>入れる(<code>legacy</code> は入れない)</td></tr>' +
+          '<tr><td><code>user_options.json</code></td><td>前回選んだルールと CPU の強さ(次の初期値)。「アイテムなし」は覚えない</td><td>入れない</td></tr>' +
+          '<tr><td><code>skin_config.json</code></td><td>サーバーの既定のスキン</td><td>入れない</td></tr>' +
+          '<tr><td><code>web/codex_data.json</code></td><td>全スキン図鑑のデータ(<code>tools/gen_codex_data.py</code> が作る)</td><td>入れない</td></tr>' +
+          '<tr><td>ブラウザの <code>localStorage</code></td><td><code>arcana.session</code>(部屋コード・合言葉・席・モード)、<code>arcana.name</code>、BGM・声の音量・カードの絵の設定</td><td>—</td></tr></table>' +
+          '<p><b>直したあと</b>: <code>engine/</code>・<code>server/</code>・<code>balance.json</code>・<code>skins/*.json</code> はサーバーの起動し直し、<code>web/</code> は再読み込みだけ(キャッシュは切ってある)。必要なのは Python と Flask 3 だけです。</p>',
       },
     ],
   });

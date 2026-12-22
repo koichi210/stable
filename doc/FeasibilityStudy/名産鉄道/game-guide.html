@@ -3,563 +3,251 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>名産鉄道 | 仕組み図解</title>
-<link rel="stylesheet" href="./guide.css">
+<title>名産鉄道 内部設計</title>
+<link rel="stylesheet" href="../../Essentials/lib/guide.css">
 <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
 <script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/controls/OrbitControls.js"></script>
-<script src="./guide.js"></script>
+<script src="../../Essentials/lib/guide.js"></script>
+<script src="../../Essentials/lib/arch-scene.js"></script>
 </head>
 <body>
 <script>
 (function () {
   var C = GameGuide.colors;
-  // src/data/prefectures.json の id・名前・座標(x,y)・隣接県 をそのまま写したもの
-  var PREFS = [
-    [1,'北海道',700,80,[2]],
-    [2,'青森県',650,150,[1,3,5]],
-    [3,'岩手県',680,190,[2,4,5]],
-    [4,'宮城県',670,230,[3,5,6,7]],
-    [5,'秋田県',620,180,[2,3,4,6]],
-    [6,'山形県',630,230,[4,5,7,15]],
-    [7,'福島県',650,270,[4,6,8,9,10,15]],
-    [8,'茨城県',680,320,[7,9,11,12]],
-    [9,'栃木県',650,300,[7,8,10,11]],
-    [10,'群馬県',610,300,[7,9,11,15,20]],
-    [11,'埼玉県',630,330,[8,9,10,12,13,19,20]],
-    [12,'千葉県',690,350,[8,11,13]],
-    [13,'東京都',650,350,[11,12,14,19]],
-    [14,'神奈川県',630,370,[13,19,22]],
-    [15,'新潟県',570,260,[6,7,10,16,20]],
-    [16,'富山県',540,300,[15,17,20,21]],
-    [17,'石川県',510,290,[16,18,21]],
-    [18,'福井県',500,330,[17,21,25,26]],
-    [19,'山梨県',600,340,[11,13,14,20,22]],
-    [20,'長野県',570,310,[10,11,15,16,19,21,22,23]],
-    [21,'岐阜県',520,350,[16,17,18,20,23,24,25]],
-    [22,'静岡県',600,380,[14,19,20,23]],
-    [23,'愛知県',540,380,[20,21,22,24]],
-    [24,'三重県',510,400,[21,23,25,26,29,30]],
-    [25,'滋賀県',490,370,[18,21,24,26]],
-    [26,'京都府',470,360,[18,24,25,27,28,29]],
-    [27,'大阪府',460,390,[26,28,29,30]],
-    [28,'兵庫県',420,380,[26,27,31,33]],
-    [29,'奈良県',480,400,[24,26,27,30]],
-    [30,'和歌山県',460,430,[24,27,29]],
-    [31,'鳥取県',390,380,[28,32,33]],
-    [32,'島根県',350,390,[31,33,34]],
-    [33,'岡山県',410,410,[28,31,32,34,37]],
-    [34,'広島県',350,420,[32,33,35]],
-    [35,'山口県',300,430,[34,40]],
-    [36,'徳島県',440,450,[37,38,39]],
-    [37,'香川県',420,440,[33,36,38]],
-    [38,'愛媛県',370,450,[36,37,39]],
-    [39,'高知県',410,470,[36,38]],
-    [40,'福岡県',260,470,[35,41,42,43,44]],
-    [41,'佐賀県',230,480,[40,42]],
-    [42,'長崎県',200,490,[40,41]],
-    [43,'熊本県',250,510,[40,44,45,46]],
-    [44,'大分県',290,500,[40,43,45]],
-    [45,'宮崎県',280,540,[43,44,46]],
-    [46,'鹿児島県',240,560,[43,45,47]],
-    [47,'沖縄県',150,650,[46]],
-  ];
-  // data.ts の MAJOR_CITY_IDS（武器屋・防具屋がある大都市）
-  var MAJOR = [1, 2, 4, 6, 8, 11, 13, 15, 17, 20, 22, 23, 24, 26, 27, 28, 30, 33, 34, 37, 39, 40, 43, 45, 47];
-  var TOKEN = ['#ff5555', '#5599ff', '#55dd55', '#ffcc33']; // GameScene.ts の TOKEN_COLORS
-  var ARCH = 30;   // プログラム構成の図
-  var PH = -30;    // フェーズ図
 
-  var byId = {};
-  PREFS.forEach(function (p) { byId[p[0]] = p; });
-  function P(id, y) { var p = byId[id]; return [(p[2] - 430) / 25, y || 0, (p[3] - 370) / 25]; }
-  function add(a, b) { return [a[0] + b[0], a[1] + b[1], a[2] + b[2]]; }
-  function shortName(n) { return n === '北海道' ? n : n.replace(/[県府都]$/, ''); }
-  function isMajor(id) { return MAJOR.indexOf(id) >= 0; }
-  // 同じマスに複数のコマがいるときのずらし方（GameScene.renderAll と同じ考え方）
-  function tokOff(i, n) { var a = i / n * Math.PI * 2; return [Math.cos(a) * 0.32, 0.42, Math.sin(a) * 0.32]; }
-
-  var cache = {};
-  function setText(g, id, text, o) { if (cache[id] !== text) { g.setLabel(id, text, o); cache[id] = text; } }
-  function bar(g, id, h) { var b = g.get(id); var s = Math.max(0.02, h); b.scale.y = s; b.position.y = s / 2; }
-
-  GameGuide.start({
-    title: '名産鉄道',
-    back: '../index.html',
-    subtitle: '47都道府県をサイコロで旅して名産品を集めるすごろく＋兵隊バトル（TypeScript＋Phaser3＋Vite、LAN対戦はNode＋ws）',
-    camera: { pos: [0, 18.5, 14], target: [0, 0, -0.4] },
-
-    build: function (g) {
-      // ---------- 日本地図（ノードとつながり） ----------
-      g.group('map', {});
-      g.group('edges', { parent: 'map' });
-      var seen = {};
-      PREFS.forEach(function (p) {
-        p[4].forEach(function (n) {
-          var k = Math.min(p[0], n) + '-' + Math.max(p[0], n);
-          if (seen[k]) return;
-          seen[k] = true;
-          var both = byId[n][4].indexOf(p[0]) >= 0;
-          g.line([P(p[0], 0.12), P(n, 0.12)], { parent: 'edges', color: both ? '#6f8fb8' : C.gold, opacity: both ? 0.75 : 0.9, dashed: !both });
-        });
-      });
-      PREFS.forEach(function (p) {
-        var m = isMajor(p[0]);
-        g.cylinder({ id: 'n' + p[0], parent: 'map', radius: 0.24, height: 0.22, pos: P(p[0], 0.11),
-          color: m ? '#ffd166' : '#e8e6f5', emissive: m ? '#ffd166' : '#000000', emissiveIntensity: m ? 0.25 : 0,
-          label: shortName(p[1]), labelOffset: [0, 0.5, 0.05], labelSize: 0.26, labelColor: m ? '#ffe08a' : '#d8d8e8' });
-      });
-      g.label('スタート：東京', add(P(13), [1.6, 1.4, -0.9]), { id: 'lbl-start', size: 0.3, bg: '#000000aa', color: '#ffffff' });
-
-      // コマ（4人分）
-      for (var i = 0; i < 4; i++) {
-        g.sphere({ id: 'tok' + i, radius: 0.2, pos: add(P(13), tokOff(i, 4)), color: TOKEN[i], emissive: TOKEN[i], emissiveIntensity: 0.3 });
-      }
-
-      g.label('行き止まり\n（隣が1つだけ）', add(P(1), [-1.8, 0.8, 0]), { id: 'lbl-dead1', size: 0.32, bg: '#000000aa' });
-      g.label('行き止まり', add(P(47), [1.6, 0.8, 0]), { id: 'lbl-dead2', size: 0.32, bg: '#000000aa' });
-
-      // ---------- サイコロと分岐 ----------
-      g.box({ id: 'dice', size: [0.8, 0.8, 0.8], pos: [3.2, 2.2, -1.2], color: '#ffffff', radius: 0 });
-      g.label('3', [0, 0.85, 0], { id: 'dice-num', parent: 'dice', size: 0.55, color: '#ff5555', bg: '#ffffffee' });
-      g.label('のこり 3マス', [5.6, 2.9, -1.2], { id: 'lbl-left', size: 0.3, bg: '#000000aa', color: '#ffd166' });
-      [[13, [11, 12, 14, 19]], [14, [13, 19, 22]], [22, [14, 19, 20, 23]]].forEach(function (c) {
-        g.group('ch' + c[0], {});
-        c[1].forEach(function (n) {
-          var a = P(c[0], 0.3), b = P(n, 0.3);
-          var bb = [a[0] + (b[0] - a[0]) * 0.82, 0.3, a[2] + (b[2] - a[2]) * 0.82];
-          g.arrow(a, bb, { parent: 'ch' + c[0], color: '#7ef0ff', lift: 0.35, radius: 0.035, head: 0.2 });
-        });
-      });
-      g.label('どっちに進む？', add(P(13), [0, 1.5, 0]), { id: 'lbl-which', size: 0.26, bg: '#000000aa', color: '#7ef0ff' });
-
-      // ---------- 到着イベント ----------
-      var EV = [['盗賊', '兵-20%'], ['豊作', '+800円'], ['兵士募集', '兵+20%'], ['商人', '+500円'], ['疫病', '兵-15%'], ['戦利品', '+1000円']];
-      g.group('events', { pos: add(P(23), [0, 2.1, -0.8]) });
-      EV.forEach(function (e, i) {
-        g.card({ id: 'ev' + i, parent: 'events', pos: [(i - 2.5) * 0.85, 0, 0], lying: false, w: 0.72, text: e[0], sub: e[1], color: i % 2 ? '#2b9a6b' : '#c0392b' });
-      });
-      g.label('50%で「くじ」→ 6種から1つ', [0, 1.05, 0], { id: 'lbl-ev', parent: 'events', size: 0.26, bg: '#000000aa' });
-      g.group('ronin', { pos: add(P(23), [2.6, 0, 1.2]) });
-      g.cylinder({ id: 'ronin-bar', parent: 'ronin', radius: 0.22, height: 1, pos: [0, 0.5, 0], color: '#c77dff', emissive: '#c77dff', emissiveIntensity: 0.25 });
-      g.label('兵 10000', [0, 2.9, 0], { id: 'lbl-ronin', parent: 'ronin', size: 0.26, bg: '#000000aa' });
-
-      // ---------- 名産品ショップ（愛知） ----------
-      g.group('shop', { pos: add(P(23), [0, 1.9, -0.6]) });
-      g.card({ id: 'pc0', parent: 'shop', pos: [-0.6, 0, 0], lying: false, w: 0.85, text: '愛知', sub: 'ひつまぶし\n800円', color: '#d4a017', face: '#fff8e1' });
-      g.card({ id: 'pc1', parent: 'shop', pos: [0.6, 0, 0], lying: false, w: 0.85, text: '愛知', sub: 'きしめん\n400円', color: '#d4a017', face: '#fff8e1' });
-      g.label('所持金 3700円', [0, 1.15, 0], { id: 'lbl-money', parent: 'shop', size: 0.28, bg: '#000000aa', color: '#ffd166' });
-      g.box({ id: 'bag', size: [0.7, 0.36, 0.5], pos: add(P(23), [1.3, 0.18, 1.3]), color: TOKEN[0], label: 'もちもの', labelSize: 0.22 });
-
-      // ---------- 大都市ラベル ----------
-      g.label('金色＝大都市 25か所（武器屋・防具屋あり）', [-3, 2.5, -5], { id: 'lbl-major', size: 0.5, bg: '#000000aa', color: '#ffd166' });
-
-      // ---------- バトル ----------
-      g.group('bt-a', {});
-      g.cylinder({ id: 'bt-a-bar', parent: 'bt-a', radius: 0.16, height: 1, pos: [0, 0.5, 0], color: TOKEN[0], opacity: 0.85 });
-      g.label('兵 20000', [0.8, 2.3, 0], { id: 'bt-a-lbl', parent: 'bt-a', size: 0.24, bg: '#000000aa' });
-      g.group('bt-b', {});
-      g.cylinder({ id: 'bt-b-bar', parent: 'bt-b', radius: 0.16, height: 1, pos: [0, 0.5, 0], color: TOKEN[1], opacity: 0.85 });
-      g.label('兵 14000', [-0.9, 1.9, 0], { id: 'bt-b-lbl', parent: 'bt-b', size: 0.24, bg: '#000000aa' });
-      g.label('⚔ バトル！', add(P(23), [0, 3.6, 0]), { id: 'bt-msg', size: 0.3, bg: '#000000cc', color: '#ffd166' });
-      g.card({ id: 'bt-loot', pos: P(23), lying: false, w: 0.6, text: '名産', sub: '奪われた', color: '#d4a017', face: '#fff8e1' });
-
-      // ---------- 領土 ----------
-      g.group('flag', { pos: add(P(26), [0, 0.2, 0]) });
-      g.cylinder({ parent: 'flag', radius: 0.04, height: 1.8, pos: [0, 0.9, 0], color: '#dddddd' });
-      g.box({ id: 'flag-cloth', parent: 'flag', size: [0.8, 0.5, 0.04], pos: [0.42, 1.5, 0], color: TOKEN[0], edges: false });
-      g.label('帝国主義', [0, 2.35, 0], { id: 'lbl-policy', parent: 'flag', size: 0.28, bg: '#000000cc', color: '#ffffff' });
-
-      // ---------- フェーズ図（x = PH 付近） ----------
-      var PN = {
-        rolling: [PH - 6, 0.5, 0], moving: [PH - 2, 0.5, 0], choosing: [PH - 2, 0.5, -3.6],
-        shop: [PH + 2, 0.5, 0], 'turn-end': [PH + 6, 0.5, 0], 'game-over': [PH + 6, 0.5, -3.6],
-      };
-      var PL = { rolling: 'rolling\nサイコロ待ち', moving: 'moving\n1マスずつ進む', choosing: 'choosing\n分岐を選ぶ', shop: 'shop\nお店', 'turn-end': 'turn-end\n「つぎへ」待ち', 'game-over': 'game-over\n結果画面へ' };
-      var PC = { rolling: '#4fa3ff', moving: '#7b5cff', choosing: '#7ef0ff', shop: '#d4a017', 'turn-end': '#2b9a6b', 'game-over': '#ff5f6d' };
-      Object.keys(PN).forEach(function (k) {
-        g.box({ id: 'ph-' + k, size: [2.6, 1, 1.4], pos: PN[k], color: PC[k], label: PL[k], labelSize: 0.28 });
-      });
-      g.arrow([PH - 4.6, 0.7, 0], [PH - 3.4, 0.7, 0], { id: 'pa1', lift: 0.4 });
-      g.arrow([PH - 2.4, 1.0, -0.8], [PH - 2.4, 1.0, -2.8], { id: 'pa2', lift: 0.4, color: '#7ef0ff' });
-      g.arrow([PH - 1.6, 1.0, -2.8], [PH - 1.6, 1.0, -0.8], { id: 'pa3', lift: 0.4, color: '#7ef0ff' });
-      g.arrow([PH - 0.6, 0.7, 0], [PH + 0.6, 0.7, 0], { id: 'pa4', lift: 0.4, label: 'のこり0', labelSize: 0.22 });
-      g.arrow([PH + 3.4, 0.7, 0], [PH + 4.6, 0.7, 0], { id: 'pa5', lift: 0.4, label: 'おわる', labelSize: 0.22 });
-      g.arrow([PH + 6, 1.0, -0.8], [PH + 6, 1.0, -2.8], { id: 'pa6', lift: 0.4, color: C.enemy, label: '全員8回やった', labelSize: 0.22 });
-      g.line([[PH + 6, 0.15, 0.75], [PH + 6, 0.15, 1.8], [PH - 6, 0.15, 1.8]], { id: 'pa7a', color: C.good, opacity: 0.9 });
-      g.arrow([PH - 6, 0.15, 1.8], [PH - 6, 0.15, 0.75], { id: 'pa7', lift: 0, color: C.good, head: 0.3 });
-      g.label('endTurn()：次の人へ（収入・維持費）', [PH, 0.4, 2.3], { id: 'pa7l', size: 0.28, color: C.good });
-      g.sphere({ id: 'ph-marker', radius: 0.25, pos: [PH - 6, 1.5, 0], color: '#ffffff', emissive: '#ffffff', emissiveIntensity: 0.6 });
-      // 結果画面の表彰台
-      g.group('podium', { pos: [PH, 0, 9] });
-      [['あなた', 9200, TOKEN[0]], ['CPU1', 11800, TOKEN[1]], ['CPU2', 6500, TOKEN[2]]].forEach(function (r, i) {
-        g.cylinder({ id: 'pod' + i, parent: 'podium', radius: 0.5, height: 1, pos: [(i - 1) * 2.2, 0.5, 0], color: r[2], opacity: 0.9 });
-        g.label(r[0] + '\n資産 ' + r[1] + '円', [(i - 1) * 2.2, 3.2, 0], { id: 'pod-l' + i, parent: 'podium', size: 0.26, bg: '#000000aa' });
-      });
-      g.label('ResultScene：資産（お金＋名産品の値段）で順位', [0, 0.3, 1.6], { parent: 'podium', id: 'pod-title', size: 0.28, color: '#ffd166' });
-
-      // ---------- プログラム構成（x = ARCH 付近） ----------
-      g.box({ id: 'ar-main', size: [2.6, 0.8, 1.2], pos: [ARCH, 0.4, -8.8], color: '#4a4466', label: 'main.ts\nPhaser の設定', labelSize: 0.3 });
-      g.box({ id: 'ar-title', size: [2.8, 1, 1.4], pos: [ARCH - 4.6, 0.5, -5.6], color: C.me, label: 'TitleScene\nCPU対戦／部屋づくり', labelSize: 0.3 });
-      g.box({ id: 'ar-game', size: [3, 1.2, 1.6], pos: [ARCH, 0.6, -5.6], color: C.me, label: 'GameScene\n描画・ボタン受付だけ', labelSize: 0.3 });
-      g.box({ id: 'ar-result', size: [2.8, 1, 1.4], pos: [ARCH + 4.6, 0.5, -5.6], color: C.me, label: 'ResultScene\nランキング', labelSize: 0.3 });
-      g.box({ id: 'ar-session', size: [3.4, 1.2, 1.6], pos: [ARCH, 0.6, -2.2], color: '#ff9f43', label: 'GameSession.ts\n進行係（番・LAN・CPU）', labelSize: 0.3 });
-      g.box({ id: 'ar-cpu', size: [2.6, 1, 1.4], pos: [ARCH - 4.8, 0.5, -2.2], color: '#c77dff', label: 'cpu.ts\nCPU の考え方', labelSize: 0.28 });
-      g.box({ id: 'ar-net', size: [2.8, 1, 1.4], pos: [ARCH + 4.8, 0.5, -2.2], color: '#1f8a9c', label: 'NetworkManager.ts\nWebSocket の窓口', labelSize: 0.28 });
-      g.box({ id: 'ar-engine', size: [3.6, 1.3, 1.8], pos: [ARCH, 0.65, 1.6], color: '#7b5cff', label: 'GameEngine.ts\nルールだけ（画面も通信も知らない）', labelSize: 0.28 });
-      g.box({ id: 'ar-json', size: [3, 0.8, 1.2], pos: [ARCH - 5, 0.4, 1.6], color: '#2b9a6b', label: 'data.ts ＋ prefectures.json\n数値・47県・名産品', labelSize: 0.26 });
-      g.flow([ARCH, 0.9, -8.2], [ARCH, 0.9, -6.4], { id: 'af-main', color: '#b8b2d6', lift: 0.4, count: 3 });
-      g.flow([ARCH - 3.2, 1.0, -5.6], [ARCH - 1.5, 1.0, -5.6], { id: 'af-t2g', color: C.me, lift: 0.5, count: 3 });
-      g.flow([ARCH + 1.5, 1.0, -5.6], [ARCH + 3.2, 1.0, -5.6], { id: 'af-g2r', color: C.me, lift: 0.5, count: 3 });
-      g.flow([ARCH - 0.5, 1.2, -4.8], [ARCH - 0.5, 1.2, -3.0], { id: 'af-g2s', color: C.gold, lift: 0.5 });
-      g.flow([ARCH + 0.5, 1.2, -3.0], [ARCH + 0.5, 1.2, -4.8], { id: 'af-s2g', color: C.good, lift: 0.5 });
-      g.flow([ARCH - 0.5, 1.2, -1.4], [ARCH - 0.5, 1.3, 0.7], { id: 'af-s2e', color: C.gold, lift: 0.5 });
-      g.flow([ARCH + 0.5, 1.3, 0.7], [ARCH + 0.5, 1.2, -1.4], { id: 'af-e2s', color: C.good, lift: 0.5 });
-      g.flow([ARCH - 1.7, 1.0, -2.2], [ARCH - 3.5, 1.0, -2.2], { id: 'af-s2c', color: '#c77dff', lift: 0.4, count: 3 });
-      g.flow([ARCH + 1.7, 1.0, -2.2], [ARCH + 3.4, 1.0, -2.2], { id: 'af-s2n', color: C.data, lift: 0.4, count: 3 });
-      g.flow([ARCH - 3.5, 0.8, 1.6], [ARCH - 1.8, 0.8, 1.6], { id: 'af-json', color: '#2b9a6b', lift: 0.4, count: 3 });
-      g.label('request(操作)', [ARCH - 2.0, 2.0, -3.9], { id: 'al-req', size: 0.24, color: C.gold });
-      g.label('新しい state で描き直す', [ARCH + 2.4, 2.0, -3.9], { id: 'al-res', size: 0.24, color: C.good });
-      g.label('applyAction(state, 操作)', [ARCH - 2.3, 2.0, -0.4], { id: 'al-apply', size: 0.24, color: C.gold });
-      g.label('新しい GameState', [ARCH + 2.0, 2.0, -0.4], { id: 'al-new', size: 0.24, color: C.good });
-
-      // LAN 図（z = 8 付近）
-      g.box({ id: 'lan-host', size: [3.2, 1.2, 1.6], pos: [ARCH - 5.5, 0.6, 8], color: TOKEN[0], label: 'ホスト（部屋を作った人）\nここだけルールを動かす', labelSize: 0.3 });
-      g.box({ id: 'lan-server', size: [3.2, 1.2, 1.6], pos: [ARCH, 0.6, 8], color: C.server, label: 'server.ts（/ws）\n計算せずに転送だけ', labelSize: 0.3 });
-      g.box({ id: 'lan-g1', size: [2.6, 1, 1.4], pos: [ARCH + 5.5, 0.5, 6.2], color: TOKEN[1], label: 'プレイヤー2\n画面を描くだけ', labelSize: 0.28 });
-      g.box({ id: 'lan-g2', size: [2.6, 1, 1.4], pos: [ARCH + 5.5, 0.5, 9.8], color: TOKEN[2], label: 'プレイヤー3\n画面を描くだけ', labelSize: 0.28 });
-      g.flow([ARCH + 4.2, 1.1, 6.4], [ARCH + 1.5, 1.1, 7.6], { id: 'lf-req1', color: C.gold, lift: 0.6, count: 4 });
-      g.flow([ARCH - 1.5, 1.1, 7.6], [ARCH - 3.9, 1.1, 7.6], { id: 'lf-req2', color: C.gold, lift: 0.6, count: 4 });
-      g.flow([ARCH - 3.9, 1.1, 8.4], [ARCH - 1.5, 1.1, 8.4], { id: 'lf-st1', color: C.data, lift: -0.4, count: 4 });
-      g.flow([ARCH + 1.5, 1.1, 8.4], [ARCH + 4.2, 1.1, 9.6], { id: 'lf-st2', color: C.data, lift: -0.4, count: 4 });
-      g.flow([ARCH + 1.5, 1.1, 8.0], [ARCH + 4.2, 1.1, 6.6], { id: 'lf-st3', color: C.data, lift: -0.4, count: 4 });
-      g.label('{kind:"request", request:{type:"roll"}}', [ARCH + 1.2, 2.3, 6.2], { id: 'll-req', size: 0.24, color: C.gold });
-      g.label('{kind:"state", state: GameState まるごと}', [ARCH - 1, 0.3, 10.3], { id: 'll-st', size: 0.24, color: C.data });
-
-      // 状態コピー図（z = -11 付近）
-      g.box({ id: 'st-old', size: [2.2, 1.4, 1.4], pos: [ARCH - 4, 0.7, -15], color: '#4a4466', label: '今の state\n（さわらない）', labelSize: 0.28 });
-      g.box({ id: 'st-new', size: [2.2, 1.4, 1.4], pos: [ARCH, 0.7, -15], color: '#7b5cff', label: '新しい state\nコピーしてから変更', labelSize: 0.28 });
-      g.arrow([ARCH - 2.7, 0.8, -15], [ARCH - 1.3, 0.8, -15], { id: 'st-arrow', lift: 0.5, label: 'cloneState()', labelSize: 0.26 });
-      g.box({ id: 'cpu-box', size: [3.2, 1.2, 1.6], pos: [ARCH + 5, 0.6, -15], color: '#ff9f43', label: 'CPU（ホスト側だけ）\n650ms待って1手', labelSize: 0.28 });
-    },
+  ArchScene.start({
+    title: '名産鉄道 内部設計',
+    subtitle: 'ボタンを押してから地図が変わるまで、どの部品がどう動くか',
+    back: './index.html',
+    zones: [
+      { id: 'out', label: '🌏 外（遊ぶ人・サーバー）', x: -16.5, z: -9, w: 9, d: 24 },
+      { id: 'other', label: '🌐 ほかの人のブラウザ', x: -2.5, z: -18, w: 12, d: 5 },
+      { id: 'app', label: '🚂 ゲームの中（自分のブラウザ）', x: 5.5, z: 0, w: 31, d: 24 },
+    ],
+    nodes: [
+      ['rooms', -16.5, -18, '🚪 部屋の管理\nRoomManager', C.server],
+      ['server', -16.5, -9, '🖥️ 画面の配信と通信の入口\nserver.ts', C.server],
+      ['user', -16.5, 0, '🧑 遊ぶ人', C.me],
+      ['guest', -2.5, -18, '👥 ほかの人の進行係\nGameSession', C.me],
+      ['net', -5.5, -9, '📡 通信係\nNetworkManager', C.server],
+      ['scene', -5.5, 0, '🗺️ ゲーム画面\nGameScene', C.third],
+      ['title', -5.5, 9, '🎫 タイトル・待合室\nTitleScene', C.third],
+      ['cpu', 5.5, -9, '🤖 CPU の考え\ncpu.ts', '#ff8fb1'],
+      ['session', 5.5, 0, '🎬 進行係\nGameSession', C.good],
+      ['result', 5.5, 9, '🏆 結果画面\nResultScene', C.third],
+      ['engine', 16.5, 0, '⚖️ ルール\nGameEngine.ts', C.good],
+      ['data', 16.5, 9, '📦 47都道府県と数字\nprefectures.json / data.ts', C.gold],
+    ],
+    links: [
+      ['boot', 'user', 'server', 'bat で起動', C.me],
+      ['page', 'server', 'title', '画面を配る', C.server],
+      ['start', 'title', 'scene', '名前とターン数', C.third],
+      ['click', 'user', 'scene', 'ボタンを押す', C.me],
+      ['req', 'scene', 'session', 'したい操作', C.third],
+      ['apply', 'session', 'engine', '操作を実行', C.good],
+      ['read', 'engine', 'data', '調べる', C.good],
+      ['state', 'engine', 'session', '新しい状態', C.good, 4.8],
+      ['draw', 'session', 'scene', '描き直して', C.good, 4.8],
+      ['show', 'scene', 'user', '画面', C.third, 4.8],
+      ['ask', 'session', 'cpu', '今の状態', C.good],
+      ['act', 'cpu', 'session', '次の1手', '#ff8fb1', 4.8],
+      ['end', 'scene', 'result', '全員の持ち物', C.third],
+      ['rank', 'result', 'engine', '順位を聞く', C.third],
+      ['send', 'session', 'net', '状態を配る', C.good],
+      ['recv', 'net', 'session', '届いた操作', C.server, 4.8],
+      ['up', 'net', 'server', '送る', C.server],
+      ['down', 'server', 'net', '届ける', C.server, 4.8],
+      ['route', 'server', 'rooms', '宛先を聞く', C.server],
+      ['back', 'rooms', 'server', '誰に送るか', C.server, 4.8],
+      ['give', 'rooms', 'guest', '状態', C.server],
+      ['want', 'guest', 'rooms', '操作のお願い', C.me, 4.8],
+    ],
 
     steps: [
       {
-        title: 'どんなゲーム？',
+        title: '全体像：画面・進行・ルールの3段',
         html:
-          '<p>日本の47都道府県を <b>サイコロで旅して、各地の名産品を買い集める</b> すごろくゲーム。</p>' +
-          '<ul><li>人数は2〜4人。CPU対戦（CPUは1〜3人）と、同じWi-Fi内でのLAN対戦がある</li>' +
-          '<li>全員 <b>東京からスタート</b>。所持金 <b>3000円</b>、兵隊 <b>10000人</b></li>' +
-          '<li>1人8回ずつ順番が回ったらおしまい（<code>人数 × 8</code> ターン）</li>' +
-          '<li>最後に <b>資産（お金＋買った名産品の値段の合計）がいちばん多い人</b> が1位</li></ul>' +
-          '<p>途中で他の人とすれ違うと <b>兵隊と武器・防具の強さでバトル</b>。お金や名産品・領土を奪い合う、戦国っぽい要素も入っている。</p>' +
-          '<p class="gg-files">📄 <code>TitleScene.ts</code> の <code>ROUNDS_PER_PLAYER = 8</code>、<code>data.ts</code> の <code>STARTING_MONEY</code> / <code>STARTING_SOLDIERS</code>、<code>GameEngine.ts</code> の <code>createInitialState()</code></p>',
-        camera: { pos: [0, 18.5, 14], target: [0, 0, -0.4] },
-        show: ['lbl-start'],
+          '<p>ブラウザで遊ぶすごろくです。<b>画面はルールを知らず</b>、「この操作をしたい」と渡して、返ってきた状態を描くだけです。</p>' +
+          '<table><tr><th>部品</th><th>受け持ち</th></tr>' +
+          '<tr><td>🗺️ 画面</td><td>地図・コマ・ボタンを描く</td></tr>' +
+          '<tr><td>🎬 進行係</td><td>誰の操作を受けるか、CPU と通信</td></tr>' +
+          '<tr><td>⚖️ ルール</td><td>移動・くじ・買い物・バトル</td></tr>' +
+          '<tr><td>🖥️ サーバー</td><td>画面を配り、LAN の仲立ちをする</td></tr></table>' +
+          '<p>次のステップから、<b>白い荷物</b>が処理の順に運ばれます。</p>',
+        detail:
+          '<p>TypeScript ＋ Phaser 3 ＋ Vite。サーバーは Node.js ＋ <code>ws</code>。</p>' +
+          '<ul><li><code>src/scenes/</code>: <code>TitleScene</code> → <code>GameScene</code> → <code>ResultScene</code>。描画とボタン受付だけ</li>' +
+          '<li><code>GameSession</code>: 操作を受け付けるかの判断・状態の送り受け・CPU の自動操作。<b>Phaser を使わない</b></li>' +
+          '<li><code>GameEngine.ts</code>: ルールだけの関数の集まり。画面も通信も知らない。操作の入口は <code>applyAction()</code> 1つ</li>' +
+          '<li><code>types.ts</code> の <code>GameState</code> 1つに、全員の持ち物・手番・今の段階・お知らせが全部入る</li></ul>' +
+          '<p class="gg-note">ドラッグで回転・ホイールで拡大。ステップごとに注目する箱が明るくなります。</p>',
       },
       {
-        title: 'ボード：47都道府県のネットワーク',
+        title: '① 起動：1つのサーバーが画面を配る',
+        run: ['boot', 'page', 'start'],
         html:
-          '<p>ボードはマス目が一列に並んだすごろくではなく、<b>都道府県同士が線でつながった「網」</b>（グラフ）になっている。</p>' +
-          '<pre><code>{ "id": 13, "name": "東京都", "x": 650, "y": 350,\n  "neighbors": [11, 12, 14, 19],\n  "products": [ {"name":"もんじゃ焼き","price":400}, ... ] }</code></pre>' +
-          '<ul><li><code>neighbors</code> がとなりの県。ここに書いてある県へだけ進める</li>' +
-          '<li>座標 <code>x, y</code> は画面上の位置（本物の緯度経度ではなく、見やすく並べたもの）</li>' +
-          '<li>隣が1つだけなのは <b>北海道と沖縄だけ</b>。それ以外は全部が分かれ道</li></ul>' +
-          '<div class="gg-note">つながりは <b>両方の県に書いてある</b>（AのとなりにBがあれば、BのとなりにもAがある）ので、行った道は必ず戻れる。画面の線は <code>drawBoard()</code> が id の小さい側から1本ずつ引く（同じ線を2回引かないため）。</div>' +
-          '<p class="gg-files">📄 <code>src/data/prefectures.json</code>（スタートは <code>startId: 13</code>）、<code>GameScene.ts</code> の <code>drawBoard()</code></p>',
-        camera: { pos: [-0.5, 18.5, 14], target: [0, 0, -0.4] },
-        show: ['lbl-dead1', 'lbl-dead2'],
-        focus: ['map', 'lbl-dead1', 'lbl-dead2'],
-        update: function (g, t) { g.pulse('n1', t, 0.4); g.pulse('n47', t, 0.4); },
+          '<ol><li>bat が <code>server.ts</code> を動かし、ブラウザを開く</li>' +
+          '<li>プログラムが新しくなっていれば、<b>先に自動で作り直す</b></li>' +
+          '<li>タイトルで人数が決まると、名前と「人数 × 8」のターン数をゲーム画面へ渡す</li></ol>' +
+          '<div class="gg-note">ゲームの途中経過は保存しません。閉じると最初からです。</div>',
+        detail:
+          '<ul><li>ポート: ふだんは <code>5300</code>（自分の PC だけ）。<code>--lan</code> なら <code>80</code> で、ほかのソフトが使用中なら 5300 に切りかえる。<code>--port N</code>・<code>--no-browser</code>・環境変数 <code>PORT</code> も使える</li>' +
+          '<li>同じポートで、画面（<code>dist/</code>）の配信と WebSocket（<code>/ws</code>）を受け持つ。<code>dist/</code> の外のファイルは 404 にする</li>' +
+          '<li><code>distCheck.ts</code> の <code>checkDist()</code> が <code>src/</code> などと <code>dist/index.html</code> の更新時刻を比べ、古ければ <code>vite build</code>。失敗しても前回の画面があれば、それで起動する</li>' +
+          '<li>Node 24 は <code>.ts</code> の型だけを取り除いてそのまま実行できるので、サーバー自体のビルドは不要</li>' +
+          '<li><code>TitleScene.startGame()</code> が <code>totalTurns = 人数 × ROUNDS_PER_PLAYER</code> を計算する</li></ul>' +
+          '<p class="gg-files">📄 <code>server.ts</code> / <code>distCheck.ts</code> / <code>src/main.ts</code> / <code>src/scenes/TitleScene.ts</code></p>',
       },
       {
-        title: '1ターンの流れ（フェーズ）',
+        title: '② サイコロを押してから、コマが動くまで',
+        run: ['click', 'req', 'apply', 'read', 'state', 'draw', 'show'],
         html:
-          '<p>ゲームの今の状態は <code>phase</code> という1つの値で管理している。ボタンが押されるたびに次のフェーズへ進む。</p>' +
-          '<ol><li><b>rolling</b>：「サイコロをふる」待ち</li>' +
-          '<li><b>moving</b>：出た目の数だけ1マスずつ進む</li>' +
-          '<li><b>choosing</b>：分かれ道で「どっちに進む？」（選んだらまた moving へ）</li>' +
-          '<li><b>shop</b>：着いた県のお店。何回でも買えて、「おわる」で次へ</li>' +
-          '<li><b>turn-end</b>：「つぎへ」を押すと次の人の rolling へ</li></ol>' +
-          '<p>決められた回数が終わると <b>game-over</b> になり、結果画面へ切り替わる。</p>' +
-          '<div class="gg-note">間違ったタイミングのボタンは無視される。たとえば <code>buyProduct()</code> は最初に <code>phase !== \'shop\'</code> なら、受け取った state を <b>そのまま</b> 返す。呼んだ側は「同じ物が返ってきた ＝ 何も起きなかった」とわかる。</div>' +
-          '<p class="gg-files">📄 <code>GameEngine.ts</code> の <code>GamePhase</code> 型と <code>startRoll()</code> / <code>skipShop()</code> / <code>endTurn()</code></p>',
-        camera: { pos: [PH + 0.5, 13, 11], target: [PH, 0, -0.6] },
-        focus: ['ph-rolling', 'ph-moving', 'ph-choosing', 'ph-shop', 'ph-turn-end', 'ph-game-over', 'pa1', 'pa2', 'pa3', 'pa4', 'pa5', 'pa6', 'pa7', 'pa7a', 'pa7l', 'ph-marker'],
-        show: ['ph-marker'],
-        update: function (g, t) {
-          var R = [PH - 6, 1.5, 0], M = [PH - 2, 1.5, 0], Ch = [PH - 2, 1.5, -3.6], S = [PH + 2, 1.5, 0], E = [PH + 6, 1.5, 0];
-          var seq = [R, M, Ch, M, S, E, [PH + 6, 1.5, 1.8], [PH - 6, 1.5, 1.8], R];
-          var k = t % 11.2, i = Math.min(7, Math.floor(k / 1.4)), f = g.phase(k - i * 1.4, 0.5, 0.8);
-          g.arcPos('ph-marker', seq[i], seq[i + 1], f, i >= 5 ? 0 : 0.8);
-        },
+          '<ol><li>画面は「サイコロをふりたい」と<b>お願いを渡すだけ</b></li>' +
+          '<li>進行係が「今その人の番？」を確かめる</li>' +
+          '<li>ルールが目を決め、1マスずつ進める。行き先が2つ以上なら、そこで止まる</li>' +
+          '<li>新しい状態が返り、画面が描き直す</li></ol>' +
+          '<div class="gg-note">人がいる県に入るたびに、バトルもこの中で片づきます。</div>',
+        detail:
+          '<p>操作は <code>GameAction</code>（<code>{ type: \'roll\' }</code>・<code>{ type: \'choose\', nextId }</code> など）という小さなデータです。</p>' +
+          '<ul><li><code>GameSession.request()</code> → <code>tryApplyRequest()</code> → <code>applyAction()</code> → <code>commitState()</code> → <code>GameScene.renderAll()</code></li>' +
+          '<li>目は <code>1 + floor(random × 6)</code>。残りマスは <code>pendingMoves</code></li>' +
+          '<li><code>advanceMovement()</code> が残り 0 までくり返す。候補は <code>nextStations()</code>: となりの県から<b>1つ前の県（<code>cameFrom</code>）を除く</b>。残りが 1 つなら自動で進み、2 つ以上なら段階を <code>choosing</code> にして止まる。行き止まりは折り返す</li>' +
+          '<li>1マスごとに <code>resolveBattlesAt()</code>。強さは <code>battlePower()</code> ＝ 兵隊＋武器＋防具。奪う処理は <code>stealOne()</code> が名産品と領土で共通</li></ul>' +
+          '<p>地図は「マスの列」ではなく、県どうしを線で結んだ<b>グラフ</b>です。</p>' +
+          '<pre><code>{ "id": 13, "name": "東京都", "x": 650, "y": 350,\n  "neighbors": [11, 12, 14, 19],\n  "products": [ {"name": "…", "price": 400}, … ] }</code></pre>' +
+          '<p>つながりは両方の県に書いてあり、画面の線は id の小さい側から1回だけ引きます。<code>x, y</code> は見やすく並べた画面上の位置です。</p>',
       },
       {
-        title: 'サイコロと分かれ道',
+        title: '③ 1回の番は「段階」で区切る',
+        run: ['req', 'apply', 'state', 'draw', 'end', 'rank'],
         html:
-          '<p>サイコロは <code>1 + floor(random × 6)</code> で1〜6。出た目が <code>pendingMoves</code>（のこりマス）に入る。</p>' +
-          '<p><code>advanceMovement()</code> がのこりマスが0になるまでくり返す：</p>' +
-          '<ul><li>今いる県の隣が <b>1つだけ</b> → 自動で進む</li>' +
-          '<li>隣が <b>2つ以上</b> → 止まって <code>choosing</code> にし、隣の県を全部ボタンにする</li></ul>' +
-          '<p>例：東京で3が出た → 神奈川 → 静岡 → 愛知。どの分岐でも <b>来た道（戻る方向）も選択肢に入る</b> のがポイント。</p>' +
-          '<div class="gg-note">CPU の分かれ道は <code>cpu.ts</code> の <code>cpuChooseNext()</code> で <b>完全ランダム</b>。</div>' +
-          '<p class="gg-files">📄 <code>GameEngine.ts</code> の <code>rollDice()</code> / <code>startRoll()</code> / <code>advanceMovement()</code> / <code>chooseNext()</code></p>',
-        camera: { pos: [6.2, 7.5, 7.5], target: [6.2, 0.6, -0.2] },
-        focus: ['map', 'tok0', 'dice', 'ch13', 'ch14', 'ch22', 'lbl-left', 'lbl-which'],
-        show: ['dice', 'ch13', 'ch14', 'ch22', 'lbl-left', 'lbl-which'],
-        enter: function (g) { for (var i = 1; i < 4; i++) g.get('tok' + i).visible = false; },
-        update: function (g, t) {
-          var k = t % 8;
-          var path = [13, 14, 22, 23];
-          var hops = [[1.8, 0.6], [3.2, 0.6], [4.6, 0.6]];
-          var at = 0, pos = add(P(13), [0, 0.42, 0]);
-          for (var h = 0; h < 3; h++) {
-            var f = g.phase(k, hops[h][0], hops[h][1]);
-            if (f > 0) { at = h + (f >= 1 ? 1 : 0); pos = null; g.arcPos('tok0', add(P(path[h]), [0, 0.42, 0]), add(P(path[h + 1]), [0, 0.42, 0]), f, 0.8); }
-          }
-          if (pos) g.setPos('tok0', pos);
-          var d = g.get('dice');
-          var spin = k < 1 ? (1 - k) : 0;
-          d.rotation.set(spin * 9, spin * 7, 0);
-          g.get('dice-num').visible = k >= 1;
-          var left = k < 1 ? '？' : String(3 - at);
-          setText(g, 'lbl-left', k < 1 ? 'サイコロ…' : (left === '0' ? '愛知に到着！→ お店へ' : 'のこり ' + left + 'マス'), { size: 0.3, bg: '#000000aa', color: '#ffd166' });
-          var cur = k < 1 ? -1 : k < 1.8 ? 0 : k < 2.4 ? -1 : k < 3.2 ? 1 : k < 3.8 ? -1 : k < 4.6 ? 2 : -1;
-          g.get('ch13').visible = cur === 0;
-          g.get('ch14').visible = cur === 1;
-          g.get('ch22').visible = cur === 2;
-          g.get('lbl-which').visible = cur >= 0;
-          if (cur >= 0) g.setPos('lbl-which', add(P(path[cur]), [0, 1.5, 0]));
-        },
+          '<p>今どこまで進んだかを<b>1つの値</b>で持ち、その段階でできる操作だけを受け付けます。</p>' +
+          '<table><tr><th>段階</th><th>待っていること</th></tr>' +
+          '<tr><td>rolling</td><td>サイコロ</td></tr>' +
+          '<tr><td>choosing</td><td>行き先えらび</td></tr>' +
+          '<tr><td>shop</td><td>買い物・領土・政策</td></tr>' +
+          '<tr><td>turn-end</td><td>「つぎへ」</td></tr>' +
+          '<tr><td>game-over</td><td>結果画面へ</td></tr></table>' +
+          '<p>合わないボタンは、押しても何も起きません。</p>',
+        detail:
+          '<p><code>rolling → moving → choosing（くり返し）→ shop → turn-end → 次の人の rolling</code>。型は <code>GamePhase</code>。<code>moving</code> は進めている途中の値で、画面に返るときは <code>choosing</code> か <code>shop</code> になっています。</p>' +
+          '<ul><li>到着すると <code>rollSoldierEvent()</code>（野武士くじ）→ <code>rollGameEvent()</code>（できごとくじ）→ <code>shop</code></li>' +
+          '<li>できごとは <code>data.ts</code> の <code>EVENTS</code> に「名前・お知らせ・効き目の関数」で並ぶ。1行足せば増やせる</li>' +
+          '<li>武器屋と防具屋は同じ <code>buyGear()</code>。「今いる県で買ったしるし」は <code>skipShop()</code> で消す</li>' +
+          '<li><code>endTurn()</code> が次の人へ回し、<code>startTurn()</code> で収入と維持費を動かす。1番手の最初の番も、<code>createInitialState()</code> が同じ関数を通す（通さないと1番手だけ収入が1回少ない）</li>' +
+          '<li>維持費 ＝ <code>floor( floor(兵隊 ÷ 1000 × 30) × 政策の倍率 )</code></li>' +
+          '<li><code>turnsElapsed</code> が <code>totalTurns</code> に届くと <code>game-over</code>。1.5 秒後に結果画面へ移り、順位は <code>rankPlayers()</code> が決める</li></ul>' +
+          '<p class="gg-files">📄 <code>GameEngine.ts</code> / <code>data.ts</code> / <code>ResultScene.ts</code></p>',
       },
       {
-        title: '到着イベント：2つのくじ',
+        title: '④ CPU の番：0.65 秒ごとに1手',
+        run: ['ask', 'act', 'apply', 'state', 'draw'],
         html:
-          '<p>止まった県に着くと、お店の前に <b>くじが2回</b> 引かれる。</p>' +
-          '<ol><li><b>野武士くじ</b>（50%）：当たると兵隊 <b>+10000人</b>。領土の政策で「兵+30%」などがあれば、その分ふえる（帝国主義なら +13000人）。外れたら「今回は兵隊は増えなかった…」</li>' +
-          '<li><b>イベントくじ</b>（50%）：当たると下の6種からランダムに1つ</li></ol>' +
-          '<table><tr><th>イベント</th><th>効果</th></tr>' +
-          '<tr><td>盗賊に襲われた</td><td>兵隊 −20%</td></tr><tr><td>豊作</td><td>+800円</td></tr>' +
-          '<tr><td>兵士募集</td><td>兵隊 +20%</td></tr><tr><td>商人との出会い</td><td>+500円</td></tr>' +
-          '<tr><td>疫病</td><td>兵隊 −15%</td></tr><tr><td>戦利品</td><td>+1000円</td></tr></table>' +
-          '<p>イベントは <code>data.ts</code> の <code>EVENTS</code> 配列に <b>名前・メッセージ・効果の関数</b> をセットで並べてある。新しいイベントは1つ足すだけで増やせる。確率（50%）や人数（10000人）も <code>data.ts</code> にまとまっている。</p>' +
-          '<p class="gg-files">📄 <code>GameEngine.ts</code> の <code>rollSoldierEvent()</code> / <code>rollGameEvent()</code>、<code>data.ts</code> の <code>EVENTS</code> / <code>SOLDIER_EVENT_CHANCE</code> / <code>GAME_EVENT_CHANCE</code></p>',
-        camera: { pos: [5, 4.6, 7.5], target: [4.6, 1.6, 0] },
-        focus: ['events', 'ronin', 'tok0', 'n23'],
-        show: ['events', 'ronin'],
-        enter: function (g) { g.setPos('tok0', add(P(23), [0, 0.42, 0])); for (var i = 1; i < 4; i++) g.get('tok' + i).visible = false; },
-        update: function (g, t) {
-          var k = t % 7;
-          g.setPos('tok0', add(P(23), [0, 0.42, 0]));
-          // 野武士くじ：当たり
-          var up = g.phase(k, 0.5, 0.8);
-          bar(g, 'ronin-bar', 1 + up);
-          g.get('lbl-ronin').position.y = 1.4 + up * 1.0 + 0.5;
-          setText(g, 'lbl-ronin', k < 0.5 ? '野武士くじ…' : '当たり！\n兵 ' + (10000 + Math.round(up * 10000)), { size: 0.26, bg: '#000000aa' });
-          // イベントくじ：ルーレット → 豊作（index 1）で止まる
-          var sel = -1;
-          if (k > 2) {
-            var r = Math.min(1, (k - 2) / 2.4);
-            var steps = Math.floor(13 * (1 - Math.pow(1 - r, 2)));
-            sel = (steps + 1) % 6;
-            if (r >= 1) sel = 1;
-          }
-          for (var i = 0; i < 6; i++) {
-            var c = g.get('ev' + i);
-            var on = i === sel;
-            c.position.y = on ? 0.25 : 0;
-            var s = on ? (k > 4.4 ? 1.25 : 1.15) : 1;
-            c.scale.set(s, s, s);
-          }
-        },
+          '<p>CPU は状態を見て<b>次の1手だけ</b>答えます。実行は人と同じ道を通るので、ずるはできません。</p>' +
+          '<ul><li>行き先はランダム</li>' +
+          '<li>買い物は、安い名産品 → 余裕があれば領土 → 自分より強い相手がいれば装備</li>' +
+          '<li>1手動くと、また 0.65 秒後に次の1手を予約する</li></ul>' +
+          '<div class="gg-note">答えた手が使えなければ「おわる」「つぎへ」で進める保険があります。</div>',
+        detail:
+          '<ul><li><code>GameSession.maybeAutoCPU()</code> が <code>CPU_ACTION_DELAY_MS = 650</code> で予約。予約はいつも1つだけで、前の分は取り消す</li>' +
+          '<li><code>cpuDecideAction()</code>: rolling → サイコロ、choosing → <code>cpuChooseNext()</code>、shop → <code>cpuShopDecision()</code>、turn-end → つぎへ</li>' +
+          '<li>名産品は買える中で<b>いちばん安い物</b>から。領土は 6000 円以上（領土代 5000 ＋ 残しておく <code>CPU_MONEY_RESERVE</code> 1000）あるとき</li>' +
+          '<li>政策は <code>cpuChoosePolicy()</code>: 兵隊がいちばん多い相手より少なければ帝国主義、そうでなければ商業主義</li>' +
+          '<li>装備は 1000 円を残して買える、今より強い物の中で最強。武器 → 防具の順</li>' +
+          '<li>できない手だと <code>applyAction()</code> が同じ状態を返すので、<code>cpuFallbackAction()</code> に切りかえる</li></ul>' +
+          '<p>タイマーは外から <code>schedule</code> として渡します。画面では Phaser のタイマー、テストではにせものの時計です。</p>',
       },
       {
-        title: '名産品ショップ',
+        title: '⑤ LAN 対戦：ホストだけがルールを動かす',
+        run: ['want', 'back', 'down', 'recv', 'apply', 'state', 'send', 'up', 'route', 'give'],
         html:
-          '<p>着いた県には名産品が <b>2つずつ</b> 並んでいる（値段は200〜2200円）。</p>' +
-          '<ul><li>お金が足りれば <b>何個でも</b> 続けて買える。「おわる」で終了</li>' +
-          '<li>同じ県の同じ名産品は <b>1人1回だけ</b>。買った物はボタンから消える</li>' +
-          '<li>他の人がもう買った物でも、自分はまだ買える（売り切れはない）</li></ul>' +
-          '<p>CPU は <b>買える中でいちばん安い物</b> から順に買っていく。1個買うたびにもう一度判断するので、お金が続く限り全部買う。</p>' +
-          '<div class="gg-note">愛知なら きしめん400円 → ひつまぶし800円 の順。最初の番は 3000円 ＋ 収入1000円 − 維持費300円 ＝ 3700円 なので、3700円 → 3300円 → 2500円。</div>' +
-          '<p class="gg-files">📄 <code>GameEngine.ts</code> の <code>availableProducts()</code> / <code>buyProduct()</code>、<code>cpu.ts</code> の <code>cpuChooseProduct()</code></p>',
-        camera: { pos: [5.6, 4.4, 7.4], target: [5, 1.4, 0] },
-        focus: ['shop', 'bag', 'tok0', 'n23'],
-        show: ['shop', 'bag'],
-        enter: function (g) { for (var i = 1; i < 4; i++) g.get('tok' + i).visible = false; g.setPos('tok0', add(P(23), [0, 0.42, 0])); },
-        update: function (g, t) {
-          var k = t % 6.5;
-          var base = add(P(23), [0, 1.9, -0.6]);
-          var bag = add(P(23), [1.3, 0.5, 1.3]);
-          var a = g.phase(k, 1.0, 0.9), b = g.phase(k, 3.0, 0.9);
-          // shop グループ内のローカル座標で動かす
-          function loc(w) { return [w[0] - base[0], w[1] - base[1], w[2] - base[2]]; }
-          g.arcPos('pc1', [0.6, 0, 0], loc(bag), a, 0.6);
-          g.arcPos('pc0', [-0.6, 0, 0], loc(bag), b, 0.6);
-          var s1 = 1 - a * 0.7, s0 = 1 - b * 0.7;
-          g.get('pc1').scale.set(s1, s1, s1);
-          g.get('pc0').scale.set(s0, s0, s0);
-          var m = k < 1.9 ? 3700 : k < 3.9 ? 3300 : 2500;
-          setText(g, 'lbl-money', k >= 4.4 ? '所持金 2500円\n愛知の名産品はもう全部買ったよ' : '所持金 ' + m + '円', { size: 0.28, bg: '#000000aa', color: '#ffd166' });
-        },
+          '<p>部屋を作った人（ホスト）のブラウザだけがルールを動かします。図は<b>ホストから見たところ</b>です。</p>' +
+          '<ol><li>ほかの人のボタンは「お願い」としてホストに届く</li>' +
+          '<li>ホストの進行係が、その人の番かを確かめて実行</li>' +
+          '<li>新しい状態を<b>まるごと</b>全員に配る</li></ol>' +
+          '<div class="gg-note">サイコロをふるのはホスト1台だけなので、みんなの画面がずれません。</div>',
+        detail:
+          '<table><tr><th>中身（<code>RelayAction</code>）</th><th>だれから → だれへ</th></tr>' +
+          '<tr><td><code>request</code>（この操作をしたい）</td><td>ほかの人 → ホストだけ</td></tr>' +
+          '<tr><td><code>sync</code>（最新の状態がほしい）</td><td>ほかの人 → ホストだけ</td></tr>' +
+          '<tr><td><code>state</code>（<code>GameState</code> 全体）</td><td>ホスト → ほかの全員</td></tr></table>' +
+          '<ul><li>宛先は <code>RoomManager.relay()</code> が決める。<b>中身は計算しない</b>。ホスト以外から来た <code>state</code> は捨てる</li>' +
+          '<li>届いたお願いは <code>isGameAction()</code> で形を確かめてから使う（こわれたデータで止まらないため）</li>' +
+          '<li>ゲーム画面を開いた直後、ほかの人は <code>sync</code> を送る。画面が開く前に配られた分の取りこぼしを防ぐ</li>' +
+          '<li>名前は全員共通で「プレイヤー1〜4」。自分の行にだけ、画面側で「（あなた）」を付ける</li>' +
+          '<li>部屋番号は英大文字と数字の 5 文字、最大 4 人。開始は 2 人以上で、ホストだけができる</li></ul>' +
+          '<p>メッセージの形は <code>src/shared/protocol.ts</code> にまとめ、ブラウザとサーバーの両方が同じ型を使います。</p>',
       },
       {
-        title: '大都市の武器屋・防具屋',
+        title: '⑥ 途中で抜けても、止まらない',
+        run: ['back', 'down', 'recv', 'ask', 'act'],
         html:
-          '<p>金色の県は <b>大都市</b>（25か所）。ここのお店では名産品に加えて <b>武器と防具</b> も売っている。</p>' +
-          '<table><tr><th>武器</th><th>値段</th><th>攻</th><th>防具</th><th>値段</th><th>防</th></tr>' +
-          '<tr><td>弓矢</td><td>500</td><td>3000</td><td>革鎧</td><td>500</td><td>3000</td></tr>' +
-          '<tr><td>刀</td><td>1500</td><td>8000</td><td>鉄鎧</td><td>1500</td><td>8000</td></tr>' +
-          '<tr><td>大砲</td><td>3500</td><td>20000</td><td>城壁シールド</td><td>3500</td><td>20000</td></tr></table>' +
-          '<ul><li>持てるのは武器1つ・防具1つ。買い直すと上書き</li>' +
-          '<li>同じ県で続けて同じ種類は買えない（<code>weaponLastBoughtPrefId</code> / <code>armorLastBoughtPrefId</code>）。ほかの大都市で買えば、また買えるようになる</li>' +
-          '<li>CPU は名産品を買えないときだけ、買える中でいちばん強くて今より強い物を買う（武器が先、次に防具）</li></ul>' +
-          '<div class="gg-note">攻・防の数字は <b>バトルの強さにそのまま足される</b>（強さ ＝ 兵隊 ＋ 武器 ＋ 防具）。そのかわり、バトルが起きると <b>両方の武器・防具がこわれて消える</b> ので、使えるのは1回きり。</div>' +
-          '<p class="gg-files">📄 <code>data.ts</code> の <code>WEAPONS</code> / <code>ARMORS</code> / <code>MAJOR_CITY_IDS</code>、<code>GameEngine.ts</code> の <code>canBuyGearHere()</code> / <code>buyWeapon()</code> / <code>buyArmor()</code></p>',
-        camera: { pos: [0, 18.5, 14], target: [0, 0, -0.4] },
-        focus: ['lbl-major'].concat(MAJOR.map(function (id) { return 'n' + id; })),
-        show: ['lbl-major'],
-        update: function (g, t) { MAJOR.forEach(function (id, i) { g.pulse('n' + id, t + i * 0.25, 0.25); }); },
+          '<p>接続が切れると、サーバーがそれを知らせます。</p>' +
+          '<table><tr><th>抜けた人</th><th>どうなる</th></tr>' +
+          '<tr><td>待合室の人</td><td>番号をつめて、みんなに知らせる</td></tr>' +
+          '<tr><td>ゲーム中の人</td><td>番号はそのまま。CPU が代わる</td></tr>' +
+          '<tr><td>ホスト</td><td>部屋を閉じ、全員タイトルへ</td></tr></table>' +
+          '<div class="gg-note">再接続のしくみはありません。</div>',
+        detail:
+          '<ul><li>ゲーム中は席を <code>null</code> にするだけで、配列をつめない（<code>RoomManager.disconnect()</code>）。つめると、ほかの人の番号と手番がずれるため</li>' +
+          '<li><code>player-left</code> を受けたホストが <code>markPlayerAsCPU()</code> で <code>isCPU</code> を true にし、その人の番なら CPU が動き出す</li>' +
+          '<li><code>room-closed</code>・<code>disconnected</code> は <code>onConnectionLost()</code> へ。お知らせを出して 3 秒後にタイトルへ戻る。ゲームが終わったあとなら何もしない</li>' +
+          '<li>自分で <code>close()</code> したときは「切れた」と知らせない</li></ul>' +
+          '<p class="gg-files">📄 <code>src/server/RoomManager.ts</code> / <code>src/net/NetworkManager.ts</code> / <code>src/game/GameSession.ts</code></p>',
       },
       {
-        title: 'すれ違いバトル',
+        title: '工夫：書きかえない状態と、軽い画面',
+        nodes: ['engine', 'session', 'scene', 'data'],
+        links: ['state', 'draw'],
         html:
-          '<p>移動中、<b>他の人がいる県に入ると自動でバトル</b>。止まったときだけでなく、通りすぎるだけでも起きる。</p>' +
-          '<pre><code>強さ = 兵隊 + 武器の攻 + 防具の防\n勝ち = 強さが大きいほう（同じなら元からいた側）\n負けた側：兵隊 − 強さの差（0未満にならない）\n         お金の30% を勝った側へ\n         50%の確率で名産品1つを奪われる\n         領土があれば1つ奪われる</code></pre>' +
-          '<p>借金（マイナス）のときはお金は取られない。勝った側がもう持っている県の領土は奪わない。</p>' +
-          '<p>例：静岡の赤（兵20000）が、愛知の青（兵14000 ＋ 弓矢3000 ＝ 強さ17000）の所へ → 20000 対 17000 で赤の勝ち。青は差の3000人を失って11000人。</p>' +
-          '<p>バトルのあとは <b>両方とも武器・防具がこわれてなくなる</b>。</p>' +
-          '<p class="gg-files">📄 <code>GameEngine.ts</code> の <code>battlePower()</code> / <code>resolveBattlesAt()</code>（<code>chooseNext()</code> と <code>advanceMovement()</code> で1マスごとに呼ばれる）、<code>data.ts</code> の <code>BATTLE_MONEY_LOSS_RATE</code> / <code>BATTLE_PRODUCT_STEAL_CHANCE</code></p>',
-        camera: { pos: [5.4, 5.2, 8.2], target: [5.2, 1.4, 0.2] },
-        focus: ['tok0', 'tok1', 'bt-a', 'bt-b', 'bt-msg', 'bt-loot', 'n22', 'n23', 'n24'],
-        show: ['bt-a', 'bt-b', 'bt-msg', 'bt-loot'],
-        enter: function (g) { g.get('tok2').visible = false; g.get('tok3').visible = false; },
-        update: function (g, t) {
-          var k = t % 7.5;
-          var A0 = add(P(22), [0, 0.42, 0]), A1 = add(P(23), [0.3, 0.42, 0]), Bp = add(P(23), [-0.3, 0.42, 0]);
-          var mv = g.phase(k, 0.6, 0.8);
-          g.arcPos('tok0', A0, A1, mv, 0.8);
-          g.setPos('tok1', Bp);
-          var ap = g.get('tok0').position;
-          g.setPos('bt-a', [ap.x, ap.y + 0.25, ap.z]);
-          g.setPos('bt-b', [Bp[0], Bp[1] + 0.25, Bp[2]]);
-          bar(g, 'bt-a-bar', 2.0);
-          var lose = g.phase(k, 2.4, 0.8);
-          bar(g, 'bt-b-bar', 1.4 - lose * 0.3);
-          setText(g, 'bt-b-lbl', lose > 0.5 ? '兵 11000\nお金 −30%\n弓矢はこわれた' : '兵 14000\n＋弓矢 3000', { size: 0.24, bg: '#000000aa' });
-          g.get('bt-msg').visible = k > 1.5;
-          setText(g, 'bt-msg', k < 2.4 ? '⚔ 強さ 20000 vs 17000' : '赤の勝ち！', { size: 0.3, bg: '#000000cc', color: '#ffd166' });
-          var steal = g.phase(k, 3.8, 0.9);
-          g.get('bt-loot').visible = k > 3.6 && k < 5.4;
-          g.arcPos('bt-loot', add(Bp, [0, 0.8, 0]), add(A1, [0, 0.8, 0]), steal, 0.8);
-          var shake = k > 2.3 && k < 2.8 ? Math.sin(t * 60) * 0.05 : 0;
-          g.get('tok1').position.x += shake;
-        },
+          '<ul><li><b>状態は写しを作ってから変える</b>。できない操作なら、受け取った物をそのまま返す。「同じ物が返った ＝ 何も起きなかった」とすぐ分かる</li>' +
+          '<li><b>動かない地図は1枚の絵に</b>。線・丸・県名は最初に1回だけ描く</li>' +
+          '<li><b>ボタンは中身が変わったときだけ</b>作り直す</li>' +
+          '<li><b>数字は1か所に</b>。値段や確率は <code>data.ts</code>、画面の配置は <code>boardLayout.ts</code></li></ul>',
+        detail:
+          '<pre><code>export function skipShop(state) {\n  if (state.phase !== \'shop\') return state; // そのまま返す\n  const s = cloneState(state);\n  …\n  s.phase = \'turn-end\';\n  return s;\n}</code></pre>' +
+          '<ul><li><code>commitState()</code> は <code>next === this._state</code> なら、描き直しも送信もしない</li>' +
+          '<li>地図は <code>GameScene.createBoard()</code> が <code>RenderTexture</code> に描き、元の部品は捨てる。WebGL がリセットされたら描き直す</li>' +
+          '<li>パネルは <code>actionUIKey()</code> の「中身のしるし」が前と同じなら触らない。CPU の番を待つ間は作り直しが起きない</li>' +
+          '<li>音は未使用なので、音のしくみ自体を作らない（<code>main.ts</code> の <code>noAudio</code>）</li></ul>',
       },
       {
-        title: '領土と政策',
+        title: '確かめ方：自動テスト',
+        nodes: ['engine', 'cpu', 'session', 'rooms', 'server', 'data', 'scene'],
         html:
-          '<p>お店にいるときにお金が <b>5000円</b> 以上あると、今いる県を <b>領土</b> にできる（だれかの領土になっている県は買えない）。そのとき3つの政策から1つ選ぶ。</p>' +
-          '<table><tr><th>政策</th><th>毎ターン収入</th><th>兵隊の維持費</th><th>野武士くじ</th></tr>' +
-          '<tr><td>帝国主義</td><td>±0</td><td>×1.5</td><td>+30%</td></tr>' +
-          '<tr><td>平和主義</td><td>+300円</td><td>×0.5</td><td>+10%</td></tr>' +
-          '<tr><td>商業主義</td><td>+500円</td><td>×0（タダ）</td><td>±0</td></tr></table>' +
-          '<ul><li>収入ボーナスは <b>領土の数だけ足し算</b></li>' +
-          '<li>維持費の倍率は <b>持っている領土の中でいちばん小さい値</b>（帝国主義だけなら ×1.5、領土なしは ×1）</li>' +
-          '<li>野武士くじのボーナスは <b>いちばん大きい値</b> が使われる</li></ul>' +
-          '<div class="gg-note">領土はバトルで負けると1つ奪われる。政策を変える <code>changePolicy()</code> は作ってあるけど、まだ画面からは呼ばれていない。CPU は領土を買わない。</div>' +
-          '<p class="gg-files">📄 <code>data.ts</code> の <code>POLICY_EFFECTS</code> / <code>TERRITORY_COST</code>、<code>GameEngine.ts</code> の <code>buyTerritory()</code> / <code>calculateMaintenanceCost()</code> / <code>getTerritoryIncomeBonus()</code> / <code>getTerritoryBonusRatio()</code></p>',
-        camera: { pos: [2.2, 5.2, 7.6], target: [1.6, 1.0, -0.4] },
-        focus: ['flag', 'tok0', 'n26', 'n25', 'n27'],
-        show: ['flag'],
-        enter: function (g) { for (var i = 1; i < 4; i++) g.get('tok' + i).visible = false; },
-        update: function (g, t) {
-          g.setPos('tok0', add(P(26), [0.45, 0.42, 0.3]));
-          var POL = [['帝国主義', '#c0392b', '兵+30% / 維持費×1.5'], ['平和主義', '#2b9a6b', '収入+300 / 維持費×0.5 / 兵+10%'], ['商業主義', '#d4a017', '収入+500 / 維持費0']];
-          var rise = g.phase(t, 0, 1.2);
-          g.get('flag').position.y = 0.2 - (1 - rise) * 1.8;
-          var i = Math.floor(t / 2.2) % 3;
-          g.setColor('flag-cloth', POL[i][1]);
-          setText(g, 'lbl-policy', '京都を ' + POL[i][0] + ' で支配！\n' + POL[i][2], { size: 0.26, bg: '#000000cc', color: '#ffffff' });
-          g.get('flag-cloth').rotation.y = Math.sin(t * 3) * 0.25;
-        },
+          '<p>ルールと進行係は画面を知らないので、<b>画面なしで</b>1操作ずつ確かめられます。</p>' +
+          '<table><tr><th>テスト</th><th>見ること</th></tr>' +
+          '<tr><td>engine-*・data</td><td>移動・買い物・バトル・地図のつながり</td></tr>' +
+          '<tr><td>cpu・session</td><td>CPU の選び方、ホストとほかの人の動き</td></tr>' +
+          '<tr><td>rooms・server</td><td>部屋の出入り、本物の通信</td></tr>' +
+          '<tr><td>browser</td><td>画面を出さない Chrome で通しの操作</td></tr></table>',
+        detail:
+          '<p><code>npm test</code>（Node 標準の <code>node --test</code>）で <code>tests/*.test.ts</code> を動かします。</p>' +
+          '<ul><li>運は <code>tests/_helpers.ts</code> の <code>useSeed()</code>・<code>rig()</code> で <code>Math.random</code> を決まった値に差しかえる</li>' +
+          '<li>1つ選ぶときは必ず <code>pickRandom()</code> を通り、<code>Math.random</code> を呼ぶのは1回だけ。呼ぶ回数や順番を変えると、種つきテストの結果も変わる</li>' +
+          '<li><code>RoomManager</code> は通信ライブラリではなく <code>Peer</code>（<code>send</code> と <code>isOpen</code> だけ）に頼るので、通信なしで試せる</li></ul>',
       },
       {
-        title: 'ターンの終わり：収入・維持費・ゴール',
+        title: 'ファイル一覧と動かし方',
         html:
-          '<p>「つぎへ」を押すと <code>endTurn()</code>。<b>次の人</b> の番のはじめに、お金がこう動く：</p>' +
-          '<pre><code>収入   = 1000円 + 領土の政策ボーナス\n維持費 = floor( floor(兵隊 ÷ 1000 × 30) × 政策の倍率 )</code></pre>' +
-          '<p>兵隊10000人なら維持費は毎ターン300円。兵隊を増やしすぎるとお金がどんどん減る（マイナスにもなる）。</p>' +
-          '<div class="gg-note">1番手の最初の番も、ゲームを作るとき（<code>createInitialState()</code>）に同じように収入と維持費が動く。そうしないと1番手だけ収入が1回少なくなるため。</div>' +
-          '<p>ターン数が <code>totalTurns</code>（人数 × 8）に届いたら <b>game-over</b>。結果画面は <b>資産（お金＋名産品の値段の合計）</b> で並べ替えて順位を決める。資産が同じなら名産品が多い人が上、両方同じなら同じ順位。領土・武器・防具・兵隊は資産に入らない。</p>' +
-          '<p class="gg-files">📄 <code>GameEngine.ts</code> の <code>endTurn()</code> / <code>payTurnMoney()</code> / <code>totalAssetValue()</code>、<code>data.ts</code> の <code>TURN_INCOME</code> / <code>SOLDIER_MAINTENANCE_PER_1K</code>、<code>ResultScene.ts</code> の <code>create()</code></p>',
-        camera: { pos: [PH, 12, 19], target: [PH, 0.5, 3.5] },
-        focus: ['ph-turn-end', 'ph-rolling', 'ph-game-over', 'pa6', 'pa7', 'pa7a', 'pa7l', 'podium'],
-        show: ['podium'],
-        update: function (g, t) {
-          var H = [7, 9, 5]; // 資産 9200 / 11800 / 6500円 のだいたいの高さ
-          for (var i = 0; i < 3; i++) {
-            var h = 0.3 * H[i] * g.phase(t, 0.3 + i * 0.25, 1.2);
-            var c = g.get('pod' + i);
-            var s = Math.max(0.02, h);
-            c.scale.y = s; c.position.y = s / 2;
-            g.get('pod-l' + i).position.y = s + 0.7;
-          }
-          if (t > 1.8) g.pulse('pod1', t, 0.04);
-        },
-      },
-      {
-        title: 'プログラムの全体構成',
-        html:
-          '<p>画面（Phaser のシーン）・進行係（<code>GameSession.ts</code>）・ルール（<code>GameEngine.ts</code>）の3段に分けて作ってある。</p>' +
-          '<ul><li><code>TitleScene</code>：CPU人数を聞く／LANの部屋を作る・入る</li>' +
-          '<li><code>GameScene</code>：地図とコマを描き、ボタンを出すだけ。ルールは持っていない</li>' +
-          '<li><code>GameSession.ts</code>：だれの操作を受け付けるか（その人の番か・ホストか）、LANでの state の送り受け、CPUの自動操作。Phaser を使わない</li>' +
-          '<li><code>GameEngine.ts</code>：サイコロ・移動・くじ・買い物・バトル・領土などの <b>ルールだけ</b>。画面も通信も知らない</li>' +
-          '<li><code>cpu.ts</code>：CPU が次にする操作を1つ決める</li>' +
-          '<li><code>data.ts</code> ＋ <code>prefectures.json</code>：お金・兵隊・政策・武器などの数字と、47県のデータ。ルールを変えずに数字や地図を差し替えられる</li>' +
-          '<li><code>ResultScene</code>：最後のランキング</li></ul>' +
-          '<p>ボタンが押されると GameScene は <code>session.request({type:\'roll\'})</code> のように「したい操作」を渡すだけ。進行係が <code>applyAction()</code> でエンジンを動かし、新しい state が届いたら GameScene が <b>画面を全部描き直す</b>（<code>renderAll()</code>）。</p>' +
-          '<p class="gg-files">📄 <code>src/main.ts</code>、<code>src/scenes/*.ts</code>、<code>src/game/GameSession.ts</code> / <code>GameEngine.ts</code> / <code>cpu.ts</code> / <code>data.ts</code> / <code>types.ts</code></p>',
-        camera: { pos: [ARCH, 13, 10.5], target: [ARCH, 0, -3] },
-        focus: ['ar-main', 'ar-title', 'ar-game', 'ar-result', 'ar-session', 'ar-cpu', 'ar-engine', 'ar-json', 'ar-net', 'af-main', 'af-t2g', 'af-g2r', 'af-g2s', 'af-s2g', 'af-s2e', 'af-e2s', 'af-s2c', 'af-s2n', 'af-json', 'al-req', 'al-res', 'al-apply', 'al-new'],
-      },
-      {
-        title: 'LAN対戦：ホストだけがルールを動かす',
-        html:
-          '<p>ホスト役の PC で「みんなで遊ぶ（LAN対戦）.bat」を開くと <code>server.ts --lan</code> が起動する。<b>1つのポート</b> で、ゲーム画面（<code>dist/</code>）の配信と、LAN対戦の通信（WebSocket の <code>/ws</code>）をまとめて受け持つ。ポートは <b>80</b>（ほかのソフトが使っていたら <b>5300</b>）。ひとりで遊ぶときはふだん 5300。同じWi-Fiの人はブラウザでそのPCを開くだけ。部屋番号は英数字5文字、最大4人。起動したとき <code>src/</code> が <code>dist/</code> より新しければ、自動でビルドし直してから配る。</p>' +
-          '<p>しくみは <b>「ホストがルールを動かし、ほかの人はお願いを送る」</b>：</p>' +
-          '<ol><li>部屋を作った <b>ホスト（番号0）のブラウザだけ</b> が GameEngine を動かす</li>' +
-          '<li>ほかの人のボタンは <code>{kind:"request"}</code>（この操作をしたい）としてホストへ送られるだけ</li>' +
-          '<li>ホストの進行係が「今その人の番か」を確かめて実行。できない操作なら何もしない</li>' +
-          '<li>結果の <b>GameState を丸ごと</b> <code>{kind:"state"}</code> で全員に配る</li></ol>' +
-          '<p>サーバーは中身を計算しない。<code>request</code> はホストにだけ、<code>state</code> はホストから来た物だけをほかの全員へ転送する。差分ではなく全部送るので、みんなの画面がズレにくい。ゲーム画面を開いた直後には <code>{kind:"sync"}</code> で最新の state をもらう。</p>' +
-          '<div class="gg-note">名前は全員共通で「プレイヤー1〜4」。自分の行にだけ画面側で「（あなた）」を付ける。途中で抜けた人は CPU が代わりに遊ぶ。ホストが抜けると部屋は閉じる。</div>' +
-          '<p class="gg-files">📄 <code>server.ts</code>、<code>src/server/RoomManager.ts</code> の <code>relay()</code>、<code>src/shared/protocol.ts</code>、<code>NetworkManager.ts</code>、<code>GameSession.ts</code> の <code>request()</code> / <code>tryApplyRequest()</code> / <code>commitState()</code></p>',
-        camera: { pos: [ARCH, 12, 19.5], target: [ARCH, 0, 8] },
-        focus: ['lan-host', 'lan-server', 'lan-g1', 'lan-g2', 'lf-req1', 'lf-req2', 'lf-st1', 'lf-st2', 'lf-st3', 'll-req', 'll-st'],
-      },
-      {
-        title: '状態はコピーして作り直す ＆ CPUの考え方',
-        html:
-          '<p>エンジンの関数は、受け取った state を <b>直接書きかえない</b>。まず <code>cloneState()</code> でコピーしてから変更し、新しい state を返す。</p>' +
-          '<pre><code>export function skipShop(state) {\n  if (state.phase !== \'shop\') return state;\n  const s = cloneState(state);\n  s.phase = \'turn-end\';\n  return s;\n}</code></pre>' +
-          '<p>できない操作のときはコピーせず、受け取った state を <b>そのまま</b> 返す。だから進行係は <code>next === state</code> なら「何も起きなかった」とわかる。「state を送れば相手の画面も同じになる」LAN同期とも相性がいい。</p>' +
-          '<p><b>CPU</b> はホスト側の進行係（<code>GameSession.ts</code>）が動かす。CPU の番になると <b>650ミリ秒待ってから</b>、<code>cpu.ts</code> に今のフェーズでする操作を1つ決めてもらう。動いたらまた次の1手を予約する：</p>' +
-          '<ul><li>rolling → サイコロ／choosing → ランダムに選ぶ</li>' +
-          '<li>shop → いちばん安い名産品 → なければ大都市で強い武器 → 防具 → それもなければ「おわる」</li>' +
-          '<li>turn-end → つぎへ</li></ul>' +
-          '<div class="gg-note">決めた操作ができなかったときは「おわる」「つぎへ」で先へ進める保険（<code>cpuFallbackAction()</code>）があるので、CPU の番で止まらない。</div>' +
-          '<p class="gg-files">📄 <code>GameEngine.ts</code> の <code>cloneState()</code> / <code>applyAction()</code>、<code>cpu.ts</code> の <code>cpuDecideAction()</code> / <code>cpuShopDecision()</code>、<code>GameSession.ts</code> の <code>maybeAutoCPU()</code></p>',
-        camera: { pos: [ARCH + 0.8, 11, -3], target: [ARCH + 0.8, 0.3, -15] },
-        focus: ['st-old', 'st-new', 'st-arrow', 'cpu-box'],
-        update: function (g, t) {
-          var k = t % 4;
-          var f = g.phase(k, 0.3, 1.2);
-          g.lerpPos('st-new', [ARCH - 4, 0.7, -15], [ARCH, 0.7, -15], f);
-          var sc = 0.6 + 0.4 * f;
-          g.get('st-new').scale.set(sc, sc, sc);
-          g.pulse('cpu-box', t, 0.05);
-        },
+          '<table><tr><th>ファイル</th><th>中身</th></tr>' +
+          '<tr><td><code>src/scenes/</code></td><td>タイトル・ゲーム・結果の画面</td></tr>' +
+          '<tr><td><code>src/game/</code></td><td>進行係・ルール・CPU・数字</td></tr>' +
+          '<tr><td><code>src/data/</code></td><td>47都道府県のデータ</td></tr>' +
+          '<tr><td><code>src/net/</code>・<code>src/shared/</code></td><td>通信係と、メッセージの形</td></tr>' +
+          '<tr><td><code>src/server/</code>・<code>server.ts</code></td><td>部屋の管理とサーバー</td></tr></table>' +
+          '<p><b>ひとりで遊ぶ.bat</b> か <b>みんなで遊ぶ（LAN対戦）.bat</b> をダブルクリックで動きます。</p>',
+        detail:
+          '<table><tr><th>ファイル</th><th>役割</th></tr>' +
+          '<tr><td><code>game/types.ts</code></td><td><code>GameState</code>・<code>PlayerState</code>・<code>GameAction</code> の型</td></tr>' +
+          '<tr><td><code>game/data.ts</code></td><td>値段・確率・政策・武器と防具・できごと</td></tr>' +
+          '<tr><td><code>scenes/boardLayout.ts</code></td><td>画面の大きさと配置の数字</td></tr>' +
+          '<tr><td><code>shared/random.ts</code></td><td><code>pickRandom()</code></td></tr>' +
+          '<tr><td><code>ui/button.ts</code></td><td>共通のボタンと見出し</td></tr></table>' +
+          '<ul><li><code>npm run dev</code>: 保存するとすぐ画面に出る開発用。<code>/ws</code> は 5300 番の <code>server.ts</code> へ中継</li>' +
+          '<li><code>npm run build</code>: 型チェックしてから <code>dist/</code> を作る</li>' +
+          '<li><code>npm run typecheck</code>・<code>npm test</code>: 型チェックとテスト</li></ul>' +
+          '<p>bat は、同梱の Node（<code>tools/node</code>）か、PC に入っている Node を使います。</p>',
       },
     ],
   });

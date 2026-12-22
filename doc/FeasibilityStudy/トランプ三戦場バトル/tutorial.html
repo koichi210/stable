@@ -14,7 +14,7 @@
 (function () {
   var C = GameGuide.colors;
 
-  // ---------- 色（ゲームの game.css / style.css と同じ） ----------
+  // ---------- 色（ゲームの game.css と同じ） ----------
   var P1C = '#3b82f6';   // プレイヤー1（青）
   var P2C = '#ef4444';   // プレイヤー2（赤）
   var GOLD = '#fbbf24';  // 相打ち・選択中
@@ -23,11 +23,11 @@
 
   // ---------- 舞台の置き場所（ステップのカメラでも使うので先に決めておく） ----------
   var SX = 30, SZ = 0;      // 画面の見方
-  var VX = -30;             // 2つの遊び方
+  var VX = -30;             // 起動のしかた
   var JX = 0, JZ = 20;      // 勝ち負けの決まり方
-  var KX = -30, KZ = 20;    // 決着がつかないとき
+  var KX = -30, KZ = 20;    // 差が動かないラウンドと引き分け
   var DX = 30, DZ = 20;     // 手札と山札
-  var HX = -30, HZ = -20;   // 1台版の交代プレイ
+  var HX = -30, HZ = -20;   // コールド勝ち
   var CX = 30, CZ = -20;    // CPU の難易度
   var LX = 0, LZ = -20;     // LAN対戦
   var BX = 0, BZ = -40;     // カードの強さ
@@ -50,11 +50,11 @@
   var CPU_HAND = [['♣', '2'], ['♦', '4'], ['♠', '6'], ['♥', '9'], ['♠', 'J'], ['♦', 'A']];
   var LEVELS = [
     ['初級', '初級：ランダムに3枚', [0, 3, 4], '#22c55e'],
-    ['中級', '中級：いちばん弱い3枚', [0, 1, 2], '#3b82f6'],
-    ['上級', '上級：まん中くらいの3枚', [1, 2, 3], '#a855f7'],
-    ['鬼級', '鬼級：いちばん強い3枚', [3, 4, 5], '#ef4444'],
+    ['中級', '中級：強い3枚を、強い順に戦場1・2・3へ', [3, 4, 5], '#3b82f6'],
+    ['上級', '上級：強い3枚。置く場所は相手のクセを読む', [3, 4, 5], '#a855f7'],
+    ['鬼級', '鬼級：1ラウンド目だけ、弱い3枚で様子見', [0, 1, 2], '#ef4444'],
   ];
-  var lastLv = -1, lastDeck = -1, lastSay = -1;
+  var lastLv = -1, lastDeck = -1;
 
   function placeField(g) {
     PICK.forEach(function (h, b) { g.setPos('mh' + h, bfPos(b, 0)); });
@@ -102,7 +102,7 @@
       g.label('大きいほうが\n2枚とももらう！', [8.5, 0.4, 5.4], { id: 'get-lbl', size: 0.4, color: C.good, bg: '#000000cc' });
       g.label('相打ち：自分のカードだけ\n自分の獲得になる', [0, 0.6, 3.7], { id: 'draw-lbl', size: 0.4, color: GOLD, bg: '#000000cc' });
 
-      // ======================= 2つの遊び方 =======================
+      // ======================= 起動のしかた =======================
       g.group('V', {});
       g.plate({ id: 'v-floor', parent: 'V', size: [17, 9], pos: [VX, 0.01, 0.6], color: '#1a1a2e', opacity: 0.95 });
       g.line([[VX, 0.05, -3.6], [VX, 0.05, 4.8]], { parent: 'V', color: '#ffffff', opacity: 0.4, dashed: true });
@@ -112,16 +112,15 @@
         g.box({ id: id + '-scr', parent: id, size: [2.2, 1.4, 0.08], pos: [0, 0.8, -0.72], color: '#0f172a', edgeColor: '#7ef0ff' });
       }
       laptop('v-pc', 'V', [VX - 4.2, 0, -0.6]);
-      g.label('1台版\nindex.html をダブルクリック', [VX - 4.2, 2.7, -0.6], { id: 'v-pc-lbl', parent: 'V', size: 0.38, bg: '#000000cc' });
-      g.sphere({ id: 'v-p1', parent: 'V', radius: 0.45, pos: [VX - 6.0, 0.45, 1.6], color: P1C });
-      g.sphere({ id: 'v-p2', parent: 'V', radius: 0.45, pos: [VX - 2.4, 0.45, 1.6], color: P2C });
-      g.label('ひとつの画面を\n2人で交代して使う', [VX - 4.2, 0.3, 3.6], { id: 'v-l-sub', parent: 'V', size: 0.36, color: '#cbd5e1', bg: '#000000aa' });
-      g.box({ id: 'v-srv', parent: 'V', size: [2.0, 1.6, 1.4], pos: [VX + 4.2, 0.8, -1.6], color: C.server, label: 'サーバー版\npy -3 run.py', labelSize: 0.38, labelBg: '#000000cc', labelOffset: [0, 1.5, 0] });
-      g.box({ id: 'v-cpu', parent: 'V', size: [1.8, 0.7, 1.1], pos: [VX + 2.2, 0.35, 2.0], color: '#64748b', label: 'CPU対戦', labelSize: 0.36, labelBg: '#000000cc', labelOffset: [0, 0.8, 0] });
-      g.box({ id: 'v-lan', parent: 'V', size: [1.8, 0.7, 1.1], pos: [VX + 6.2, 0.35, 2.0], color: '#64748b', label: 'LAN対戦', labelSize: 0.36, labelBg: '#000000cc', labelOffset: [0, 0.8, 0] });
+      g.label('ひとりで遊ぶ.bat', [VX - 4.2, 2.7, -0.6], { id: 'v-pc-lbl', parent: 'V', size: 0.38, bg: '#000000cc' });
+      g.sphere({ id: 'v-p1', parent: 'V', radius: 0.45, pos: [VX - 4.2, 0.45, 1.6], color: P1C });
+      g.label('このパソコンだけで遊ぶ', [VX - 4.2, 0.3, 3.6], { id: 'v-l-sub', parent: 'V', size: 0.36, color: '#cbd5e1', bg: '#000000aa' });
+      g.box({ id: 'v-srv', parent: 'V', size: [2.0, 1.6, 1.4], pos: [VX + 4.2, 0.8, -1.6], color: C.server, label: 'みんなで遊ぶ（LAN対戦）.bat', labelSize: 0.38, labelBg: '#000000cc', labelOffset: [0, 1.5, 0] });
+      g.box({ id: 'v-cpu', parent: 'V', size: [1.8, 0.7, 1.1], pos: [VX + 2.2, 0.35, 2.0], color: '#64748b', label: 'このパソコン', labelSize: 0.36, labelBg: '#000000cc', labelOffset: [0, 0.8, 0] });
+      g.box({ id: 'v-lan', parent: 'V', size: [1.8, 0.7, 1.1], pos: [VX + 6.2, 0.35, 2.0], color: '#64748b', label: 'スマホ・ほかのPC', labelSize: 0.36, labelBg: '#000000cc', labelOffset: [0, 0.8, 0] });
       g.flow([VX + 3.6, 0.9, -0.9], [VX + 2.4, 0.8, 1.4], { id: 'v-f1', parent: 'V', color: C.data, lift: 0.6, count: 4 });
       g.flow([VX + 4.8, 0.9, -0.9], [VX + 6.0, 0.8, 1.4], { id: 'v-f2', parent: 'V', color: C.data, lift: 0.6, count: 4 });
-      g.label('ブラウザで開いて遊ぶ', [VX + 4.2, 0.3, 3.8], { id: 'v-r-sub', parent: 'V', size: 0.36, color: '#cbd5e1', bg: '#000000aa' });
+      g.label('同じ Wi-Fi の機器からも開ける', [VX + 4.2, 0.3, 3.8], { id: 'v-r-sub', parent: 'V', size: 0.36, color: '#cbd5e1', bg: '#000000aa' });
 
       // ======================= カードの強さ =======================
       g.group('B', {});
@@ -184,9 +183,9 @@
       g.label('プレイヤー1\n手札6＋獲得5', [JX - 2.6, 0.3, JZ + 1.6], { id: 'j-nm1', parent: 'J', size: 0.34, color: '#93c5fd', bg: '#000000aa' });
       g.label('プレイヤー2\n手札6＋獲得1', [JX + 2.6, 0.3, JZ + 1.6], { id: 'j-nm2', parent: 'J', size: 0.34, color: '#fca5a5', bg: '#000000aa' });
       g.label('灰色＝手札　金色＝獲得したカード', [JX, 0.3, JZ + 3.6], { id: 'j-legend', parent: 'J', size: 0.34, bg: '#000000aa' });
-      g.label('差がついた！\nプレイヤー1の勝ち', [JX, 4.6, JZ], { id: 'j-res', parent: 'J', size: 0.5, color: C.good, bg: '#000000cc' });
+      g.label('いまはプレイヤー1が\n4枚リード！', [JX, 4.6, JZ], { id: 'j-res', parent: 'J', size: 0.5, color: C.good, bg: '#000000cc' });
 
-      // ======================= 決着がつかないとき =======================
+      // ======================= 差が動かないラウンドと引き分け =======================
       g.group('K', {});
       g.plate({ id: 'k-floor', parent: 'K', size: [16, 12.5], pos: [KX + 0.6, 0.01, KZ + 0.8], color: '#1a1a2e', opacity: 0.95 });
       var KA = [[['♠', '8'], ['♥', '3'], P1C], [['♦', '5'], ['♣', '10'], P2C], [['♥', '7'], ['♠', '7'], GOLD]];
@@ -199,9 +198,9 @@
           pcard('k-c2' + ri + b, 'K', f[1][0], f[1][1], [x, CY, z - 0.85], { w: 0.95 });
         });
       });
-      g.label('1勝・1敗・1相打ち\n→ 次のラウンドへ', [KX + 4.4, 0.6, KZ - 2.6], { id: 'k-resA', parent: 'K', size: 0.4, bg: '#000000cc' });
-      g.label('3つとも相打ち\n→ 次のラウンドへ', [KX + 4.4, 0.6, KZ + 2.4], { id: 'k-resB', parent: 'K', size: 0.4, bg: '#000000cc' });
-      g.label('3枚出せなくなったら → 引き分けで終わり', [KX + 0.6, 0.3, KZ + 5.9], { id: 'k-end', parent: 'K', size: 0.38, color: GOLD, bg: '#000000cc' });
+      g.label('1勝・1敗・1相打ち\n→ 枚数の差はそのまま', [KX + 4.4, 0.6, KZ - 2.6], { id: 'k-resA', parent: 'K', size: 0.4, bg: '#000000cc' });
+      g.label('3つとも相打ち\n→ 枚数の差はそのまま', [KX + 4.4, 0.6, KZ + 2.4], { id: 'k-resB', parent: 'K', size: 0.4, bg: '#000000cc' });
+      g.label('最後のラウンドのあと、同じ枚数なら → 引き分け', [KX + 0.6, 0.3, KZ + 5.9], { id: 'k-end', parent: 'K', size: 0.38, color: GOLD, bg: '#000000cc' });
 
       // ======================= 手札と山札 =======================
       g.group('D', {});
@@ -219,14 +218,18 @@
       g.label('プレイヤー2の手札', [DX + 2.25, 0.3, DZ - 4.1], { id: 'd-p2', parent: 'D', size: 0.38, color: '#fca5a5', bg: '#000000aa' });
       g.label('3枚出したあと\n1枚ずつ交互に引いて\n6枚にもどす', [DX - 4.4, 0.3, DZ + 3.0], { id: 'd-note', parent: 'D', size: 0.32, color: GOLD, bg: '#000000cc' });
 
-      // ======================= 1台版の交代プレイ =======================
+      // ======================= コールド勝ち =======================
       g.group('H', {});
       g.plate({ id: 'h-floor', parent: 'H', size: [14, 8], pos: [HX, 0.01, HZ + 0.6], color: '#1a1a2e', opacity: 0.95 });
-      g.sphere({ id: 'h-p1', parent: 'H', radius: 0.6, pos: [HX - 5, 0.6, HZ + 0.6], color: P1C, label: 'プレイヤー1', labelSize: 0.36, labelBg: '#000000aa' });
-      g.sphere({ id: 'h-p2', parent: 'H', radius: 0.6, pos: [HX + 5, 0.6, HZ + 0.6], color: P2C, label: 'プレイヤー2', labelSize: 0.36, labelBg: '#000000aa' });
-      laptop('h-pc', 'H', [HX - 2.4, 0, HZ]);
-      g.label('①プレイヤー1が3枚えらぶ', [HX, 3.0, HZ], { id: 'h-say', size: 0.4, color: GOLD, bg: '#000000cc' });
-      g.label('相手が選んだカードは、結果が出るまで裏向き', [HX, 0.3, HZ + 3.8], { id: 'h-note', parent: 'H', size: 0.34, color: '#cbd5e1', bg: '#000000aa' });
+      [[-2.8, 8, P1C], [2.8, 6, '#94a3b8']].forEach(function (col, p) {
+        for (var k = 0; k < col[1]; k++) {
+          g.box({ id: 'h-b' + p + '-' + k, parent: 'H', size: [1.8, 0.24, 1.2], pos: [HX + col[0], 0.15 + k * 0.3, HZ], color: col[2], edgeColor: '#000000' });
+        }
+      });
+      g.label('いまの差 8枚', [HX - 2.8, 3.1, HZ], { id: 'h-n0', parent: 'H', size: 0.45, color: '#93c5fd', bg: '#000000cc' });
+      g.label('取り返せるのは 6枚まで', [HX + 2.8, 2.5, HZ], { id: 'h-n1', parent: 'H', size: 0.45, bg: '#000000cc' });
+      g.label('のこり1ラウンドで、3つとも勝っても…', [HX, 0.3, HZ + 2.6], { id: 'h-note', parent: 'H', size: 0.38, color: '#cbd5e1', bg: '#000000aa' });
+      g.label('もう逆転できない → ここで決着！', [HX, 4.3, HZ], { id: 'h-say', parent: 'H', size: 0.5, color: GOLD, bg: '#000000cc' });
 
       // ======================= CPU の難易度 =======================
       g.group('CP', {});
@@ -242,14 +245,14 @@
       // ======================= LAN対戦 =======================
       g.group('L', {});
       g.plate({ id: 'l-floor', parent: 'L', size: [15, 9], pos: [LX, 0.01, LZ + 0.6], color: '#1b2c4a', opacity: 0.95 });
-      g.box({ id: 'l-host', parent: 'L', size: [3, 1.6, 1.8], pos: [LX, 0.8, LZ - 2.2], color: C.server, label: 'ホスト役のPC\npy -3 run.py', labelSize: 0.36, labelBg: '#000000cc', labelOffset: [0, 1.5, 0] });
+      g.box({ id: 'l-host', parent: 'L', size: [3, 1.6, 1.8], pos: [LX, 0.8, LZ - 2.2], color: C.server, label: 'ホスト役のPC\nみんなで遊ぶ（LAN対戦）.bat', labelSize: 0.36, labelBg: '#000000cc', labelOffset: [0, 1.5, 0] });
       g.box({ id: 'l-p1', parent: 'L', size: [2.4, 1.0, 1.5], pos: [LX - 4.6, 0.5, LZ + 1.8], color: P1C, label: 'プレイヤー1\n「部屋を作成」', labelSize: 0.32, labelBg: '#000000cc', labelOffset: [0, 1.1, 0] });
       g.box({ id: 'l-p2', parent: 'L', size: [2.4, 1.0, 1.5], pos: [LX + 4.6, 0.5, LZ + 1.8], color: P2C, label: 'プレイヤー2\n名前と部屋コードで「参加」', labelSize: 0.32, labelBg: '#000000cc', labelOffset: [0, 1.1, 0] });
       g.flow([LX - 1.6, 1.0, LZ - 1.6], [LX - 4.0, 1.0, LZ + 1.2], { id: 'l-f1', parent: 'L', color: C.data, lift: 0.8, count: 5 });
       g.flow([LX + 1.6, 1.0, LZ - 1.6], [LX + 4.0, 1.0, LZ + 1.2], { id: 'l-f2', parent: 'L', color: C.data, lift: 0.8, count: 5 });
       g.arrow([LX - 3.0, 0.6, LZ + 2.4], [LX + 3.0, 0.6, LZ + 2.4], { id: 'l-arrow', parent: 'L', color: GOLD, lift: 0.9, radius: 0.06 });
       g.label('部屋コード AB3K を伝える', [LX, 1.85, LZ + 2.4], { id: 'l-code', parent: 'L', size: 0.36, color: GOLD, bg: '#000000cc' });
-      g.label('同じ Wi-Fi で http://192.168.x.x:5000 を開く', [LX, 0.3, LZ + 4.5], { id: 'l-url', parent: 'L', size: 0.36, color: C.data, bg: '#000000aa' });
+      g.label('同じ Wi-Fi で http://192.168.x.x/ を開く', [LX, 0.3, LZ + 4.5], { id: 'l-url', parent: 'L', size: 0.36, color: C.data, bg: '#000000aa' });
     },
 
     steps: [
@@ -260,7 +263,7 @@
           '<ul><li>場には <b>戦場が3つ</b> ある</li>' +
           '<li>毎ラウンド、2人が <b>同時に3枚</b> えらんで、戦場1・2・3に <b>1枚ずつ</b> 出す</li>' +
           '<li>それぞれの戦場で <b>数字が大きいほうが勝ち</b>。勝つと、相手のカードももらえる</li></ul>' +
-          '<p><b>勝ち負け</b>：ラウンドのあと、<b>持っているカードの枚数（手札＋もらったカード）</b> が相手より多ければ勝ち！</p>' +
+          '<p><b>勝ち負け</b>：ふつうは <b>8ラウンド</b> 戦って、最後に <b>持っているカードの枚数（手札＋もらったカード）</b> が多いほうの勝ち！</p>' +
           '<p>図の手前が <b>あなた（プレイヤー1）</b>、奥が <b>相手（プレイヤー2）</b> だよ。</p>' +
           '<div class="gg-note">このページは、ドラッグで回転・ホイールで拡大縮小できるよ。←→キーでもステップを進められる。</div>',
         camera: CAM_MB,
@@ -271,14 +274,14 @@
         },
       },
       {
-        title: '2つの遊び方：どれを起動する？',
+        title: '起動のしかた：ひとりで？ みんなで？',
         html:
-          '<p>このゲームには <b>2つの版</b> があるよ。</p>' +
-          '<table><tr><th>版</th><th>起動のしかた</th><th>遊べるもの</th></tr>' +
-          '<tr><td><b>1台版</b></td><td>フォルダの <code>index.html</code> をダブルクリック</td><td>1つの画面を2人で交代して使う対戦だけ</td></tr>' +
-          '<tr><td><b>サーバー版</b></td><td><code>py -3 run.py</code> を実行して、ブラウザで <code>http://localhost:5000</code></td><td><b>CPU対戦</b>（4つの難易度）と <b>LAN対戦</b></td></tr></table>' +
-          '<p>サーバー版のほうが新しくて、こっちが本番だよ。1台版は古い版で、ルールが少しちがう（あとで説明するね）。</p>' +
-          '<div class="gg-note">サーバー版は Python と Flask が必要。はじめての時は <code>py -3 -m pip install -r requirements.txt</code> で入れてね。ポートを変えたいときは <code>py -3 run.py 5001</code>。</div>',
+          '<p>フォルダの <b>.bat をダブルクリック</b> すると、黒い画面（サーバー）が出て、ブラウザが自動で開くよ。</p>' +
+          '<table><tr><th>ファイル</th><th>どんなとき？</th></tr>' +
+          '<tr><td><b>ひとりで遊ぶ.bat</b></td><td>このパソコンだけで <b>CPU対戦</b>（4つの難易度）</td></tr>' +
+          '<tr><td><b>みんなで遊ぶ（LAN対戦）.bat</b></td><td>同じ Wi-Fi のスマホや、ほかのパソコンとも対戦したいとき</td></tr></table>' +
+          '<p>どちらでも同じ画面が開くよ。ちがいは「ほかの機器からつなげるか」だけ。終わるときは、黒い画面で <b>Ctrl＋C</b>。</p>' +
+          '<div class="gg-note">動かすには Python と Flask が必要。はじめての時は <code>py -3 -m pip install -r requirements.txt</code> で入れてね。「ポートは既に使われています」と出たら、前に開いた黒い画面を閉じてからもう一度。</div>',
         camera: { pos: [VX, 10, 14], target: [VX, 0.8, 0.8] },
         show: ['V'],
       },
@@ -300,10 +303,10 @@
       {
         title: '画面の見方',
         html:
-          '<p>サーバー版の対戦画面は、上から順にこうなっているよ（1台版もほぼ同じ）。</p>' +
+          '<p>対戦画面は、上から順にこうなっているよ。</p>' +
           '<table><tr><th>場所</th><th>なにがある？</th></tr>' +
           '<tr><td>いちばん上</td><td>2人の名前と <b>枚数</b>（手札＋もらったカード）。この数字で勝ち負けが決まる</td></tr>' +
-          '<tr><td>その下</td><td>案内メッセージ。前のラウンドの結果や、次にすることが出る</td></tr>' +
+          '<tr><td>その下</td><td>案内メッセージ。「ラウンド 3 / 8」のような今の回と、前のラウンドの結果、次にすることが出る</td></tr>' +
           '<tr><td>まん中</td><td><b>戦場1・2・3</b>。<b>上がプレイヤー1、下がプレイヤー2</b> のカード</td></tr>' +
           '<tr><td>下</td><td>自分の <b>手札</b> と <b>決定！</b> ボタン</td></tr></table>' +
           '<p>勝負のあと、戦場の枠の色で結果がわかるよ。<b>青＝プレイヤー1の勝ち</b>、<b>赤＝プレイヤー2の勝ち</b>、<b>金＝相打ち</b>。</p>',
@@ -314,7 +317,7 @@
         title: '3枚えらんで、3つの戦場に出す',
         html:
           '<ol><li>手札のカードを <b>クリックして3枚えらぶ</b></li>' +
-          '<li><b>えらんだ順</b> に、戦場1 → 戦場2 → 戦場3 に出る（サーバー版はカードに番号が出るよ）</li>' +
+          '<li><b>えらんだ順</b> に、戦場1 → 戦場2 → 戦場3 に出る（カードに番号が出るよ）</li>' +
           '<li>もう一度クリックすると、えらぶのをやめられる</li>' +
           '<li>3枚えらぶと <b>決定！</b> が押せる</li></ol>' +
           '<p>相手も <b>同時に</b> 3枚えらんでいるよ。相手のカードは、2人とも決定するまで <b>裏向き</b> で見えない。</p>' +
@@ -382,11 +385,11 @@
       {
         title: '勝ち負けの決まり方',
         html:
-          '<p>ラウンドが終わるたびに、2人の <b>枚数（手札＋獲得したカード）</b> をくらべるよ。</p>' +
-          '<ul><li><b>相手より多ければ、その場で勝ち！</b> ゲーム終了</li>' +
-          '<li>同じ枚数なら、次のラウンドへ</li></ul>' +
-          '<p>さっきの例（サーバー版）だと、プレイヤー1は 手札6＋獲得5＝<b>11枚</b>、プレイヤー2は 手札6＋獲得1＝<b>7枚</b>。プレイヤー1の勝ちだよ。</p>' +
-          '<div class="gg-note"><b>つまり…</b> 2人の手札の枚数はいつも同じだから、<b>1つのラウンドで相手より多くの戦場に勝ったら、すぐ勝ち</b> なんだ。2勝1敗でも、1勝0敗2相打ちでも勝ち。1回1回が大勝負だよ！</div>',
+          '<p>ふつうは <b>8ラウンド</b> 戦って、最後に <b>枚数（手札＋獲得したカード）</b> が多いほうの勝ち！</p>' +
+          '<ul><li>図は1ラウンド目のあと。プレイヤー1は 手札6＋獲得5＝<b>11枚</b>、プレイヤー2は 手札6＋獲得1＝<b>7枚</b>。<b>4枚リード</b> だけど、まだ終わりじゃないよ</li>' +
+          '<li>1つのラウンドで3つとも勝つと、差は <b>6枚</b> も動く。負けていても、あとのラウンドで <b>逆転できる</b></li>' +
+          '<li>どちらかが3枚出せなくなったら、そこで終わり。枚数をくらべるよ</li></ul>' +
+          '<div class="gg-note">いまの枚数は、画面のいちばん上にいつも出ているよ。</div>',
         camera: { pos: [JX, 5.5, JZ + 10.5], target: [JX, 1.8, JZ + 0.5] },
         show: ['J'],
         update: function (g, t) {
@@ -401,14 +404,14 @@
         },
       },
       {
-        title: '決着がつかないとき',
+        title: '差が動かないラウンドと、引き分け',
         html:
-          '<p>勝った戦場の数が <b>2人とも同じ</b> だと、枚数も同じになって、<b>次のラウンド</b> に進むよ。</p>' +
-          '<ul><li><b>1勝・1敗・1相打ち</b> → 次のラウンドへ</li>' +
-          '<li><b>3つとも相打ち</b> → 次のラウンドへ</li></ul>' +
+          '<p>勝った戦場の数が <b>2人とも同じ</b> だと、枚数の差は <b>変わらない</b> よ。</p>' +
+          '<ul><li><b>1勝・1敗・1相打ち</b> → 差はそのまま</li>' +
+          '<li><b>3つとも相打ち</b> → 差はそのまま</li></ul>' +
+          '<p>最後のラウンドまで終わって <b>同じ枚数なら、引き分け</b>。</p>' +
           '<p>図の色は、<b>青＝プレイヤー1の勝ち</b>・<b>赤＝プレイヤー2の勝ち</b>・<b>金＝相打ち</b>（手前のカードがプレイヤー1）。</p>' +
-          '<p>手札が減って <b>3枚出せなくなったら、引き分け</b> で終わり。どちらの版でも、いちばん長くて <b>8ラウンド</b> だよ。</p>' +
-          '<div class="gg-note">1台版は「次のラウンドへ」ボタンで進む。サーバー版は、そのまま次の3枚をえらべるよ。</div>',
+          '<div class="gg-note">ラウンドが終わったら、ボタンを押さなくても、そのまま次の3枚をえらべるよ。</div>',
         camera: { pos: [KX + 0.8, 11.5, KZ + 11.5], target: [KX + 0.8, 0, KZ + 1.0] },
         show: ['K'],
         update: function (g, t) {
@@ -417,17 +420,13 @@
         },
       },
       {
-        title: '手札と山札（サーバー版）',
+        title: '手札と山札',
         html:
-          '<p>サーバー版では、最初に <b>6枚ずつ</b> 配って、残りの <b>40枚が山札</b> になるよ。</p>' +
+          '<p>最初に <b>6枚ずつ</b> 配って、残りの <b>40枚が山札</b> になるよ。</p>' +
           '<ul><li>3枚出すと、手札は3枚に減る</li>' +
           '<li>ラウンドのあと、手札が6枚より少なければ、山札から <b>1枚ずつ交互に</b> 引いて6枚にもどす</li>' +
-          '<li>山札がなくなったら、もう引けない</li></ul>' +
-          '<table><tr><th></th><th>サーバー版</th><th>1台版</th></tr>' +
-          '<tr><td>最初の手札</td><td>6枚</td><td><b>26枚</b>（全部配る）</td></tr>' +
-          '<tr><td>山札</td><td>40枚から補充</td><td>なし</td></tr>' +
-          '<tr><td>出し方</td><td>2人同時</td><td>交代で</td></tr></table>' +
-          '<div class="gg-note">勝ち負けの決まり方と、相打ちのルールは、どちらの版も同じだよ。</div>',
+          '<li>山札がなくなったら、もう引けない。だから8ラウンドで3枚出せなくなって、おしまい</li></ul>' +
+          '<div class="gg-note">2人とも引きたいのに山札が1枚しかないときは、その1枚は引かないよ（片方だけ多くならないように）。</div>',
         camera: { pos: [DX, 11.5, DZ + 11.5], target: [DX, 0, DZ + 0.3] },
         show: ['D'],
         enter: function () { lastDeck = -1; },
@@ -444,45 +443,37 @@
         },
       },
       {
-        title: '1台版：交代で遊ぶ',
+        title: 'コールド勝ち：もう逆転できないとき',
         html:
-          '<p><code>index.html</code> を開くと、すぐにプレイヤー1の番から始まるよ。</p>' +
-          '<ol><li><b>プレイヤー1</b> が3枚えらんで <b>決定！</b></li>' +
-          '<li>「プレイヤー2に画面を渡してください」と出るので、画面を相手に渡す</li>' +
-          '<li>プレイヤー2が <b>プレイヤー2の番にする</b> を押して、3枚えらんで <b>決定！</b></li>' +
-          '<li>オープンして結果が出る。決着がつかなければ <b>次のラウンドへ</b></li></ol>' +
-          '<p>決着すると結果が出るよ。<b>閉じる</b> → <b>もう一度遊ぶ</b> で最初から。</p>' +
-          '<div class="gg-note">手札は自分の番に画面に出るから、相手の番のときは見ないようにしてね。</div>',
-        camera: { pos: [HX, 7.5, HZ + 10.5], target: [HX, 1.0, HZ + 0.6] },
-        show: ['H', 'h-say'],
-        enter: function () { lastSay = -1; },
+          '<p>のこりのラウンドを <b>ぜんぶ勝っても追いつけない</b> 差がついたら、8ラウンドの前でも <b>そこで決着</b>！</p>' +
+          '<p>1ラウンドで取り返せるのは <b>6枚まで</b>。だから、こうなるよ。</p>' +
+          '<table><tr><th>のこり</th><th>終わる差</th></tr>' +
+          '<tr><td>1ラウンド</td><td>6枚より多い</td></tr>' +
+          '<tr><td>2ラウンド</td><td>12枚より多い</td></tr>' +
+          '<tr><td>3ラウンド</td><td>18枚より多い</td></tr></table>' +
+          '<div class="gg-note">ちょうど6枚・12枚・18枚なら、まだ引き分けにできるから続くよ。あきらめないで！</div>',
+        camera: { pos: [HX, 7.5, HZ + 10.5], target: [HX, 1.6, HZ + 0.6] },
+        show: ['H'],
         update: function (g, t) {
-          var tt = t % 8, say;
-          if (tt < 2) { say = 0; g.setPos('h-pc', [HX - 2.4, 0, HZ]); }
-          else if (tt < 3.5) { say = 1; g.lerpPos('h-pc', [HX - 2.4, 0, HZ], [HX + 2.4, 0, HZ], g.phase(tt, 2, 1.3)); }
-          else if (tt < 5.5) { say = 2; g.setPos('h-pc', [HX + 2.4, 0, HZ]); }
-          else { say = 3; g.lerpPos('h-pc', [HX + 2.4, 0, HZ], [HX, 0, HZ], g.phase(tt, 5.5, 0.8)); }
-          var pc = g.get('h-pc').position;
-          g.get('h-say').position.set(pc.x, 3.0, pc.z);
-          if (say !== lastSay) {
-            lastSay = say;
-            g.setLabel('h-say', ['①プレイヤー1が3枚えらぶ', '②画面を相手に渡す', '③プレイヤー2が3枚えらぶ', '④オープン！ 結果発表'][say], { size: 0.4, color: GOLD, bg: '#000000cc' });
-          }
-          if (say === 0) g.pulse('h-p1', t, 0.1);
-          if (say === 2) g.pulse('h-p2', t, 0.1);
+          for (var a = 0; a < 8; a++) g.get('h-b0-' + a).visible = t > 0.2 + a * 0.12;
+          for (var b = 0; b < 6; b++) g.get('h-b1-' + b).visible = t > 1.6 + b * 0.15;
+          g.get('h-n0').visible = t > 1.2;
+          g.get('h-n1').visible = t > 2.5;
+          g.get('h-say').visible = t > 3.0;
+          if (t > 3.0) g.pulse('h-say', t, 0.05);
         },
       },
       {
         title: 'CPU対戦と4つの難易度',
         html:
-          '<p>サーバー版のトップ画面の <b>CPU対戦</b> で、名前を入れて難易度ボタンを押すと、すぐ始まるよ。あなたがプレイヤー1、CPUがプレイヤー2。</p>' +
+          '<p>トップ画面の <b>CPU対戦</b> で、名前を入れて難易度ボタンを押すと、すぐ始まるよ。あなたがプレイヤー1、CPUがプレイヤー2。</p>' +
           '<table><tr><th>難易度</th><th>CPUの出し方</th></tr>' +
-          '<tr><td>初級</td><td>手札からランダムに3枚</td></tr>' +
-          '<tr><td>中級</td><td>いちばん弱い3枚（強いカードを温存）</td></tr>' +
-          '<tr><td>上級</td><td>まん中くらいの強さの3枚</td></tr>' +
-          '<tr><td>鬼級</td><td>いちばん強い3枚</td></tr></table>' +
+          '<tr><td>初級</td><td>でたらめに3枚、でたらめな場所へ</td></tr>' +
+          '<tr><td>中級</td><td>強い3枚を、<b>いつも強い順に</b> 戦場1・2・3へ</td></tr>' +
+          '<tr><td>上級</td><td>強い3枚。<b>あなたの置き方のクセ</b> を読んで場所を決める</td></tr>' +
+          '<tr><td>鬼級</td><td>1ラウンド目は弱い3枚で様子見。そのあとは上級と同じ</td></tr></table>' +
           '<p>CPUは <b>あなたのカードを見ないで</b> えらぶよ（ズルはなし）。あなたが決定すると、すぐ結果が出る。</p>' +
-          '<div class="gg-note">このゲームは1ラウンドで決まりやすいから、弱いカードを出す <b>中級は意外と勝ちやすい</b> かも。いちばん手ごわいのは鬼級だよ。</div>',
+          '<div class="gg-note">攻略のヒント：中級は置く場所がいつも同じ。いちばん強いカードが来る戦場1には弱いカードを捨てて、2と3で勝とう。上級と鬼級には、強いカードの場所を毎回変えると読まれにくいよ。</div>',
         camera: { pos: [CX, 6.5, CZ + 12], target: [CX, 1.4, CZ + 0.8] },
         show: ['CP', 'c-desc'],
         enter: function () { lastLv = -1; },
@@ -501,12 +492,16 @@
         title: 'LAN対戦の始め方',
         html:
           '<p>同じ Wi-Fi につながっていれば、別々のPCやスマホで対戦できるよ。</p>' +
-          '<ol><li><b>ホスト役のPC（1台だけ）</b>で、<code>トランプ三戦場バトル</code> フォルダの <code>py -3 run.py</code> を実行</li>' +
-          '<li>2人とも、ブラウザで <code>http://192.168.x.x:5000</code>（ホスト役のPCのアドレス）を開く。ホスト役のPCは <code>http://localhost:5000</code> でもOK</li>' +
+          '<ol><li><b>ホスト役のPC（1台だけ）</b>で <b>みんなで遊ぶ（LAN対戦）.bat</b> をダブルクリック</li>' +
+          '<li>相手は、ブラウザで <code>http://192.168.x.x/</code>（黒い画面に出る、ホスト役のPCのアドレス）を開く。ホスト役のPCは自動で開いた画面でOK</li>' +
           '<li>片方が <b>LAN対戦（部屋作成）</b> に名前を入れて <b>部屋を作成</b>。<b>4文字の部屋コード</b> が出て、相手待ちの画面になる</li>' +
           '<li>もう片方は <b>LAN対戦（参加）</b> に自分の名前と部屋コードを入れて <b>参加</b>。下の「待機中の部屋」一覧の <b>参加</b> を押してもOK</li></ol>' +
           '<p>部屋を作った人が <b>プレイヤー1</b>、参加した人が <b>プレイヤー2</b>。そろったらすぐ始まるよ。</p>' +
-          '<div class="gg-note">参加する人の名前は、「LAN対戦（参加）」の名前欄に書いたものが使われるよ（空ならプレイヤー2）。相手待ちのまま5分たつと部屋は消えちゃう。つながらないときは、Windows の「アクセスを許可しますか？」で許可したか確認してね。黒い画面は遊んでいるあいだ閉じないこと。</div>',
+          '<ul><li>部屋コードに <b>I・L・O・0・1</b> は出てこない（見まちがえやすいから）</li>' +
+          '<li>画面を再読みこみしても、同じ席にもどれる</li>' +
+          '<li>相手が15秒つながっていないと「接続が切れているかも」と出る</li>' +
+          '<li>部屋は、相手待ちのまま画面を閉じて5分、決着して30分、だれも見に来なくて3時間で消えるよ</li></ul>' +
+          '<div class="gg-note">つながらないときは、Windows の「アクセスを許可しますか？」で許可したか確認してね。ほかのソフトが使っていると、アドレスの後ろに <code>:5000</code> が付くことがあるよ。黒い画面は遊んでいるあいだ閉じないこと。</div>',
         camera: { pos: [LX, 9.5, LZ + 11.5], target: [LX, 0.8, LZ + 0.6] },
         show: ['L'],
         update: function (g, t) { g.pulse('l-code', t, 0.05); },
@@ -514,12 +509,12 @@
       {
         title: 'まとめ',
         html:
-          '<ol><li>サーバー版は <code>py -3 run.py</code>、1台版は <code>index.html</code></li>' +
+          '<ol><li><b>ひとりで遊ぶ.bat</b> か <b>みんなで遊ぶ（LAN対戦）.bat</b> で起動</li>' +
           '<li>強さは <b>数字だけ</b>（2がいちばん弱く、Aがいちばん強い）</li>' +
           '<li>手札から <b>3枚</b> えらぶ。えらんだ順に <b>戦場1・2・3</b></li>' +
           '<li>戦場ごとに <b>大きいほうが2枚とももらう</b>。同じ数字は <b>相打ち</b></li>' +
-          '<li><b>1ラウンドで相手より多くの戦場に勝てば、その場で勝ち！</b></li>' +
-          '<li>3枚出せなくなったら <b>引き分け</b></li></ol>' +
+          '<li>ふつうは8ラウンド。<b>最後に枚数が多いほうの勝ち！</b> 同じなら引き分け</li>' +
+          '<li>もう逆転できない差がついたら、その場で決着</li></ol>' +
           '<p>それじゃあ、3つの戦場で読み合いを楽しんでね！</p>',
         camera: CAM_MB,
         show: ['MB'],

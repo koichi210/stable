@@ -24,7 +24,7 @@ ToolPage.start({
   root: '../../../',
   id: 'TrumpTriBattle',
   caption: '3つの戦場に同時に1枚ずつ出して、取ったカードの枚数で競うトランプ対戦',
-  lead: 'トランプ52枚を使い、<b>2人が同時に3枚を選んで3つの戦場に出す</b>対戦ゲームです。数字が大きいほうが両方のカードをもらい、手札＋獲得カードの枚数で相手を上回ったら勝ち。' +
+  lead: 'トランプ52枚を使い、<b>2人が同時に3枚を選んで3つの戦場に出す</b>対戦ゲームです。数字が大きいほうが両方のカードをもらい、ふつうは8ラウンド戦って、手札＋獲得カードの枚数が多いほうの勝ち。' +
         'ルールは Python の <code>engine/</code> だけが知っていて、Flask のサーバー（<code>server/</code>）が「部屋」と「席」を管理し、ブラウザ（<code>web/</code>）は届いた盤面を描くだけ。' +
         'CPU 対戦も LAN 対戦も、同じ部屋の仕組みで動きます。',
   say: ['ひとりで CPU と勝負したい', '同じ Wi-Fi の相手と対戦したい', '「同時に出す」ゲームの作り方を見たい'],
@@ -37,18 +37,16 @@ ToolPage.start({
       desc: 'トップ画面（<code>index.html</code>＋<code>lobby.js</code>）と対戦画面（<code>game.html</code>＋<code>game.js</code>）。ルールは持っていない。通信は <code>common.js</code> の <code>Api</code> にまとめてある。' },
     { id: 'session', type: 'store', label: 'sessionStorage', sub: '合言葉', at: [-3.2, 4.4],
       desc: '部屋に入るときにもらう合言葉（token）と席番号をしまう。タブごとに別なので、同じパソコンの2つのタブで対戦しても混ざらない。localStorage は開き直したとき用の予備。' },
-    { id: 'solo', type: 'screen', label: '1台版', sub: 'サーバーなし', at: [-2.2, -4.2],
-      desc: 'フォルダ直下の <code>index.html</code>・<code>game.js</code>・<code>style.css</code> は、サーバーを使わない古い「1台で交代プレイ」版。サーバーからは使われていない。' },
     { id: 'server', type: 'main', label: 'server/app.py', sub: 'Flask・rooms.py', at: [0, 0],
-      desc: 'Flask の入り口（<code>py -3 run.py</code> でポート 5000）。<code>rooms.py</code> が部屋と席をロック付きで管理し、選んだカードを engine に渡して、席ごとの見え方に直した盤面を返す。' },
+      desc: 'Flask の入り口（<code>run.py</code> で起動）。<code>rooms.py</code> が部屋と席をロック付きで管理し、選んだカードを engine に渡して、席ごとの見え方に直した盤面を返す。' },
     { id: 'engine', type: 'code', label: 'engine/game.py', sub: 'ルール・勝敗判定', at: [4.4, 0],
       desc: 'カードの配り方・戦場ごとの勝ち負け・山札の補充・勝敗判定をする純粋な Python。画面のことは一切知らない。' },
     { id: 'ai', type: 'code', label: 'engine/ai.py', sub: 'CPU の考え方', at: [7.4, -3.4],
-      desc: '手札を見て、出す3枚の番号を返すだけ。初級はランダム、中級は弱い3枚（温存）、上級はまん中くらいの3枚、鬼級は強い3枚。' },
+      desc: '手札を見て、出す3枚の番号を返すだけ。初級はでたらめ、中級は強い3枚を強い順に、上級は強い3枚を相手のクセを読んで、鬼級は1ラウンド目だけ弱い3枚で様子見。' },
     { id: 'cards', type: 'data', label: 'engine/cards.py', sub: '52枚の山札', at: [8.6, 1.8],
       desc: 'トランプ52枚を作る。強さは数字だけ（2〜10、J=11、Q=12、K=13、A=14）で、スートは関係ない。' },
   ],
-  links: [['p0', 'web'], ['p1', 'web'], ['web', 'session'], ['p0', 'solo'], ['p1', 'solo'], ['web', 'server', true], ['server', 'engine', true], ['engine', 'ai'], ['engine', 'cards']],
+  links: [['p0', 'web'], ['p1', 'web'], ['web', 'session'], ['web', 'server', true], ['server', 'engine', true], ['engine', 'ai'], ['engine', 'cards']],
   steps: [
     { by: 'p0', title: '部屋を作る・入る', flow: [['p0', 'web'], ['web', 'server']], shot: 'img/title.png',
       text: '「CPU 対戦」なら CPU が席1に座る部屋、「LAN 対戦」なら4文字の部屋コードの部屋を作る。相手は「相手を待っている部屋」の一覧から入る。',
@@ -60,22 +58,20 @@ ToolPage.start({
     { by: 'engine', title: '2人そろったらオープン', flow: [['server', 'engine'], ['engine', 'ai']],
       text: '先に選んだ側は相手を待つ。CPU 対戦では CPU（ai.py）がすぐに3枚選ぶ。2人分そろったら engine が戦場ごとに数字をくらべ、大きいほうが2枚とももらう。同じ数字なら相打ちで、自分のカードだけもらう。' },
     { by: 'engine', title: '補充して、勝ち負けを決める', flow: [['engine', 'cards'], ['engine', 'server']],
-      text: '手札が6枚より少なければ山札から引く（不公平にならないよう、2人で1枚ずつ交互）。そのあと手札＋獲得カードの枚数で相手を上回ったら勝ち。',
-      note: '同じ枚数のまま、どちらかが3枚出せなくなったら引き分け' },
+      text: '手札が6枚より少なければ山札から引く（不公平にならないよう、2人で1枚ずつ交互）。これをくり返し、どちらかが3枚出せなくなったら（ふつうは8ラウンド）、手札＋獲得カードの枚数が多いほうの勝ち。',
+      note: '同じ枚数なら引き分け。のこりを全部勝っても逆転できない差がついたら、そこで決着' },
     { by: 'server', title: '相手の手札は送らない', flow: [['server', 'web']], focus: ['server', 'web', 'p1'],
       text: '盤面は席ごとの見え方（<code>view(席)</code>）に直してから返す。相手の手札は枚数だけ、相手が選んだカードも中身は送らない。',
       note: 'ブラウザで隠しているのではないので、通信をのぞいても中身は分からない' },
     { by: 'web', title: '1秒ごとに相手の様子を見る', flow: [['web', 'server'], ['server', 'web']],
       text: 'LAN 対戦では1秒ごとに盤面を取りに行く（ポーリング）。状態が変わるたびに増える番号（rev）で、古い返事を捨てる。CPU 対戦は選んだ返事に結果が入っているので取りに行かない。',
       note: '15秒アクセスがない席はオフライン扱い。部屋は決着から30分で消える' },
-    { by: 'solo', title: '1台版：交代で遊ぶ', flow: [['p0', 'solo'], ['p1', 'solo']],
-      text: 'サーバーを起動しなくても、フォルダ直下の index.html を開けば1台のパソコンを2人で交代して遊べる。ルールは game.js に入っていて、サーバー版とは別のプログラム。' },
   ],
   pages: [
-    { href: 'tutorial.html', icon: '🎓', title: '遊び方チュートリアル', desc: 'カードの強さ・3つの戦場への出し方・相打ち・勝ち負けの決まり方・1台版とサーバー版・CPU の4つの難易度・LAN 対戦の始め方まで（全14ステップ）' },
-    { href: 'game-guide.html', icon: '🧩', title: '仕組み図解', desc: '戦場での勝ち負けと判定のタイミングから、CPU の性格・プログラムの全体構成・部屋コードと token・相手の手札を送らない仕組みまで、立体図で' },
+    { href: 'tutorial.html', icon: '🎓', title: '遊び方チュートリアル', desc: 'カードの強さ・3つの戦場への出し方・相打ち・勝ち負けの決まり方・コールド勝ち・CPU の4つの難易度・LAN 対戦の始め方まで（全14ステップ）' },
+    { href: 'game-guide.html', icon: '🧱', title: '内部設計', desc: '3枚えらんでから結果が出るまでの部品の動き・CPU がクセを読む方法・LAN 対戦の同期・相手のカードを送らない仕組み・部屋の片付けを、動く立体図で（全10ステップ）' },
   ],
-  note: 'ソースは非公開の <code>FeasibilityStudy/トランプ三戦場バトル</code>。サーバー版（<code>web/</code>＋<code>server/</code>＋<code>engine/</code>）が本番で、フォルダ直下の1台版は古い版として残してあります。',
+  note: 'ソースは非公開の <code>FeasibilityStudy/トランプ三戦場バトル</code>。画面は <code>web/</code>、サーバーは <code>server/</code>、ルールは <code>engine/</code> にあります。',
 });
 </script>
 </body>
