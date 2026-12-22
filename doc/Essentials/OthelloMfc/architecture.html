@@ -8,106 +8,67 @@
 <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
 <script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/controls/OrbitControls.js"></script>
 <script src="../lib/guide.js"></script>
+<script src="../lib/arch-scene.js"></script>
 </head>
 <body>
 <script>
 (function () {
   var C = GameGuide.colors;
-  var COL = { ui: '#4fa3ff', game: '#c77dff', rule: '#ff9f43', defs: '#8f89b3', ext: '#5d5a78' };
-  var BASE = { ui: 16.8, game: 12.6, rule: 8.4, defs: 4.2, ext: 0 };      // 各層の床の高さ
-  var BX = {};                                            // id -> { x, y, z }(箱の中心)
 
-  function cls(g, id, layer, x, w, label, color) {
-    var y = BASE[layer] + 0.62;
-    BX[id] = { x: x, y: y, z: 0 };
-    g.box({ id: id, size: [w, 1.1, 2.2], pos: [x, y, 0], radius: 0.14, color: color || COL[layer], label: label, labelSize: 0.3, labelOffset: [0, 1.15, 0] });
-  }
-  // 箱から箱への依存の矢印。上下の層なら箱の下面→上面、同じ層なら上を回す
-  function arr(g, id, a, b, label, color, lift) {
-    var A = BX[a], B = BX[b], from, to, zf = 1.4;
-    if (Math.abs(A.y - B.y) < 0.1) {
-      from = [A.x, A.y + 0.55, zf]; to = [B.x, B.y + 0.55, zf];
-    } else if (A.y > B.y) {
-      from = [A.x, A.y - 0.55, zf]; to = [B.x, B.y + 0.6, zf];
-    } else {
-      from = [A.x, A.y + 0.55, zf]; to = [B.x, B.y - 0.6, zf];
-    }
-    g.arrow(from, to, { id: id, color: color || C.gold, lift: lift == null ? 0.9 : lift, label: label, labelSize: 0.27, head: 0.32 });
-  }
-
-  var OVERVIEW = { pos: [-0.5, 10.5, 37], target: [-0.5, 9.2, 0] };
-
-  GameGuide.start({
+  ArchScene.start({
     title: 'OthelloMfc 内部設計',
-    subtitle: 'クラス・ファイルの層構成と依存関係(上の層が下の層を呼ぶ)',
-    camera: OVERVIEW,
-    floor: false,
-
-    build: function (g) {
-      function layer(id, key, label, color, lc) {
-        g.plate({ id: id, size: [35, 3.4], pos: [0, BASE[key] + 0.03, 0], color: color, opacity: 0.55, label: label, labelSize: 0.42, labelOffset: [-15.6, 0.3, 2.3], labelColor: lc });
-      }
-      layer('L-ui', 'ui', '画面(UI)層', '#26304f', '#bcd6ff');
-      layer('L-game', 'game', '対局の進行・状態', '#352a4f', '#e2ccff');
-      layer('L-rule', 'rule', 'ルール・思考', '#4a3524', '#ffd9ae');
-      layer('L-defs', 'defs', '共通の型・定数\n(othello_defs.h)', '#34304a', '#d5d0f2');
-      layer('L-ext', 'ext', '外部(MFC・OS・STL)', '#2b2a3d', '#cfcbe8');
-
-      // 画面(UI)層
-      cls(g, 'app', 'ui', -9.5, 4.6, 'OthelloApp\n(othello.h / .cc)');
-      cls(g, 'dlg', 'ui', -0.5, 7.2, 'OthelloDlg : CDialog\n(othello_dlg.h / .cc)');
-      cls(g, 'about', 'ui', 7.2, 4.0, 'AboutDlg\n(othello_dlg.cc 内)');
-      // 対局の進行
-      cls(g, 'gm', 'game', -7.5, 5.2, 'GameManager\n(game_manager.h / .cc)');
-      cls(g, 'kifu', 'game', 0, 4.0, 'KifuRecord\n(struct)');
-      // ルール・思考
-      cls(g, 'board', 'rule', -8, 4.4, 'Board\n(board.h / .cc)');
-      cls(g, 'com', 'rule', 0.5, 5.0, 'ComPlayer\n(com_player.h / .cc)');
-      cls(g, 'cand', 'rule', 7.2, 3.8, 'Candidate\n(com_player.h 内)');
-      // 共通の型
-      cls(g, 'stone', 'defs', -11.2, 3.2, 'Stone\n(enum class)');
-      cls(g, 'mode', 'defs', -7.6, 3.2, 'PlayMode\n(enum class)');
-      cls(g, 'state', 'defs', -4.0, 3.2, 'GameState\n(enum class)');
-      cls(g, 'flips', 'defs', -0.4, 3.4, 'FlipCounts\n(array<int,8>)');
-      cls(g, 'consts', 'defs', 3.4, 3.6, 'kBoardSize\nkMaxMoves ほか');
-      cls(g, 'helpers', 'defs', 8.0, 5.0, 'Opponent / ColumnChar\n/ ColorName');
-      // 外部
-      cls(g, 'mfc', 'ext', -11.6, 4.8, 'MFC(静的リンク)\nCWinApp / CDialog / CDC');
-      cls(g, 'timer', 'ext', -6.4, 4.6, 'Win32 タイマ\nSetTimer / WM_TIMER');
-      cls(g, 'res', 'ext', -1.4, 4.6, 'othello.rc\nresource.h / res/');
-      cls(g, 'file', 'ext', 3.6, 4.6, 'CStdioFile\nCFileDialog(.rkf)');
-      cls(g, 'stl', 'ext', 8.6, 4.4, 'STL\narray / vector\nmt19937');
-      cls(g, 'pch', 'ext', 13.2, 3.6, 'StdAfx.h / .cpp\n(PCH)');
-
-      // 依存の矢印
-      arr(g, 'a-app-dlg', 'app', 'dlg', 'DoModal()', C.gold, 1.6);
-      arr(g, 'a-dlg-gm', 'dlg', 'gm', 'game_', C.gold, 0.9);
-      arr(g, 'a-dlg-com', 'dlg', 'com', 'com_.Think()', C.enemy, 0.9);
-      arr(g, 'a-dlg-about', 'dlg', 'about', 'DoModal()', C.gold, 1.0);
-      arr(g, 'a-gm-board', 'gm', 'board', 'board_', C.gold, 0.9);
-      arr(g, 'a-gm-kifu', 'gm', 'kifu', 'kifu_[]', C.data, 0.9);
-      arr(g, 'a-com-board', 'com', 'board', 'board_(コピー)', C.data, 1.0);
-      arr(g, 'a-com-cand', 'com', 'cand', 'Candidates', C.data, 0.9);
-      arr(g, 'a-board-flips', 'board', 'flips', '方向ごとの数', C.data, 0.9);
-      arr(g, 'a-board-stone', 'board', 'stone', 'cells_', C.data, 0.9);
-      arr(g, 'a-gm-mode', 'gm', 'mode', '', C.data, 0.5);
-      arr(g, 'a-gm-state', 'gm', 'state', '', C.data, 0.5);
-      arr(g, 'a-dlg-mfc', 'dlg', 'mfc', '継承', C.gold, 2.4);
-      arr(g, 'a-dlg-timer', 'dlg', 'timer', 'COM/持ち時間', C.good, 2.2);
-      arr(g, 'a-dlg-res', 'dlg', 'res', 'IDD / メニュー', C.gold, 1.8);
-      arr(g, 'a-gm-file', 'gm', 'file', 'SaveKifu / LoadKifu', C.gold, 1.2);
-      arr(g, 'a-com-stl', 'com', 'stl', 'mt19937', C.gold, 0.8);
-      arr(g, 'a-board-helpers', 'board', 'helpers', 'Opponent', C.data, 1.0);
-    },
+    subtitle: '1手打ってから盤が変わるまで、どの部品がどう動くか',
+    zones: [
+      { id: 'out', label: '🌏 外（人・Windows・共有部品）', x: -22, z: -3.5, w: 9, d: 23 },
+      { id: 'app', label: '🎲 OthelloMfc の中', x: 0, z: -3.5, w: 30, d: 23 },
+      { id: 'disk', label: '💾 ファイル', x: 22, z: 5, w: 9, d: 6 },
+    ],
+    nodes: [
+      ['timer', -22, -12, '⏱️ Windows のタイマー\nSetTimer / WM_TIMER', C.server],
+      ['user', -22, -4, '🧑 遊ぶ人', C.me],
+      ['dark', -22, 5, '🧰 暗い配色の共通部品\nmfc_dark_theme.h', C.neutral],
+      ['dlg', -11, -4, '🪟 画面と操作\nOthelloDlg', C.third],
+      ['paint', -11, 5, '🎨 盤を描く\nOnPaint', C.gold],
+      ['com', 0, -12, '🤖 COM の1手\nComPlayer', C.good],
+      ['gm', 0, -4, '🎮 対局の進行\nGameManager', C.good],
+      ['board', 11, -4, '⚖️ 盤とルール\nBoard', C.good],
+      ['kifu', 11, 5, '📜 1手ごとの記録\nkifu_', C.data],
+      ['file', 22, 5, '📄 棋譜ファイル\n.rkf', C.data],
+    ],
+    links: [
+      ['click', 'user', 'dlg', 'クリック', C.me],
+      ['put', 'dlg', 'gm', 'マスを渡す', C.third],
+      ['rule', 'gm', 'board', '置く・裏返す', C.good],
+      ['flips', 'board', 'gm', '裏返した数', C.good, 3.4],
+      ['rec', 'gm', 'kifu', '1手を記録', C.good],
+      ['back', 'kifu', 'gm', '1手ぶん取り出す', C.data, 3.4],
+      ['next', 'gm', 'dlg', '次の番', C.good, 3.4],
+      ['draw', 'dlg', 'paint', '描き直す', C.third],
+      ['show', 'paint', 'user', '盤を表示', C.gold],
+      ['set', 'dlg', 'timer', '動かす・止める', C.third, 3.4],
+      ['tick', 'timer', 'dlg', '時間が来た', C.server],
+      ['ask', 'dlg', 'com', '盤を渡す', C.third],
+      ['try', 'com', 'board', '写しで試す', C.good],
+      ['move', 'com', 'dlg', '決めた1手', C.good, 3.4],
+      ['save', 'kifu', 'file', '保存', C.data],
+      ['load', 'file', 'kifu', '読込', C.data, 3.4],
+      ['theme', 'dark', 'dlg', '配色', C.neutral],
+    ],
 
     steps: [
       {
-        title: '全体: 5つの層',
-        camera: OVERVIEW,
-        show: ['a-app-dlg', 'a-dlg-gm', 'a-dlg-com', 'a-gm-board', 'a-com-board'],
+        title: '全体像：画面・進行・ルールの分担',
         html:
-          '<p>OthelloMfc(C++ / MFC、Visual Studio 2019 の v142、C++17)は、小さなクラスが<b>上から下へ</b>呼ぶ形で、きれいに分かれています。下の層は上の層を知りません。</p>' +
-          '<table><tr><th>層</th><th>クラス / ファイル</th></tr>' +
+          '<p>1つの窓で遊ぶオセロです。<b>画面はルールを知らず</b>、「置ける？」「次は誰？」を奥の部品に聞いて、答えを描くだけです。</p>' +
+          '<table><tr><th>部品</th><th>受け持ち</th></tr>' +
+          '<tr><td>🪟 画面</td><td>クリックとメニュー</td></tr>' +
+          '<tr><td>🎮 進行</td><td>今どちらの番か、何手目か</td></tr>' +
+          '<tr><td>⚖️ ルール</td><td>置けるか、どこが裏返るか</td></tr>' +
+          '<tr><td>🤖 COM</td><td>次の1手を考える</td></tr></table>' +
+          '<p>次のステップから、<b>白い荷物</b>が処理の順に運ばれます。</p>',
+        detail:
+          '<p>OthelloMfc(C++ / MFC、Visual Studio 2019 の v142、C++17)は、小さなクラスに分かれています。画面 → 進行 → ルールの順に呼び、<b>呼ばれる側は呼ぶ側を知りません</b>。</p>' +
+          '<table><tr><th>まとまり</th><th>クラス / ファイル</th></tr>' +
           '<tr><td>画面(UI)</td><td><code>OthelloApp</code>(<code>othello.cc</code>)、<code>OthelloDlg</code>(<code>othello_dlg.cc</code>)</td></tr>' +
           '<tr><td>対局の進行・状態</td><td><code>GameManager</code>(<code>game_manager.cc</code>)</td></tr>' +
           '<tr><td>ルール・思考</td><td><code>Board</code>(<code>board.cc</code>)、<code>ComPlayer</code>(<code>com_player.cc</code>)</td></tr>' +
@@ -117,21 +78,31 @@
           '<p class="gg-note">ドラッグで回転・ホイールで拡大。ステップごとに注目する箱が明るくなります。</p>',
       },
       {
-        title: '画面層(1): OthelloApp と AboutDlg',
-        camera: { pos: [-1, 17.5, 22], target: [-1, 16.8, 0] },
-        focus: ['app', 'dlg', 'about', 'a-app-dlg', 'a-dlg-about', 'L-ui', 'mfc'],
-        show: ['a-app-dlg', 'a-dlg-about'],
+        title: '① 石を置く：クリックから次の番まで',
+        run: ['click', 'put', 'rule', 'flips', 'rec', 'next'],
         html:
-          '<p><b>OthelloApp</b>(<code>CWinApp</code> を継承)は、グローバルな <code>the_app</code> が1つあるだけ。<code>InitInstance</code> で <code>OthelloDlg</code> を作って <code>DoModal()</code> し、閉じたら <code>FALSE</code> を返して<b>メッセージポンプを回さずに終了</b>します(ダイアログベースのアプリの定番)。</p>' +
-          '<p><b>AboutDlg</b>は「バージョン情報」だけの小さな <code>CDialog</code>(<code>othello_dlg.cc</code> の中)。<code>OnVersion</code> とシステムメニューの項目から開きます。</p>' +
-          '<p class="gg-files">📄 <code>othello.h</code> / <code>othello.cc</code> / <code>othello_dlg.cc</code> の <code>AboutDlg</code></p>',
+          '<ol><li><b>押したマスと離したマスが同じ</b>なら、その場所を渡す</li>' +
+          '<li>ルール係が8方向を数え、挟めた石を裏返す</li>' +
+          '<li><b>方向ごとに何個裏返したか</b>まで記録する</li>' +
+          '<li>次の番を決める。相手が置けなければパス</li></ol>' +
+          '<div class="gg-note">裏返した数を残すのは、あとで「一手戻す」を簡単にするためです。</div>',
+        detail:
+          '<p><b>GameManager</b> は「今の対局の状態」を1か所にまとめたクラスです。画面の都合は知りません。</p>' +
+          '<ul><li><b>状態</b>: <code>Board board_</code>、<code>turn_</code>(今の手番)、<code>move_count_</code>(盤に反映済みの手数)、<code>record_count_</code>(棋譜の手数。一手戻した分を含む)</li>' +
+          '<li><b>設定</b>: <code>PlayMode</code>(対戦モード)、<code>GameState</code>(開始前・対局中・停止・終局)、<code>com_level_</code>、<code>show_movable_</code></li>' +
+          '<li><b>操作</b>: <code>NewGame</code> / <code>PlayMove</code> / <code>Undo</code> / <code>Redo</code> / <code>IsComTurn</code></li>' +
+          '<li><b>棋譜</b>: <code>kifu_</code> は <code>std::array&lt;KifuRecord, kMaxMoves&gt;</code>。<code>GetKifuText</code> / <code>SaveKifu</code> / <code>LoadKifu</code></li></ul>' +
+          '<p><b>KifuRecord</b> は1手分の <code>{ pos, color, flips }</code>。裏返した数(<code>FlipCounts</code>)を持つので、戻す・送るは盤全体を保存せずに済みます。</p>' +
+          '<p class="gg-files">📄 <code>game_manager.h</code> / <code>game_manager.cc</code></p>',
       },
       {
-        title: '画面層(2): OthelloDlg',
-        camera: { pos: [0, 18, 21], target: [0, 16.8, 0] },
-        focus: ['dlg', 'gm', 'com', 'res', 'timer', 'mfc', 'a-dlg-gm', 'a-dlg-com', 'a-dlg-mfc', 'a-dlg-timer', 'a-dlg-res', 'L-ui'],
-        show: ['a-dlg-gm', 'a-dlg-com', 'a-dlg-mfc', 'a-dlg-timer', 'a-dlg-res'],
+        title: '② 画面に出す：下書きしてから一度に見せる',
+        run: ['draw', 'show'],
         html:
+          '<p>緑の盤 → 線 → 石 → 置ける場所の点、と<b>メモリ上で全部描いてから</b>、1回で画面に写します。描いている途中が見えないので、ちらつきません。</p>' +
+          '<ul><li>点は人の番が<b>青</b>、COM の番が<b>赤</b></li>' +
+          '<li>盤の大きさは窓に合わせて計算し直す</li></ul>',
+        detail:
           '<p><b>OthelloDlg</b>(<code>CDialog</code> 継承)は、画面と操作のすべてを受け持つクラスです。</p>' +
           '<ul><li><b>持っているもの</b>: <code>GameManager game_</code>、<code>ComPlayer com_</code>、<code>cell_size_</code>(1マスのpx)、<code>time_limit_sec_</code>、<code>black_remain_ms_</code> / <code>white_remain_ms_</code>、<code>pressed_cell_</code></li>' +
           '<li><b>メッセージマップ</b>(<code>BEGIN_MESSAGE_MAP</code>): <code>ON_WM_PAINT</code> / <code>ON_WM_SIZE</code> / <code>ON_WM_TIMER</code> / <code>ON_WM_LBUTTONDOWN・UP</code> と、メニュー項目ごとの <code>ON_COMMAND</code>。プレイモード・COMレベル・制限時間は <code>ON_COMMAND_RANGE</code> でまとめて受ける</li>' +
@@ -144,25 +115,43 @@
           '<p class="gg-files">📄 <code>othello_dlg.h</code> / <code>othello_dlg.cc</code> / <code>othello.rc</code>(<code>IDD_OTHELLO_DIALOG</code>、<code>IDR_MENU1</code>)</p>',
       },
       {
-        title: '対局の進行: GameManager',
-        camera: { pos: [-4, 13.6, 20], target: [-4, 12.6, 0] },
-        focus: ['gm', 'kifu', 'board', 'mode', 'state', 'file', 'a-gm-board', 'a-gm-kifu', 'a-gm-mode', 'a-gm-state', 'a-gm-file', 'L-game'],
-        show: ['a-gm-board', 'a-gm-kifu', 'a-gm-mode', 'a-gm-state', 'a-gm-file'],
+        title: '③ COM の番：写しの盤で考える',
+        run: ['set', 'tick', 'ask', 'try', 'move', 'put'],
         html:
-          '<p><b>GameManager</b> は「今の対局の状態」を1か所にまとめたクラスです。画面の都合は知りません。</p>' +
-          '<ul><li><b>状態</b>: <code>Board board_</code>、<code>turn_</code>(今の手番)、<code>move_count_</code>(盤に反映済みの手数)、<code>record_count_</code>(棋譜の手数。一手戻した分を含む)</li>' +
-          '<li><b>設定</b>: <code>PlayMode</code>(対戦モード)、<code>GameState</code>(開始前・対局中・停止・終局)、<code>com_level_</code>、<code>show_movable_</code></li>' +
-          '<li><b>操作</b>: <code>NewGame</code> / <code>PlayMove</code> / <code>Undo</code> / <code>Redo</code> / <code>IsComTurn</code></li>' +
-          '<li><b>棋譜</b>: <code>kifu_</code> は <code>std::array&lt;KifuRecord, kMaxMoves&gt;</code>。<code>GetKifuText</code> / <code>SaveKifu</code> / <code>LoadKifu</code></li></ul>' +
-          '<p><b>KifuRecord</b> は1手分の <code>{ pos, color, flips }</code>。裏返した数(<code>FlipCounts</code>)を持つので、戻す・送るは盤全体を保存せずに済みます。</p>' +
-          '<p class="gg-files">📄 <code>game_manager.h</code> / <code>game_manager.cc</code></p>',
+          '<p>COM は<b>盤の写し</b>をもらって考えます。いくら試しても、本物の盤は変わりません。</p>' +
+          '<table><tr><th>レベル</th><th>よいと考える手</th></tr>' +
+          '<tr><td>1</td><td>まん中に近い</td></tr>' +
+          '<tr><td>2</td><td>序盤は中央、中盤は少なく、終盤は多く返す</td></tr>' +
+          '<tr><td>3</td><td>まわりの空きマスが少ない</td></tr></table>' +
+          '<p>どのレベルも<b>角を最優先</b>。最初の3手はランダムです。</p>',
+        detail:
+          '<p><b>ComPlayer</b> の入り口は <code>Think(board, color, level, move_count, result)</code> だけ。置ける場所がなければ <code>false</code>。</p>' +
+          '<ol><li>盤面をコピーして <code>board_</code> に持つ</li>' +
+          '<li>レベルで<b>候補(<code>Candidate</code> = 座標＋評価値)の並べ方</b>を変える: <code>GetCenterCandidates</code>(中央寄り) / <code>GetFlipCandidates</code>(裏返す数の多い/少ない順) / <code>GetOpennessCandidates</code>(開放度。<code>CountEmptyAround</code> を使う)</li>' +
+          '<li><code>ChooseFrom</code> が1手を選ぶ。手数が <code>kRandomMoveCount</code>(2)以下のとき、つまり対局の最初の3手は <code>std::mt19937</code> でランダム。以降は <code>IsCorner</code> / <code>IsXSquare</code> / <code>IsCSquare</code> / <code>GivesCornerToEnemy</code> で分類し、角 &gt; 無難 &gt; 星 &gt; 角の隣 &gt; 角を与える の順に採用</li></ol>' +
+          '<p>局面の段階(序盤・中盤・終盤)は手数で決めます(<code>GetPhase</code>、無名名前空間の <code>Phase</code>)。<code>SortCandidates</code> は、同点の並びを昔のまま保つために単純な交換ソートです。</p>' +
+          '<p class="gg-files">📄 <code>com_player.h</code> / <code>com_player.cc</code></p>',
       },
       {
-        title: 'ルール: Board',
-        camera: { pos: [-6, 9.4, 20], target: [-6, 8.4, 0] },
-        focus: ['board', 'flips', 'stone', 'helpers', 'a-board-flips', 'a-board-stone', 'a-board-helpers', 'L-rule'],
-        show: ['a-board-flips', 'a-board-stone', 'a-board-helpers'],
+        title: '④ 時間の管理：必要なときだけ動かす',
+        run: ['set', 'tick'],
         html:
+          '<p>待つ仕事は Windows のタイマーに任せます。種類は3つです。</p>' +
+          '<table><tr><th>タイマー</th><th>間隔</th><th>動くとき</th></tr>' +
+          '<tr><td>COM</td><td>0.01秒</td><td>対局中で COM の番</td></tr>' +
+          '<tr><td>黒 / 白の持ち時間</td><td>0.1秒</td><td>制限時間ありで、その色の番</td></tr></table>' +
+          '<ul><li>人の番に COM 用を止めるので、待っている間は無駄に動かない</li>' +
+          '<li>パスのお知らせを出している間は、COM も持ち時間も止める</li></ul>',
+      },
+      {
+        title: '⑤ 一手戻す：記録を逆にたどる',
+        run: ['back', 'rule'],
+        html:
+          '<p>最後の1手の記録を取り出し、<b>置いた石を消して、裏返した数だけ相手の色へ戻します</b>。盤全体を毎回とっておく必要がありません。</p>' +
+          '<ul><li>「一手送る」は、同じ記録でもう一度置く</li>' +
+          '<li>戻した所で別の手を打つと、その先の記録は無効になる</li>' +
+          '<li>どちらも、使うと自動で一時停止になる</li></ul>',
+        detail:
           '<p><b>Board</b> は盤面(<code>Stone cells_[8][8]</code>)と、石を置く・裏返すルールだけを持ちます。座標は棋譜と同じ<b>1始まり</b>(<code>CPoint</code>)。</p>' +
           '<ul><li><b>問い合わせ</b>: <code>GetAt</code> / <code>IsInside</code> / <code>CanPut</code> / <code>GetFlips</code> / <code>GetMovablePositions</code> / <code>HasMovablePosition</code> / <code>GetNextTurn</code> / <code>CountStones</code></li>' +
           '<li><b>変更</b>: <code>Reset</code>(初期配置) / <code>Put</code>(置いて裏返す) / <code>Undo</code>(<code>Put</code> の取り消し)</li>' +
@@ -171,24 +160,14 @@
           '<p class="gg-files">📄 <code>board.h</code> / <code>board.cc</code></p>',
       },
       {
-        title: '思考: ComPlayer',
-        camera: { pos: [2, 9.4, 20], target: [2, 8.4, 0] },
-        focus: ['com', 'cand', 'board', 'stl', 'a-com-board', 'a-com-cand', 'a-com-stl', 'L-rule'],
-        show: ['a-com-board', 'a-com-cand', 'a-com-stl'],
+        title: '⑥ 棋譜：保存して、あとから打ち直す',
+        run: ['save', 'load', 'back', 'rule'],
         html:
-          '<p><b>ComPlayer</b> の入り口は <code>Think(board, color, level, move_count, result)</code> だけ。置ける場所がなければ <code>false</code>。</p>' +
-          '<ol><li>盤面をコピーして <code>board_</code> に持つ</li>' +
-          '<li>レベルで<b>候補(<code>Candidate</code> = 座標＋評価値)の並べ方</b>を変える: <code>GetCenterCandidates</code>(中央寄り) / <code>GetFlipCandidates</code>(裏返す数の多い/少ない順) / <code>GetOpennessCandidates</code>(開放度。<code>CountEmptyAround</code> を使う)</li>' +
-          '<li><code>ChooseFrom</code> が1手を選ぶ。序盤(<code>kRandomMoveCount</code> = 2手)は <code>std::mt19937</code> でランダム。以降は <code>IsCorner</code> / <code>IsXSquare</code> / <code>IsCSquare</code> / <code>GivesCornerToEnemy</code> で分類し、角 &gt; 無難 &gt; 星 &gt; 角の隣 &gt; 角を与える の順に採用</li></ol>' +
-          '<p>局面の段階(序盤・中盤・終盤)は手数で決めます(<code>GetPhase</code>、無名名前空間の <code>Phase</code>)。<code>SortCandidates</code> は、同点の並びを昔のまま保つために単純な交換ソートです。</p>' +
-          '<p class="gg-files">📄 <code>com_player.h</code> / <code>com_player.cc</code></p>',
-      },
-      {
-        title: '共通の型と定数: othello_defs.h',
-        camera: { pos: [-1, 5.4, 24], target: [-1, 4.4, 0] },
-        focus: ['stone', 'mode', 'state', 'flips', 'consts', 'helpers', 'board', 'gm', 'com', 'L-defs'],
-        show: ['a-board-flips', 'a-board-stone', 'a-board-helpers', 'a-gm-mode', 'a-gm-state'],
-        html:
+          '<p>記録を <code>3 : C.4 黒</code> のような<b>1手1行の文字</b>で保存します。読み込むときは、1行ずつ<b>本当に打ち直して</b>盤を作ります。</p>' +
+          '<ul><li>書式に合わない行は飛ばす</li>' +
+          '<li>打てない手があれば失敗にして、最初の盤に戻す</li>' +
+          '<li>読込後は「スタート」か、人の番なら盤のクリックで続きから</li></ul>',
+        detail:
           '<p>全クラスが使う<b>小さな型と定数</b>を、1つのヘッダにまとめてあります。</p>' +
           '<table><tr><th>名前</th><th>中身</th></tr>' +
           '<tr><td><code>Stone</code></td><td><code>kNone</code> / <code>kBlack</code> / <code>kWhite</code>(<code>enum class : char</code>)</td></tr>' +
@@ -201,11 +180,36 @@
           '<p class="gg-files">📄 <code>othello_defs.h</code></p>',
       },
       {
-        title: '外部・ビルド構成',
-        camera: { pos: [0, 5, 31], target: [0, 3.2, 0] },
-        focus: ['mfc', 'timer', 'res', 'file', 'stl', 'pch', 'dlg', 'gm', 'com', 'a-dlg-mfc', 'a-dlg-timer', 'a-dlg-res', 'a-gm-file', 'a-com-stl', 'L-ext'],
-        show: ['a-dlg-mfc', 'a-dlg-timer', 'a-dlg-res', 'a-gm-file', 'a-com-stl'],
+        title: '⑦ 起動と、暗い配色',
+        run: ['theme'],
         html:
+          '<p>起動すると窓を1つ開き、閉じたら終わるだけの、単純な作りです。</p>' +
+          '<p>「ダークモード」は、ほかの C++ ツールと同じ<b>共通部品</b>が受け持ちます。窓に届く知らせを先に見て、色だけを塗り替えます。</p>',
+        detail:
+          '<p><b>OthelloApp</b>(<code>CWinApp</code> を継承)は、グローバルな <code>the_app</code> が1つあるだけ。<code>InitInstance</code> で <code>OthelloDlg</code> を作って <code>DoModal()</code> し、閉じたら <code>FALSE</code> を返して<b>メッセージポンプを回さずに終了</b>します(ダイアログベースのアプリの定番)。</p>' +
+          '<p><b>AboutDlg</b>は「バージョン情報」だけの小さな <code>CDialog</code>(<code>othello_dlg.cc</code> の中)。<code>OnVersion</code> とシステムメニューの項目から開きます。</p>' +
+          '<p class="gg-files">📄 <code>othello.h</code> / <code>othello.cc</code> / <code>othello_dlg.cc</code> の <code>AboutDlg</code></p>',
+      },
+      {
+        title: '確かめ方：画面から切り離してある部分',
+        nodes: ['gm', 'board', 'com', 'kifu'],
+        html:
+          '<p>このツールに<b>自動テストはありません</b>。遊んで確かめます。</p>' +
+          '<p>それでも、進行・ルール・COM は<b>画面を知らない</b>作りです。どこがおかしいかを、画面と分けて調べられます。</p>' +
+          '<div class="gg-note">同じオセロの C# 版「Othello」には、自動テストがあります。</div>',
+      },
+      {
+        title: 'ファイル一覧とビルド',
+        html:
+          '<table><tr><th>ファイル</th><th>中身</th></tr>' +
+          '<tr><td><code>othello.cc</code></td><td>起動</td></tr>' +
+          '<tr><td><code>othello_dlg.cc</code></td><td>画面・操作・描画・タイマー</td></tr>' +
+          '<tr><td><code>game_manager.cc</code></td><td>進行と棋譜</td></tr>' +
+          '<tr><td><code>board.cc</code></td><td>盤とルール</td></tr>' +
+          '<tr><td><code>com_player.cc</code></td><td>COM</td></tr>' +
+          '<tr><td><code>othello_defs.h</code></td><td>共通の型と定数</td></tr></table>' +
+          '<p>Visual Studio 2019 で x64 をビルドすると、<b>exe 1つ</b>で動きます。</p>',
+        detail:
           '<table><tr><th>依存先</th><th>使い道</th></tr>' +
           '<tr><td>MFC(静的リンク)</td><td><code>CWinApp</code> / <code>CDialog</code> / <code>CDC</code>(描画) / <code>CFileDialog</code>・<code>CStdioFile</code>(棋譜) / <code>AfxMessageBox</code></td></tr>' +
           '<tr><td>Win32 タイマ</td><td><code>SetTimer</code> / <code>KillTimer</code> / <code>WM_TIMER</code>(COM・持ち時間)</td></tr>' +

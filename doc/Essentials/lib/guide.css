@@ -166,3 +166,12 @@ body:has(.gg-split.drag) { user-select: none; cursor: col-resize; }
   .gg-split { display: none; }
   .gg-panel { flex: none !important; width: auto !important; max-width: none !important; }
 }
+
+/* ---- 内部設計（arch-scene.js）の折りたたみ ---- */
+.gg-body .as-detail { border: 1px solid var(--line); border-radius: 8px; margin: 14px 0 0; }
+.gg-body .as-detail > summary { cursor: pointer; padding: 8px 12px; background: var(--panel-2); border-radius: 8px; font-size: 13.5px; font-weight: bold; }
+.gg-body .as-detail > :not(summary) { margin-left: 12px; margin-right: 12px; }
+.gg-body .as-detail > summary + * { margin-top: 10px; }
+.gg-body .as-detail table { width: calc(100% - 24px); }
+.gg-body .as-detail code, .gg-body td code { word-break: break-all; }
+.gg-body .as-detail td:first-child { min-width: 9.5em; }

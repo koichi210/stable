@@ -378,11 +378,11 @@
           '<table><tr><th>画面の値</th><th>撮影スレッドへ渡すもの</th></tr>' +
           '<tr><td>保存先 + 接頭辞 + タイムスタンプ</td><td><code>filePathPrefix</code>(<code>Logic.BuildFilePathPrefix</code>)</td></tr>' +
           '<tr><td>Capture対象のラジオ</td><td><code>captureTarget</code>(FullScreen / CurrentScreen / CurrentWindow)</td></tr>' +
-          '<tr><td>Sleep(msec)</td><td><code>sleepMsecText</code></td></tr>' +
+          '<tr><td>Sleep(msec)</td><td><code>InitialSleepMsec</code></td></tr>' +
           '<tr><td>繰り返し数</td><td><code>loopCount</code>(数値でなければメッセージを出して始めない)</td></tr>' +
-          '<tr><td>表(<code>_cwRows</code>)</td><td><code>gridRows</code>(<b>各行を文字列のリストにしたコピー</b>)</td></tr></table>' +
-          '<p>そのあと <code>CaptureRunner.Run</code> が <b>STA の新しい <code>Thread</code></b> を起こして、ループをそこで回します。撮影スレッドは<b>コントロールに直接さわらず</b>、進捗・完了・エラーの表示だけ <code>Dispatcher.Invoke</code> でUIスレッドに頼みます。</p>' +
-          '<div class="gg-note">以前はループ全体をUIスレッドの中で回していたため、ループ中は「中断」の再クリックが効きませんでした。今は画面が固まらないので、押した瞬間に止まります。</div>' +
+          '<tr><td>表(<code>_cwRows</code>)</td><td><code>Steps</code>(<b>各行を <code>CaptureRunner.Step</code> に写したコピー</b>)</td></tr></table>' +
+          '<p>保存先に同じ名前の画像があれば、ここで<b>1回だけ上書きの確認</b>をします(<code>ConfirmOverwriteCaptureFiles</code>)。そのあと <code>CaptureRunner.Start</code> が <b>STA の新しい <code>Thread</code></b> を起こして、ループ(<code>Run</code>)をそこで回します。撮影スレッドは<b>コントロールに直接さわらず</b>、進捗・完了・エラーの表示だけ <code>Dispatcher.Invoke</code> でUIスレッドに頼みます。</p>' +
+          '<div class="gg-note">以前はループ全体をUIスレッドの中で回していたため、ループ中は「中断」の再クリックが効きませんでした。今は画面が固まらないので、撮影中でもすぐに受け付けます。</div>' +
           '<p class="gg-files">📄 <code>CaptureWindow.cs</code> の <code>Button_Capture_Click</code>、<code>CaptureRunner.cs</code> の <code>Run</code></p>',
       },
       // 2
@@ -421,11 +421,12 @@
         },
         html:
           '<p>撮影スレッドの中は、<b>二重ループ</b>です(<code>CaptureRunner.Run</code>)。</p>' +
-          '<pre><code>for (i = 1; i &lt;= loopCount; i++)     // 繰り返し\n{\n  _cw.SetFileIdx(1);               // 撮影番号を1へ\n  for (j = 0; j &lt; 行数; j++)      // 表の行\n  {\n    _cw.SetCaptureCase(行が〇か);\n    X・Yが両方あれば _cw.MouseProc();\n    _cw.SetSleepTimeMsec(行のSleep);\n    _cw.ExecuteSleep();           // 待つ\n    _cw.CaptureProc();            // 撮る\n  }\n}</code></pre>' +
+          '<pre><code>for (i = 1; i &lt;= loopCount; i++)     // 繰り返し\n{\n  cw.SetFileIdx(1);                // 撮影番号を1へ\n  for (j = 0; j &lt; 行数; j++)      // 表の行\n  {\n    cw.SetSleepTimeMsec(行のSleep);\n    次の行の予定時刻を記録;\n    cw.SetCaptureCase(行が〇か);\n    X・Yが両方あれば cw.MouseProc();\n    cw.ExecuteSleep();            // 待つ\n    cw.CaptureProc();             // 撮る\n  }\n}</code></pre>' +
           '<ul><li>光る順は「マウス → 待つ → 撮る」。3行目のように<b>×の行</b>は、撮らずに待つだけ(Sleep が空欄なら、直前の待ち時間を引き継ぐ)</li>' +
           '<li>マウスは <code>Move</code> なら移動だけ、それ以外(<code>LeftDown</code>・空欄)なら<b>移動して左クリック</b>(<code>SendInput</code>)</li>' +
           '<li>撮れた画像は <code>…_0001_1.png</code>, <code>…_0001_2.png</code>, 次のループは <code>…_0002_1.png</code> … と保存先に並ぶ</li>' +
-          '<li>ループの最初に、まず画面の「Sleep(msec)」ぶん待ってから始まります</li></ul>' +
+          '<li>ループの最初に、まず画面の「Sleep(msec)」ぶん待ってから始まります</li>' +
+          '<li>予定時刻を「自動復旧(秒)」より長く過ぎても次の行が始まらないと、画面側のタイマーが <code>CheckWatchdog</code> で気づき、<b>止まった行を飛ばして</b>新しいスレッドで続けます(5回まで。空欄か0なら使わない)</li></ul>' +
           '<p class="gg-files">📄 <code>CaptureWindow.cs</code> / <code>StandardTemplateClass.cs</code> の <code>CaptWindow.MouseProc</code> / <code>CaptureProc</code> / <code>SetFileIdx</code></p>',
       },
       // 3
@@ -497,7 +498,7 @@
           '<li><b>ループ番号</b>は <code>i.ToString("D4")</code> で4桁(0001, 0002 …)</li>' +
           '<li><b>撮影番号</b>は <code>FileIdx</code>。ループの先頭で1に戻り、撮るたびに+1(行の数ではなく、撮れた数)</li></ul>' +
           '<p>この並びなので、<b>ファイル名順に並べると「ループ順 → 撮影順」</b>になり、あとから PictMerge の識別子(<code>_1</code> と <code>_2</code>)で2枚1組として扱うこともできます。</p>' +
-          '<div class="gg-note">同じ名前のファイルがあれば、撮影時に黙って上書きされます(連番を付けて避ける処理は FileCollect だけ)。接頭辞やタイムスタンプで分けてください。</div>' +
+          '<div class="gg-note">同じ名前のファイルがあると、始める前に「上書きしてよいか」を1回だけ聞きます。「はい」なら上書きされるので、残したいときは接頭辞やタイムスタンプで分けてください。</div>' +
           '<p class="gg-files">📄 <code>Logic.cs</code> の <code>BuildFilePathPrefix</code>、<code>CaptWindow.CaptureProc</code>(<code>FileFormat + "_" + FileIdx + ".png"</code>)</p>',
       },
       // 6
@@ -559,7 +560,7 @@
           '<li><b><code>DoWork</code></b>(別スレッド。ここでは画面にさわらない): 1枚ごとに</li></ol>' +
           '<ul><li>① 元のファイルを <code>元フォルダ\\Cheetos\\BK\\yyyyMMdd_Trim</code> / <code>_Rotate</code> / <code>_Merge</code> へ<b>コピー</b>(<code>File.Copy(…, false)</code>。<code>Logic.CreateBackupDirectory</code> が同名なら <code>_1</code>、<code>_2</code>… を付けた新しいフォルダを作る)</li>' +
           '<li>② 加工(<code>PicEdit</code> / <code>Rotation</code> / <code>PictMerge</code>)</li>' +
-          '<li>③ 元の場所へ<b>上書き保存</b></li>' +
+          '<li>③ 元の場所へ<b>上書き保存</b>(PictMerge だけは、識別子1を除いた別の名前で保存)</li>' +
           '<li>④ <code>ReportProgress(終わった件数)</code> → UIスレッドの進捗バー。<code>CancellationPending</code> を見て中断</li></ul>' +
           '<p><b>DistOrient</b> は、バックアップではなく<b>ファイルの移動</b>(<code>FileMove</code>)。<b>FileCollect</b> は別スレッドを使わず、UIスレッドで1件ずつ <code>File.Move</code>(同名があれば <code>名前 (2)</code> と連番)します。</p>' +
           '<div class="gg-note">バックアップ先は、入力の確認が済んでから確認なしで作ります(途中で戻っても空のフォルダを残しません)。「元に戻したくなったら、<code>BK</code> から戻す」が基本の使い方です。</div>' +
@@ -675,7 +676,7 @@
           '<ol><li>選んだファイルのうち、名前に「識別子1+拡張子」(<code>_1.png</code>)を含むものだけが対象(<code>IsProcTarget</code>)。結合元の名前は、その部分を識別子2に置き換えて決めます(<code>ResolveMergeFilePath</code>)</li>' +
           '<li>結合先を <code>BK\\yyyyMMdd_Merge</code> へバックアップ(<code>BackUpSourceFile</code>)</li>' +
           '<li>結合先をキャンバスに、結合元の画像を読み込み、<b>「開始,終了」の行ごとに</b>、高さ <code>開始〜終了</code> の帯(幅は画像の全幅)を、結合元から結合先の<b>同じ座標</b>へ <code>DrawImage</code>(<code>-</code> は開始なら0、終了なら画像の下端)</li>' +
-          '<li>結合先を上書き保存。<b>結合元は <code>BK\\yyyyMMdd_Merge</code> へ移動</b>。結合先は識別子1を除いた名前(<code>001_1.png</code> → <code>001.png</code>)で保存し、元の結合先は消す(バックアップに残っている)</li></ol>' +
+          '<li>識別子1を除いた名前(<code>001_1.png</code> → <code>001.png</code>。同じ名前があれば連番)で保存し、元の結合先は消す(バックアップに残っている)。<b>結合元は <code>BK\\yyyyMMdd_Merge</code> へ移動</b></li></ol>' +
           '<ul><li>結合先か結合元のファイルが無い項目は、飛ばして「ファイルが存在しません」をエラー欄にためます</li>' +
           '<li>範囲の書式チェックは、<b>始める前にUIスレッドで1回</b>だけ(<code>BuildInvalidTrimHeightsMessage</code>)。画像ごとに高さが違うため、「その画像では範囲外」の行は、その画像だけ飛ばします</li></ul>' +
           '<p class="gg-files">📄 <code>PictMerge.cs</code> の <code>PictMerge</code> クラス(<code>SetTargetFileName</code> / <code>IsProcTarget</code> / <code>BackUpSourceFile</code> / <code>ResolveMergeFilePath</code> / <code>MergeExecute</code>)、<code>PicEdit.CreateSourceImg</code> / <code>MergeExec</code></p>',

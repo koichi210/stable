@@ -66,7 +66,7 @@
     say(d, '画面は、左が「レコード」(記録した操作の表)、右が「プレイバック」(再生するファイルの一覧)です。');
     mark(d, 'main', 'group_record', 'レコード(記録した操作)', 3600); d.wait(2000);
     mark(d, 'main', 'group_playback', 'プレイバック(再生するファイル)', 3600); d.wait(2000);
-    say(d, '上のラジオボタンで、「今どちらを使うか」を切り替えます。使わない側の枠は薄く見えます。');
+    say(d, '上のラジオボタンで、「今どちらを使うか」を切り替えます。選んだ側の枠が、うすい緑色になります。');
     mark(d, 'main', 'radio_record', '', 3000); to(d, 'main', 'radio_record'); d.wait(1500); mark(d, 'main', 'radio_playback', '', 2400); to(d, 'main', 'radio_playback'); d.wait(1500);
 
     d.chapter('記録する');
@@ -174,7 +174,7 @@
     say(d, 'Detail の欄をクリックして、値を直接書き換えます。マウスは「X:座標 Y:座標」、キーは「Key:名前」の形です。');
     d.key('X:400 Y:260 と入力 → Enter', { dur: 900 }); d.scene('edit-done.jpg'); d.wait(500);
     markR(d, U('edit-done', 'ev1_1', 'ev2_1'), '書き換えた', 3400);
-    say(d, 'クリックの行(LEFT_DOWN)を直すと、対になる LEFT_UP の座標も一緒に直ります。備考には、あとで見返すためのメモも書けます。', 400);
+    say(d, 'クリックは「押す(LEFT_DOWN)」と「離す(LEFT_UP)」で1組です。自動ではそろわないので、LEFT_UP の行も同じ座標に直しておきます。備考には、あとで見返すためのメモも書けます。', 400);
     d.chapter('右クリックの操作');
     to(d, 'edit-done', 'ev3_1', { dur: 900 }); d.wait(300); d.scene('edit-menu.jpg', { fade: 120 });
     markR(d, P('edit-menu', 'menu'), '右クリックメニュー', 5200);
@@ -255,7 +255,7 @@
     markR(d, U('pl-main', 'pl0_2', 'pl3_2'), 'ループ数', 3400); to(d, 'pl-main', 'pl0_2');
     say(d, '「ループ数」は、そのファイルを続けて何回再生するかです。ファイル自身に保存された回数よりも、こちらが優先されます。');
     markR(d, P('pl-main', 'pl3_1'), 'ファイルが見つからない', 3600); to(d, 'pl-main', 'pl3_1');
-    say(d, 'ファイルが見つからない行は、ピンクで表示されます。\nピンクの行が1つでもあると、プレイリスト全体の再生が始まりません。', 300);
+    say(d, 'ファイルが見つからない行は、ピンクで表示されます。\n再生のときは、その行を飛ばして次のファイルへ進みます。', 300);
     d.chapter('再生する');
     d.scene('pl-run.jpg', { fade: 200 }); to(d, 'pl-run', 'button_play', { dur: 900 }); d.wait(200); d.click(); d.wait(300);
     markR(d, P('pl-run', 'pl1'), '実行中のファイル', 3400);

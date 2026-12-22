@@ -28,7 +28,7 @@ ToolPage.start({
         '向きは画面のラジオで切り替えます。画像ファイルは<b>元と同じフォルダに同じ名前</b>（拡張子だけ変わる）で作り、<b>元はそのまま残します</b>。' +
         '<b>zip は解凍せず</b>、中の画像だけを差し替えた新しい zip を<b>元の名前</b>で作り、元の zip は<b>「名前_org.zip」</b>に名前を変えて残します。' +
         '<b>撮影場所（GPS）などの撮影情報は変換後に入れません</b>（色のプロファイルだけ引き継ぎ）。エクスプローラーの右クリックからも使えます。',
-  say: ['画像フォルダを WebP にして容量を減らしたい', 'zip や cbz の中の画像をまとめて WebP にしたい', 'WebP が開けないソフト用に PNG に戻したい', '写真の撮影場所を残さずに渡したい'],
+  say: ['画像フォルダを WebP にして容量を減らしたい', 'zip の中の画像をまとめて WebP にしたい', 'WebP が開けないソフト用に PNG に戻したい', '写真の撮影場所を残さずに渡したい'],
   sayTitle: 'こんなときに',
   shot: { src: 'img/start.png', title: '画像 ⇄ WebP 一括変換', cap: '実際の画面（ダミーの画像フォルダ）' },
   nodes: [
@@ -79,7 +79,7 @@ ToolPage.start({
     { href: 'usage.html', icon: '🖱️', title: '使い方', desc: '変換元を入れる → 向きとオプション → 変換開始・中止 → ログで結果を見る → zip の扱い → 右クリックから使う（全8ステップ）' },
     { href: 'demo.html', icon: '📱', title: '機能デモ（実画面）', desc: '全体紹介と、機能ごとの短いデモ（全7本）。変換元の追加・向きと設定・一括変換・WebP→PNG・スキップと上書き・中止や失敗・右クリックを、実際のアプリの画面にカーソルと字幕を重ねて見られる' },
     { href: 'dataflow.html', icon: '🌊', title: 'データの流れ', desc: '画像と zip を集める → 作業員に配る → 変換 → 撮影情報を消す → 書き出す・zip の入れ替え → 集計。zip の入れ替えも（全9ステップ）' },
-    { href: 'architecture.html', icon: '🧱', title: '内部設計', desc: '画面・設定・変換・右クリック・共通部品・外部の層と、<code>MainWindow</code> / <code>ImageConverter</code> / <code>ContextMenuRegistrar</code> の役割（全10ステップ）' },
+    { href: 'architecture.html', icon: '🧱', title: '内部設計', desc: '部品のブロックの間を荷物が動く図で、画像の変換・zip の詰め直し・右クリックの流れと、手分け・失敗の扱い・テストを見る（全10ステップ）' },
     { href: 'https://github.com/koichi210/Essentials/tree/main/ImageWebpConverter/ImageWebpConverter/bin/Release', icon: '📦', title: 'ビルド済み exe（Release フォルダ）', desc: 'ビルド済みの exe を置いている GitHub のフォルダ（いつも最新）。exe の横の dll・ShellMenu.dll なども一緒に置いて使う' },
   ],
   note: 'ソースは <code>Essentials/ImageWebpConverter</code>（共通部品は <code>Essentials/_Common</code>、右クリックは <code>Essentials/ShellMenu</code>）。画面写真は、このガイド用に作った<b>ダミーの画像フォルダ</b>（グラデーションの絵だけ）を使っています。',

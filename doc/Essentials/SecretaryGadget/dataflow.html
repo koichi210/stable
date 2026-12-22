@@ -221,7 +221,7 @@
           '<tr><td>絵がせり上がる</td><td>450ms</td></tr><tr><td>吹き出しが現れる</td><td>250ms(絵が下にあるときは300ms待つ)</td></tr>' +
           '<tr><td>吹き出しが消える → 絵が下がる</td><td>150ms → 450ms</td></tr>' +
           '<tr><td>自動で引っ込む</td><td>既定20秒(1/5/10/20秒から選べる)</td></tr></table>' +
-          '<ul><li><b>画面キャプチャから除外</b>(<code>WDA_EXCLUDEFROMCAPTURE</code>)。「自動的に隠さない」の5分間だけ除外を外す</li>' +
+          '<ul><li>設定「画面キャプチャ時に自動的に隠す」(<code>AutoHide</code>。既定 ON)なら、<b>画面キャプチャから除外</b>(<code>WDA_EXCLUDEFROMCAPTURE</code>)。「一時的に隠さない」の5分間だけ除外を外す</li>' +
           '<li>絵は <code>SkinCatalog</code> が読んだ画像。吹き出しの重なりは、絵の左端の形から自動で計算</li>' +
           '<li>タイマーの <code>Notice</code> は <code>IsSticky</code> なので、自動では引っ込まない</li></ul>'
       },
@@ -280,7 +280,7 @@
           '<ol><li><code>TimerKeeper.TakeDue(now)</code> が、期限(<code>Due</code>)を過ぎたものを<b>一覧から外して</b>取り出す(保存も更新)</li>' +
           '<li>1件ずつ <code>NoticeTexts.TimerDue</code> で「タイマーの時間です」の <code>Notice</code> にして <code>Enqueue</code></li>' +
           '<li><code>ShowNext</code> がタイマーを先頭へ。<code>IsSticky</code> なので、<b>クリックされるまで消えず</b>、出ている間は新着で差し替えない</li></ol>' +
-          '<ul><li>期限から1分以上たってから出す場合は、2行目が「9:35 の予定でした。」になる</li>' +
+          '<ul><li>本文は「9時35分になりました。」「クリックすると閉じます。」。遅れて出すとき(スリープ明けなど)も、セットした時刻をそのまま書く</li>' +
           '<li>おやすみ・休憩中でも出す(呼ぶ系の扱い)</li>' +
           '<li>セット中のタイマーがあるときに選択肢「タイマー」を押すと、吹き出しに「取り消す」の一覧が出る(<code>ShowTimerMenu</code>)。同じ <code>Flush</code> が、1時間ごとのスキン交代(<code>CheckSkinRotation</code>)と Claude Code の受け箱(<code>CheckClaudeInbox</code>)の確認もする</li></ul>'
       },

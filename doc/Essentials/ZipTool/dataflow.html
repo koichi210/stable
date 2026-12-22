@@ -265,7 +265,7 @@
           '<ol><li><code>LoadArchive</code> → <code>BuildTree</code>: 項目のあるフォルダ(途中のフォルダも)を集めて、左のツリーにする</li>' +
           '<li><code>ShowDirectory</code>: 選んだフォルダの項目を一覧に並べる。アイコンは <code>SHGetFileInfo</code>(拡張子ごとにキャッシュ)で、Windows のエクスプローラーと同じ</li>' +
           '<li><code>UpdatePreview</code>: 画像を選ぶと別スレッドで <code>LoadThumbnail</code>。<b>メモリに読んで</b>(ディスクには書かない)原寸を調べ、長い辺が 640px を超えれば縮めて読む。選びなおしたら、前の読み込みは取りやめる</li>' +
-          '<li>ダブルクリック(<code>Enter</code>)で <code>OpenSelected</code>: 一時フォルダに取り出して、関連付けのアプリで開く。画面を閉じると一時フォルダを消す</li></ol>' +
+          '<li>ダブルクリック(<code>Enter</code>)で <code>OpenSelected</code>: 一時フォルダに取り出して、関連付けのアプリで開く。画面を閉じると一時フォルダを消す</li><li>一覧からエクスプローラーへドラッグすると <code>StartDragOut</code>: 選んだ項目を一時フォルダへ書き出し(<code>ExtractRows</code>)、そのファイルをドロップ先へコピーする</li></ol>' +
           '<p class="gg-files">📄 <code>ArchiveViewerWindow.xaml.cs</code> の <code>LoadArchive</code> / <code>BuildTree</code> / <code>ShowDirectory</code> / <code>UpdatePreview</code> / <code>LoadThumbnail</code> / <code>OpenSelected</code>、<code>ShellIcons.cs</code></p>',
         camera: lookRow(ZC, SX * 2),
         update: function (g, t) { tickC(g, t, 3); } },

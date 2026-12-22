@@ -198,7 +198,7 @@
 
       // ---- 手順10: 棋譜の補足 ----
       g.label('書式: 「手数 : 列.行 色」  列=A〜H(x)  行=1〜8(y+1)', [-6, 3.4, -1], { id: 'kf-l', size: 0.36, bg: '#000000cc', color: '#ffd166', border: '#ffd166' });
-      g.label('置けない手 / 読めない行 → そこで読込を打ち切る', [12, 3.0, -1], { id: 'kf-r', size: 0.34, bg: '#000000cc', color: '#ff5f6d', border: '#ff5f6d' });
+      g.label('置けない手 → そこで読込を打ち切る\n読めない行 → 飛ばして次へ', [12, 3.0, -1], { id: 'kf-r', size: 0.34, bg: '#000000cc', color: '#ff5f6d', border: '#ff5f6d' });
 
       // ---- 3D の盤(手順2・3・8・9) ----
       OB.build(g, { origin: [0, 0, 7.2] });
@@ -330,7 +330,7 @@
           '<tr><td>1</td><td><code>CanPutAny(相手の色)</code></td><td>置ける → <code>CurrentTurn = 相手</code>(手番交代)</td></tr>' +
           '<tr><td>2</td><td><code>CanPutAny(自分の色)</code></td><td>相手は置けず自分は置ける → <b>パス</b>(<code>CurrentTurn</code> はそのまま)</td></tr>' +
           '<tr><td>3</td><td>(どちらも置けない)</td><td><code>IsGameEnd = true</code>(<b>終局</b>。<code>CurrentTurn</code> は維持)</td></tr></table>' +
-          '<ul><li>パスは<b>専用の処理が無く</b>、「手番が変わらない」だけで表現されています。画面は何も言わず、同じ色の番が続きます</li>' +
+          '<ul><li>パスは<b>専用の処理が無く</b>、「手番が変わらない」だけで表現されています。画面側の <code>AfterMove</code> が「打った側の番が続いている = 相手はパス」と見て、ポップアップで知らせます。閉じるまで COM も持ち時間も止まります</li>' +
           '<li>終局後は <code>ApplyMove</code> が最初に <code>IsGameEnd</code> を見て、何も置かせません</li>' +
           '<li>勝敗は <code>CountStones</code> の石数比較(<code>UpdateStatusLabel</code>)。持ち時間切れだけは <code>_isTimedOut</code> で別管理</li></ul>'
       },
@@ -442,7 +442,7 @@
           '<li><b>並べ替え</b>(レベルで変わる): <br>L1 <code>SortByCenter</code>: 中心との距離順 / L2 <code>SortByPhase</code>: 序盤は中心、中盤は <code>CountFlips</code> の少ない順、終盤は多い順 / L3 <code>SortByOpenness</code>: <b>開放度</b>の小さい順</li>' +
           '<li><code>DetermineLocation</code>: 並べた順に見て、手を <b>角 / 角を取られる / 星 / 次星 / 無難</b> に分類し、<br><b>角 &gt; 無難 &gt; 星 &gt; 次星 &gt; 角を取られる手</b> の優先順で、各分類の先頭を選ぶ</li></ol>' +
           '<ul><li><b>開放度</b> = 置く石と、裏返る石すべての「周囲8マスの空きマス数」の合計。小さいほど相手に付け入られにくい手(<code>CalcOpenness</code>)</li>' +
-          '<li>「角を取られる手」は <code>Clone</code> した盤に仮に置き、相手の <code>GetValidMoves</code> に角が出るかで判定(実際の盤は触らない)</li>' +
+          '<li>「角を取られる手」は <code>Clone</code> した盤に仮に置き、相手が4隅に置けるかを <code>CanPutAt</code> で調べて判定(実際の盤は触らない)</li>' +
           '<li>ここまでのレベル1〜3は、先読みの木探索はせず<b>1手先の評価だけ</b>の軽い思考です</li>' +
           '<li><b>レベル4・5</b>は <code>StrongPlayer</code>(<code>ComPlayer.TryGetMove</code> が最初の3手のランダムのあとに呼ぶ)。盤を <code>ulong</code> 2つのビットボード(自分の石・相手の石、ビット番号 <code>y*8+x</code>)にして、<b>αβ法の反復深化</b>で読む。評価は「マスの重み(角は大きく、角の隣は小さく)＋ 置ける手の数の差 ＋ 終盤は石数の差」。レベル4は深さ6・空き8マスから完全読み(制限0.8秒)、レベル5は深さ最大10・空き12マスから完全読み(制限2.5秒)で、時間内に読み終わらなければ読み終えた深さの結果を使う。探索ごとに <code>StrongPlayer</code> のインスタンスを作るので、別スレッドから呼んでも干渉しない</li></ul>'
       },

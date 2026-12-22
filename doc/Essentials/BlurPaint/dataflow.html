@@ -191,7 +191,7 @@
         html:
           '<p>履歴は<b>「操作後の状態」のスナップショットの配列</b>です(<code>history[]</code> と現在位置 <code>hIndex</code>)。</p>' +
           '<ul><li><code>snapshot()</code> = <code>{ base, objects の複製 }</code>。<b>ベース画像の canvas は参照を共有</b>する(コピーしない)ので軽い。図形は <code>cloneObj</code> で複製(画像図形の <code>img</code> も参照のまま)</li>' +
-          '<li><code>commit()</code>: 現在位置より先(やり直し側)を捨てて追加。<b>100件</b>を超えたら古い方から削除</li>' +
+          '<li><code>commit()</code>: 現在位置より先(やり直し側)を捨てて追加。<b>100件</b>を超えたら古い方から削除。元に戻すためだけに残る画像が合計 <b>256MB</b> を超えたときも、古い方から捨てる</li>' +
           '<li><code>undo</code> / <code>redo</code>: <code>restore(index)</code> が <code>base</code> と <code>objects</code> を差し替え、選択・作成中・トリミング範囲は解除</li>' +
           '<li>画像サイズが変わる履歴(トリミング・別画像)へ戻るときは、canvas を作り直して全体表示にする</li>' +
           '<li>動かさずに離しただけ・空のテキストなどは履歴に積まない</li></ul>' +
@@ -222,7 +222,8 @@
           '<tr><td>ぼかし</td><td>範囲 + 周囲 <code>3σ</code>(σ=強さ)を別canvasへ。画像の外にはみ出す余白は端の1pxを引き伸ばして埋めてから、<code>ctx.filter = blur(σpx)</code>。端が薄くならない</td></tr>' +
           '<tr><td>モザイク</td><td>ブロックの大きさ = <code>max(2, round(1.5σ))</code>。小さな canvas に縮小 → 補間オフで拡大</td></tr></table>' +
           '<ul><li><code>ctx.filter</code> が使えない環境では、縮小 → 拡大で代用</li>' +
-          '<li>強さは 2〜40。範囲が1px未満なら何もしない</li></ul>' +
+          '<li>強さは 2〜40。範囲が1px未満なら何もしない</li>' +
+          '<li>画面の描き直しでは、下地とそれより前の注釈が変わっていなければ、前回の結果(<code>blurCache</code>)を貼るだけ。書き出しは毎回計算する</li></ul>' +
           '<div class="gg-note">ぼかしは弱いと読めてしまうことがあります。確実に隠すなら<b>モザイク(強さ大きめ)</b>を。</div>'
       },
       {

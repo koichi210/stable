@@ -250,7 +250,7 @@
     d.chapter('持ち時間'); d.scene('t-ready.png'); park(d);
     d.cap(NOTE + '\nメニューの「持ち時間」で、黒と白それぞれの、1局ぜんたいの持ち時間を決められます。'); d.wait(4200);
     zoomAt(d, 150, 110, 272, { dur: 700 }); d.wait(300); open(d, 'm_time', 'menu-time.png');
-    d.cap('「なし」のほか、30秒から15分まで8つの中から選びます。\n変えられるのは、対局を始める前(と終局後)だけです。');
+    d.cap('「なし」のほか、30秒から15分までの7つから選びます。\n変えられるのは、対局を始める前(と終局後)だけです。');
     mk(d, { x: 216, y: 18, w: 116, h: 182 }, '', 4200); d.wait(5600);
     pick(d, 't_30', 'time-start.png'); d.wait(300); d.cam(null, { dur: 700 });
     d.cap('30秒を選びました。状態表示の下に、黒と白の残り時間が出ます。');
@@ -307,7 +307,7 @@
     frame: { w: FW, h: FH, title: 'Othello' }, imgBase: 'demo-img/',
     features: [
       { id: 'overview', icon: '🎬', sec: 'まずは全体を見る', title: '全体紹介', desc: '画面の見かた・石を置く・対戦モード・一手戻す・持ち時間・棋譜を、ひととおり。', script: SCRIPTS.overview },
-      { id: 'play', icon: '⚫', sec: '機能ごとのデモ', title: '石を置く・遊び方', desc: 'ルールの確認と、置ける場所(灰色の円)、ひっくり返る様子、リセット・ストップ。', script: SCRIPTS.play },
+      { id: 'play', icon: '⚫', sec: '機能ごとのデモ', title: '石を置く・遊び方', desc: 'ルールの確認と、置ける場所(小さな円)、ひっくり返る様子、リセット・ストップ。', script: SCRIPTS.play },
       { id: 'mode', icon: '🤖', sec: '機能ごとのデモ', title: '対戦モード', desc: '人 vs 人 / 人 vs COM / COM vs 人 / COM vs COM。「開始」を押すまで始まらないことと、終局の表示まで。', script: SCRIPTS.mode },
       { id: 'level', icon: '🎚️', sec: '機能ごとのデモ', title: 'COMレベル', desc: 'レベル1〜5の打ち方の違い(4・5は先読み)と、選んだあとの対局。', script: SCRIPTS.level },
       { id: 'undo', icon: '↩️', sec: '機能ごとのデモ', title: '一手戻す・一手進める', desc: '直前の手を取り消して、やり直す(自動でストップになる)。', script: SCRIPTS.undo },

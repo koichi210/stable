@@ -55,7 +55,7 @@
         html:
           '<p><b>DigitalClock</b> は、時刻 <code>HH:mm:ss</code> だけを出す小さなデジタル時計(WPF)です。ウィンドウは<b>最前面</b>・<b>半透明</b>・<b>サイズ固定</b>の小さなツールウィンドウで、他の作業をじゃましない隅に置いて使います。</p>' +
           '<ol><li>起動すると、すぐ現在時刻が出る</li><li>秒が変わるたびに表示が更新される</li><li>時刻の部分をドラッグして好きな場所へ</li><li>閉じると位置を覚え、次回はそこから始まる</li></ol>' +
-          '<p>設定画面・ボタンはありません(ダークモードの切り替えだけ、タイトルバー左上のシステムメニューにあります)。ドラッグで回転、ホイールで拡大、矢印キー(←→)でステップ送りできます。</p>' +
+          '<p>設定画面・ボタンはありません(ダークモードの切り替えだけ、タイトルバーを右クリックすると出るシステムメニューにあります)。ドラッグで回転、ホイールで拡大、矢印キー(←→)でステップ送りできます。</p>' +
           '<p class="gg-files">📄 <code>MainWindow.xaml</code> / <code>MainWindow.xaml.cs</code></p>',
       },
       {
@@ -67,7 +67,7 @@
           '<ul><li>タイトルは <code>Clock</code>。ウィンドウが小さいので <code>Cl...</code> と省略表示になります</li>' +
           '<li>種類は <code>WindowStyle="ToolWindow"</code>(最小化・最大化ボタンなし、閉じるだけ)</li>' +
           '<li><code>ResizeMode="NoResize"</code> + <code>SizeToContent="WidthAndHeight"</code> で、<b>大きさは文字に合わせて自動</b>。ユーザーは変えられません</li>' +
-          '<li>フォントは <code>MS UI Gothic</code> の16pt(比例幅なので、秒が変わると幅が少し動くことがあります)</li></ul>' +
+          '<li>フォントは <code>MS UI Gothic</code> の16(WPFの単位。約12pt)(比例幅なので、秒が変わると幅が少し動くことがあります)</li></ul>' +
           '<div class="gg-note">拡大して見やすくしていますが、実物は約70×55ピクセルの小さな窓です。</div>' +
           '<p class="gg-files">📄 <code>MainWindow.xaml</code>(<code>label_time</code> の <code>TextBlock</code>)、<code>Logic.cs</code> の <code>FormatTime</code></p>',
       },

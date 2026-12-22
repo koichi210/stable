@@ -191,7 +191,7 @@
           '<tr><td>Throw Ball</td><td>ボールを投げて、ペットが追いかける(ボールを持った絵になる)</td></tr>' +
           '<tr><td>Change Theme</td><td>背景テーマを選ぶ。<b>ワークスペースごと</b>に覚える</td></tr>' +
           '<tr><td>Export / Import Pet List</td><td>ペット一覧を JSON で書き出し(<code>pets-時刻.json</code> の無題ファイルが開く)/ 読み込み</td></tr></table>' +
-          '<div class="gg-note"><code>Throw With Mouse</code> コマンドは、マウスでボールを投げる機能(パネル上でドラッグして離すとボールが飛び、ペットが追いかける)のON/OFF切り替えです。設定 <code>throwBallWithMouse</code>(既定ON)を反転します。</div>'
+          '<div class="gg-note"><code>Throw With Mouse</code> コマンドは、マウスでボールを投げる機能(パネル上でドラッグして離すとボールが飛び、ペットが追いかける)のON/OFF切り替えです。設定 <code>throwBallWithMouse</code>(既定OFF)を反転します。</div>'
       },
       {
         title: '7. 設定',
@@ -217,7 +217,7 @@
           '<ul><li><b>上流の vscode-pets と共存できません</b>。コマンド ID が同じなので、どちらかをアンインストール/無効化。</li>' +
           '<li>卵・💩 は<b>保存されません</b>(パネルを開き直すと消える)。ペットの位置・状態・友だち関係は残ります。</li>' +
           '<li>絵を描いていない種類(cat・bunny・frog・squirrel・clippy・deno・totoro・mod・morph・zappy・rocky)は選択肢に出ず、上流版で飼っていた分の保存状態があっても読み込まれません。</li>' +
-          '<li>パネル表示モードでは、パネルが見えていない間(別タブなど)ペットは止まります(tick を送らないため)。</li>' +
+          '<li>ペットの欄やパネルが見えていない間(別タブ・閉じたサイドバーなど)、ペットは止まります(tick を送らないため)。</li>' +
           '<li>パネルを小さくしても、ペット・吹き出し・卵ははみ出さずに収まります。</li></ul>' +
           '<div class="gg-note">仕組みの詳細は「データの流れ」「内部設計」のページへ。</div>'
       }

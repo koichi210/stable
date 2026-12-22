@@ -5,169 +5,87 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>EpubImageConverter 内部設計</title>
 <link rel="stylesheet" href="../lib/guide.css">
-<style>.gg-body td code, .gg-body li code { word-break: break-all; }</style>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
 <script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/controls/OrbitControls.js"></script>
 <script src="../lib/guide.js"></script>
+<script src="../lib/arch-scene.js"></script>
 </head>
 <body>
 <script>
 (function () {
   var C = GameGuide.colors;
-  // 層の高さ(y)と色
-  var LAYER = {
-    ui:     { y: 18, color: C.third,   name: '画面層\n(WPF)' },
-    set:    { y: 13, color: C.server,  name: '設定層\n(前回の入力・保存先)' },
-    conv:   { y: 8,  color: C.good,    name: '変換層\n(EpubConverter / EpubBook)' },
-    render: { y: 3,  color: C.gold,    name: '描画層\n(WebViewPageRenderer)' },
-    common: { y: -2, color: C.data,    name: '共通部品\n(_Common)' },
-    ext:    { y: -7, color: C.neutral, name: '外部ライブラリ・OS' }
-  };
-  // 部品の配置。[id, 表示名, 層, x, z]
-  var CLS = [
-    ['app', 'App.xaml(.cs)\n(起動・例外の受け止め)', 'ui', -11, -1.8],
-    ['xaml', 'MainWindow.xaml\n(リスト・出力先・プレビュー)', 'ui', -4, -1.8],
-    ['main', 'MainWindow.xaml.cs\nStartConvertAsync / AddSources\nShowProgress / ShowResult', 'ui', 3, -1.8],
-    ['close', 'Window_Closing\n(中止を待ってから閉じる)', 'ui', 10.5, -1.8],
-    ['cli', 'ApplyCommandLine\n/out: /autorun /log:', 'ui', -7.5, 2.2],
-    ['drop', 'Window_PreviewDrop\n(出力先の欄の上なら出力先に)', 'ui', 0, 2.2],
-    ['unavail', 'UnavailableRenderer\n(WebView2 が無いとき)', 'ui', 7.5, 2.2],
 
-    ['settings', 'AppSettings\n(settings.json)', 'set', -6, 0],
-    ['location', 'UserDataLocation\n(DataFolder.txt)', 'set', 0.5, 0],
-    ['folderMenu', 'DataFolderMenu /\nWpfDataFolderMenu\nDataFolderChooser', 'set', 7, 0],
-
-    ['run', 'RunAsync\n(本ごとの段取り・集計)', 'conv', -11, -2.2],
-    ['plan', 'PlanJobs /\nEnumerateEpubFiles\n(EPUBを集める)', 'conv', -4.5, -2.2],
-    ['book', 'ConvertBookAsync\n(1冊を .part に書いて改名)', 'conv', 2, -2.2],
-    ['extract', 'ExtractBook\n(作業フォルダへ展開)', 'conv', 8.5, -2.2],
-    ['png', 'WriteImageAsPng\n(ICC以外を消してPNG)', 'conv', 15, -2.2],
-    ['dto', 'ConvertOptions / RenderOptions\nConvertProgress / ConvertResult\nBookJob', 'conv', -8, 2.2],
-    ['epub', 'EpubBook.Read\nClassifyPage / ReadViewport\nIsFixedLayoutBook', 'conv', -1, 2.2],
-    ['resolve', 'ResolvePath /\nZipLookup\n(リンク→zipの中のパス)', 'conv', 6, 2.2],
-    ['iface', 'IPageRenderer\n(描く部品の約束)', 'conv', 13, 2.2],
-
-    ['wv', 'WebViewPageRenderer\nInitializeAsync / OpenBookAsync\nRenderAsync', 'render', -6, 0],
-    ['filter', 'Core_WebResourceRequested\n(本の外は 403)', 'render', 1, 0],
-    ['scripts', 'BuildPaginateStyleScript\nBuildCountPagesScript\nBuildScrollScript', 'render', 8, 0],
-    ['poll', 'WaitForFontsAsync /\nNavigateAsync / CaptureAsync', 'render', 15, 0],
-
-    ['guard', 'StcWpfExceptionGuard\n(想定外の例外を表示)', 'common', 0, 0],
-
-    ['magick', 'Magick.NET-Q8-x64\n(画像 → PNG)', 'ext', -11, 0],
-    ['webview', 'WebView2 1.0.2903.40\n+ Edge のランタイム\n(DevTools Protocol)', 'ext', -4.5, 0],
-    ['zip', 'System.IO.Compression\n(EPUB = zip)', 'ext', 2, 0],
-    ['json', 'Newtonsoft.Json\nWindowsAPICodePack', 'ext', 8.5, 0],
-    ['vb', 'Microsoft.VisualBasic\n(ごみ箱へ送る)', 'ext', 15, 0]
-  ];
-  var POS = {};
-  CLS.forEach(function (c) { POS[c[0]] = [c[3], LAYER[c[2]].y + 0.5, c[4]]; });
-  function top(id) { var p = POS[id]; return [p[0], p[1] + 0.45, p[2]]; }
-
-  // 依存の矢印 [from, to, 色]。「呼ぶ側 → 呼ばれる側」
-  var DEPS = [
-    ['main', 'run', C.gold], ['main', 'settings', '#7ef0ff'], ['main', 'folderMenu', '#7ef0ff'], ['main', 'wv', C.gold],
-    ['cli', 'main', '#b8b2d6'], ['drop', 'main', '#b8b2d6'], ['unavail', 'iface', '#c77dff'],
-    ['settings', 'json', '#b8b2d6'], ['folderMenu', 'location', '#7ef0ff'],
-    ['run', 'plan', '#5ee6a8'], ['run', 'book', '#5ee6a8'], ['book', 'extract', '#5ee6a8'], ['book', 'png', '#5ee6a8'],
-    ['book', 'iface', '#5ee6a8'], ['book', 'vb', '#b8b2d6'], ['extract', 'epub', '#5ee6a8'], ['extract', 'zip', '#b8b2d6'],
-    ['epub', 'resolve', '#5ee6a8'], ['png', 'magick', '#b8b2d6'],
-    ['wv', 'iface', '#c77dff'], ['wv', 'filter', '#ffd166'], ['wv', 'scripts', '#ffd166'], ['wv', 'poll', '#ffd166'],
-    ['poll', 'webview', '#b8b2d6'], ['filter', 'webview', '#b8b2d6'], ['app', 'guard', '#7ef0ff']
-  ];
-
-  GameGuide.start({
+  ArchScene.start({
     title: 'EpubImageConverter 内部設計',
-    back: 'index.html',
-    subtitle: '層構造・クラスと関数の責務・依存の向き(実際の名前)',
-    camera: { pos: [2, 28, 46], target: [2, 5.5, 0] },
-    floor: false,
-
-    build: function (g) {
-      g.controls.maxDistance = 120;
-      Object.keys(LAYER).forEach(function (k) {
-        var L = LAYER[k];
-        g.plate({ id: 'L-' + k, size: [36, 7.4], pos: [2.5, L.y - 0.02, 0], color: '#2d2944', opacity: 0.55, emissive: L.color, emissiveIntensity: 0.12 });
-        g.label(L.name, [-18.2, L.y + 0.9, 0], { id: 'Ln-' + k, size: 0.34, bg: '#000000aa', color: L.color, border: L.color });
-      });
-      CLS.forEach(function (c) {
-        var L = LAYER[c[2]];
-        g.box({
-          id: c[0], size: [5, 0.9, 1.9], pos: [c[3], L.y + 0.45, c[4]], color: '#2d2944', emissive: L.color, emissiveIntensity: 0.32,
-          radius: 0.1, edgeColor: L.color, label: c[1], labelSize: 0.28, labelOffset: [0, 1.05, 0], labelBg: '#000000aa'
-        });
-      });
-      DEPS.forEach(function (d) {
-        g.arrow(top(d[0]), top(d[1]), { id: 'dep-' + d[0] + '-' + d[1], color: d[2], lift: 0.5, head: 0.22, radius: 0.03 });
-      });
-
-      // スレッドの流れ(手順2でだけ見せる)
-      g.flow(top('main'), top('run'), { id: 'thr-1', color: C.gold, lift: 2.4, count: 6, size: 0.12 });
-      g.flow(top('book'), top('png'), { id: 'thr-2', color: C.good, lift: 2.0, count: 6, size: 0.12 });
-      g.flow(top('book'), top('wv'), { id: 'thr-3', color: '#ffd166', lift: 2.0, count: 6, size: 0.12 });
-      g.flow(top('run'), top('main'), { id: 'thr-4', color: C.data, lift: 3.6, count: 6, size: 0.12 });
-      g.label('await(UIスレッドのまま)', [-4.5, 15.6, -2.4], { id: 'thr-l1', size: 0.34, color: C.gold, bg: '#000000cc' });
-      g.label('画像のページ: Task.Run\n同時に4枚まで(SemaphoreSlim)', [10.5, 12.0, -3.6], { id: 'thr-l2', size: 0.34, color: C.good, bg: '#000000cc' });
-      g.label('文字のページ: UIスレッドで\nWebView2 に描かせる', [-13.5, 5.6, 3.2], { id: 'thr-l3', size: 0.34, color: '#ffd166', bg: '#000000cc' });
-      g.label('Progress<T> で進み具合が戻る', [-6.5, 22.4, -3], { id: 'thr-l4', size: 0.34, color: C.data, bg: '#000000cc' });
-
-      // テスト(手順7でだけ見せる)
-      g.box({ id: 'tests', size: [6.4, 1.2, 2.6], pos: [25, 8.6, 0], color: '#2d2944', emissive: C.gold, emissiveIntensity: 0.35, radius: 0.1, edgeColor: C.gold,
-        label: 'EpubImageConverter.Tests (MSTest 50件)\nEpubConverterTests\nImageEpubConverterTests\nTestBook: EPUB をその場で作る\nFakeRenderer: 白いPNGを返す偽物', labelSize: 0.32, labelOffset: [0, 2.0, 0], labelBg: '#000000cc' });
-      g.arrow([21.7, 8.9, 0], [15.5, 9.0, 2.2], { id: 'dep-tests', color: C.gold, lift: 1.6, head: 0.25, label: 'IPageRenderer を差し替え', labelSize: 0.32 });
-    },
+    subtitle: 'EPUB と画像が入れ替わるまで、どの部品がどうつながって動くか',
+    zones: [{ id: 'app', label: '📚 EpubImageConverter の中', x: -1, z: -2, w: 35, d: 26 }],
+    nodes: [
+      ['shell', -27, -4, '🖱️ エクスプローラー\n右クリック・ドロップ', C.me],
+      ['entry', -13, -4, '🚪 入口\nApp / SingleInstance', C.server],
+      ['settings', -13, 6, '⚙️ 前回の設定\nAppSettings', C.neutral],
+      ['main', 0, -4, '🪟 画面\nMainWindow', C.third],
+      ['render', 0, -12, '📸 文字のページを撮る\nWebViewPageRenderer', '#ff8fb1'],
+      ['book', 11, -12, '📖 ページの振り分け\nEpubBook', C.gold],
+      ['conv', 11, -4, '⚡ EPUB → PNG の段取り\nEpubConverter', C.good],
+      ['imgconv', 11, 6, '📚 画像 → EPUB の本体\nImageEpubConverter', C.good],
+      ['epub', 23, -12, '📕 元の EPUB', C.data],
+      ['png', 23, -4, '🖼️ 本ごとの\nPNG フォルダ', C.data],
+      ['images', 23, 3, '📁 画像のフォルダ\n・zip / cbz', C.data],
+      ['epub2', 23, 10, '📗 できた EPUB', C.data],
+    ],
+    links: [
+      ['open', 'shell', 'entry', '動作＋パス', C.me],
+      ['addMenu', 'entry', 'shell', 'メニューを登録', C.server, 3.4],
+      ['toMain', 'entry', 'main', '変換元と向き', C.server],
+      ['load', 'settings', 'main', '前回の入力', C.neutral],
+      ['run', 'main', 'conv', '変換開始', C.third],
+      ['prog', 'conv', 'main', '進み具合', C.good, 3.4],
+      ['readE', 'epub', 'book', '読む順にたどる', C.data],
+      ['pages', 'book', 'conv', 'ページの種類', C.gold],
+      ['ask', 'conv', 'render', '文字のページ', C.good],
+      ['shot', 'render', 'conv', '撮った PNG', '#ff8fb1', 3.6],
+      ['write', 'conv', 'png', '番号順に書く', C.good],
+      ['run2', 'main', 'imgconv', '変換開始', C.third],
+      ['readI', 'images', 'imgconv', '名前順に読む', C.data],
+      ['make', 'imgconv', 'epub2', '1冊にまとめる', C.good],
+      ['prog2', 'imgconv', 'main', '進み具合', C.good, 5.5],
+    ],
 
     steps: [
       {
-        title: '0. 全体像: 6つの層',
-        camera: { pos: [2, 28, 46], target: [2, 5.5, 0] },
-        update: function (g, t) { g.pulse('book', t, 0.04); },
+        title: '全体像：どんな部品でできている？',
         html:
-          '<p>EpubImageConverter は C# / WPF(.NET Framework 4.8・x64)の小さなツールです。<b>画面</b>・<b>変換の段取り</b>・<b>文字のページを描く部品</b>を分けてあり、変換側(<code>EpubConverter</code>)は画面のことも WebView2 のことも知りません。描く部品は <code>IPageRenderer</code> という約束越しに使うので、テストでは偽物に差し替えられます。</p>' +
+          '<p>EpubImageConverter は、<b>EPUB → PNG</b> と <b>画像 → EPUB</b> の<b>2つの向き</b>に変換します。画面は1つ、本体は向きごとに別です。</p>' +
+          '<table><tr><th>色</th><th>役割</th></tr>' +
+          '<tr><td>🟣 画面</td><td>変換元を並べ、進み具合を見せる</td></tr>' +
+          '<tr><td>🟢 本体</td><td>向きごとの変換の段取り</td></tr>' +
+          '<tr><td>🟡🩷 裏方</td><td>ページの振り分け／文字のページの撮影</td></tr>' +
+          '<tr><td>🟠 入口</td><td>右クリックからの起動を受け取る</td></tr>' +
+          '<tr><td>🔵 外</td><td>エクスプローラーと、実際のファイル</td></tr></table>' +
+          '<p>次のステップから、<b>白い荷物</b>が処理の順に運ばれます。</p>',
+        detail:
+          '<p>EpubImageConverter は C# / WPF(.NET Framework 4.8・x64)の小さなツールです。<b>画面</b>・<b>変換の段取り</b>・<b>文字のページを描く部品</b>を分けてあり、変換側(<code>EpubConverter</code>)は画面のことも WebView2 のことも知りません。逆向きの <code>ImageEpubConverter</code> も画面のことを知らず、WebView2 は使いません。描く部品は <code>IPageRenderer</code> という約束越しに使うので、テストでは偽物に差し替えられます。</p>' +
           '<table><tr><th>層</th><th>中身</th></tr>' +
           '<tr><td>画面層</td><td><code>MainWindow</code>(リスト・出力先・数値欄・プレビュー・ログ)と <code>App</code></td></tr>' +
           '<tr><td>設定層</td><td>前回の入力(<code>settings.json</code>)と、その置き場所</td></tr>' +
-          '<tr><td>変換層</td><td><code>EpubConverter</code>(静的クラス)・<code>EpubBook</code>(EPUB を読んでページを振り分ける)・受け渡し用の小さなクラス</td></tr>' +
+          '<tr><td>入口</td><td><code>LaunchArguments</code>(引数)・<code>SingleInstance</code>(分かれた起動を1つに)・<code>ContextMenuRegistrar</code>(右クリックメニューの登録)</td></tr>' +
+          '<tr><td>変換層</td><td><code>EpubConverter</code>(静的クラス)・<code>EpubBook</code>(EPUB を読んでページを振り分ける)・受け渡し用の小さなクラス・<code>ImageEpubConverter</code>(画像 → EPUB)と <code>ZipFileWriter</code></td></tr>' +
           '<tr><td>描画層</td><td><code>WebViewPageRenderer</code>(文字・固定レイアウトのページを WebView2 で組版して撮る)</td></tr>' +
           '<tr><td>共通部品</td><td>Essentials の他のツールと共有する <code>_Common</code>(サブモジュール)</td></tr>' +
           '<tr><td>外部</td><td>Magick.NET・WebView2・zip・JSON・ごみ箱(OS)</td></tr></table>' +
-          '<p>矢印は「呼ぶ側 → 呼ばれる側」。紫の矢印だけは「<code>IPageRenderer</code> の約束どおりに作ってある」という意味です。</p>',
+          '<p>図の矢印は「荷物(パス・ページ・画像・進み具合)が流れる向き」です。</p>',
       },
       {
-        title: '1. 画面層: MainWindow',
-        camera: { pos: [0, 25, 28], target: [0, 16.5, 0] },
-        focus: ['app', 'xaml', 'main', 'close', 'cli', 'drop', 'unavail', 'L-ui', 'Ln-ui'],
+        title: '① EPUB → PNG：ページを種類で振り分ける',
+        run: ['run', 'readE', 'pages', 'write'],
         html:
-          '<p><code>MainWindow.xaml.cs</code> は、入力を集めて変換を呼び、結果を見せるところまでを持ちます。</p>' +
-          '<ul><li><code>AddSources</code>: フォルダ・EPUB をリストに足す(フルパスにそろえて、同じものは足さない)。ボタン・ドラッグ＆ドロップ・コマンドライン共通</li>' +
-          '<li><code>Window_PreviewDrop</code>: 落とした位置が<b>出力先の欄の上なら出力先に</b>(ファイルならそのフォルダ)、それ以外なら変換元に足す。欄の中の部品に落ちることもあるので、座標で判定する(<code>IsOverOutputFolderBox</code>)</li>' +
-          '<li><code>StartConvertAsync</code>: 入力を確かめて(<code>ReadRenderOptions</code>: 幅・高さ 200〜8000、文字 8〜200、余白は本文が 100px 以上残る数)、<code>ConvertOptions</code> にまとめて <code>EpubConverter.RunAsync</code> を <code>await</code></li>' +
-          '<li><code>ShowProgress</code> / <code>ShowResult</code>: ステータスバー・プログレスバー・ログへ出す。失敗があったときと、1冊も無かったときだけダイアログ</li>' +
-          '<li><code>Window_Closing</code>: 変換中なら確認して、<b>中止が終わってから</b>閉じ直す(<code>_closeRequested</code>)。すぐ閉じると <code>.part</code> フォルダと作業フォルダが残るため</li>' +
-          '<li><code>ApplyCommandLine</code>: <code>EpubImageConverter.exe [EPUB…] /out:出力先 /autorun /log:ログ</code>。<code>/autorun</code> は起動したらすぐ変換して閉じる(設定は保存しない)</li>' +
-          '<li><code>Window_Loaded</code> で WebView2 を準備し、使えなければ <code>UnavailableRenderer</code>(画像だけの本は変換でき、描画の要るページでその本だけ失敗)に切り替える</li></ul>' +
-          '<p class="gg-files">📄 <code>MainWindow.xaml</code> / <code>MainWindow.xaml.cs</code> / <code>App.xaml.cs</code></p>',
-      },
-      {
-        title: '2. スレッドと await の流れ',
-        camera: { pos: [0, 19, 30], target: [0, 10.5, 0] },
-        show: ['thr-1', 'thr-2', 'thr-3', 'thr-4', 'thr-l1', 'thr-l2', 'thr-l3', 'thr-l4'],
-        focus: ['main', 'run', 'book', 'png', 'wv', 'thr-1', 'thr-2', 'thr-3', 'thr-4', 'thr-l1', 'thr-l2', 'thr-l3', 'thr-l4'],
-        html:
-          '<p>WebView2 は<b>画面のスレッド(UIスレッド)からしか触れない</b>ので、変換の段取りも UIスレッドの上で <code>async</code> / <code>await</code> で進めます。重い仕事だけを別スレッドに出します。</p>' +
-          '<ol><li><code>StartConvertAsync</code> が <code>await EpubConverter.RunAsync(…)</code>(<code>ConfigureAwait(true)</code> で UIスレッドへ戻る)</li>' +
-          '<li><code>PlanJobs</code>(フォルダをたどる)と <code>ExtractBook</code>(zip の展開)は <code>Task.Run</code></li>' +
-          '<li><b>画像だけのページ</b>は <code>Task.Run</code> で <code>WriteImageAsPng</code>。<code>SemaphoreSlim</code> で<b>同時に4枚まで</b>(<code>_imageParallelism</code>)。番号は読む順に先に決めておくので、終わる順がばらばらでも並びは崩れない</li>' +
-          '<li><b>文字のページ</b>は UIスレッドで <code>renderer.RenderAsync</code>。できた PNG の書き込み(<code>File.WriteAllBytes</code>)だけ <code>Task.Run</code></li>' +
-          '<li>進み具合は <code>Progress&lt;ConvertProgress&gt;</code> で画面へ。中止は <code>CancellationToken</code> をページごとに見る</li></ol>' +
-          '<div class="gg-note">中止や失敗のときも、走っている画像の書き出しを <code>Task.WhenAll</code> で待ってから片付けます(書いている途中のファイルは消せないため)。<code>ShowProgress</code> は <code>_isConverting</code> を見て、終わった後に届いた通知を捨てます。</div>' +
-          '<p class="gg-files">📄 <code>EpubConverter.cs</code> の <code>RunAsync</code> / <code>ConvertBookAsync</code>、<code>MainWindow.xaml.cs</code> の <code>StartConvertAsync</code> / <code>ShowProgress</code></p>',
-      },
-      {
-        title: '3. 変換層: EPUB を読んでページを振り分ける',
-        camera: { pos: [2, 16, 24], target: [2, 7.5, 0] },
-        focus: ['extract', 'epub', 'resolve', 'zip', 'L-conv', 'Ln-conv'],
-        html:
+          '<p>EPUB の中身は<b>zip</b>です。読む順にたどって、ページを3種類に分けます。</p>' +
+          '<table><tr><th>ページ</th><th>どうする</th></tr>' +
+          '<tr><td>画像だけ</td><td>中の画像を<b>そのまま取り出す</b>（速い・劣化なし）</td></tr>' +
+          '<tr><td>固定レイアウト</td><td>決められた大きさで1枚撮る</td></tr>' +
+          '<tr><td>文字</td><td>組版して、何枚かに分けて撮る</td></tr></table>' +
+          '<p>番号は先に決めるので、終わる順がばらばらでも<b>並びは崩れません</b>。</p>',
+        detail:
           '<p><code>EpubBook.Read(ZipArchive)</code> が、読む順(spine)をたどって各ページを <code>PageKind</code> に振り分けます。</p>' +
           '<ol><li><code>FindPackagePath</code>: <code>META-INF/container.xml</code> から目次ファイル(OPF)を探す。壊れていても <code>.opf</code> が1つだけならそれを使う</li>' +
           '<li>manifest(中身の一覧)と spine(読む順)を読む。本全体の固定レイアウトは <code>IsFixedLayoutBook</code>(<code>rendition:layout</code> = <code>pre-paginated</code> と、Kindle 系の <code>fixed-layout</code>)、ページごとの指定は itemref の <code>properties</code></li>' +
@@ -180,12 +98,17 @@
           '<p class="gg-files">📄 <code>EpubBook.cs</code>、<code>EpubConverter.cs</code> の <code>ExtractBook</code></p>',
       },
       {
-        title: '4. 描画層: WebView2 で組版して撮る',
-        camera: { pos: [4, 12, 24], target: [4, 2.5, 0] },
-        focus: ['wv', 'filter', 'scripts', 'poll', 'webview', 'iface', 'L-render', 'Ln-render'],
+        title: '② 文字のページは、ブラウザーの部品で撮る',
+        run: ['ask', 'shot', 'write'],
         html:
+          '<p>文字のページは、画面右の「プレビュー」にある<b>ブラウザーの部品（WebView2）</b>で開いて撮影します。</p>' +
+          '<ul><li>撮る部品は<b>必要になってから</b>起動し、変換が終わったら閉じる。画像だけの本では起動しない</li>' +
+          '<li>本の中のスクリプトは止め、<b>インターネットへの通信も遮断</b></li>' +
+          '<li>縦書きも横書きも、1ページ分ずつずらして撮る</li></ul>',
+        detail:
           '<p><code>WebViewPageRenderer</code> は画面右の「プレビュー」の WebView2 を使って、文字のページを撮ります。</p>' +
-          '<ul><li><code>InitializeAsync</code>: 本の<b>スクリプトを止め</b>(<code>IsScriptEnabled = false</code>)、右クリックや開発者ツールも切る。キャッシュは <code>%LOCALAPPDATA%\\EpubImageConverter\\WebView2</code></li>' +
+          '<ul><li><b>起動は必要になってから</b>: <code>MainWindow</code> の <code>OnDemandRenderer</code> が、描く要のあるページが初めて来たときに <code>EnsureRendererAsync</code> で用意し、変換が終わると <code>ReleaseRenderer</code> で閉じます(WebView2 は Edge のプロセスを6〜7個起こし、200MB 以上使うため)。用意できないときは、描画の要る本だけが <code>RenderException</code> で失敗し、画像だけの本は変換できます</li>' +
+          '<li><code>InitializeAsync</code>: 本の<b>スクリプトを止め</b>(<code>IsScriptEnabled = false</code>)、右クリックや開発者ツールも切る。キャッシュは <code>%LOCALAPPDATA%\\EpubImageConverter\\WebView2</code></li>' +
           '<li><code>Core_WebResourceRequested</code>: 全部の読み込みを見張り、<b>本の中(仮のホスト <code>book.epubtopng.invalid</code>)と <code>data:</code> 以外は 403</b> で止める。本がインターネットへ出ていくことはない</li>' +
           '<li><code>OpenBookAsync</code>: 展開した作業フォルダを <code>SetVirtualHostNameToFolderMapping</code> で仮のホストに割り当てる</li>' +
           '<li><code>RenderAsync</code>: DevTools の <code>Emulation.setDeviceMetricsOverride</code> で<b>画面の大きさを指定のピクセルちょうど</b>にして(DPI やプレビュー欄の大きさに関係ない)、ページを開く → <code>BuildPaginateStyleScript</code> で本文(<code>body</code>)を段組み(CSS の columns)にする → 何ページになるか数える(<code>BuildCountPagesScript</code>)→ 1段ずつずらして(<code>BuildScrollScript</code>)<code>Page.captureScreenshot</code></li>' +
@@ -195,15 +118,74 @@
           '<p class="gg-files">📄 <code>WebViewPageRenderer.cs</code></p>',
       },
       {
-        title: '5. 失敗と後片付け',
-        camera: { pos: [3, 15, 28], target: [3, 5.5, -1] },
-        focus: ['run', 'plan', 'book', 'extract', 'png', 'vb', 'guard', 'L-conv', 'Ln-conv'],
+        title: '③ 画像 → EPUB：名前順に並べて1冊にする',
+        run: ['run2', 'readI', 'make', 'prog2'],
         html:
+          '<p><b>フォルダ1つ、または zip / cbz 1つが1冊</b>になります。</p>' +
+          '<ol><li>画像を<b>名前順</b>に並べる（<code>2.jpg</code> は <code>10.jpg</code> より前）</li>' +
+          '<li>PNG・JPEG・GIF は<b>そのまま</b>入れる。WebP だけ PNG に直す</li>' +
+          '<li>1ページ目を表紙にして、EPUB に包む</li></ol>' +
+          '<div class="gg-note">書き終わるまでは <code>.epub.part</code> という名前なので、途中で止めても壊れた EPUB は残りません。</div>' +
+          '<details class="as-detail"><summary>くわしく（クラス名・関数名・決まりごと）</summary>' +
+          '<ul><li>並び順は <code>NaturalComparer</code>(数字を数として比べる)</li>' +
+          '<li>できるのは固定レイアウトの EPUB3。中の XML は <code>EpubXml</code> が作り、読む向き(右から左／左から右)は画面のチェックで決まる</li>' +
+          '<li>書き出しは <code>ZipFileWriter</code>。EPUB は先頭の <code>mimetype</code> を<b>無圧縮</b>で置く決まりだが、.NET Framework の <code>ZipArchive</code> では守れないので自前で書く。1冊 4GB・65,534 ファイルまで</li>' +
+          '<li>WebView2 は使わない。失敗は1冊ずつ記録して次へ進む</li></ul>' +
+          '<p class="gg-files">📄 <code>ImageEpubConverter.cs</code> / <code>ZipFileWriter.cs</code></p></details>',
+      },
+      {
+        title: '④ 画面と右クリック：変換元が届くまで',
+        run: ['addMenu', 'open', 'toMain'],
+        html:
+          '<p>ボタン・ドラッグ＆ドロップ・右クリックの<b>どこから来ても、同じリスト</b>に入ります。</p>' +
+          '<ul><li>右クリックの「変換」は、画面が開くと<b>すぐ始まる</b></li>' +
+          '<li>たくさん選んで起動が分かれても、入口が<b>1つにまとめる</b></li>' +
+          '<li>チェックを入れると、右クリックメニューを登録（管理者権限は不要）</li></ul>',
+        detail:
+          '<p><code>MainWindow.xaml.cs</code> は、入力を集めて変換を呼び、結果を見せるところまでを持ちます。</p>' +
+          '<ul><li><code>AddSources</code>: フォルダ・EPUB をリストに足す(フルパスにそろえて、同じものは足さない)。ボタン・ドラッグ＆ドロップ・コマンドライン共通</li>' +
+          '<li><code>Window_PreviewDrop</code>: 落とした位置が<b>出力先の欄の上なら出力先に</b>(ファイルならそのフォルダ)、それ以外なら変換元に足す。欄の中の部品に落ちることもあるので、座標で判定する(<code>IsOverOutputFolderBox</code>)</li>' +
+          '<li><code>StartConvertAsync</code>: 入力を確かめて(<code>ReadRenderOptions</code>: 幅・高さ 200〜8000、文字 8〜200、余白は本文が 100px 以上残る数)、<code>ConvertOptions</code> にまとめて <code>EpubConverter.RunAsync</code> を <code>await</code></li>' +
+          '<li><code>ShowProgress</code> / <code>ShowResult</code>: ステータスバー・プログレスバー・ログへ出す。失敗があったときと、1冊も無かったときだけダイアログ</li>' +
+          '<li><code>Window_Closing</code>: 変換中なら確認して、<b>中止が終わってから</b>閉じ直す(<code>_closeRequested</code>)。すぐ閉じると <code>.part</code> フォルダと作業フォルダが残るため</li>' +
+          '<li><code>ApplyCommandLine</code>: <code>EpubImageConverter.exe [EPUB…] /out:出力先 /autorun /log:ログ</code>。<code>/autorun</code> は起動したらすぐ変換して閉じる(設定は保存しない)</li>' +
+          '<li><code>Window_Loaded</code>: <code>/autorun</code> か右クリックの「変換」で起動されたときだけ、ここからすぐ変換を始める。WebView2 はここでは準備しない(文字のページが来てから)</li>' +
+          '<li>右クリックで届いた変換元と出力先は、その回だけのもの。閉じるときは、前回手で入れた分を設定に書き戻す</li>' +
+          '<li>右クリックメニューは <code>ShellMenu</code> の共通 DLL が出す。アイコンが取れなかったことは覚えないので、あとから exe にアイコンが付いても、エクスプローラーを起動し直さずに出る</li></ul>' +
+          '<p class="gg-files">📄 <code>MainWindow.xaml</code> / <code>MainWindow.xaml.cs</code> / <code>App.xaml.cs</code></p>',
+      },
+      {
+        title: '⑤ 画面を止めない：重い仕事だけ外に出す',
+        run: ['run', 'ask', 'shot', 'prog'],
+        html:
+          '<p>撮影の部品は<b>画面と同じスレッド</b>でしか動きません。そこで段取りは画面側で進め、<b>重い仕事だけ</b>を別スレッドに出します。</p>' +
+          '<ul><li>画像の取り出しは<b>同時に4枚まで</b></li>' +
+          '<li>画面には<b>進み具合</b>だけが戻る。だから固まらず、<b>中止</b>も押せる</li></ul>',
+        detail:
+          '<p>WebView2 は<b>画面のスレッド(UIスレッド)からしか触れない</b>ので、変換の段取りも UIスレッドの上で <code>async</code> / <code>await</code> で進めます。重い仕事だけを別スレッドに出します。</p>' +
+          '<ol><li><code>StartConvertAsync</code> が <code>await EpubConverter.RunAsync(…)</code>(<code>ConfigureAwait(true)</code> で UIスレッドへ戻る)</li>' +
+          '<li><code>PlanJobs</code>(フォルダをたどる)と <code>ExtractBook</code>(zip の展開)は <code>Task.Run</code></li>' +
+          '<li><b>画像だけのページ</b>は <code>Task.Run</code> で <code>WriteImageAsPng</code>。<code>SemaphoreSlim</code> で<b>同時に4枚まで</b>(<code>_imageParallelism</code>)。番号は読む順に先に決めておくので、終わる順がばらばらでも並びは崩れない</li>' +
+          '<li><b>文字のページ</b>は UIスレッドで <code>renderer.RenderAsync</code>。できた PNG の書き込み(<code>File.WriteAllBytes</code>)だけ <code>Task.Run</code></li>' +
+          '<li>進み具合は <code>Progress&lt;ConvertProgress&gt;</code> で画面へ。中止は <code>CancellationToken</code> をページごとに見る</li></ol>' +
+          '<div class="gg-note">中止や失敗のときも、走っている画像の書き出しを <code>Task.WhenAll</code> で待ってから片付けます(書いている途中のファイルは消せないため)。<code>ShowProgress</code> は <code>_isConverting</code> を見て、終わった後に届いた通知を捨てます。</div>' +
+          '<p class="gg-files">📄 <code>EpubConverter.cs</code> の <code>RunAsync</code> / <code>ConvertBookAsync</code>、<code>MainWindow.xaml.cs</code> の <code>StartConvertAsync</code> / <code>ShowProgress</code></p>',
+      },
+      {
+        title: '⑥ 1冊失敗しても、次の本へ',
+        run: ['readE', 'pages', 'prog'],
+        html:
+          '<p>読めない本があっても止まらず、<b>理由をログに書いて次へ</b>進みます。</p>' +
+          '<ul><li>作りかけは <code>本の名前.part</code> に置き、<b>1冊できてから本当の名前</b>にする</li>' +
+          '<li>「作り直す」のときの前のフォルダは、消さずに<b>ごみ箱へ</b></li>' +
+          '<li>中止・失敗のときは、作りかけと作業フォルダを片付ける</li></ul>',
+        detail:
           '<p>1冊の失敗で全体を止めず、<b>理由を記録して次の本へ</b>進みます。どの例外を「その本の失敗」と見なすかは <code>IsBookFailure</code> が決めます。</p>' +
           '<table><tr><th>起きること</th><th>扱い</th></tr>' +
           '<tr><td>変換元が無い・フォルダが読めない</td><td><code>PlanJobs</code> / <code>EnumerateEpubFiles</code> が記録して、他は続ける</td></tr>' +
           '<tr><td>別のフォルダに同じ名前の本</td><td><code>BookJob.Conflict</code> に理由を入れ、先の1冊だけ変換</td></tr>' +
           '<tr><td>出力先に本のフォルダがもうある</td><td>「作り直す」がオフなら <code>Skipped</code>。オンなら前のフォルダを<b>ごみ箱へ</b>(<code>RemoveOldOutput</code> = <code>SendToRecycleBin</code>)</td></tr>' +
+          '<tr><td>zip として開けない(壊れている・別の種類のファイル)</td><td><code>OpenEpubZip</code> が <code>InvalidDataException</code>(「EPUB(zip)として開けません(ファイルが壊れているか、中身がEPUBではありません)」)。.NET の言い回しは環境で変わるので、理由は自前の日本語に固定</td></tr>' +
           '<tr><td>EPUB として読めない</td><td><code>EpubBook</code> が <code>InvalidDataException</code>(「EPUBではありません(…)」「ページが1つもありません」など)</td></tr>' +
           '<tr><td>zip の中に <code>../</code> で外を指す名前</td><td><code>ExtractBook</code> が展開を断る(作業フォルダの外に書かせない)</td></tr>' +
           '<tr><td>中の画像が読めない</td><td><code>MagickException</code> → <code>DescribeFailure</code> が日本語の理由に言い換える</td></tr>' +
@@ -212,11 +194,13 @@
           '<p class="gg-files">📄 <code>EpubConverter.cs</code> の <code>RunAsync</code> / <code>ConvertBookAsync</code> / <code>IsBookFailure</code> / <code>DescribeFailure</code>、<code>_Common/StcWpfExceptionGuard.cs</code></p>',
       },
       {
-        title: '6. 設定層: 前回の入力と保存先',
-        camera: { pos: [1, 20, 26], target: [1, 11.5, 0] },
-        focus: ['settings', 'location', 'folderMenu', 'json', 'main', 'L-set', 'Ln-set'],
+        title: '⑦ 設定：前回の続きから',
+        run: ['load'],
         html:
-          '<p><code>AppSettings</code> は12個だけを持つクラスです: 変換の向き(<code>Direction</code>)・変換元と出力先(EPUB → PNG 用の <code>Sources</code> / <code>OutputFolder</code>、画像 → EPUB 用の <code>ImageSources</code> / <code>EpubOutputFolder</code>)・サブフォルダ・作り直す・読む向き(<code>RightToLeft</code>)・幅・高さ・文字の大きさ・余白(既定 1200 × 1700 / 36 / 72)。起動時に <code>Load</code>、閉じるときに <code>Save</code>(Newtonsoft.Json)。壊れていたら既定値で起動し、数値欄が正しくなければ既定値で保存します(<code>CollectSettings</code>)。<code>/autorun</code> のときは保存しません。</p>' +
+          '<p>変換元・出力先・ページの大きさなどは、<b>閉じるときに保存</b>され、次に開いたときに戻ります。変換元と出力先は、<b>2つの向きで別々</b>に覚えます。</p>' +
+          '<p>ファイルが無い・壊れているときは、既定の設定で動きます。</p>',
+        detail:
+          '<p><code>AppSettings</code> は12個だけを持つクラスです: 変換の向き(<code>Direction</code>)・変換元と出力先(EPUB → PNG 用の <code>Sources</code> / <code>OutputFolder</code>、画像 → EPUB 用の <code>ImageSources</code> / <code>EpubOutputFolder</code>)・サブフォルダ・作り直す・読む向き(<code>RightToLeft</code>)・幅・高さ・文字の大きさ・余白(既定 1200 × 1700 / 36 / 72)。起動時に <code>Load</code>、閉じるときに <code>Save</code>(Newtonsoft.Json)。壊れていたら既定値で起動し、数値欄が正しくなければ既定値で保存します(<code>CollectSettings</code>)。<code>/autorun</code> のときは保存しません。旧名 EpubToPng のころの設定が残っていれば、最初の1回だけ引き継ぎます(<code>MigrateLegacySettings</code>)。</p>' +
           '<p>置き場所は Essentials の他のツールと同じ仕組み:</p>' +
           '<ul><li><code>UserDataLocation.GetUserDataFolder("EpubImageConverter")</code> が、exe の横の <b><code>DataFolder.txt</code>(案内板)</b>を読んで実際のフォルダを決める(既定 <code>%LOCALAPPDATA%\\EpubImageConverter</code>)</li>' +
           '<li><code>WpfDataFolderMenu.Attach</code> がタイトルバーの右クリックメニューに「データ保存先を変更」を足し、<code>DataFolderMenu.ChangeDataFolder</code> が引っ越しを受け持つ(<code>settings.json</code> 1つを移すか聞く。変換中は変更できない)</li></ul>' +
@@ -224,22 +208,25 @@
           '<p class="gg-files">📄 <code>AppSettings.cs</code>、<code>_Common/UserDataLocation.cs</code> / <code>DataFolderMenu.cs</code> / <code>DataFolderChooser.cs</code> / <code>Wpf/WpfDataFolderMenu.cs</code></p>',
       },
       {
-        title: '7. テスト',
-        camera: { pos: [15, 17, 31], target: [14, 7.5, 0] },
-        show: ['tests', 'dep-tests'],
+        title: 'テスト：偽物の撮影係で段取りを確かめる',
+        nodes: ['conv', 'book', 'imgconv', 'epub', 'png', 'images', 'epub2'],
         html:
-          '<p><code>Tests/EpubImageConverter.Tests</code>(MSTest)の <code>EpubConverterTests</code> が、<code>InternalsVisibleTo</code> で <code>EpubBook</code> / <code>EpubConverter</code> を直接呼びます(EPUB → PNG は 16件)。逆向きの <code>ContextMenuTests</code>(11件)は右クリックの設定と引数の決まりを、<code>ImageEpubConverterTests</code>(23件)は、フォルダ・zip から本を作る流れ、並び順、EPUB の中身(mimetype・OPF・各 XML)、作った EPUB を <code>EpubBook</code> で読み直す往復、中止・失敗で書きかけが残らないことを確かめます。</p>' +
+          '<p>本体は画面から切り離してあるので、テストから直接呼べます（<b>50件</b>）。文字のページの撮影だけは、<b>白い PNG を返す偽物</b>に差し替えます。</p>' +
+          '<p>テスト用の EPUB はその場で作ります。作った EPUB を読み直す<b>往復</b>も確かめます。</p>',
+        detail:
+          '<p><code>Tests/EpubImageConverter.Tests</code>(MSTest)の <code>EpubConverterTests</code> が、<code>InternalsVisibleTo</code> で <code>EpubBook</code> / <code>EpubConverter</code> を直接呼びます(EPUB → PNG は 16件)。<code>ContextMenuTests</code>(11件)は右クリックの設定と引数の決まりを、逆向き(画像 → EPUB)の <code>ImageEpubConverterTests</code>(23件)は、フォルダ・zip から本を作る流れ、並び順、EPUB の中身(mimetype・OPF・各 XML)、作った EPUB を <code>EpubBook</code> で読み直す往復、中止・失敗で書きかけが残らないことを確かめます。</p>' +
           '<ul><li><b>テスト用の EPUB はコードの中で作ります</b>(<code>TestBook</code> が zip を組み立て、画像は Magick.NET で作った小さな単色の JPEG)。本物の本はリポジトリに入れていません</li>' +
           '<li><b>WebView2 は使いません</b>。<code>IPageRenderer</code> を <code>FakeRenderer</code>(1項目につき白い PNG を2枚返す偽物)に差し替えて、段取りだけを確かめる</li>' +
           '<li>振り分け: 画像・文字・固定レイアウト、本全体の固定レイアウト、Kindle 系の印、名前の <code>%</code> と大文字小文字の食い違い、無い画像・外の画像・<code>data:</code>、spine に画像が直接、EPUB でないファイル、<code>ResolvePath</code></li>' +
           '<li>変換: ページが混ざっても<b>読む順に番号</b>、画像の EXIF を消して画素は保つ、既存フォルダのスキップと作り直し、<b>中止で中途半端なフォルダが残らない</b>、zip の外を指す名前を断る</li>' +
           '<li>まとめて: 失敗を記録して続ける、別フォルダの同じ名前の本、サブフォルダのオフ</li></ul>' +
-          '<p class="gg-files">📄 <code>Tests/EpubImageConverter.Tests/EpubConverterTests.cs</code> / <code>ImageEpubConverterTests.cs</code></p>',
+          '<p class="gg-files">📄 <code>Tests/EpubImageConverter.Tests/EpubConverterTests.cs</code> / <code>ImageEpubConverterTests.cs</code> / <code>ContextMenuTests.cs</code></p>',
       },
       {
-        title: '8. ファイル一覧',
-        camera: { pos: [2, 28, 46], target: [2, 5.5, 0] },
+        title: 'ファイル一覧とビルド',
         html:
+          '<p>部品とソースファイルの対応は、下の「くわしく」にあります。</p>',
+        detail:
           '<table><tr><th>ファイル</th><th>役割</th></tr>' +
           '<tr><td><code>EpubImageConverter.csproj</code></td><td>SDK 形式・net48・x64。Magick.NET-Q8-x64 14.17.2 / Microsoft.Web.WebView2 1.0.2903.40 / Newtonsoft.Json / WindowsAPICodePack-Shell、<code>_Common</code> のファイルをリンク</td></tr>' +
           '<tr><td><code>App.xaml(.cs)</code></td><td>起動。例外ガードを入れる</td></tr>' +

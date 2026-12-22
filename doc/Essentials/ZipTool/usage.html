@@ -167,7 +167,7 @@
           '<li>列の見出しをクリックで<b>並べ替え</b>。フォルダをダブルクリックで中へ、<code>Backspace</code> / 「上へ」で一つ上へ</li>' +
           '<li>上のパス欄に、<b>zip のフルパス + 中のフォルダ</b>(<code>B:\\春のアルバム.zip:/春のアルバム/お花見</code>)が出る</li>' +
           '<li>ファイルをダブルクリック(<code>Enter</code>)すると、<b>一時フォルダに取り出して</b>関連付けのアプリで開く(画面を閉じると一時フォルダは消える)</li>' +
-          '<li>一覧は設定画面の対象リストと同じく、ドラッグで範囲選択・<code>Ctrl</code>+ドラッグで追加選択ができる(<code>ListViewEx</code>)</li></ul>' +
+          '<li>一覧の項目は、<b>そのままエクスプローラーへドラッグ</b>すると取り出せる(次の手順)。複数選ぶときは <code>Ctrl</code> / <code>Shift</code> を押しながらクリック</li></ul>' +
           '<p><b>キーボードだけでも使えます</b>: 開いた直後は<b>ツリー</b>にフォーカスがあり(<code>↑↓</code>で移動・<code>→</code>で開く・<code>←</code>で閉じる)、<code>Tab</code> で<b>ツリー → 一覧 → プレビュー → ツールバー</b>の順に移ります。何もない場所をクリックしても、そこにフォーカスが移ります。</p>' +
           '<p class="gg-files">📄 <code>ArchiveViewerWindow.xaml.cs</code> の <code>LoadArchive</code> / <code>BuildTree</code> / <code>ShowDirectory</code> / <code>OpenSelected</code>、<code>ShellIcons.cs</code></p>',
       },
@@ -190,7 +190,7 @@
         html:
           '<table><tr><th>ボタン</th><th>できること</th></tr>' +
           '<tr><td><b>開く</b></td><td>選んだファイルを、関連付けのアプリで開く</td></tr>' +
-          '<tr><td><b>取り出す…</b></td><td>選んだ項目<b>だけ</b>を、好きなフォルダへ取り出す(フォルダなら中身ごと)</td></tr>' +
+          '<tr><td><b>取り出す…</b></td><td>選んだ項目<b>だけ</b>を、好きなフォルダへ取り出す(フォルダなら中身ごと)。一覧から<b>エクスプローラーへドラッグ</b>しても同じ(複数選んでいれば、まとめて運べる)</td></tr>' +
           '<tr><td><b>すべて解凍…</b></td><td>zip・rar の全部を、好きなフォルダへ</td></tr>' +
           '<tr><td><b>名前を変更</b>(<code>F2</code>)</td><td><b>zip だけ</b>。zip の中の名前を変える。フォルダ名を変えると中身の位置も変わる。同じ名前があるときや、使えない文字は断る</td></tr>' +
           '<tr><td><b>削除</b>(<code>Delete</code>)</td><td><b>zip だけ</b>。zip の中から消す(フォルダは中身ごと)</td></tr>' +

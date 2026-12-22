@@ -25,7 +25,7 @@ ToolPage.start({
   id: 'StepCounter',
   caption: 'ソースコードのステップ数を、全行・コード・コメント・空行に分けて数える',
   lead: 'フォルダ以下のソースコードの<b>行数（ステップ数）</b>を数える Windows 用ツールです（C# / WPF）。' +
-        'C/C++・C#・Python・JavaScript・TypeScript をはじめ、Java・Go・Rust・PHP・SQL など<b>24言語</b>に対応します。' +
+        'C/C++・C#・Python・JavaScript・TypeScript をはじめ、Java・Go・Rust・PHP・SQL など<b>23言語</b>に対応します。' +
         '各行を<b>コード／コメント／空行</b>に分けて数え、ステップ数に<b>どの行を含めるか</b>をチェックで選べます。',
   say: ['プロジェクトの規模(ステップ数)を知りたい', 'コメントや空行を除いた「実コード」の行数を出したい', '言語ごとの内訳を表やCSVにしたい'],
   sayTitle: 'こんなときに',
@@ -44,7 +44,7 @@ ToolPage.start({
       desc: 'フォルダをたどってファイルを集め（<code>EnumerateFiles</code>）、並列で読んで数える（<code>Count</code>）。バイナリ・20MB超は除外。' },
     { id: 'counter', type: 'code', label: 'LineCounter', sub: '行を3種に分ける', at: [8.8, 0.2],
       desc: '文字を頭から1回なぞり、各行を空行／コード行／コメント行に分ける。文字列の中の <code>//</code> はコメントにしない。' },
-    { id: 'langs', type: 'data', label: 'LanguageDefs', sub: '24言語の目印', at: [4.8, 3.6],
+    { id: 'langs', type: 'data', label: 'LanguageDefs', sub: '23言語の目印', at: [4.8, 3.6],
       desc: '言語ごとの「行コメント・ブロックコメント・文字列」の始まりと終わりの目印。足すのは1行でよい。' },
     { id: 'table', type: 'data', label: '言語別・ファイル別の表', at: [8.8, 4.2],
       desc: '全行・コード・コメント・空行と、チェックで決めた「ステップ数」。CSV 保存・コピーもできる。' },
@@ -73,7 +73,7 @@ ToolPage.start({
     { href: 'usage.html', icon: '🖱️', title: '使い方', desc: '実際の画面で、フォルダを入れる → 含める行と言語 → カウント → 表の見かた、までを1歩ずつ' },
     { href: 'demo.html', icon: '📱', title: '機能デモ（実画面）', desc: '全体紹介（約1分半）と、機能ごとの短いデモ（全5本）。対象を入れる・含める行・数える言語・探し方・結果の見かたを、実際のアプリの画面でカーソルを動かしながら見られる' },
     { href: 'dataflow.html', icon: '🌊', title: 'データの流れ', desc: 'ファイルの絞り込みから、1行ずつ「コード・コメント・空行」に分けて、ステップ数にまとめるまでをブロックの動きで' },
-    { href: 'architecture.html', icon: '🧱', title: '内部設計', desc: '画面・探す処理・行を分ける処理・言語の定義の層と、実際のクラスの役割' },
+    { href: 'architecture.html', icon: '🧱', title: '内部設計', desc: 'フォルダを入れてから表が出るまでを、床に並べたブロックと運ばれる荷物で。探す・読む・行を分ける部品の役割（全10ステップ）' },
     { href: 'https://github.com/koichi210/Essentials/tree/main/StepCounter/StepCounter/bin/Release', icon: '📦', title: 'ビルド済み exe（Release フォルダ）', desc: 'ビルド済みの exe を置いている GitHub のフォルダ（いつも最新）。.NET 10 のランタイムが必要' },
   ],
   note: 'ソースは <code>Essentials/StepCounter</code>（共通部品は <code>Essentials/_Common</code>）。画面のスクリーンショットは、このガイド用に作ったダミーのサンプルコードだけを使っています。',

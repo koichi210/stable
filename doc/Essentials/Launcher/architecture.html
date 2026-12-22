@@ -8,198 +8,181 @@
 <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
 <script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/controls/OrbitControls.js"></script>
 <script src="../lib/guide.js"></script>
-<script src="common.js"></script>
+<script src="../lib/arch-scene.js"></script>
 </head>
 <body>
 <script>
 (function () {
-  var C = LC.col;
-  // レイヤ(上から下へ依存する)。y は各レイヤの板の高さ
-  var Y = { view: 9, model: 6, service: 3, common: 0, ext: -3 };
-  // クラスの座標 [x, レイヤ]
-  var K = {
-    app: [-8.3, 'view'], main: [-2.8, 'view'], itemdlg: [2.8, 'view'], textdlg: [8.3, 'view'],
-    cfg: [-5.5, 'model'], sec: [0, 'model'], item: [5.5, 'model'],
-    cs: [-8.8, 'service'], js: [-4.4, 'service'], vb: [0, 'service'], vs: [4.4, 'service'], ls: [8.8, 'service'],
-    udl: [-3, 'common'], ph: [3, 'common'],
-    json: [-8.3, 'ext'], ptr: [-2.8, 'ext'], win: [2.8, 'ext'], api: [8.3, 'ext'],
-  };
-  function p(k, dz) { return [K[k][0], Y[K[k][1]] + 0.55, dz || 0]; }
-  function ids(list, arrows) { return list.concat((arrows || []).map(function (a) { return 'a-' + a; })); }
-  var LAYER = {
-    view: ['view-plate', ['app', 'main', 'itemdlg', 'textdlg']],
-    model: ['model-plate', ['cfg', 'sec', 'item']],
-    service: ['service-plate', ['cs', 'js', 'vb', 'vs', 'ls']],
-    common: ['common-plate', ['udl', 'ph']],
-    ext: ['ext-plate', ['json', 'ptr', 'win', 'api']],
-  };
-  function layerIds(name) { return [LAYER[name][0]].concat(LAYER[name][1]); }
+  var C = GameGuide.colors;
 
-  GameGuide.start({
+  ArchScene.start({
     title: 'Launcher 内部設計',
-    back: 'index.html',
-    subtitle: '画面 → モデル → サービス → 共有部品 → 外部、の4層+外部。実際のクラス名・ファイル名で',
-    camera: { pos: [16, 11, 24], target: [0, 3, 0] },
-    floor: false,
-
-    build: function (g) {
-      // ---- レイヤの板 ----
-      var plates = [
-        ['view', '画面層 (View / XAML)', C.view],
-        ['model', 'モデル層 (Models/)', C.model],
-        ['service', 'サービス層 (Services/)', C.service],
-        ['common', '共有部品 (_Common/ をリンク参照)', C.common],
-        ['ext', '外部 (ファイル・OS)', '#8a8399'],
-      ];
-      plates.forEach(function (pl) {
-        g.box({ id: pl[0] + '-plate', size: [22, 0.2, 5.4], pos: [0, Y[pl[0]], 0], color: pl[2], opacity: 0.28, edges: true, edgeColor: pl[2], radius: 0.3 });
-        g.label(pl[1], [-6.2, 0.35, 3.1], { size: 0.34, bg: '#000000aa', color: '#ffffff', parent: pl[0] + '-plate' });
-      });
-
-      // ---- クラスの箱 ----
-      function cls(id, label, color, w, ls) {
-        var k = K[id];
-        g.box({ id: id, size: [w || 4.6, 0.9, 2.0], pos: [k[0], Y[k[1]] + 0.55, 0], color: color, radius: 0.15, label: label, labelSize: ls || 0.38, labelBg: '#000000aa', labelOffset: [0, 1.2, 0.4] });
-      }
-      cls('app', 'App\nApp.xaml(.cs)', C.view);
-      cls('main', 'MainWindow\nMainWindow.xaml(.cs)', C.view);
-      cls('itemdlg', 'ItemEditDialog\nDialogs/', C.view);
-      cls('textdlg', 'TextInputDialog\nDialogs/', C.view);
-      cls('cfg', 'CircleModel\n魔法陣', C.model);
-      cls('sec', 'SectionModel\nName / IsExpanded / Items', C.model);
-      cls('item', 'ItemModel\nTitle / Path / Emoji', C.model);
-      cls('cs', 'ConfigService\nLoad / Mutate', C.service, 4.2, 0.3);
-      cls('js', 'JsJson\nJSON 書き出し', C.service, 4.2, 0.3);
-      cls('vb', 'ViewBuilder\nJSON → モデル', C.service, 4.2, 0.3);
-      cls('vs', 'ViewStateService\n開閉(view.json)', C.service, 4.2, 0.3);
-      cls('ls', 'LaunchService\nLaunch(path)', C.service, 4.2, 0.3);
-      cls('udl', 'WpfDarkTheme\n_Common/Wpf/', C.common, 5);
-      cls('ph', 'Placeholder\n_Common/Wpf/WpfPlaceholder.cs', C.common, 5);
-      cls('json', 'launcher.json\n(魔法陣ランチャーと共通)', C.file, 4.6, 0.32);
-      cls('ptr', 'MagicLauncher\\settings.json\n(configPath)', C.file, 4.6, 0.3);
-      cls('win', 'Windows シェル\nProcess.Start', C.os);
-      cls('api', 'view.json\n(この PC の開閉)', C.file, 4.6, 0.32);
-
-      // ---- 依存の矢印(id は 'a-' + 名前)。「使う側 → 使われる側」 ----
-      function A(name, from, to, color, lift, label) {
-        g.arrow(from, to, { id: 'a-' + name, color: color || '#ffd166', lift: lift == null ? 0.7 : lift, radius: 0.05, label: label, labelSize: 0.25, labelBg: '#000000bb' });
-      }
-      A('app-main', p('app'), p('main'), C.view, 1.2, 'StartupUri');
-      A('main-itemdlg', p('main', 0.5), p('itemdlg', 0.5), C.view, 1.4, 'ShowDialog');
-      A('main-textdlg', p('main', -0.5), p('textdlg', -0.5), C.view, 2.4, 'ShowDialog');
-      A('main-cs', p('main', 0.4), p('cs', 0.4), C.service, 0.4, 'Load / 変更');
-      A('main-vb', p('main', 0.0), p('vb', 0.0), C.service, 0.4, 'Build');
-      A('main-vs', p('main', -0.4), p('vs', -0.4), C.service, 0.6, null);
-      A('main-ls', p('main', 0.8), p('ls', 0.8), C.service, 1.2, 'Launch()');
-      A('vb-cfg', p('vb', -0.8), p('cfg', -0.8), C.model, 0.3, 'モデルを作る');
-      A('cfg-sec', p('cfg', 1.0), p('sec', 1.0), C.model, 1.0, 'Sections');
-      A('sec-item', p('sec', 1.0), p('item', 1.0), C.model, 1.0, 'Items');
-      A('cs-js', p('cs', 0.3), p('js', 0.3), C.service, 0.5, null);
-      A('cs-json', p('cs', 1.0), p('json', 1.0), C.file, 2.2, '読む / 書く');
-      A('cs-ptr', p('cs', -0.4), p('ptr', -0.4), C.file, 1.4, 'configPath');
-      A('vs-vjson', p('vs', 0.6), p('api', 0.6), C.file, 1.8, '読む / 書く');
-      A('ls-win', p('ls', 0.5), p('win', 0.5), C.os, 1.0, 'UseShellExecute');
-      A('main-udl', p('main', -0.9), p('udl', -0.9), C.common, 1.6, 'AttachSystemMenu');
-      A('itemdlg-ph', p('itemdlg', -0.6), p('ph', -0.6), C.common, 0.6, 'stw:Placeholder.Text');
-      A('textdlg-ph', p('textdlg', 0.4), p('ph', 0.4), C.common, 0.6, null);
-    },
+    subtitle: 'ボタンが並んで、押すと開き、登録がファイルに残るまでの動き',
+    zones: [{ id: 'app', label: '🚀 Launcher の中', x: 2.5, z: -3, w: 31, d: 25 }],
+    nodes: [
+      ['user', -21, -4, '🖱️ 使う人', C.me],
+      ['view', -9, -12, '📂 開閉の記憶\nViewStateService', C.neutral],
+      ['main', -9, -4, '🪟 メイン画面\nMainWindow', C.third],
+      ['dialog', -9, 5, '📝 入力の画面\nItemEditDialog ほか', C.third],
+      ['build', 2.5, -12, '🧩 並べ方を決める\nViewBuilder', C.gold],
+      ['config', 14, -4, '📖 登録データの読み書き\nConfigService', C.good],
+      ['launch', 14, 6, '🚀 開く係\nLaunchService', C.good],
+      ['others', 27, -12, '🔮 ほかの2つのランチャー\nMagicLauncher / LightLauncher', C.server],
+      ['json', 27, -4, '📄 launcher.json\n(3つで共通)', C.data],
+      ['ptr', 27, 4, '📍 ファイルの場所\nsettings.json', C.data],
+      ['os', 27, 12, '🖥️ Windows', C.data],
+    ],
+    links: [
+      ['where', 'ptr', 'config', 'どのファイル？', C.data],
+      ['read', 'json', 'config', '読む', C.data],
+      ['data', 'config', 'build', '登録データ', C.good],
+      ['show', 'build', 'main', '魔法陣と項目', C.gold],
+      ['click', 'user', 'main', 'クリック', C.me],
+      ['run', 'main', 'launch', 'リンク先', C.third],
+      ['open', 'launch', 'os', '開いて', C.good],
+      ['ask', 'main', 'dialog', '入力を頼む', C.third],
+      ['input', 'dialog', 'main', '名前とリンク先', C.third, 3.4],
+      ['change', 'main', 'config', '変えたい所だけ', C.third],
+      ['write', 'config', 'json', '書く', C.good, 3.4],
+      ['other', 'others', 'json', '別の変更を書く', C.server],
+      ['fold', 'main', 'view', '開閉を覚える', C.third],
+      ['unfold', 'view', 'main', '前回の開閉', C.neutral, 3.4],
+    ],
 
     steps: [
       {
-        title: '1. 5つの段(レイヤ)',
-        camera: { pos: [16, 11, 24], target: [0, 3, 0] },
+        title: '全体像：どんな部品でできている？',
         html:
+          '<p>Launcher は、<b>1つのメイン画面</b>と、その裏で働く<b>小さな部品</b>でできています。</p>' +
+          '<table><tr><th>色</th><th>役割</th></tr>' +
+          '<tr><td>🟣 画面</td><td>ボタンの並ぶ画面と、入力の画面</td></tr>' +
+          '<tr><td>🟡 並べ方</td><td>どの項目をどこに出すかを決める</td></tr>' +
+          '<tr><td>🟢 裏方</td><td>登録データの読み書き・開く係</td></tr>' +
+          '<tr><td>🟠 仲間</td><td>同じ登録データを使う、ほかのランチャー</td></tr>' +
+          '<tr><td>🔵 外</td><td>使う人・ファイル・Windows</td></tr></table>' +
+          '<p>次のステップから、<b>白い荷物</b>が処理の順に運ばれます。</p>',
+        detail:
           '<p>Launcherは、<b>1つのプロジェクト</b>(<code>Launcher.csproj</code>、<code>net10.0-windows</code> / WPF)で、役割ごとにフォルダ・クラスを分けています。</p>' +
-          '<table><tr><th>段</th><th>置き場</th><th>役割</th></tr>' +
+          '<table><tr><th>分け方</th><th>置き場</th><th>役割</th></tr>' +
           '<tr><td>画面</td><td>ルート / <code>Dialogs/</code></td><td>見た目と操作の受け付け</td></tr>' +
           '<tr><td>モデル</td><td><code>Models/</code></td><td>画面に出すための入れ物(魔法陣・セクション・項目)</td></tr>' +
           '<tr><td>サービス</td><td><code>Services/</code></td><td>設定ファイルの読み書き・画面用の組み立て・起動</td></tr>' +
           '<tr><td>共有部品</td><td><code>_Common/Wpf/</code></td><td>他のツールと共通の部品(ダークモード・入力例)</td></tr>' +
           '<tr><td>外部</td><td>-</td><td>ファイル・Windows</td></tr></table>' +
-          '<p class="gg-files">ドラッグで回転して、層を横から眺めることもできます。</p>',
+          '<p class="gg-files">使うのは画面 → 部品の向きだけ。部品は画面のことを知りません。</p>',
       },
       {
-        title: '2. 画面層: MainWindow と3つの仲間',
-        camera: { pos: [2, 14, 19], target: [0, 8, 0] },
-        focus: ids(layerIds('view'), ['app-main', 'main-itemdlg', 'main-textdlg']),
-        show: ['a-app-main', 'a-main-itemdlg', 'a-main-textdlg'],
+        title: '① 起動して、ボタンが並ぶまで',
+        run: ['where', 'read', 'data', 'show'],
         html:
-          '<ul><li><b><code>App</code></b>: <code>StartupUri="MainWindow.xaml"</code>で<code>MainWindow</code>を開くだけ</li>' +
-          '<li><b><code>MainWindow</code></b>: 画面の本体。ボタンのイベントハンドラ(コードビハインド)を持つ<br>' +
-          '<code>LaunchItemButton_Click</code> / <code>Add・Rename・DeleteSectionButton_Click</code> / <code>Add・Edit・DeleteItemButton_Click</code> / <code>OpenConfigButton_Click</code> / <code>ReloadButton_Click</code> / <code>ChangeConfigPathButton_Click</code>。10秒ごとのタイマー(<code>ReloadIfChanged</code>)も持つ(最小化中は止める)</li>' +
-          '<li><b><code>ItemEditDialog</code></b>: タイトル+リンク先の入力(「参照...」でファイル選択、空欄チェック付き)</li>' +
-          '<li><b><code>TextInputDialog</code></b>: 1行入力(セクション名の追加・変更)</li></ul>' +
-          '<div class="gg-note">ViewModelは作らず、<b>コードビハインド + データバインディング</b>の小さな構成です。変更は <code>RunChange</code>(書く → 読み直す)に集めています。</div>',
-        update: function (g, t) { g.pulse(g.get('main'), t, 0.04); },
-      },
-      {
-        title: '3. モデル層: 入れ子の3クラス',
-        camera: { pos: [3, 11, 18], target: [0, 5.5, 0] },
-        focus: ids(layerIds('model'), ['cfg-sec', 'sec-item']),
-        show: ['a-cfg-sec', 'a-sec-item'],
-        html:
+          '<ol><li>まず<b>どのファイルを使うか</b>を確かめる</li>' +
+          '<li>登録データを読む</li><li><b>魔法陣 → セクション → 項目</b>の形に組み立てる</li><li>画面にボタンが並ぶ</li></ol>' +
+          '<p>読むたびに<b>最初から組み立て直す</b>ので、画面とファイルの中身がずれません。</p>',
+        detail:
           '<p>画面に出す形に合わせた、3つの入れ物です(設定ファイルそのものではなく、読むたびに作り直します)。</p>' +
           '<table><tr><th>クラス</th><th>持つもの</th></tr>' +
           '<tr><td><code>CircleModel</code></td><td>魔法陣の名前・最初の魔法陣か・<code>Sections</code></td></tr>' +
           '<tr><td><code>SectionModel</code></td><td>名前(=タグ)・色・<code>IsExpanded</code>・<code>Items</code>・タグなしの仮セクションか(<code>IsUntagged</code>)</td></tr>' +
           '<tr><td><code>ItemModel</code></td><td><code>Id</code> / <code>Name</code> / <code>Path</code> / <code>Tags</code> / <code>Emoji</code> / <code>Note</code>、表示用の <code>Title</code>・<code>DisplayText</code>・<code>ToolTipText</code></td></tr></table>' +
           '<p><code>IsExpanded</code> だけが双方向で、変えると <code>ViewStateService</code> に覚えさせます。項目の変更通知は持ちません(変更のたびに読み直して作り直すため)。</p>' +
-          '<div class="gg-note">モデルは画面のことを何も知りません(上の層を参照しない)。</div>',
-        update: function (g, t) { g.pulse(g.get('sec'), t, 0.04); },
+          '<div class="gg-note">モデルは画面のことを何も知りません(画面のクラスを参照しない)。</div>',
       },
       {
-        title: '4. サービス層: 読み書き・組み立て・起動',
-        camera: { pos: [4, 8, 18], target: [0, 2.5, 0] },
-        focus: ids(layerIds('service').concat(['main', 'cfg', 'win', 'json', 'ptr', 'api']), ['main-cs', 'main-vb', 'main-vs', 'main-ls', 'vb-cfg', 'cs-js', 'cs-json', 'cs-ptr', 'vs-vjson', 'ls-win']),
-        show: ['a-main-cs', 'a-main-vb', 'a-main-vs', 'a-main-ls', 'a-vb-cfg', 'a-cs-js', 'a-cs-json', 'a-cs-ptr', 'a-vs-vjson', 'a-ls-win'],
+        title: '② 押して、開く',
+        run: ['click', 'run', 'open'],
         html:
-          '<p><b><code>ConfigService</code></b>(設定ファイルの読み書き。魔法陣ランチャーの <code>server.js</code> に合わせる側)</p>' +
-          '<ul><li><code>GetLocation()</code> / <code>SetConfigPath()</code>: <code>MagicLauncher\\settings.json</code> の <code>configPath</code> を読む・書く</li>' +
-          '<li><code>Load()</code>: 毎回ディスクから。壊れていれば <code>Error</code> 付きで返す。<code>GetVersionToken()</code> は変更検知用(中身を読まない)</li>' +
-          '<li><code>Mutate()</code>: 読み直す → 差分を当てる → <code>.bak</code> → 保存。<code>AddTag</code> / <code>RenameTag</code> / <code>DeleteTag</code> / <code>AddItem</code> / <code>UpdateItem</code> / <code>DeleteItem</code> が使う。読めないファイルには <code>ConfigException</code> で拒否</li>' +
-          '<li>並べ替え4種(<code>SetCircleOrder</code> / <code>SwapTags</code> / <code>MoveTagToCircle</code> / <code>SwapItems</code>)もあるが、この画面には出さない(LightLauncher が使う)</li></ul>' +
-          '<p><b><code>JsJson</code></b>: JavaScript の <code>JSON.stringify(…, null, 2)</code> と同じ書き出し(絵文字をそのまま・キー順も同じ)。<b><code>ViewBuilder</code></b>: 設定の中身 → 魔法陣・セクション・項目(並べ方は魔法陣ランチャーと同じ)。<b><code>ViewStateService</code></b>: セクションの開閉を <code>%LOCALAPPDATA%\\Launcher\\view.json</code> に。<b><code>LaunchService</code></b>: <code>UseShellExecute = true</code> で <code>Process.Start</code>。</p>' +
-          '<div class="gg-note"><code>ConfigService</code>・<code>JsJson</code>・<code>LaunchService</code> は、LightLauncher がリンクで同じソースを使います。直したら LightLauncher もビルド・テストし直します。</div>',
-        update: function (g, t) { g.pulse(g.get('cs'), t, 0.04); },
-      },
-      {
-        title: '5. 共有部品: _Common をリンクして使う',
-        camera: { pos: [4, 5.5, 18], target: [0, 0.5, 0] },
-        focus: ids(layerIds('common').concat(['main', 'itemdlg', 'textdlg']), ['main-udl', 'itemdlg-ph', 'textdlg-ph']),
-        show: ['a-main-udl', 'a-itemdlg-ph', 'a-textdlg-ph'],
-        html:
-          '<p><code>Launcher.csproj</code>が、<code>Essentials\\_Common\\Wpf</code>のファイルを<b>コピーせずリンク参照</b>(<code>Compile Include ... Link</code>)しています。</p>' +
-          '<table><tr><th>ファイル</th><th>役割</th></tr>' +
-          '<tr><td><code>Wpf/WpfPlaceholder.cs</code></td><td>入力欄の薄い入力例(添付プロパティ <code>Placeholder.Text</code>)</td></tr>' +
-          '<tr><td><code>Wpf/WpfDarkTheme.cs</code></td><td>ダークモード。<code>MainWindow</code> が <code>AttachSystemMenu</code> で左上のシステムメニューに「ダークモード」を足し、選んだ値は <code>HKCU\\Software\\StandardTemplate\\DarkMode</code> にアプリ名ごとに覚える</td></tr></table>' +
-          '<div class="gg-note">以前あった保存先の部品(<code>UserDataLocation</code>・<code>DataFolderChooser</code>)や <code>DataFolder.txt</code> は、設定ファイルを魔法陣ランチャーと共通にしたので使っていません。</div>',
-        update: function (g, t) { g.pulse(g.get('udl'), t, 0.04); },
-      },
-      {
-        title: '6. 外部とのつながり',
-        camera: { pos: [5, 3, 19], target: [0, -2, 0] },
-        focus: ids(layerIds('ext').concat(['cs', 'ls', 'vs']), ['cs-json', 'cs-ptr', 'vs-vjson', 'ls-win']),
-        show: ['a-cs-json', 'a-cs-ptr', 'a-vs-vjson', 'a-ls-win'],
-        html:
+          '<p>ボタンを押すと、リンク先を<b>開く係</b>に渡します。あとは Windows に「開いて」と頼むだけです。</p>' +
+          '<ul><li>exe・URL・フォルダ・書類の<b>区別をしない</b>ので、何でも登録できる</li><li>開けなかったときは理由を出す（アプリは落ちない）</li></ul>',
+        detail:
           '<table><tr><th>外部</th><th>誰が使う</th></tr>' +
           '<tr><td><code>launcher.json</code></td><td><code>ConfigService</code>が読み書き。魔法陣ランチャー(MagicLauncher)・LightLauncher と共通。使わない値(<code>circleColors</code> など)もそのまま残す</td></tr>' +
           '<tr><td><code>MagicLauncher\\settings.json</code></td><td><code>ConfigService</code>が <code>configPath</code> を読む(「設定ファイルの場所を変更...」では書く)</td></tr>' +
           '<tr><td><code>view.json</code></td><td><code>ViewStateService</code>。この PC のセクションの開閉だけ</td></tr>' +
           '<tr><td>Windows(シェル)</td><td><code>LaunchService</code>が <code>Process.Start</code> で依頼</td></tr></table>' +
           '<p class="gg-files">データが実際に流れる順序は「データの流れ」のページへ。</p>',
-        update: function (g, t) { g.pulse(g.get('json'), t, 0.05); },
       },
       {
-        title: '7. 依存の向きと設計のねらい',
-        camera: { pos: [16, 11, 24], target: [0, 3, 0] },
-        show: ['a-app-main', 'a-main-itemdlg', 'a-main-textdlg', 'a-main-cs', 'a-main-vb', 'a-main-vs', 'a-main-ls', 'a-vb-cfg', 'a-cfg-sec', 'a-sec-item', 'a-cs-js', 'a-cs-json', 'a-cs-ptr', 'a-vs-vjson', 'a-ls-win', 'a-main-udl', 'a-itemdlg-ph', 'a-textdlg-ph'],
+        title: '③ 追加・編集して、自動で保存',
+        run: ['click', 'ask', 'input', 'change', 'write'],
         html:
-          '<p>矢印は<b>上の層から下の層へ</b>だけ向いています(下の層は上を知りません)。</p>' +
+          '<ol><li>「＋項目」「編集」などを押すと、<b>入力の画面</b>が出る</li>' +
+          '<li>OK で、画面が<b>変えたい所だけ</b>を読み書き係に頼む</li><li>その場でファイルに書く（保存ボタンは無い）</li></ol>' +
+          '<div class="gg-note">書いたあとは①と同じ道で読み直して、画面に出します。</div>',
+        detail:
+          '<ul><li><b><code>App</code></b>: <code>StartupUri="MainWindow.xaml"</code>で<code>MainWindow</code>を開くだけ</li>' +
+          '<li><b><code>MainWindow</code></b>: 画面の本体。ボタンのイベントハンドラ(コードビハインド)を持つ<br>' +
+          '<code>LaunchItemButton_Click</code> / <code>Add・Rename・DeleteSectionButton_Click</code> / <code>Add・Edit・DeleteItemButton_Click</code> / <code>OpenConfigButton_Click</code> / <code>ReloadButton_Click</code> / <code>ChangeConfigPathButton_Click</code>。10秒ごとのタイマー(<code>ReloadIfChanged</code>)も持つ(最小化中は止める)</li>' +
+          '<li><b><code>ItemEditDialog</code></b>: タイトル+リンク先の入力(「参照...」でファイル選択、空欄チェック付き)</li>' +
+          '<li><b><code>TextInputDialog</code></b>: 1行入力(セクション名の追加・変更)</li></ul>' +
+          '<div class="gg-note">ViewModelは作らず、<b>コードビハインド + データバインディング</b>の小さな構成です。変更は <code>RunChange</code>(書く → 読み直す)に集めています。</div>',
+      },
+      {
+        title: '④ ほかのランチャーの変更を消さない',
+        run: ['other', 'read', 'change', 'write'],
+        html:
+          '<p>同じファイルを<b>3つのランチャー</b>が書きます。画面の古い一覧で上書きすると、よその変更が消えてしまいます。</p>' +
+          '<ul><li>そこで、書く直前に<b>読み直し</b>、変えた所だけ直す。直前の中身は <code>.bak</code> に残す</li>' +
+          '<li>読めないファイルには<b>書かない</b>（手で直している途中かもしれない）</li>' +
+          '<li>よその変更は、<b>10秒ごと</b>と窓に戻ったときに取り込む</li></ul>',
+        detail:
+          '<p><b><code>ConfigService</code></b>(設定ファイルの読み書き。魔法陣ランチャーの <code>server.js</code> に合わせる側)</p>' +
+          '<ul><li><code>GetLocation()</code> / <code>SetConfigPath()</code>: <code>MagicLauncher\\settings.json</code> の <code>configPath</code> を読む・書く</li>' +
+          '<li><code>Load()</code>: 毎回ディスクから。壊れていれば <code>Error</code> 付きで返す。<code>GetVersionToken()</code> は変更検知用(中身を読まない)</li>' +
+          '<li><code>Mutate()</code>: 読み直す → 差分を当てる → <code>.bak</code> → 保存。<code>AddTag</code> / <code>RenameTag</code> / <code>DeleteTag</code> / <code>AddItem</code> / <code>UpdateItem</code> / <code>DeleteItem</code> が使う。読めないファイルには <code>ConfigException</code> で拒否</li>' +
+          '<li>並べ替え4種(<code>SetCircleOrder</code> / <code>SwapTags</code> / <code>MoveTagToCircle</code> / <code>SwapItems</code>)と、まとめて追加する <code>AddItems</code>・タグ／絵文字／メモ付きの <code>AddItem</code> もあるが、この画面には出さない(LightLauncher が使う)</li></ul>' +
+          '<p><b><code>JsJson</code></b>: JavaScript の <code>JSON.stringify(…, null, 2)</code> と同じ書き出し(絵文字をそのまま・キー順も同じ)。<b><code>ViewBuilder</code></b>: 設定の中身 → 魔法陣・セクション・項目(並べ方は魔法陣ランチャーと同じ)。<b><code>ViewStateService</code></b>: セクションの開閉を <code>%LOCALAPPDATA%\\Launcher\\view.json</code> に。<b><code>LaunchService</code></b>: <code>UseShellExecute = true</code> で <code>Process.Start</code>。</p>' +
+          '<div class="gg-note"><code>ConfigService</code>・<code>JsJson</code>・<code>LaunchService</code> は、LightLauncher がリンクで同じソースを使います。直したら LightLauncher もビルド・テストし直します。</div>',
+      },
+      {
+        title: '⑤ セクションの開閉は、この PC だけ',
+        run: ['fold', 'unfold'],
+        html:
+          '<p>セクションを閉じたかどうかは、共通のファイルには<b>書かず</b>、この PC だけの別のファイルに覚えます。ほかの PC やほかのランチャーの見た目を変えないためです。</p>' +
+          '<details class="as-detail"><summary>くわしく（クラス名・関数名・決まりごと）</summary><ul><li><code>ViewStateService</code> が <code>%LOCALAPPDATA%\\Launcher\\view.json</code> に、閉じているセクションの名前だけを書く</li><li>ファイルが無い・壊れているときは、全部開いた状態から始める。書けなくても画面の操作は止めない</li><li>セクションの名前を変えたら、閉じている状態を引き継ぐ（<code>Rename</code>）</li></ul></details>',
+      },
+      {
+        title: '⑥ ダークモードと入力例は、共通の部品',
+        nodes: ['main', 'dialog'],
+        html:
+          '<p>ダークモードと、入力欄の薄い<b>入力例</b>は、ほかの Essentials ツールと<b>同じ部品</b>を使っています。1か所直せば、どのツールにも効きます。</p>' +
+          '<p>ダークモードの切り替えは、タイトルバー左上のメニューにあります。</p>',
+        detail:
+          '<p><code>Launcher.csproj</code>が、<code>Essentials\\_Common\\Wpf</code>のファイルを<b>コピーせずリンク参照</b>(<code>Compile Include ... Link</code>)しています。</p>' +
+          '<table><tr><th>ファイル</th><th>役割</th></tr>' +
+          '<tr><td><code>Wpf/WpfPlaceholder.cs</code></td><td>入力欄の薄い入力例(添付プロパティ <code>Placeholder.Text</code>)</td></tr>' +
+          '<tr><td><code>Wpf/WpfDarkTheme.cs</code></td><td>ダークモード。<code>MainWindow</code> が <code>AttachSystemMenu</code> で左上のシステムメニューに「ダークモード」を足し、選んだ値は <code>HKCU\\Software\\StandardTemplate\\DarkMode</code> にアプリ名ごとに覚える</td></tr></table>' +
+          '<div class="gg-note">以前あった保存先の部品(<code>UserDataLocation</code>・<code>DataFolderChooser</code>)や <code>DataFolder.txt</code> は、設定ファイルを魔法陣ランチャーと共通にしたので使っていません。</div>',
+      },
+      {
+        title: '設計のねらいと、テスト',
+        nodes: ['config', 'build', 'json'],
+        html:
+          '<p>読み書きの部品は画面から切り離してあるので、<b>画面なしで</b>テストできます。</p>' +
+          '<ul><li>お手本は、魔法陣ランチャーが<b>実際に書いたファイル</b>。同じ操作をして、1バイトずつ比べる</li>' +
+          '<li>だから、どのランチャーで書いても同じ形のファイルになる</li></ul>',
+        detail:
+          '<p>呼び出しは<b>画面 → 部品</b>の向きだけです(部品は画面のことを知りません)。</p>' +
           '<ol><li><b>画面は薄く</b>: 読み書き・起動はサービスに任せ、<code>MainWindow</code>は「受け付けて <code>RunChange</code>(書く → 読み直す)」に徹する</li>' +
           '<li><b>起動は1か所</b>: exe・URL・フォルダの区別なく <code>LaunchService.Launch</code> へ(OSの関連付けに丸投げ)</li>' +
           '<li><b>変更は即保存</b>: 保存ボタン不要。書くたびにディスクを読み直して差分だけ当てる</li>' +
           '<li><b>壊れた設定から守る</b>: 読めない間は書き込みを拒否する(<code>ConfigException</code>)</li>' +
           '<li><b>合わせる側</b>: 形式・書き出し・id の付け方は魔法陣ランチャー(<code>server.js</code>)が正。テストは <code>server.js</code> に実際に書かせたファイルと1バイトずつ比べる</li></ol>',
+      },
+      {
+        title: 'ファイル一覧とビルド',
+        html:
+          '<table><tr><th>ファイル（.cs）</th><th>役割</th></tr>' +
+          '<tr><td><code>MainWindow</code></td><td>メイン画面</td></tr>' +
+          '<tr><td><code>ItemEditDialog</code></td><td>項目の入力（Dialogs/）</td></tr>' +
+          '<tr><td><code>TextInputDialog</code></td><td>セクション名の入力（Dialogs/）</td></tr>' +
+          '<tr><td><code>Models/</code></td><td>魔法陣・セクション・項目の入れ物</td></tr>' +
+          '<tr><td><code>ConfigService</code></td><td>登録データの読み書き（ここから下は Services/）</td></tr>' +
+          '<tr><td><code>JsJson</code></td><td>魔法陣ランチャーと同じ形での書き出し</td></tr>' +
+          '<tr><td><code>ViewBuilder</code></td><td>並べ方を決める</td></tr>' +
+          '<tr><td><code>ViewStateService</code></td><td>開閉の記憶</td></tr>' +
+          '<tr><td><code>LaunchService</code></td><td>開く係</td></tr></table>' +
+          '<pre><code>dotnet build Launcher/Launcher.csproj\ndotnet test Tests/Launcher.Tests</code></pre>' +
+          '<div class="gg-note">読み書きの部品を直したら、同じソースを使う LightLauncher もビルド・テストし直します。</div>',
       },
     ],
   });

@@ -20,6 +20,7 @@
   var N = {
     app: [-17, -6], send: [-10.5, -6], user: [-17, 1], hook: [-10.5, 1], tracker: [-4, 1], judge: [-4, -6], local: [-4, 8],
     tray: [2.5, 1], form: [9, 1], view: [9, 8], launch: [15.5, 8], os: [21.5, 8],
+    winpins: [2.5, -9], pins: [9, -9],
     svc: [15.5, -4], json: [21.5, -4], mset: [21.5, -10],
   };
   function at(k, dz, dy) { return [N[k][0], dy == null ? H : dy, N[k][1] + (dz || 0)]; }
@@ -49,6 +50,9 @@
       LC.node(g, 'json', [N.json[0], 0, N.json[1]], [4.6, 1.2, 2.2], C.file, 'launcher.json\n(3つで共通)', { labelSize: 0.34 });
       LC.node(g, 'mset', [N.mset[0], 0, N.mset[1]], [5.6, 1.2, 2.2], C.file, 'MagicLauncher の\nsettings.json(configPath)', { labelSize: 0.32 });
 
+      LC.node(g, 'winpins', [N.winpins[0], 0, N.winpins[1]], [4.4, 1.2, 2.2], C.os, 'Windows\nExport-StartLayout', { labelSize: 0.34 });
+      LC.node(g, 'pins', [N.pins[0], 0, N.pins[1]], [4.6, 1.2, 2.2], C.view, 'StartPinsDialog\n(選んで OK)', { labelSize: 0.34 });
+
       // 使う人(人の形)
       g.group('user', { pos: [N.user[0], 0, N.user[1]] });
       g.cylinder({ parent: 'user', radius: 0.55, height: 1.2, pos: [0, 0.6, 0], color: '#4fa3ff' });
@@ -75,6 +79,8 @@
       A('launch-os', at('launch'), at('os'), C.os, 0.7, 'UseShellExecute');
       A('form-svc2', at('form', 0.2), at('svc', 1.0), '#ff9ecb', 2.6, 'SwapItems / AddItem …');
       A('svc-json', at('svc', 1.0), at('json', 1.0), '#ff9ecb', 1.6, '書く(.bak に1世代)');
+      A('winpins-pins', at('winpins'), at('pins'), '#7ef0ff', 0.8, 'ピン留めの一覧');
+      A('pins-form', at('pins', 1), at('form', -1), '#ff9ecb', 1.0, '選んだもの');
       g.sphere({ id: 'x-broken', radius: 0.5, pos: [18.5, 2.2, -1.2], color: '#ff3b4a', emissive: '#ff3b4a', label: '✕ 読めない間は書かない', labelSize: 0.3 });
 
       // ---- 粒 ----
@@ -87,13 +93,13 @@
       {
         title: '1. 全体像',
         camera: TOP,
-        show: ['user-hook', 'hook-tracker', 'tracker-judge', 'local-tracker', 'tracker-send', 'send-app', 'tracker-tray', 'tray-form', 'form-svc', 'svc-mset', 'json-svc', 'svc-form', 'form-view', 'user-view', 'view-launch', 'launch-os', 'form-svc2', 'svc-json'].map(function (a) { return 'a-' + a; }),
+        show: ['user-hook', 'hook-tracker', 'tracker-judge', 'local-tracker', 'tracker-send', 'send-app', 'tracker-tray', 'tray-form', 'form-svc', 'svc-mset', 'json-svc', 'svc-form', 'form-view', 'user-view', 'view-launch', 'launch-os', 'form-svc2', 'svc-json', 'winpins-pins', 'pins-form'].map(function (a) { return 'a-' + a; }),
         html:
           '<p>LightLauncher のデータの動きは、大きく<b>4本</b>です。</p>' +
           '<table><tr><th>色</th><th>流れ</th></tr>' +
           '<tr><td>黄色</td><td>右ボタンの入力(フック → 見張り役)と、窓での操作</td></tr>' +
           '<tr><td>水色</td><td>ジェスチャーだった → 窓を出して、設定ファイルを読んで並べる</td></tr>' +
-          '<tr><td>ピンク</td><td>ジェスチャーでなかった → ほかのアプリへ送り直す / 並べ替え・編集を設定ファイルへ書く</td></tr>' +
+          '<tr><td>ピンク</td><td>ジェスチャーでなかった → ほかのアプリへ送り直す / 並べ替え・編集・ピン留めの一括登録を設定ファイルへ書く</td></tr>' +
           '<tr><td>赤い箱へ</td><td>項目の起動(Windows に開いてもらう)</td></tr></table>' +
           '<p>箱の色: 青=画面 / オレンジ=ジェスチャー / 緑=形の判定 / 紫=WPF 版と共有する部品 / 黄=ファイル / 赤=OS・ほかのアプリ。</p>',
         update: function (g, t) {
@@ -183,7 +189,7 @@
           '<tr><td>セクションどうしの入れ替え</td><td><code>SwapTags</code></td></tr>' +
           '<tr><td>セクションを別の魔法陣へ</td><td><code>MoveTagToCircle</code></td></tr>' +
           '<tr><td>魔法陣どうしの入れ替え</td><td><code>SetCircleOrder</code></td></tr>' +
-          '<tr><td>追加・編集・削除・名前変更</td><td><code>AddItem</code> / <code>UpdateItem</code> / <code>DeleteItem</code> / <code>AddTag</code> / <code>RenameTag</code> / <code>DeleteTag</code></td></tr></table>' +
+          '<tr><td>追加・編集・削除・名前変更</td><td><code>AddItem</code>(まとめて追加は <code>AddItems</code>) / <code>UpdateItem</code> / <code>DeleteItem</code> / <code>AddTag</code> / <code>RenameTag</code> / <code>DeleteTag</code></td></tr></table>' +
           '<ul><li>書くたびに<b>ディスクから読み直して差分だけ当てる</b>(ほかのランチャーが書いた変更を消さない)。直前の内容は <code>.bak</code> に1世代</li>' +
           '<li>書いたらすぐ読み直して、画面に出す(<code>RunChange</code> → <code>LoadConfig</code>)</li></ul>' +
           '<p class="gg-files">📄 <code>LauncherForm.cs</code> の <code>Drop</code> / <code>RunChange</code>、共有の <code>ConfigService.cs</code></p>',
@@ -193,7 +199,23 @@
         },
       },
       {
-        title: '8. 自動の読み直しと、読めないとき',
+        title: '8. スタートのピン留めをまとめて登録する',
+        camera: { pos: [12, 21, 9], target: [12, 0, -4] },
+        focus: ids(['winpins', 'pins', 'form', 'svc', 'json'], ['winpins-pins', 'pins-form', 'form-svc2', 'svc-json']),
+        show: ['a-winpins-pins', 'a-pins-form', 'a-form-svc2', 'a-svc-json'],
+        html:
+          '<p>メニューの「スタートのピン留めを一括登録...」の流れです。</p>' +
+          '<ol><li>設定ファイルを読み直す(登録済みかどうかを、最新の内容で見分けるため)</li>' +
+          '<li><code>StartPins.Load</code>: PowerShell の <code>Export-StartLayout</code> で、ピン留めの一覧を JSON に書き出してもらう(一時ファイル。読んだら消す)。数秒かかるので、画面とは別のスレッドで動かす</li>' +
+          '<li><code>desktopAppLink</code>(ショートカット)はそのまま、ストアアプリの id は <code>shell:AppsFolder\\…</code> の形にして、エクスプローラーに出る名前を調べる</li>' +
+          '<li><code>StartPinsDialog</code> に並べる。登録済み・見つからないものはチェックを外しておく</li>' +
+          '<li>OK で、選んだものを <code>ConfigService.AddItems</code> に渡し、<b>1回の書き込み</b>でまとめて追加する(<code>.bak</code> には登録する前の内容が残る)</li></ol>' +
+          '<div class="gg-note">Windows 10 は XML で書き出すので読めません。そのときは理由を出して、何も登録しません。</div>' +
+          '<p class="gg-files">📄 <code>StartPins.cs</code> の <code>Load</code> / <code>Parse</code> / <code>Resolve</code>、<code>StartPinsDialog.cs</code>、<code>LauncherForm.cs</code> の <code>RegisterStartPins</code></p>',
+        update: function (g, t) { LC.chain(g, 'pk3', ['winpins-pins', 'pins-form', 'form-svc2', 'svc-json'], t, 1.2, 5.8); },
+      },
+      {
+        title: '9. 自動の読み直しと、読めないとき',
         camera: { pos: [17, 15, 9], target: [17, 0, -3] },
         focus: ids(['form', 'svc', 'json', 'x-broken'], ['json-svc', 'svc-form']),
         show: ['a-json-svc', 'a-svc-form', 'x-broken'],

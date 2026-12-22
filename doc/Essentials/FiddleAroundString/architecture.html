@@ -5,136 +5,91 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>FiddleAroundString 内部設計</title>
 <link rel="stylesheet" href="../lib/guide.css">
-<style>.gg-body td code, .gg-body li code { word-break: break-all; }</style>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
 <script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/controls/OrbitControls.js"></script>
 <script src="../lib/guide.js"></script>
+<script src="../lib/arch-scene.js"></script>
 </head>
 <body>
 <script>
 (function () {
   var C = GameGuide.colors;
-  // 層の高さ(y)と色
-  var LAYER = {
-    ui:     { y: 12, color: C.third,   name: '画面層\n(WPF)' },
-    logic:  { y: 8,  color: C.good,    name: 'ロジック層\n(文字だけを扱う)' },
-    common: { y: 4,  color: C.data,    name: '共通部品\n(_Common)' },
-    ext:    { y: 0,  color: C.neutral, name: '外部ライブラリ・OS' }
-  };
-  // 部品の配置。[id, 表示名, 層, x, z]
-  var CLS = [
-    ['app', 'App.xaml(.cs)\n(起動・例外の受け止め)', 'ui', -15, 0],
-    ['main', 'MainWindow\n(タブ・保存先・タイトル)', 'ui', -9, 0],
-    ['vFile', 'ToyingFileView\n(ファイル加工)', 'ui', -3, 0],
-    ['vData', 'ToyingDataView\n(データ加工)', 'ui', 3, 0],
-    ['vRef', 'TrimFileDataView\n(ファイル抽出)', 'ui', 9, 0],
-    ['vHtml', 'TrimHtmlDataView\n(HTML抽出)', 'ui', 15, 0],
 
-    ['legacy', 'LegacySettingImporter\n(元の設定を初回だけコピー)', 'logic', -9, 0],
-    ['lFile', 'ToyingFileLogic\nGetTargetFiles\nDeleteStringFromContent', 'logic', -3, 0],
-    ['lData', 'ToyingDataLogic\nTryGetRegexPattern\nApplyWide2Narrow', 'logic', 3, 0],
-    ['lRef', 'TrimFileDataLogic\nExtractSearchWord\nGetSearchData / GetHitLines', 'logic', 9, 0],
-    ['lHtml', 'TrimHtmlDataLogic\nTryGetTrimLine\nGetSearchString', 'logic', 15, 0],
-
-    ['util', 'StcUtils\n(行の分割・重複削除・\nクリップボード)', 'common', -12, -2.2],
-    ['fio', 'StcFileInputOutput\n(Shift_JIS で読み書き\n・設定とデバッグ用)', 'common', -5, -2.2],
-    ['dbg', 'WpfDarkTheme\n(ダークモード)', 'common', 2, -2.2],
-    ['guard', 'StcWpfExceptionGuard\n(想定外の例外を表示)', 'common', 9, -2.2],
-    ['save', 'WpfSaveRestore /\nWpfProfile\n(設定の保存・一覧)', 'common', -12, 2.2],
-    ['jsonf', 'JsonFileStorage /\nAtomicFile', 'common', -5, 2.2],
-    ['loc', 'UserDataLocation /\nDataFolderMenu /\nWpfDataFolderMenu', 'common', 2, 2.2],
-    ['tbx', 'TextBoxEx / Placeholder\n(ドロップ・入力例)', 'common', 9, 2.2],
-
-    ['vb', 'Microsoft.VisualBasic\n(Strings.StrConv)', 'ext', -15, 0],
-    ['net', 'WebClient\n(System.Net)', 'ext', -9, 0],
-    ['json', 'Newtonsoft.Json', 'ext', -3, 0],
-    ['clip', 'クリップボード', 'ext', 3, 0],
-    ['fs', 'ファイルシステム', 'ext', 9, 0],
-    ['dlg', 'WinForms のダイアログ /\nWindowsAPICodePack', 'ext', 15, 0]
-  ];
-  var POS = {};
-  CLS.forEach(function (c) { POS[c[0]] = [c[3], LAYER[c[2]].y + 0.5, c[4]]; });
-  function top(id) { var p = POS[id]; return [p[0], p[1] + 0.45, p[2]]; }
-
-  // 依存の矢印 [from, to, 色]
-  var DEPS = [
-    ['main', 'vFile', C.gold], ['main', 'vData', C.gold], ['main', 'vRef', C.gold], ['main', 'vHtml', C.gold],
-    ['main', 'legacy', '#7ef0ff'], ['main', 'loc', '#7ef0ff'], ['app', 'guard', '#7ef0ff'],
-    ['vFile', 'lFile', '#5ee6a8'], ['vData', 'lData', '#5ee6a8'], ['vRef', 'lRef', '#5ee6a8'], ['vHtml', 'lHtml', '#5ee6a8'],
-    ['vFile', 'fs', '#b8b2d6'], ['vData', 'util', '#7ef0ff'], ['vRef', 'fio', '#7ef0ff'], ['vRef', 'save', '#7ef0ff'],
-    ['vHtml', 'save', '#7ef0ff'], ['vHtml', 'fio', '#7ef0ff'], ['main', 'dbg', '#b8b2d6'], ['vHtml', 'net', '#b8b2d6'],
-    ['lData', 'vb', '#b8b2d6'], ['lRef', 'util', '#7ef0ff'],
-    ['util', 'clip', '#b8b2d6'], ['fio', 'fs', '#b8b2d6'], ['save', 'jsonf', '#7ef0ff'], ['jsonf', 'json', '#b8b2d6'],
-    ['jsonf', 'fs', '#b8b2d6'], ['loc', 'fs', '#b8b2d6'], ['legacy', 'fs', '#b8b2d6'], ['save', 'dlg', '#b8b2d6'], ['loc', 'dlg', '#b8b2d6']
-  ];
-
-  GameGuide.start({
+  ArchScene.start({
     title: 'FiddleAroundString 内部設計',
-    back: 'index.html',
-    subtitle: '層構造・クラスと関数の責務・依存の向き(実際の名前)',
-    camera: { pos: [0, 22, 38], target: [0, 5, 0] },
-    floor: false,
-
-    build: function (g) {
-      Object.keys(LAYER).forEach(function (k) {
-        var L = LAYER[k];
-        g.plate({ id: 'L-' + k, size: [37, 7], pos: [0, L.y - 0.02, 0], color: '#2d2944', opacity: 0.55, emissive: L.color, emissiveIntensity: 0.12 });
-        g.label(L.name, [-21.2, L.y + 0.9, 0], { id: 'Ln-' + k, size: 0.34, bg: '#000000aa', color: L.color, border: L.color });
-      });
-      CLS.forEach(function (c) {
-        var L = LAYER[c[2]];
-        g.box({
-          id: c[0], size: [5, 0.9, 1.9], pos: [c[3], L.y + 0.45, c[4]], color: '#2d2944', emissive: L.color, emissiveIntensity: 0.32,
-          radius: 0.1, edgeColor: L.color, label: c[1], labelSize: 0.28, labelOffset: [0, 1.05, 0], labelBg: '#000000aa'
-        });
-      });
-      DEPS.forEach(function (d) {
-        g.arrow(top(d[0]), top(d[1]), { id: 'dep-' + d[0] + '-' + d[1], color: d[2], lift: 0.5, head: 0.22, radius: 0.03 });
-      });
-      // HTML抽出のスレッドの流れ(手順4でだけ見せる)
-      g.flow(top('vHtml'), top('net'), { id: 'thr-1', color: C.gold, lift: 4.5, count: 6, size: 0.12 });
-      g.flow(top('net'), top('vHtml'), { id: 'thr-2', color: C.data, lift: 6.5, count: 6, size: 0.12 });
-      g.label('await Task.Run で裏のスレッドへ\n(取得だけ)', [4.5, 15.2, 0], { id: 'thr-l1', size: 0.3, color: C.gold, bg: '#000000cc' });
-      g.label('URL ごとに画面のスレッドへ戻って\n結果を処理・タイトルとバーを進める', [3, 17.4, -1.5], { id: 'thr-l2', size: 0.3, color: C.data, bg: '#000000cc' });
-      // テスト(手順7でだけ見せる)
-      g.box({ id: 'tests', size: [6.6, 1.2, 2.6], pos: [24.5, 8.6, 0], color: '#2d2944', emissive: C.gold, emissiveIntensity: 0.35, radius: 0.1, edgeColor: C.gold,
-        label: 'FiddleAroundString.Tests\n(MSTest 101件・12ファイル)\nLogic / View / 保存と復元\nMainWindow / LegacySettingImporter', labelSize: 0.26, labelOffset: [0, 2.0, 0], labelBg: '#000000cc' });
-      g.arrow([21.2, 8.9, 0], [17.6, 9.0, 0], { id: 'dep-tests', color: C.gold, lift: 1.2, head: 0.25, label: 'internal を直接呼ぶ', labelSize: 0.26 });
-      g.arrow([21.2, 9.2, 0], [17.6, 12.9, 0], { id: 'dep-tests2', color: C.gold, lift: 1.0, head: 0.25 });
-    },
+    subtitle: 'タブを選んで「実行」を押したあと、文字がどこを通って結果になるか',
+    zones: [{ id: 'app', label: '✂️ FiddleAroundString の中', x: -6, z: 0.5, w: 21, d: 31 }],
+    nodes: [
+      ['user', -25, -7, '🧑 使う人', C.me],
+      ['main', -12, -7, '🪟 ウィンドウ本体\nMainWindow', C.third],
+      ['logic', -12, 3, '🔤 文字の処理\n〜Logic（4つ）', C.good],
+      ['settings', -12, 13, '⚙️ 設定ファイル\nタブごとの JSON', C.neutral],
+      ['vFile', 0, -11, '📝 ファイル加工\nToyingFileView', C.third],
+      ['vData', 0, -3, '🧹 データ加工\nToyingDataView', C.third],
+      ['vRef', 0, 5, '🔎 ファイル抽出\nTrimFileDataView', C.third],
+      ['vHtml', 0, 13, '🌐 HTML抽出\nTrimHtmlDataView', C.third],
+      ['files', 13, -11, '📁 書き換えるファイル', C.data],
+      ['clip', 13, -3, '📋 クリップボード', C.data],
+      ['ref', 13, 5, '📄 調べるファイル\n（読むだけ）', C.data],
+      ['web', 13, 13, '🌍 Web ページ', C.data],
+    ],
+    links: [
+      ['pick', 'user', 'main', 'タブを選んで実行', C.me],
+      ['toFile', 'main', 'vFile', '1つ目のタブ', C.third],
+      ['toData', 'main', 'vData', '2つ目のタブ', C.third],
+      ['toRef', 'main', 'vRef', '3つ目のタブ', C.third],
+      ['toHtml', 'main', 'vHtml', '4つ目のタブ', C.third],
+      ['readF', 'files', 'vFile', '読む', C.data],
+      ['giveF', 'vFile', 'logic', '中身の文字', C.third],
+      ['backF', 'logic', 'vFile', '消した結果', C.good, 4.4],
+      ['writeF', 'vFile', 'files', '上書き', '#ff8fb1', 3.8],
+      ['giveD', 'vData', 'logic', '貼り付けた行', C.third],
+      ['backD', 'logic', 'vData', '半角にした行', C.good, 4.2],
+      ['clipD', 'vData', 'clip', '結果をコピー', C.third],
+      ['readR', 'ref', 'vRef', '読む', C.data],
+      ['giveR', 'vRef', 'logic', '文字だけ渡す', C.third],
+      ['backR', 'logic', 'vRef', 'ヒットした行', C.good, 5.0],
+      ['clipR', 'vRef', 'clip', '結果をコピー', C.third],
+      ['ask', 'vHtml', 'web', 'URL を1つずつ', C.gold],
+      ['got', 'web', 'vHtml', 'HTML', C.data, 5.0],
+      ['giveH', 'vHtml', 'logic', 'HTML の文字', C.third],
+      ['backH', 'logic', 'vHtml', '抜き出した行', C.good, 4.4],
+      ['clipH', 'vHtml', 'clip', '結果をコピー', C.third],
+      ['status', 'vHtml', 'main', '何件目か', C.third, 3.6],
+      ['loadR', 'settings', 'vRef', '前回の値', C.neutral],
+      ['loadH', 'settings', 'vHtml', '前回の値', C.neutral],
+      ['saveH', 'vHtml', 'settings', '設定保存', C.third, 3.8],
+    ],
 
     steps: [
       {
-        title: '0. 全体像: 4つの層',
-        camera: { pos: [0, 22, 38], target: [0, 5, 0] },
-        update: function (g, t) { g.pulse('main', t, 0.04); },
+        title: '全体像：どんな部品でできている？',
         html:
+          '<p>1つのウィンドウに<b>4つのタブ</b>があり、その裏で<b>文字の処理だけをする部品</b>が働きます。</p>' +
+          '<table><tr><th>色</th><th>役割</th></tr>' +
+          '<tr><td>🟣 画面</td><td>ウィンドウ本体と、4つのタブ</td></tr>' +
+          '<tr><td>🟢 文字の処理</td><td>消す・半角にする・行を探す</td></tr>' +
+          '<tr><td>🔵 外</td><td>ファイル、Web ページ、クリップボード</td></tr></table>' +
+          '<p>タブどうしは<b>お互いを知りません</b>。1つを直しても、ほかのタブに影響しません。</p>' +
+          '<p>次のステップから、<b>白い荷物</b>が処理の順に運ばれます。</p>',
+        detail:
           '<p>FiddleAroundString は C# / WPF(.NET Framework 4.5)のツールで、元の4本のツールを<b>中身を変えずに</b>1つのプロジェクトに入れ、<code>MainWindow</code> のタブに並べています。</p>' +
           '<table><tr><th>層</th><th>中身</th></tr>' +
           '<tr><td>画面層</td><td><code>MainWindow</code>(タブの入れ物)と、元のツールの画面を UserControl にした <code>〜View</code> 4つ、<code>App</code></td></tr>' +
           '<tr><td>ロジック層</td><td>元のツールの <code>Logic.cs</code> を名前だけ変えて移した静的クラス4つと、<code>LegacySettingImporter</code>。<b>文字を受け取って文字を返すだけ</b>で、画面を知らない</td></tr>' +
           '<tr><td>共通部品</td><td>Essentials の他のツールと共有する <code>_Common</code>(サブモジュール)。csproj からファイルをリンクして使う</td></tr>' +
           '<tr><td>外部</td><td>全角→半角(<code>Microsoft.VisualBasic</code>)・Web の取得・JSON・クリップボード・ファイル</td></tr></table>' +
-          '<p>矢印は「呼ぶ側 → 呼ばれる側」。上の層から下の層へだけ向いています。<b>View どうしは呼び合いません</b>。</p>',
+          '<p>画面層はロジック層と共通部品を呼びますが、逆向きには呼びません。<b>View どうしも呼び合いません</b>。</p>',
       },
       {
-        title: '1. 画面層: MainWindow',
-        camera: { pos: [-8, 18, 24], target: [-8, 10.5, 0] },
-        focus: ['app', 'main', 'legacy', 'loc', 'L-ui', 'Ln-ui', 'dep-main-legacy', 'dep-main-loc'],
+        title: '① ファイル加工：読む → 消す → 上書き',
+        run: ['pick', 'toFile', 'readF', 'giveF', 'backF', 'writeF'],
         html:
-          '<p><code>MainWindow</code> はタブの入れ物で、自分では文字をいじりません。受け持つのは次の4つだけです。</p>' +
-          '<ul><li><b>データ保存先を決める</b>: <code>UserDataLocation.GetUserDataFolder("FiddleAroundString")</code>。初回は <code>ImportLegacySettings</code> で元のツールの設定を取り込む</li>' +
-          '<li><b>タブに保存先を配る</b>: <code>ApplyDataFolderToViews</code> が <code>TrimFileDataView</code> / <code>TrimHtmlDataView</code> の <code>SetDataFolder</code> にサブフォルダを渡す</li>' +
-          '<li><b>「データ保存先を変更」</b>: <code>WpfDataFolderMenu.Attach</code> → <code>DataFolderMenu.ChangeDataFolder</code>。<code>MoveProfiles</code> でサブフォルダごと引っ越し、<code>ApplyDataFolderToViews</code> で読み込み直す</li>' +
-          '<li><b>タイトルと閉じたこと</b>: HTML抽出の進み具合を <code>ShowFetchStatus</code> でタイトルに出し、<code>OnClosed</code> で <code>NotifyHostClosed</code> を呼ぶ</li></ul>' +
-          '<div class="gg-note">テスト用に <code>internal MainWindow(dataFolder, importLegacySettings)</code> があり、本物の <code>%LOCALAPPDATA%</code> に触らずに作れます。<code>App</code> は起動時に <code>StcWpfExceptionGuard.Install</code> で想定外の例外を受け止め、<code>WpfDarkTheme.Install</code>(ダークモード)を入れ、描画をソフトウェア描画(<code>RenderMode.SoftwareOnly</code>。小さな画面で GPU を使うと専用メモリが約28MB増えるため)にします。<code>MainWindow</code> は <code>WpfDarkTheme.AttachSystemMenu</code> で、左上のシステムメニューに「ダークモード」を足します。</div>' +
-          '<p class="gg-files">📄 <code>MainWindow.xaml</code> / <code>MainWindow.xaml.cs</code> / <code>App.xaml.cs</code></p>',
-      },
-      {
-        title: '2. 画面層: 4つの View',
-        camera: { pos: [6, 17, 26], target: [6, 10, 0] },
-        focus: ['vFile', 'vData', 'vRef', 'vHtml', 'L-ui', 'Ln-ui'],
-        html:
+          '<ol><li>対象のファイルを集めて、1つずつ<b>読む</b></li>' +
+          '<li>中身の文字だけを渡して、指定した文字や行を<b>消してもらう</b></li>' +
+          '<li><b>変わったファイルだけ</b>を、元と同じ文字コードで上書きする</li></ol>' +
+          '<div class="gg-note">⚠ 上書きなので、大事なファイルは先にコピーを。書けないファイルがあっても、残りは続けます。</div>',
+        detail:
           '<p>4つの View は、元のツールの <code>MainWindow</code> を UserControl にしたものです。<b>コントロール名・既定値・ツールチップ・処理は元のまま</b>(テストで元と同じかを確かめている)。</p>' +
           '<table><tr><th>View</th><th>実行の入口</th></tr>' +
           '<tr><td><code>ToyingFileView</code></td><td><code>Execute</code> → <code>DeleteStringFromFiles</code></td></tr>' +
@@ -146,10 +101,14 @@
           '<p class="gg-files">📄 <code>ToyingFileView.xaml.cs</code> / <code>ToyingDataView.xaml.cs</code> / <code>TrimFileDataView.xaml.cs</code> / <code>TrimHtmlDataView.xaml.cs</code></p>',
       },
       {
-        title: '3. ロジック層: 文字を受け取って文字を返す',
-        camera: { pos: [4, 13, 24], target: [4, 6.5, 0] },
-        focus: ['lFile', 'lData', 'lRef', 'lHtml', 'legacy', 'L-logic', 'Ln-logic', 'util', 'vb'],
+        title: '② データ加工：画面と文字の処理を分ける',
+        run: ['toData', 'giveD', 'backD', 'clipD'],
         html:
+          '<p>貼り付けた文字を<b>行に分けて</b>渡し、返ってきた結果を画面とクリップボードへ出します。</p>' +
+          '<ul><li>緑の部品は<b>文字を受け取って文字を返すだけ</b>。画面もファイルも触らない</li>' +
+          '<li>だから、画面を開かずにテストできる</li>' +
+          '<li>「重複を削除」は、ほかのツールと共通の部品を使う</li></ul>',
+        detail:
           '<p>4つとも <code>internal static class</code>。元のツールの <code>Logic.cs</code> を<b>中身ごと</b>移し、1つのプロジェクトに入れるためにクラス名だけ変えました(<code>Logic</code> → <code>ToyingFileLogic</code> など)。</p>' +
           '<table><tr><th>クラス</th><th>主な関数</th></tr>' +
           '<tr><td><code>ToyingFileLogic</code></td><td><code>ValidateDirectory</code> / <code>GetTargetFiles</code> / <code>ReadAllTextDetect</code>(文字コードの判定) / <code>WriteAllTextWith</code> / <code>SplitDeleteStrings</code> / <code>DeleteStringFromContent</code></td></tr>' +
@@ -161,11 +120,24 @@
           '<p class="gg-files">📄 <code>ToyingFileLogic.cs</code> / <code>ToyingDataLogic.cs</code> / <code>TrimFileDataLogic.cs</code> / <code>TrimHtmlDataLogic.cs</code> / <code>LegacySettingImporter.cs</code></p>',
       },
       {
-        title: '4. HTML抽出のスレッドのつなぎ方',
-        camera: { pos: [3, 15, 30], target: [3, 8, 0] },
-        show: ['thr-1', 'thr-2', 'thr-l1', 'thr-l2'],
-        focus: ['vHtml', 'lHtml', 'net', 'main', 'thr-1', 'thr-2', 'thr-l1', 'thr-l2'],
+        title: '③ ファイル抽出：ヒットした行だけを集める',
+        run: ['toRef', 'readR', 'giveR', 'backR', 'clipR'],
         html:
+          '<ol><li>調べるファイルを<b>読む</b>（書き換えない）</li>' +
+          '<li>先に<b>共通ワードで絞って</b>から、検索ワードごとに探す</li>' +
+          '<li>ヒットした行を、<b>◆見出し</b>つきで並べる</li></ol>' +
+          '<div class="gg-note">絞り込みは、どのワードでも同じ結果なので最初に1回だけ。ワードが多いほど効きます。</div>',
+      },
+      {
+        title: '④ HTML抽出：待っている間も固まらない',
+        links: ['status'],
+        run: ['toHtml', 'ask', 'got', 'giveH', 'backH', 'clipH'],
+        html:
+          '<p>Web ページは返事に時間がかかるので、<b>取りに行くところだけ</b>を裏のスレッドで動かします。</p>' +
+          '<ul><li>URL は<b>1つずつ順番に</b>。何件目かがタイトルとバーに出る</li>' +
+          '<li>取れない URL があっても、残りは続ける</li>' +
+          '<li>途中でウィンドウを閉じたら、後から届いた結果は捨てる</li></ul>',
+        detail:
           '<p>ファイル加工・データ加工・ファイル抽出は、画面のスレッドでそのまま処理します。<b>HTML抽出だけ</b>は Web の取得を待つので、取得だけを裏へ回します。</p>' +
           '<ol><li>実行ボタン → <code>async void button_Execute_Click</code> → <code>await ExecuteTrimAsync()</code></li>' +
           '<li><code>IsFetching</code> なら何もしない(二重に押せない)。<code>SetFetching(true)</code> でボタンを「取得中...」に</li>' +
@@ -175,25 +147,28 @@
           '<p class="gg-files">📄 <code>TrimHtmlDataView.xaml.cs</code> の <code>ExecuteTrimAsync</code> / <code>SetFetching</code> / <code>NotifyHostClosed</code></p>',
       },
       {
-        title: '5. 共通部品と外部',
-        camera: { pos: [-2, 11, 26], target: [-2, 2.5, 0] },
-        focus: ['util', 'fio', 'dbg', 'guard', 'save', 'jsonf', 'loc', 'tbx', 'vb', 'net', 'json', 'clip', 'fs', 'dlg', 'L-common', 'Ln-common', 'L-ext', 'Ln-ext'],
+        title: '⑤ ウィンドウ本体：タブの入れ物に徹する',
+        links: ['pick', 'toFile', 'toData', 'toRef', 'toHtml', 'status'],
         html:
-          '<p><code>_Common</code> のファイルは、csproj の <code>&lt;Compile Include="..\\..\\_Common\\…" &gt;&lt;Link&gt;</code> でリンクして一緒にビルドします(dll にはしない)。</p>' +
-          '<table><tr><th>部品</th><th>ここでの使い道</th></tr>' +
-          '<tr><td><code>StcUtils</code></td><td><code>ChangeStrLinear2Array</code> / <code>TrimDuplication</code> / <code>SetClipboardText</code>(数回やり直す)/ <code>ExecutePath</code> / <code>ChangeNewLineCodeLf2Crlf</code></td></tr>' +
-          '<tr><td><code>StcFileInputOutput</code></td><td><code>LoadFile</code> / <code>SaveFile</code>。<b>Shift_JIS 固定</b>。無いファイルは空文字。ファイル抽出のリファレンス読み込み、設定ファイル、HTML抽出のデバッグ書き出しで使う(ファイル加工は使わず、自前で文字コードを判定する)</td></tr>' +
-          '<tr><td><code>WpfDarkTheme</code></td><td>左上のシステムメニューの「ダークモード」。<code>App.OnStartup</code> で <code>Install</code>、<code>MainWindow</code> で <code>AttachSystemMenu</code>。選んだ値はレジストリ <code>HKCU\\Software\\StandardTemplate\\DarkMode</code> に残り、ほかのツールと共通</td></tr>' +
-          '<tr><td><code>TextBoxEx</code> / <code>Placeholder</code></td><td>ファイル・フォルダのドラッグ＆ドロップでパスを入れる。空の間だけ入力例(<code>例: *.txt</code> など)を薄く出す</td></tr>' +
-          '<tr><td><code>WpfSaveRestore</code> ほか</td><td>設定の保存・読み込み(次の手順)</td></tr></table>' +
-          '<p>外部は、全角→半角の <code>Strings.StrConv</code>(<code>Microsoft.VisualBasic</code> を参照)、Web の取得の <code>WebClient</code>、JSON の <code>Newtonsoft.Json</code>(NuGet)、データ保存先のフォルダを選ぶダイアログ(<code>DataFolderChooser</code>)用の <code>WindowsAPICodePack-Shell</code>(NuGet)、設定を保存するときのダイアログ用の WinForms です。</p>' +
-          '<p class="gg-files">📄 <code>FiddleAroundString.csproj</code>、<code>_Common/StandardTemplateClass.cs</code> / <code>Wpf/WpfPathDropControls.cs</code> / <code>Wpf/WpfPlaceholder.cs</code></p>',
+          '<p>ウィンドウ本体は、<b>文字の処理を何もしません</b>。引き受けるのは、タブに共通することだけです。</p>' +
+          '<ul><li>設定の置き場所を決めて、タブに教える</li><li>「データ保存先を変更」と「ダークモード」のメニュー</li><li>取得中の件数をタイトルに出す</li></ul>',
+        detail:
+          '<p><code>MainWindow</code> はタブの入れ物で、自分では文字をいじりません。受け持つのは次の4つだけです。</p>' +
+          '<ul><li><b>データ保存先を決める</b>: <code>UserDataLocation.GetUserDataFolder("FiddleAroundString")</code>。初回は <code>ImportLegacySettings</code> で元のツールの設定を取り込む</li>' +
+          '<li><b>タブに保存先を配る</b>: <code>ApplyDataFolderToViews</code> が <code>TrimFileDataView</code> / <code>TrimHtmlDataView</code> の <code>SetDataFolder</code> にサブフォルダを渡す</li>' +
+          '<li><b>「データ保存先を変更」</b>: <code>WpfDataFolderMenu.Attach</code> → <code>DataFolderMenu.ChangeDataFolder</code>。<code>MoveProfiles</code> でサブフォルダごと引っ越し、<code>ApplyDataFolderToViews</code> で読み込み直す</li>' +
+          '<li><b>タイトルと閉じたこと</b>: HTML抽出の進み具合を <code>ShowFetchStatus</code> でタイトルに出し、<code>OnClosed</code> で <code>NotifyHostClosed</code> を呼ぶ</li></ul>' +
+          '<div class="gg-note">テスト用に <code>internal MainWindow(dataFolder, importLegacySettings)</code> があり、本物の <code>%LOCALAPPDATA%</code> に触らずに作れます。<code>App</code> は起動時に <code>StcWpfExceptionGuard.Install</code> で想定外の例外を受け止め、<code>WpfDarkTheme.Install</code>(ダークモード)を入れ、描画をソフトウェア描画(<code>RenderMode.SoftwareOnly</code>。小さな画面で GPU を使うと専用メモリが約28MB増えるため)にします。<code>MainWindow</code> は <code>WpfDarkTheme.AttachSystemMenu</code> で、左上のシステムメニューに「ダークモード」を足します。</div>' +
+          '<p class="gg-files">📄 <code>MainWindow.xaml</code> / <code>MainWindow.xaml.cs</code> / <code>App.xaml.cs</code></p>',
       },
       {
-        title: '6. 設定と保存先',
-        camera: { pos: [-6, 14, 24], target: [-6, 5, 0] },
-        focus: ['main', 'vRef', 'vHtml', 'legacy', 'save', 'jsonf', 'loc', 'json', 'fs'],
+        title: '⑥ 設定：タブごとに分けて残す',
+        run: ['loadR', 'loadH', 'saveH'],
         html:
+          '<p>設定を残すのは<b>ファイル抽出</b>と<b>HTML抽出</b>の2つだけ。起動したときに前回の値が入ります。</p>' +
+          '<ul><li>1つの保存先の中で、<b>タブごとにフォルダを分ける</b></li>' +
+          '<li>初めて起動したときだけ、元のツールの設定を<b>コピー</b>して引き継ぐ（元のファイルは残る）</li></ul>',
+        detail:
           '<p>設定を持つのは <code>TrimFileDataView</code> と <code>TrimHtmlDataView</code> だけです。どちらも <code>SaveRestore</code>(<code>WpfSaveRestore</code>)にコントロールを登録しておき、まとめて JSON にします。</p>' +
           '<ul><li><code>RegisterSettingItems</code>: <code>RegisterCtrl("Common", "textBox_ReferencePath", …)</code> のように、<b>元のツールと同じキー</b>で登録。綴り違いの古いキー(<code>textBox_SerchWordList</code> など)も <code>legacyAttrValue</code> で読める</li>' +
           '<li><code>SetDataFolder</code>: フォルダを作り、<code>LoadOrDefault</code> で既定の JSON を読み、<code>WpfProfile.UpdateProfileList</code> で一覧を作り直す</li>' +
@@ -203,10 +178,29 @@
           '<p class="gg-files">📄 <code>TrimFileDataView.xaml.cs</code> / <code>TrimHtmlDataView.xaml.cs</code> の <code>RegisterSettingItems</code> / <code>SetDataFolder</code>、<code>LegacySettingImporter.cs</code></p>',
       },
       {
-        title: '7. テスト',
-        camera: { pos: [18, 13, 22], target: [18, 8.5, 0] },
-        show: ['tests', 'dep-tests', 'dep-tests2'],
+        title: '⑦ ほかのツールと同じ部品を使う',
+        nodes: ['main', 'vFile', 'vData', 'vRef', 'vHtml', 'settings'],
         html:
+          '<p>保存・ダークモード・ドラッグ＆ドロップなどは、ほかの Essentials のツールと<b>同じ共通部品</b>（<code>_Common</code>）を使います。</p>' +
+          '<ul><li>操作や見た目がツールの間でそろう</li><li>共通部品を直すと、作り直したツールすべてに効く</li></ul>',
+        detail:
+          '<p><code>_Common</code> のファイルは、csproj の <code>&lt;Compile Include="..\\..\\_Common\\…" &gt;&lt;Link&gt;</code> でリンクして一緒にビルドします(dll にはしない)。</p>' +
+          '<table><tr><th>部品</th><th>ここでの使い道</th></tr>' +
+          '<tr><td><code>StcUtils</code></td><td><code>ChangeStrLinear2Array</code> / <code>TrimDuplication</code> / <code>SetClipboardText</code>(数回やり直す)/ <code>ExecutePath</code> / <code>ChangeNewLineCodeLf2Crlf</code></td></tr>' +
+          '<tr><td><code>StcFileInputOutput</code></td><td><code>LoadFile</code> / <code>SaveFile</code>。<b>Shift_JIS 固定</b>。無いファイルは空文字。ファイル抽出のリファレンス読み込み、設定ファイル、HTML抽出のデバッグ書き出しで使う(ファイル加工は使わず、自前で文字コードを判定する)</td></tr>' +
+          '<tr><td><code>WpfDarkTheme</code></td><td>左上のシステムメニューの「ダークモード」。<code>App.OnStartup</code> で <code>Install</code>、<code>MainWindow</code> で <code>AttachSystemMenu</code>。選んだ値はレジストリ <code>HKCU\\Software\\StandardTemplate\\DarkMode</code> に残り、ほかのツールと共通</td></tr>' +
+          '<tr><td><code>TextBoxEx</code> / <code>Placeholder</code></td><td>ファイル・フォルダのドラッグ＆ドロップでパスを入れる。空の間だけ入力例(<code>例: *.txt</code> など)を薄く出す</td></tr>' +
+          '<tr><td><code>WpfSaveRestore</code> ほか</td><td>設定の保存・読み込み(⑥)</td></tr></table>' +
+          '<p>外部は、全角→半角の <code>Strings.StrConv</code>(<code>Microsoft.VisualBasic</code> を参照)、Web の取得の <code>WebClient</code>、JSON の <code>Newtonsoft.Json</code>(NuGet)、データ保存先のフォルダを選ぶダイアログ(<code>DataFolderChooser</code>)用の <code>WindowsAPICodePack-Shell</code>(NuGet)、設定を保存するときのダイアログ用の WinForms です。</p>' +
+          '<p class="gg-files">📄 <code>FiddleAroundString.csproj</code>、<code>_Common/StandardTemplateClass.cs</code> / <code>Wpf/WpfPathDropControls.cs</code> / <code>Wpf/WpfPlaceholder.cs</code></p>',
+      },
+      {
+        title: 'テスト：ファイルも Web も本物を使わずに',
+        nodes: ['logic', 'vFile', 'vData', 'vRef', 'vHtml', 'settings'],
+        html:
+          '<p><b>101件</b>のテストで、文字の処理と画面の動きを確かめます。</p>' +
+          '<ul><li>Web の取得とクリップボードは、テスト用の<b>代わりの処理</b>に差し替える</li><li>設定は一時フォルダに作るので、本物の設定に触らない</li></ul>',
+        detail:
           '<p><code>Tests/FiddleAroundString.Tests</code>(MSTest、.NET Framework 4.7.2)が、<code>InternalsVisibleTo</code> で internal のクラスや画面のコントロールを直接さわります(<b>101件</b>)。画面のテストは <code>StaRunner</code> で STA スレッドを作って動かします。</p>' +
           '<table><tr><th>ファイル</th><th>件数</th><th>主な中身</th></tr>' +
           '<tr><td><code>ToyingFileLogicTests</code></td><td>15</td><td>行ごと削除、大文字小文字、LF だけ・改行コード混在、ディレクトリの確認</td></tr>' +
@@ -220,12 +214,13 @@
           '<p class="gg-files">📄 <code>Tests/FiddleAroundString.Tests/*.cs</code>、<code>_Common/Wpf/Tests/StaRunner.cs</code></p>',
       },
       {
-        title: '8. ファイル一覧',
-        camera: { pos: [0, 22, 38], target: [0, 5, 0] },
+        title: 'ファイル一覧とビルド',
         html:
+          '<p>部品とソースファイルの対応は、下の「くわしく」にあります。</p>',
+        detail:
           '<table><tr><th>ファイル</th><th>役割</th></tr>' +
           '<tr><td><code>FiddleAroundString.csproj</code></td><td>旧形式・.NET Framework 4.5・AnyCPU。Newtonsoft.Json 13.0.4 / WindowsAPICodePack-Shell 1.1.1、<code>_Common</code> のファイルをリンク</td></tr>' +
-          '<tr><td><code>App.xaml(.cs)</code></td><td>起動。例外ガードを入れる</td></tr>' +
+          '<tr><td><code>App.xaml(.cs)</code></td><td>起動。例外ガードとダークモードを入れ、描画をソフトウェア描画にする</td></tr>' +
           '<tr><td><code>MainWindow.xaml(.cs)</code></td><td>4つのタブ・保存先・タイトル</td></tr>' +
           '<tr><td><code>ToyingFileView</code> / <code>ToyingFileLogic</code></td><td>ファイル加工(旧 ToyingFile)</td></tr>' +
           '<tr><td><code>ToyingDataView</code> / <code>ToyingDataLogic</code></td><td>データ加工(旧 ToyingData)</td></tr>' +

@@ -8,138 +8,83 @@
 <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
 <script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/controls/OrbitControls.js"></script>
 <script src="../lib/guide.js"></script>
-<script src="ll-common.js"></script>
+<script src="../lib/arch-scene.js"></script>
 </head>
 <body>
 <script>
 (function () {
-  var C = LC.col;
-  // レイヤ(上から下へ依存する)。y は各レイヤの板の高さ
-  var Y = { entry: 12, view: 9, gesture: 6, config: 3, ext: 0 };
-  // クラスの座標 [x, レイヤ]
-  var K = {
-    program: [-6, 'entry'], tray: [3, 'entry'],
-    form: [-8.6, 'view'], lview: [-3, 'view'], vdata: [2.6, 'view'], dialogs: [8.2, 'view'],
-    hook: [-8.6, 'gesture'], tracker: [-3, 'gesture'], circle: [2.6, 'gesture'], stroke: [8.2, 'gesture'],
-    cs: [-8.6, 'config'], jsjson: [-3, 'config'], ls: [2.6, 'config'], local: [8.2, 'config'],
-    json: [-8.6, 'ext'], mset: [-3, 'ext'], lset: [2.6, 'ext'], win: [8.2, 'ext'],
-  };
-  function p(k, dz) { return [K[k][0], Y[K[k][1]] + 0.55, dz || 0]; }
-  function ids(list, arrows) { return list.concat((arrows || []).map(function (a) { return 'a-' + a; })); }
-  var LAYER = {
-    entry: ['entry-plate', ['program', 'tray']],
-    view: ['view-plate', ['form', 'lview', 'vdata', 'dialogs']],
-    gesture: ['gesture-plate', ['hook', 'tracker', 'circle', 'stroke']],
-    config: ['config-plate', ['cs', 'jsjson', 'ls', 'local']],
-    ext: ['ext-plate', ['json', 'mset', 'lset', 'win']],
-  };
-  function layerIds(name) { return [LAYER[name][0]].concat(LAYER[name][1]); }
-  var ARROWS = ['program-tray', 'tray-form', 'tray-hook', 'form-lview', 'lview-vdata', 'form-dialogs', 'hook-tracker', 'tracker-circle', 'tracker-stroke',
-    'form-cs', 'form-ls', 'form-local', 'cs-jsjson', 'cs-json', 'cs-mset', 'local-lset', 'ls-win', 'hook-win', 'dialogs-stroke'];
-  var WIDE = { pos: [17, 13, 26], target: [0, 5.5, 0] };
+  var C = GameGuide.colors;
 
-  GameGuide.start({
+  ArchScene.start({
     title: 'LightLauncher 内部設計',
-    back: 'index.html',
-    subtitle: '入口・常駐 → 画面 → ジェスチャー → 設定の読み書き → 外部、の5段。実際のクラス名・ファイル名で',
-    camera: WIDE,
-    floor: false,
-
-    build: function (g) {
-      // ---- レイヤの板 ----
-      var plates = [
-        ['entry', '入口・常駐 (Program.cs / TrayContext.cs)', '#9b84ff'],
-        ['view', '画面 (WinForms・自前描画)', C.view],
-        ['gesture', 'ジェスチャー (Gesture/ ・フックは専用スレッド)', C.service],
-        ['config', '設定の読み書き (Shared/ は WPF 版のソースをリンク)', C.common],
-        ['ext', '外部 (ファイル・Windows)', '#8a8399'],
-      ];
-      plates.forEach(function (pl) {
-        g.box({ id: pl[0] + '-plate', size: [22.4, 0.2, 5.4], pos: [0, Y[pl[0]], 0], color: pl[2], opacity: 0.28, edges: true, edgeColor: pl[2], radius: 0.3 });
-        g.label(pl[1], [-5.4, 0.35, 3.1], { size: 0.34, bg: '#000000aa', color: '#ffffff', parent: pl[0] + '-plate' });
-      });
-
-      // ---- クラスの箱 ----
-      function cls(id, label, color, w) {
-        var k = K[id];
-        g.box({ id: id, size: [w || 4.8, 0.9, 2.0], pos: [k[0], Y[k[1]] + 0.55, 0], color: color, radius: 0.15, label: label, labelSize: 0.36, labelBg: '#000000aa', labelOffset: [0, 1.2, 0.4] });
-      }
-      cls('program', 'Program\n二重起動・--tray / --exit', '#9b84ff', 5.4);
-      cls('tray', 'TrayContext\nトレイ・フック・窓を束ねる', '#9b84ff', 5.4);
-      cls('form', 'LauncherForm\n出す・隠す・メニュー・編集', C.view);
-      cls('lview', 'LauncherView\n描く・当たり判定・ドラッグ', C.view);
-      cls('vdata', 'ViewData\n魔法陣→セクション→項目', C.view);
-      cls('dialogs', 'Dialogs /\nGestureRecordDialog', C.view);
-      cls('hook', 'MouseHook\nWH_MOUSE_LL・SendInput', C.service);
-      cls('tracker', 'GestureTracker\n通す / 止める / 送り直す', C.service);
-      cls('circle', 'CircleRecognizer\n時計回りの円', C.model);
-      cls('stroke', 'StrokeTemplate\n記録した形', C.model);
-      cls('cs', 'ConfigService\n(Launcher から共有)', C.common);
-      cls('jsjson', 'JsJson\n(Launcher から共有)', C.common);
-      cls('ls', 'LaunchService\n(Launcher から共有)', C.common);
-      cls('local', 'LocalSettings\nこの PC の設定', C.file);
-      cls('json', 'launcher.json', C.file);
-      cls('mset', 'MagicLauncher\\settings.json', C.file, 5.2);
-      cls('lset', 'LightLauncher\\settings.json', C.file, 5.2);
-      cls('win', 'Windows\nフック・入力・シェル', C.os);
-
-      // ---- 依存の矢印(id は 'a-' + 名前)。「使う側 → 使われる側」 ----
-      function A(name, from, to, color, lift, label) {
-        g.arrow(from, to, { id: 'a-' + name, color: color || '#ffd166', lift: lift == null ? 0.7 : lift, radius: 0.05, label: label, labelSize: 0.25, labelBg: '#000000bb' });
-      }
-      A('program-tray', p('program'), p('tray'), '#9b84ff', 1.0, 'Application.Run');
-      A('tray-form', p('tray', -0.5), p('form', -0.5), C.view, 0.5, 'ShowAt');
-      A('tray-hook', p('tray', 0.5), p('hook', 0.5), C.service, 0.5, 'Start / Stroke');
-      A('form-lview', p('form'), p('lview'), C.view, 0.9, 'SetContent');
-      A('lview-vdata', p('lview'), p('vdata'), C.view, 0.9, 'CircleView…');
-      A('form-dialogs', p('form', 0.6), p('dialogs', 0.6), C.view, 2.2, 'ShowDialog');
-      A('hook-tracker', p('hook'), p('tracker'), C.service, 0.9, 'OnRightDown…');
-      A('tracker-circle', p('tracker', -0.5), p('circle', -0.5), C.model, 0.9, null);
-      A('tracker-stroke', p('tracker', 0.5), p('stroke', 0.5), C.model, 2.0, 'Matches');
-      A('dialogs-stroke', p('dialogs', -0.6), p('stroke', -0.6), C.model, 0.4, '記録・試す');
-      A('form-cs', p('form', -0.6), p('cs', -0.6), C.common, 0.3, 'Load / Swap…');
-      A('form-ls', p('form', 0.6), p('ls', 0.6), C.common, 0.3, 'Launch');
-      A('form-local', p('form', 0.9), p('local', 0.9), C.file, 0.3, null);
-      A('cs-jsjson', p('cs'), p('jsjson'), C.common, 0.9, 'JS と同じ書き出し');
-      A('cs-json', p('cs', -0.4), p('json', -0.4), C.file, 0.4, null);
-      A('cs-mset', p('cs', 0.4), p('mset', 0.4), C.file, 0.4, 'configPath');
-      A('local-lset', p('local'), p('lset'), C.file, 0.4, null);
-      A('ls-win', p('ls'), p('win', -0.4), C.os, 0.4, 'ShellExecute');
-      A('hook-win', p('hook', -0.8), p('win', 0.6), C.os, 0.2, 'SetWindowsHookEx');
-    },
+    subtitle: '右ボタンで円を描いてから、ランチャーが出て、起動・登録するまでの動き',
+    zones: [{ id: 'app', label: '🪶 LightLauncher の中', x: 1.7, z: 0.5, w: 32, d: 32 }],
+    nodes: [
+      ['apps', -23, -12, '🪟 ほかのアプリ', C.data],
+      ['user', -23, -2, '🖱️ 使う人\n(右ボタン・クリック)', C.me],
+      ['judge', -10.5, -12, '⭕ 形の判定\nCircleRecognizer ほか', C.gold],
+      ['hook', -10.5, -2, '👂 マウスの見張り\nMouseHook', C.server],
+      ['local', 2, -12, '⚙️ この PC の設定\nLocalSettings', C.neutral],
+      ['tray', 2, -2, '🏠 常駐の本体\nProgram / TrayContext', C.server],
+      ['win', 2, 6, '🔮 ランチャーの窓\nLauncherForm', C.third],
+      ['config', 14, -2, '📖 登録データの読み書き\nConfigService', C.good],
+      ['launch', 14, 6, '🚀 開く係\nLaunchService', C.good],
+      ['dialog', 14, 14, '📝 登録の画面\nStartPinsDialog ほか', '#ff8fb1'],
+      ['json', 27, -2, '📄 launcher.json\n(3つのランチャーで共通)', C.data],
+      ['os', 27, 6, '🖥️ Windows', C.data],
+    ],
+    links: [
+      ['draw', 'user', 'hook', '右ボタン', C.me],
+      ['ask', 'hook', 'judge', '描いた線', C.server],
+      ['answer', 'judge', 'hook', '合う・違う', C.gold, 3.4],
+      ['replay', 'hook', 'apps', '右クリックを送り直す', '#ff8fb1'],
+      ['hit', 'hook', 'tray', '出す合図', C.server],
+      ['show', 'tray', 'win', '線の真ん中に出す', C.server],
+      ['shape', 'local', 'judge', '記録した形', C.neutral],
+      ['prefs', 'local', 'tray', '前回の設定', C.neutral],
+      ['read', 'json', 'config', '読む', C.data],
+      ['snap', 'config', 'win', '魔法陣と項目', C.good, 3.4],
+      ['click', 'user', 'win', 'クリック', C.me],
+      ['run', 'win', 'launch', 'リンク先', C.third],
+      ['open', 'launch', 'os', '開いて', C.good],
+      ['reg', 'win', 'dialog', '登録を開く', C.third],
+      ['pins', 'os', 'dialog', 'ピン留めの一覧', C.data],
+      ['picked', 'dialog', 'win', '選んだもの', '#ff8fb1', 3.4],
+      ['save', 'win', 'config', '追加・並べ替え', C.third],
+      ['write', 'config', 'json', '書く', C.good, 3.4],
+    ],
 
     steps: [
       {
-        title: '1. 全体の形',
-        camera: WIDE,
-        show: ARROWS.map(function (a) { return 'a-' + a; }),
+        title: '全体像：どんな部品でできている？',
         html:
-          '<p>LightLauncher は <b>5段</b>でできています。上の段が下の段を使い、下から上へは呼ばない形です。</p>' +
-          '<table><tr><th>段</th><th>中身</th></tr>' +
-          '<tr><td>入口・常駐(紫)</td><td>二重起動の見張りと、トレイ・フック・窓の束ね役</td></tr>' +
-          '<tr><td>画面(青)</td><td>窓・自前で描くランチャー・ダイアログ</td></tr>' +
-          '<tr><td>ジェスチャー(オレンジ)</td><td>マウスのフックと、右ボタンの見張り役・形の判定</td></tr>' +
-          '<tr><td>設定の読み書き(薄紫)</td><td>WPF 版 Launcher と共有する <code>ConfigService</code> など、この PC の設定</td></tr>' +
-          '<tr><td>外部(灰)</td><td>設定ファイル3つと Windows</td></tr></table>' +
+          '<p>LightLauncher は、<b>マウスを見張る部品</b>・<b>ランチャーの窓</b>・<b>登録データの読み書き</b>の3つが中心です。ふだんは窓を隠して、トレイで待っています。</p>' +
+          '<table><tr><th>色</th><th>役割</th></tr>' +
+          '<tr><td>🟠 入口</td><td>常駐の本体と、マウスの見張り</td></tr>' +
+          '<tr><td>🟡 判定</td><td>描いた線が円（か記録した形）か</td></tr>' +
+          '<tr><td>🟣🩷 画面</td><td>ランチャーの窓と、登録の画面</td></tr>' +
+          '<tr><td>🟢 裏方</td><td>登録データの読み書き・開く係</td></tr>' +
+          '<tr><td>🔵 外</td><td>使う人・ほかのアプリ・ファイル・Windows</td></tr></table>' +
+          '<p>次のステップから、<b>白い荷物</b>が処理の順に運ばれます。</p>',
+        detail:
+          '<p>ソースは役割で <b>5つ</b>に分かれています。入口 → 画面・ジェスチャー → 設定の読み書き → 外部、の順に使い、逆向きには呼びません。</p>' +
+          '<table><tr><th>役割</th><th>中身</th></tr>' +
+          '<tr><td>入口・常駐</td><td>二重起動の見張りと、トレイ・フック・窓の束ね役</td></tr>' +
+          '<tr><td>画面</td><td>窓・自前で描くランチャー・ダイアログ</td></tr>' +
+          '<tr><td>ジェスチャー</td><td>マウスのフックと、右ボタンの見張り役・形の判定</td></tr>' +
+          '<tr><td>設定の読み書き</td><td>WPF 版 Launcher と共有する <code>ConfigService</code> など、この PC の設定</td></tr>' +
+          '<tr><td>外部</td><td>設定ファイル3つと Windows</td></tr></table>' +
           '<p class="gg-files">📄 <code>Essentials/LightLauncher/LightLauncher/</code>(.NET 10 / WinForms、NuGet パッケージなし)</p>',
       },
       {
-        title: '2. 入口と常駐',
-        camera: { pos: [-1, 17, 15], target: [-1, 11, 0] },
-        focus: ids(layerIds('entry').concat(['form', 'hook']), ['program-tray', 'tray-form', 'tray-hook']),
-        show: ['a-program-tray', 'a-tray-form', 'a-tray-hook'],
+        title: '① 出す：右ボタンで円を描く',
+        run: ['draw', 'ask', 'answer', 'hit', 'show'],
         html:
-          '<ul><li><code>Program</code>: 名前付きの <code>Mutex</code>(<code>Local\\LightLauncher.Instance</code>)で二重起動を見張る。もう動いていたら、名前付きのイベント <code>Local\\LightLauncher.Show</code> を立てて、動いている方に「窓を出して」と頼んで終わる。<code>--exit</code> は <code>Local\\LightLauncher.Exit</code> を立てる</li>' +
-          '<li><code>TrayContext</code>(<code>ApplicationContext</code>): トレイのアイコン(その場で描く小さな魔法陣)・<code>MouseHook</code>・<code>LauncherForm</code> を作って束ねる。イベントを待つのはスレッドプールの <code>RegisterWaitForSingleObject</code> で、画面のスレッドへ <code>Post</code> する</li>' +
-          '<li>ジェスチャーの使う・使わない、記録した形を変えたら <code>ApplyGesture</code> でフックを付け外し・差し替え</li></ul>' +
-          '<p class="gg-files">📄 <code>Program.cs</code> / <code>TrayContext.cs</code></p>',
-      },
-      {
-        title: '3. ジェスチャー: フックは専用のスレッドで',
-        camera: { pos: [-5.5, 9.5, 11], target: [-5.5, 5.5, 0] },
-        focus: ids(layerIds('gesture').concat(['win']), ['hook-tracker', 'tracker-circle', 'tracker-stroke', 'hook-win']),
-        show: ['a-hook-tracker', 'a-tracker-circle', 'a-tracker-stroke', 'a-hook-win'],
-        html:
+          '<ol><li>右ボタンを押すと、見張りが<b>いったん止めて</b>線を集める（下のアプリにはまだ届かない）</li>' +
+          '<li>離したら、線を<b>判定</b>に渡す</li>' +
+          '<li>円なら<b>常駐の本体</b>に合図し、描いた線の真ん中に窓を出す</li></ol>' +
+          '<div class="gg-note">見張りは画面とは<b>別のスレッド</b>で動きます。画面が一瞬止まっても、PC 全体のマウスはカクつきません。</div>',
+        detail:
           '<p>低レベルのマウスフック(<code>WH_MOUSE_LL</code>)は、フックを入れたスレッドのメッセージループで呼ばれます。画面のスレッドに入れると、設定ファイルの読み書きで画面が止まったときに <b>PC 全体のマウスがカクつく</b>ので、<code>MouseHook</code> は<b>専用のスレッド</b>を立てて、そこで <code>GetMessage</code> を回します。</p>' +
           '<ul><li>判断は <code>GestureTracker</code> に分けてある(Windows に頼らない部分。テストで入力を直接流し込める)。返すのは「通す / 止める」と、あとですること(<code>ReplayClick</code> / <code>ReplayDown</code> / <code>ReplayDrag</code> / <code>Triggered</code>)</li>' +
           '<li>あとですることはフックの外で行う(<code>SendInput</code> での送り直し、画面のスレッドへの <code>Post</code>)</li>' +
@@ -147,23 +92,25 @@
           '<p class="gg-files">📄 <code>Gesture/MouseHook.cs</code> / <code>GestureTracker.cs</code>、<code>Native.cs</code></p>',
       },
       {
-        title: '4. 形の判定: 円と、記録した形',
-        camera: { pos: [5.5, 9.5, 11], target: [5.5, 5.5, 0] },
-        focus: ids(['tracker', 'circle', 'stroke', 'dialogs', 'local'], ['tracker-circle', 'tracker-stroke', 'dialogs-stroke']),
-        show: ['a-tracker-circle', 'a-tracker-stroke', 'a-dialogs-stroke'],
+        title: '② 円でなければ、ふつうの右クリックに戻す',
+        run: ['draw', 'ask', 'answer', 'replay'],
         html:
-          '<table><tr><th>クラス</th><th>やり方</th></tr>' +
-          '<tr><td><code>CircleRecognizer</code></td><td>線の外枠の真ん中から見た向きの変化を足していき、<b>時計回りに 300 度以上</b>回っていれば円。小さすぎ・細長すぎ・反時計回りに戻った分が多い(行ったり来たり)線は円にしない</td></tr>' +
-          '<tr><td><code>StrokeTemplate</code></td><td>線を等間隔の<b>32点</b>に取り直し、重心を真ん中に、広がりを1にそろえる。記録した1〜3回分のどれかとの「ずれ」(同じ番号の点どうしの距離の平均)が <b>0.30 以下</b>なら一致。閉じた形は描き始めをずらしても比べる</td></tr></table>' +
-          '<p>記録の画面(<code>GestureRecordDialog</code>)も同じ <code>StrokeTemplate</code> で「試すだけ」の判定をするので、画面で ○ が出た線は、本番でも出ます。記録した形は <code>LocalSettings.GestureStroke</code> に <code>"x,y x,y …"</code> の1行ずつで書きます。</p>' +
-          '<p class="gg-files">📄 <code>Gesture/CircleRecognizer.cs</code> / <code>StrokeTemplate.cs</code>、<code>GestureRecordDialog.cs</code></p>',
+          '<p>止めていた右ボタンは、円でなかったら<b>元のアプリへ送り直し</b>ます。だから、ふだんの右クリックはいつもどおり使えます。</p>' +
+          '<table><tr><th>右ボタンの使い方</th><th>送り直すもの</th></tr>' +
+          '<tr><td>動かさずに離す</td><td>右クリック（判定はしない）</td></tr>' +
+          '<tr><td>0.4 秒の長押し</td><td>押し下げだけ</td></tr>' +
+          '<tr><td>動かしたが円でない</td><td>右ドラッグ</td></tr></table>' +
+          '<details class="as-detail"><summary>くわしく（クラス名・関数名・決まりごと）</summary><ul><li>送り直しは <code>SendInput</code>。<code>GestureTracker</code> が決めた <code>ReplayClick</code> / <code>ReplayDown</code> / <code>ReplayDrag</code> を、<code>MouseHook</code> がフックの外で行う</li><li>自分が送った入力には印（<code>dwExtraInfo</code>）を付けて、フックに戻ってきたらそのまま通す</li><li>自分の窓の上・全画面のアプリ・<code>gestureExcludeProcesses</code> に書いたアプリの上では、最初から見ない</li></ul></details>',
       },
       {
-        title: '5. 画面: 1枚に自前で描く',
-        camera: { pos: [0, 15, 19], target: [0, 8.5, 0] },
-        focus: ids(layerIds('view'), ['form-lview', 'lview-vdata', 'form-dialogs']),
-        show: ['a-form-lview', 'a-lview-vdata', 'a-form-dialogs'],
+        title: '③ 並べて、クリックで起動する',
+        run: ['read', 'snap', 'click', 'run', 'open'],
         html:
+          '<ol><li>登録データを読み、<b>魔法陣 → セクション → 項目</b>の順に並べる</li>' +
+          '<li>チップをクリックすると、リンク先を<b>開く係</b>へ</li>' +
+          '<li>あとは Windows に「開いて」と頼むだけ（exe も URL もフォルダも同じ）</li></ol>' +
+          '<p>窓の中は<b>1枚の絵として自分で描いて</b>います。項目が増えても、ボタンが何十個もできて重くなることがありません。</p>',
+        detail:
           '<p>項目ごとにボタンを作ると、項目が増えるほど窓(ハンドル)とメモリが増えるので、<code>LauncherView</code>(<code>ScrollableControl</code> 1枚)に<b>自前で描きます</b>。</p>' +
           '<ul><li><code>ViewData.Build</code>: launcher.json を魔法陣(<code>CircleView</code>)→ セクション(<code>SectionView</code>)→ 項目(<code>ItemView</code>)に組み立てる。並べ方は MagicLauncher・WPF 版と同じ</li>' +
           '<li><code>BuildElements</code>: 幅に合わせてチップを横に流し、<code>Element</code>(種類と四角)の一覧を作る。<code>OnPaint</code> はそれを描くだけ、<code>HitTest</code> はそれを探すだけ。チップの<b>すき間が「何もない所」</b>(右クリックで隠れる)</li>' +
@@ -173,11 +120,43 @@
           '<p class="gg-files">📄 <code>LauncherView.cs</code> / <code>ViewData.cs</code> / <code>LauncherForm.cs</code> / <code>Dialogs.cs</code></p>',
       },
       {
-        title: '6. 設定の読み書きは WPF 版と共有',
-        camera: { pos: [-1, 8.5, 18], target: [-1, 2, 0] },
-        focus: ids(layerIds('config').concat(layerIds('ext')), ['form-cs', 'form-ls', 'form-local', 'cs-jsjson', 'cs-json', 'cs-mset', 'local-lset', 'ls-win']),
-        show: ['a-form-cs', 'a-form-ls', 'a-form-local', 'a-cs-jsjson', 'a-cs-json', 'a-cs-mset', 'a-local-lset', 'a-ls-win'],
+        title: '④ スタートのピン留めをまとめて登録',
+        run: ['reg', 'pins', 'picked', 'save', 'write'],
         html:
+          '<ol><li>メニューから開くと、Windows に<b>ピン留めの一覧</b>を書き出してもらう（数秒）</li>' +
+          '<li>一覧から選んで「OK」</li><li><b>1回の書き込み</b>でまとめて登録する</li></ol>' +
+          '<ul><li>登録済み・リンク先が無いものは、最初からチェックが外れている</li><li>1回で書くので、控え（<code>.bak</code>）には<b>登録する前</b>が残る</li></ul>' +
+          '<p>＋ の「1件ずつ登録」も、一覧を読まないだけで同じ道を通ります。</p>' +
+          '<details class="as-detail"><summary>くわしく（クラス名・関数名・決まりごと）</summary><ul><li><code>StartPins.Load</code>: ピン留めの保存ファイルは暗号化されているので読まず、PowerShell の <code>Export-StartLayout</code> が書き出す JSON を使う（Windows 11）。Windows 10 は XML で出るので、理由を出して断る。60 秒返ってこなければ打ち切る</li>' +
+          '<li><code>Parse</code> が <code>desktopAppLink</code>（ショートカット）はそのまま、<code>packagedAppId</code> / <code>desktopAppId</code> は <code>shell:AppsFolder\\…</code> にして、並び順どおりに取り出す。同じものは1回だけ</li>' +
+          '<li><code>Resolve</code> がエクスプローラーに出る名前（「電卓」など）を調べる。調べられないものは「見つかりません」</li>' +
+          '<li><code>StartPinsDialog</code> は別スレッド（STA）で読み、読めたら一覧に出す。登録済みかどうかは <code>StartPins.Normalize</code>（<code>%VAR%</code> を展開し、大文字小文字をそろえる）で比べる</li>' +
+          '<li>書き込みは <code>LauncherForm.RegisterStartPins</code> → 共有の <code>ConfigService.AddItems</code>。入れるセクションの既定は「スタートメニュー」（無ければ自動でできる。空なら「タグなし」）</li></ul>' +
+          '<p class="gg-files">📄 <code>StartPins.cs</code> / <code>StartPinsDialog.cs</code> / <code>LauncherForm.cs</code></p></details>',
+      },
+      {
+        title: '⑤ 形の判定：円か、自分で決めた形か',
+        run: ['shape', 'ask', 'answer'],
+        html:
+          '<p>何も記録していなければ<b>時計回りの円</b>、記録してあれば<b>その形</b>と比べます。</p>' +
+          '<ul><li>線を<b>32個の点</b>に取り直し、場所と大きさをそろえてから比べる。だから大きく描いても小さく描いても同じ</li>' +
+          '<li>「ずれ」が <b>0.30 以下</b>なら合格</li><li>記録の画面の「試すだけ」も同じ判定なので、試して出れば本番でも出る</li></ul>',
+        detail:
+          '<table><tr><th>クラス</th><th>やり方</th></tr>' +
+          '<tr><td><code>CircleRecognizer</code></td><td>線の外枠の真ん中から見た向きの変化を足していき、<b>時計回りに 300 度以上</b>回っていれば円。小さすぎ・細長すぎ・反時計回りに戻った分が多い(行ったり来たり)線は円にしない</td></tr>' +
+          '<tr><td><code>StrokeTemplate</code></td><td>線を等間隔の<b>32点</b>に取り直し、重心を真ん中に、広がりを1にそろえる。記録した1〜3回分のどれかとの「ずれ」(同じ番号の点どうしの距離の平均)が <b>0.30 以下</b>なら一致。閉じた形は描き始めをずらしても比べる</td></tr></table>' +
+          '<p>記録の画面(<code>GestureRecordDialog</code>)も同じ <code>StrokeTemplate</code> で「試すだけ」の判定をするので、画面で ○ が出た線は、本番でも出ます。記録した形は <code>LocalSettings.GestureStroke</code> に <code>"x,y x,y …"</code> の1行ずつで書きます。</p>' +
+          '<p class="gg-files">📄 <code>Gesture/CircleRecognizer.cs</code> / <code>StrokeTemplate.cs</code>、<code>GestureRecordDialog.cs</code></p>',
+      },
+      {
+        title: '⑥ 登録データは、3つのランチャーで共通',
+        run: ['save', 'write', 'read', 'snap'],
+        html:
+          '<p>MagicLauncher・WPF 版 Launcher と<b>同じファイル</b>を読み書きします。どれで登録しても、ほかの2つに出ます。</p>' +
+          '<ul><li>書く直前に<b>読み直して、変えた所だけ</b>直す。ほかのランチャーの変更を消さない</li>' +
+          '<li>読めないファイルには<b>書かない</b>（壊れた中身で上書きしない）</li>' +
+          '<li>読み書きの部品は WPF 版と<b>同じソース</b>なので、直せば両方に効く</li></ul>',
+        detail:
           '<p><code>ConfigService</code>・<code>JsJson</code>・<code>LaunchService</code> は、WPF 版 Launcher の <code>Launcher/Launcher/Services/</code> のファイルを <b>csproj のリンクでそのまま使っています</b>(コピーではない。直せば両方に効く)。</p>' +
           '<ul><li>場所は MagicLauncher の <code>settings.json</code> の <code>configPath</code>(無ければ <code>%LOCALAPPDATA%\\LightLauncher\\launcher.json</code>)</li>' +
           '<li>書くたびにディスクから読み直して差分だけ当てる・<code>.bak</code> に1世代・JavaScript と同じ書き出し(<code>JsJson</code>)・読めないファイルには書かない・使わない値も残す</li>' +
@@ -188,17 +167,48 @@
           '<p class="gg-files">📄 <code>LightLauncher.csproj</code> の <code>&lt;Compile Include="..\\..\\Launcher\\Launcher\\Services\\…" Link="Shared\\…"&gt;</code>、<code>LocalSettings.cs</code>、<code>StartupRegistration.cs</code></p>',
       },
       {
-        title: '7. 軽さのための作りと、テスト',
-        camera: WIDE,
-        show: ARROWS.map(function (a) { return 'a-' + a; }),
+        title: '⑦ 常駐：2つ目は起動しない',
+        run: ['prefs', 'show'],
         html:
+          '<p>もう動いているときに exe を起動すると、新しくは立ち上がらず、<b>動いている方の窓</b>が出ます。</p>' +
+          '<ul><li>常駐の本体が、トレイのアイコン・マウスの見張り・窓を<b>まとめて持つ</b></li>' +
+          '<li>ジェスチャーの設定を変えると、その場で見張りを付け外しする</li>' +
+          '<li>「PC 起動時に自動で起動する」は、窓を出さずに常駐だけ始める</li></ul>',
+        detail:
+          '<ul><li><code>Program</code>: 名前付きの <code>Mutex</code>(<code>Local\\LightLauncher.Instance</code>)で二重起動を見張る。もう動いていたら、名前付きのイベント <code>Local\\LightLauncher.Show</code> を立てて、動いている方に「窓を出して」と頼んで終わる。<code>--exit</code> は <code>Local\\LightLauncher.Exit</code> を立てる</li>' +
+          '<li><code>TrayContext</code>(<code>ApplicationContext</code>): トレイのアイコン(その場で描く小さな魔法陣)・<code>MouseHook</code>・<code>LauncherForm</code> を作って束ねる。イベントを待つのはスレッドプールの <code>RegisterWaitForSingleObject</code> で、画面のスレッドへ <code>Post</code> する</li>' +
+          '<li>ジェスチャーの使う・使わない、記録した形を変えたら <code>ApplyGesture</code> でフックを付け外し・差し替え</li></ul>' +
+          '<p class="gg-files">📄 <code>Program.cs</code> / <code>TrayContext.cs</code></p>',
+      },
+      {
+        title: '軽さのための工夫と、テスト',
+        nodes: ['hook', 'judge', 'win', 'config', 'dialog'],
+        html:
+          '<p>常駐ツールなので、<b>待っている間は何もしない</b>作りです（隠れているときのメモリは約 7MB）。</p>' +
+          '<ul><li>隠れている間は時計を止め、メモリを Windows に返す</li><li>判定や見張りの考え方は Windows から切り離してあるので、<b>線を直接流し込んで</b>テストできる</li></ul>',
+        detail:
           '<table><tr><th>作り</th><th>効き目</th></tr>' +
           '<tr><td>画面は1枚に自前で描く</td><td>項目の数だけ窓を作らない</td></tr>' +
           '<tr><td>隠れている間は時計を止め、<code>TrimMemory</code> で使っていないメモリを Windows に返す</td><td>放置中の CPU 0ms・ワーキングセット 約 7MB</td></tr>' +
           '<tr><td>フックの時計は右ボタンを押している間だけ</td><td>マウスを動かしているだけでは何もしない</td></tr>' +
           '<tr><td><code>InvariantGlobalization</code> / <code>ConcurrentGarbageCollection=false</code> / <code>TieredPGO=false</code></td><td>ICU(各国語の辞書)を読まない・裏の GC スレッドを持たない</td></tr></table>' +
-          '<p><b>テスト</b>(<code>Tests/LightLauncher.Tests</code>、MSTest): 円の判定、記録したジェスチャーの判定(振る形を含む16の形を手で描いたばらつき付きで総当たり、閉じた形の描き始め、保存と読み込み、記録の画面の流れ)、右ボタンの扱い(右クリック・長押し・右ドラッグの送り直し、見ない場所)、並べ方、ドラッグの組み合わせ、ホットキーの読み取り、この PC の設定。</p>' +
+          '<p><b>テスト</b>(<code>Tests/LightLauncher.Tests</code>、MSTest): 円の判定、記録したジェスチャーの判定(振る形を含む16の形を手で描いたばらつき付きで総当たり、閉じた形の描き始め、保存と読み込み、記録の画面の流れ)、右ボタンの扱い(右クリック・長押し・右ドラッグの送り直し、見ない場所)、並べ方、ドラッグの組み合わせ、ホットキーの読み取り、この PC の設定、PC 起動時の自動起動の登録・解除、ピン留めの読み取り(並び順・重複・Windows 10 の XML を断る)と一括登録の画面。まとめて追加する <code>AddItems</code> のテストは WPF 版の <code>Launcher.Tests</code> にあります。</p>' +
           '<p class="gg-files">📄 <code>LightLauncher.csproj</code>、<code>LauncherForm.cs</code> の <code>TrimMemory</code>、<code>Tests/LightLauncher.Tests/</code></p>',
+      },
+      {
+        title: 'ファイル一覧とビルド',
+        html:
+          '<table><tr><th>ファイル（.cs）</th><th>役割</th></tr>' +
+          '<tr><td><code>Program</code><br><code>TrayContext</code></td><td>入口・常駐の本体</td></tr>' +
+          '<tr><td><code>Gesture/</code></td><td>マウスの見張りと、形の判定</td></tr>' +
+          '<tr><td><code>LauncherForm</code><br><code>LauncherView</code><br><code>ViewData</code></td><td>窓・描画・並べ方</td></tr>' +
+          '<tr><td><code>Dialogs</code></td><td>登録・編集・名前の入力</td></tr>' +
+          '<tr><td><code>StartPins</code><br><code>StartPinsDialog</code></td><td>ピン留めの一括登録</td></tr>' +
+          '<tr><td><code>GestureRecordDialog</code><br><code>HotkeyDialog</code></td><td>ジェスチャーの記録・ホットキーの変更</td></tr>' +
+          '<tr><td><code>LocalSettings</code><br><code>StartupRegistration</code></td><td>この PC の設定・自動起動</td></tr>' +
+          '<tr><td><code>Native</code></td><td>Windows の関数の呼び出し</td></tr></table>' +
+          '<pre><code>dotnet build LightLauncher/LightLauncher.csproj -c Release\ndotnet test Tests/LightLauncher.Tests/LightLauncher.Tests.csproj</code></pre>' +
+          '<div class="gg-note">常駐中は exe を上書きできないので、更新は <code>Publish-LightLauncher.ps1</code>（終了 → ビルド → 常駐し直し）で行います。</div>',
       },
     ],
   });

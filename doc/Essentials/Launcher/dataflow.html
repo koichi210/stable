@@ -155,7 +155,7 @@
           '<ol><li>ユーザーがボタンをクリック → <code>LaunchItemButton_Click</code></li>' +
           '<li>ボタンの<code>Tag</code>から<code>ItemModel</code>を取り出す</li>' +
           '<li><code>LaunchService.Launch(item.Path)</code></li>' +
-          '<li><code>ProcessStartInfo { FileName = path, UseShellExecute = true }</code>で<code>Process.Start</code></li></ol>' +
+          '<li>前後の <code>"</code> を外し <code>%VAR%</code> を展開したパスを <code>FileName</code> に入れ、<code>UseShellExecute = true</code> で<code>Process.Start</code></li></ol>' +
           '<p><code>UseShellExecute = true</code> なので、exe・URL・フォルダ・書類のどれでも<b>Windowsに「開いて」と頼む</b>だけで動きます(種類ごとの分岐はありません)。</p>' +
           '<div class="gg-note">失敗(ファイルが無い等)は<code>try/catch</code>で受け、「起動エラー」のメッセージを出します。</div>',
         update: function (g, t) {

@@ -127,7 +127,7 @@
     d.chapter('プレビューで確かめる'); scene(d, 'rot-2'); d.cam(null, { dur: 700 });
     d.cap('数字が決まらないときは「プレビュー」を押します。画像を読み込んで、原点と角度を試せる画面が開きます。');
     tap(d, 'rot-2', 'pr_Button_RotationPreview', { dur: 1100 }); scene(d, 'rotprev-0'); d.wait(3200);
-    d.cap('ファイルパスを入れて「load」を押すと、左に元の画像、右に回転後の画像が出ます。');
+    d.cap('一覧の先頭の画像は、開いたときに自動で読み込まれます。別の画像なら、ファイルパスを入れて「load」を押します。\n左に元の画像、右に回転後の画像が出ます。');
     markR(d, U('rotprev-0', 'textBox_LoadFilePath', 'button_draw'), '', 2800); to(d, 'rotprev-0', 'button_draw', { dur: 1000 }); d.wait(500); d.click(); scene(d, 'rotprev-1'); d.wait(3600);
     d.cap('原点X・原点Y・角度の数字を変えると、右の画像がすぐ変わります。(左の元画像と見比べながら調整できます)');
     markR(d, U('rotprev-1', 'textBox_OriginX', 'textBox_angle'), '', 4000); to(d, 'rotprev-1', 'textBox_angle', { dur: 1000 }); d.wait(4600);
@@ -183,7 +183,7 @@
     d.wait(6200);
 
     d.chapter('識別子と範囲'); scene(d, 'merge-1'); zoom(d, 'merge-1', 'pm_SourceFile1Prefix', 'pm_TrimmingHeight');
-    d.cap('「マージ先の識別子」は、結合先のファイル名の、拡張子の直前の文字(001_1.png なら _1)です。結合先のファイルに上書き保存します。');
+    d.cap('「マージ先の識別子」は、結合先のファイル名の、拡張子の直前の文字(001_1.png なら _1)です。結合した画像は、この文字を取った名前(001.png)で保存します。');
     markR(d, U('merge-1', 'pm_SourceFile1Prefix'), '', 2800); to(d, 'merge-1', 'pm_SourceFile1Prefix', { dur: 900 }); d.wait(4200);
     d.cap('「マージ元の識別子」は、切り出す元のファイル(001_2.png なら _2)です。');
     markR(d, U('merge-1', 'pm_SourceFile2Prefix'), '', 2400); to(d, 'merge-1', 'pm_SourceFile2Prefix', { dur: 700 }); d.wait(3200);
@@ -193,7 +193,7 @@
     d.chapter('結合を実行'); d.cam(null, { dur: 700 });
     d.cap('フォルダを入れて「リストアップ」で並べ、結合したいファイルを選びます。選んだファイルのうち、マージ先の識別子を含むものだけが処理されます。');
     to(d, 'merge-1', 'pm_ListBox_ListUp#1', { dur: 900 }); d.wait(300); d.key('Ctrl + A'); scene(d, 'merge-2'); d.wait(4600);
-    d.cap('「結合」を押すと、結合先を上書き保存します。元のファイルは、フォルダの中の Cheetos\\BK\\日付_Merge に入ります。');
+    d.cap('「結合」を押すと、識別子を取った名前(001_1.png → 001.png)で保存します。元の2枚は、フォルダの中の Cheetos\\BK\\日付_Merge に入ります。');
     tap(d, 'merge-2', 'pm_Button_Merge', { dur: 1000 }); scene(d, 'merge-3'); d.wait(1000);
     zoom(d, 'merge-3', 'groupBox2'); markR(d, U('merge-3', 'groupBox2'), '', 3200); d.wait(4800);
   };
@@ -210,7 +210,7 @@
     markR(d, U('collect-1', 'fc_TargetFileName'), '', 2400); to(d, 'collect-1', 'fc_TargetFileName', { dur: 700 }); d.wait(3600);
 
     d.chapter('移動する');
-    d.cap('「移動」を押すと、対象のファイルが移動先へ移ります(コピーではなく移動です)。移動先が無ければ、作るかどうかを聞かれます。');
+    d.cap('「移動」を押すと、対象のファイルが移動先へ移ります(コピーではなく移動です)。移動先が無ければ、自動で作られます。');
     tap(d, 'collect-1', 'fc_MoveFile', { dur: 1000 }); scene(d, 'collect-2'); d.wait(1200);
     d.cap('移動先に同じ名前のファイルがあっても止まらず、名前に連番を付けて避けます。\n下の処理状況に「5/5」と出れば終わりです。');
     d.cam(null, { dur: 700 }); markR(d, U('collect-2', 'groupBox2'), '', 4000); d.wait(6600);
@@ -269,7 +269,7 @@
     d.chapter('⑤ 結合する'); scene(d, 'merge-2'); zoom(d, 'merge-2', 'pm_SourceFile1Prefix', 'pm_TrimmingHeight');
     d.cap('PictMerge は、2枚の画像の一部を1枚にまとめます。マージ先・マージ元の識別子と、写す縦の範囲(開始,終了)を決めます。');
     markR(d, U('merge-2', 'pm_TrimmingHeight'), '写す縦の範囲', 4200); d.wait(7000);
-    scene(d, 'merge-3'); d.cam(null, { dur: 600 }); d.cap('「結合」を押すと、結合先を上書き保存します。元のファイルは Cheetos\\BK\\日付_Merge に入ります。');
+    scene(d, 'merge-3'); d.cam(null, { dur: 600 }); d.cap('「結合」を押すと、識別子を取った名前(001.png など)で保存します。元の2枚は Cheetos\\BK\\日付_Merge に入ります。');
     markR(d, U('merge-3', 'pm_Button_Merge'), '', 3000); to(d, 'merge-3', 'pm_Button_Merge', { dur: 1000 }); d.wait(5400);
 
     d.chapter('⑥ 集める'); scene(d, 'collect-2'); d.cam(null, { dur: 600 });

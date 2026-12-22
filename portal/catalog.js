@@ -105,7 +105,7 @@
       summary: 'フォルダを zip に圧縮、zip・rar を解凍。右クリックですぐ実行、中身はサムネ付きでのぞける。' },
     { id: 'StepCounter', name: 'StepCounter', emoji: '🧮', group: 'desk', href: 'doc/Essentials/StepCounter/',
       tech: 'ソースコードのステップ数カウンタ / WPF',
-      summary: 'フォルダ内のソースを、全行・コード・コメント・空行に分けて数える。ステップ数に含める行をチェックで選べる。24言語。' },
+      summary: 'フォルダ内のソースを、全行・コード・コメント・空行に分けて数える。ステップ数に含める行をチェックで選べる。23言語。' },
     { id: 'Othello', name: 'Othello', emoji: '⚫', group: 'desk', href: 'doc/Essentials/Othello/',
       tech: 'オセロ / WPF',
       summary: 'オセロ（C# 版）。裏返す判定・COM の思考・一手戻す。' },

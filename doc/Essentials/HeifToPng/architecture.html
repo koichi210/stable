@@ -5,104 +5,59 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>HeifToPng 内部設計</title>
 <link rel="stylesheet" href="../lib/guide.css">
-<style>.gg-body td code, .gg-body li code { word-break: break-all; }</style>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
 <script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/controls/OrbitControls.js"></script>
 <script src="../lib/guide.js"></script>
+<script src="../lib/arch-scene.js"></script>
 </head>
 <body>
 <script>
 (function () {
   var C = GameGuide.colors;
-  // 層の高さ(y)と色
-  var LAYER = {
-    ui:     { y: 12, color: C.third,   name: '画面層\n(WPF)' },
-    set:    { y: 8,  color: C.server,  name: '設定層\n(前回の入力・保存先)' },
-    conv:   { y: 4,  color: C.good,    name: '変換層\n(HeifConverter.cs)' },
-    common: { y: 0,  color: C.data,    name: '共通部品\n(_Common)' },
-    ext:    { y: -4, color: C.neutral, name: '外部ライブラリ・OS' }
-  };
-  // 部品の配置。[id, 表示名, 層, x, z]
-  var CLS = [
-    ['app', 'App.xaml(.cs)\n(起動・例外の受け止め)', 'ui', -9, 0],
-    ['xaml', 'MainWindow.xaml\n(リスト・オプション・ログ)', 'ui', -2.5, 0],
-    ['main', 'MainWindow.xaml.cs\nConvertButton_Click / AddSources\nShowProgress / ShowResult', 'ui', 5, 0],
-    ['close', 'Window_Closing\n(中止を待ってから閉じる)', 'ui', 12, 0],
 
-    ['settings', 'AppSettings\n(settings.json)', 'set', -6, 0],
-    ['location', 'UserDataLocation\n(DataFolder.txt)', 'set', 0.5, 0],
-    ['folderMenu', 'DataFolderMenu /\nWpfDataFolderMenu\n(保存先の変更)', 'set', 7, 0],
-
-    ['run', 'Run\n(全体の段取り・集計)', 'conv', -10, -2.2],
-    ['plan', 'PlanJobs /\nEnumerateHeifFiles\n(HEIFを集める)', 'conv', -4, -2.2],
-    ['file', 'ConvertFile\n(1枚を変換)', 'conv', 2, -2.2],
-    ['meta', 'RemoveMetadataExceptColor\n(ICC以外を消す)', 'conv', 8.5, -2.2],
-    ['fail', 'DescribeFailure\n(失敗を日本語に)', 'conv', 14.5, -2.2],
-    ['dto', 'ConvertOptions / ConvertJob\nConvertProgress / ConvertResult', 'conv', -7, 2.2],
-    ['out', 'IsHeif / GetOutputPath\n(拡張子・出力名)', 'conv', 1, 2.2],
-
-    ['atomic', 'AtomicFile\n(.tmp に書いて置き換え)', 'common', -3, 0],
-    ['guard', 'StcWpfExceptionGuard\n(想定外の例外を表示)', 'common', 5, 0],
-
-    ['magick', 'Magick.NET-Q8-x64\n(libheif / libde265 / PNG)', 'ext', -10, 0],
-    ['tpl', '.NET\nTask.Run / Parallel.ForEach\nProgress<T>', 'ext', -3.5, 0],
-    ['json', 'Newtonsoft.Json', 'ext', 3, 0],
-    ['fs', 'ファイルシステム\n(読む・書く・日時)', 'ext', 9, 0],
-    ['dlg', 'FolderBrowserDialog /\nWindowsAPICodePack', 'ext', 15, 0]
-  ];
-  var POS = {};
-  CLS.forEach(function (c) { POS[c[0]] = [c[3], LAYER[c[2]].y + 0.5, c[4]]; });
-  function top(id) { var p = POS[id]; return [p[0], p[1] + 0.45, p[2]]; }
-
-  // 依存の矢印 [from, to, 色]
-  var DEPS = [
-    ['main', 'run', C.gold], ['main', 'settings', '#7ef0ff'], ['main', 'folderMenu', '#7ef0ff'], ['main', 'dlg', '#b8b2d6'],
-    ['settings', 'json', '#b8b2d6'], ['folderMenu', 'location', '#7ef0ff'],
-    ['run', 'plan', '#5ee6a8'], ['run', 'file', '#5ee6a8'], ['run', 'fail', '#5ee6a8'], ['run', 'tpl', '#b8b2d6'],
-    ['file', 'meta', '#5ee6a8'], ['file', 'atomic', '#7ef0ff'], ['file', 'magick', '#b8b2d6'], ['meta', 'magick', '#b8b2d6'],
-    ['plan', 'out', '#5ee6a8'], ['plan', 'fs', '#b8b2d6'], ['atomic', 'fs', '#b8b2d6'], ['app', 'guard', '#7ef0ff']
-  ];
-
-  GameGuide.start({
+  ArchScene.start({
     title: 'HeifToPng 内部設計',
-    back: 'index.html',
-    subtitle: '層構造・クラスと関数の責務・依存の向き(実際の名前)',
-    camera: { pos: [2, 22, 36], target: [2, 4, 0] },
-    floor: false,
-
-    build: function (g) {
-      Object.keys(LAYER).forEach(function (k) {
-        var L = LAYER[k];
-        g.plate({ id: 'L-' + k, size: [34, 7], pos: [2.5, L.y - 0.02, 0], color: '#2d2944', opacity: 0.55, emissive: L.color, emissiveIntensity: 0.12 });
-        g.label(L.name, [-16.5, L.y + 0.9, 0], { id: 'Ln-' + k, size: 0.34, bg: '#000000aa', color: L.color, border: L.color });
-      });
-      CLS.forEach(function (c) {
-        var L = LAYER[c[2]];
-        g.box({
-          id: c[0], size: [5, 0.9, 1.9], pos: [c[3], L.y + 0.45, c[4]], color: '#2d2944', emissive: L.color, emissiveIntensity: 0.32,
-          radius: 0.1, edgeColor: L.color, label: c[1], labelSize: 0.3, labelOffset: [0, 1.05, 0], labelBg: '#000000aa'
-        });
-      });
-      DEPS.forEach(function (d) {
-        g.arrow(top(d[0]), top(d[1]), { id: 'dep-' + d[0] + '-' + d[1], color: d[2], lift: 0.5, head: 0.22, radius: 0.03 });
-      });
-      // スレッドの流れ(手順2でだけ見せる)
-      g.flow(top('main'), top('run'), { id: 'thr-1', color: C.gold, lift: 2.2, count: 6, size: 0.12 });
-      g.flow(top('run'), top('main'), { id: 'thr-2', color: C.data, lift: 3.2, count: 6, size: 0.12 });
-      g.label('Task.Run で別スレッドへ', [-3, 10.6, 0], { id: 'thr-l1', size: 0.3, color: C.gold, bg: '#000000cc' });
-      g.label('IProgress で進み具合が戻る\n(100ms に1回)', [2, 12.2, -2.5], { id: 'thr-l2', size: 0.3, color: C.data, bg: '#000000cc' });
-      // テスト(手順6でだけ見せる)
-      g.box({ id: 'tests', size: [6.2, 1.2, 2.6], pos: [21.5, 4.6, 0], color: '#2d2944', emissive: C.gold, emissiveIntensity: 0.35, radius: 0.1, edgeColor: C.gold,
-        label: 'HeifToPng.Tests (MSTest 14件)\nHeifConverterTests\nTestData: landscape / rotated90\ntenbit / withexif .heic', labelSize: 0.26, labelOffset: [0, 2.0, 0], labelBg: '#000000cc' });
-      g.arrow([18.3, 4.8, 0], [11.5, 4.9, -2.2], { id: 'dep-tests', color: C.gold, lift: 1.6, head: 0.25, label: 'internal を直接呼ぶ', labelSize: 0.26 });
-    },
+    subtitle: 'iPhone の写真（HEIC）が PNG になるまで、どの部品がどうつながって動くか',
+    zones: [{ id: 'app', label: '📸 HeifToPng の中', x: 0, z: -3.5, w: 32, d: 24 }],
+    nodes: [
+      ['user', -24, -4, '👤 使う人', C.me],
+      ['settings', -12, -12, '⚙️ 前回の設定\nAppSettings', C.neutral],
+      ['main', -12, -4, '🪟 画面\nMainWindow', C.third],
+      ['plan', 0, -12, '📋 一覧を作る\nPlanJobs', C.gold],
+      ['run', 0, -4, '⚡ 手分けして配る\nHeifConverter.Run', C.good],
+      ['file', 0, 5, '🎨 1枚の変換\nConvertFile', C.good],
+      ['meta', 12, 0, '🧽 撮影情報を消す\nRemoveMetadataExceptColor', '#ff8fb1'],
+      ['atomic', 12, 7, '💾 安全に書く\nAtomicFile', C.gold],
+      ['heif', 25, -12, '📷 元の写真\n(.heic / .heif / .hif)', C.data],
+      ['png', 25, 7, '🖼️ 変換した PNG', C.data],
+    ],
+    links: [
+      ['drop', 'user', 'main', '写真・フォルダ', C.me],
+      ['load', 'settings', 'main', '前回の入力', C.neutral],
+      ['start', 'main', 'run', '変換開始', C.third],
+      ['prog', 'run', 'main', '進み具合', C.good, 3.4],
+      ['find', 'heif', 'plan', '写真を探す', C.data],
+      ['list', 'plan', 'run', '変換の一覧', C.gold],
+      ['give', 'run', 'file', '1枚ずつ配る', C.good],
+      ['read', 'heif', 'file', '読む', C.data, 6],
+      ['wash', 'file', 'meta', '写真', C.good],
+      ['clean', 'meta', 'atomic', '絵と色だけ', '#ff8fb1'],
+      ['write', 'atomic', 'png', '書けたら改名', C.gold],
+    ],
 
     steps: [
       {
-        title: '0. 全体像: 5つの層',
-        camera: { pos: [2, 22, 36], target: [2, 4, 0] },
-        update: function (g, t) { g.pulse('file', t, 0.04); },
+        title: '全体像：どんな部品でできている？',
         html:
+          '<p>HeifToPng は、iPhone などの写真（HEIC / HEIF）を、<b>まとめて PNG に</b>変換します。</p>' +
+          '<table><tr><th>色</th><th>役割</th></tr>' +
+          '<tr><td>🟣 画面</td><td>変換元を並べ、進み具合を見せる</td></tr>' +
+          '<tr><td>🟢 本体</td><td>手分けして配る／1枚を変換する</td></tr>' +
+          '<tr><td>🟡🩷 裏方</td><td>一覧作り・安全な書き込み／撮影情報を消す</td></tr>' +
+          '<tr><td>🔵 外</td><td>使う人と、実際のファイル</td></tr></table>' +
+          '<p>変換の本体は<b>画面のことを知りません</b>。だから本体だけのテストができます。</p>' +
+          '<p>次のステップから、<b>白い荷物</b>が処理の順に運ばれます。</p>',
+        detail:
           '<p>HeifToPng は C# / WPF(.NET Framework 4.8・x64)の小さなツールで、<b>画面</b>と<b>変換</b>をはっきり分けています。変換側(<code>HeifConverter</code>)は画面のことを何も知らないので、テストから直接呼べます。</p>' +
           '<table><tr><th>層</th><th>中身</th></tr>' +
           '<tr><td>画面層</td><td><code>MainWindow</code>(リスト・オプション・ログ・ボタンの処理)と <code>App</code></td></tr>' +
@@ -110,40 +65,31 @@
           '<tr><td>変換層</td><td><code>HeifConverter</code>(静的クラス)と、受け渡し用の小さなクラス4つ</td></tr>' +
           '<tr><td>共通部品</td><td>Essentials の他のツールと共有する <code>_Common</code>(サブモジュール)</td></tr>' +
           '<tr><td>外部</td><td>Magick.NET(HEIF の読み込みと PNG の書き出し)・.NET の並列処理・JSON・OS</td></tr></table>' +
-          '<p>矢印は「呼ぶ側 → 呼ばれる側」。上の層から下の層へだけ向いています。</p>',
+          '<p>図の矢印は「荷物(パス・写真・進み具合)が流れる向き」です。図の <code>PlanJobs</code> / <code>Run</code> / <code>ConvertFile</code> / <code>RemoveMetadataExceptColor</code> は、どれも同じ <code>HeifConverter</code> クラスの関数です。</p>',
       },
       {
-        title: '1. 画面層: MainWindow',
-        camera: { pos: [2, 19, 25], target: [2, 10.5, 0] },
-        focus: ['app', 'xaml', 'main', 'close', 'L-ui', 'Ln-ui'],
+        title: '① 写真を集めて、手分けして配る',
+        run: ['drop', 'start', 'find', 'list', 'give'],
         html:
-          '<p><code>MainWindow.xaml.cs</code> は、ボタンとリストの処理だけを持ちます。</p>' +
-          '<ul><li><code>AddSources</code>: フォルダ・ファイルをリストに足す(フルパスにそろえて重複は足さない)。ボタン・ドラッグ＆ドロップ共通</li>' +
-          '<li><code>ConvertButton_Click</code>: 入力を <code>ConvertOptions</code> にまとめて <code>HeifConverter.Run</code> を <code>Task.Run</code> で呼ぶ(<code>async</code>)</li>' +
-          '<li><code>UpdateControlState</code>: 変換中はリスト・オプション・変換開始を押せなくし、中止だけ押せるようにする</li>' +
-          '<li><code>ShowProgress</code> / <code>ShowResult</code>: ステータスバー・プログレスバー・ログへ出す</li>' +
-          '<li><code>Window_Closing</code>: 変換中なら確認して、<b>中止が終わってから</b>閉じ直す(<code>_closeRequested</code>)。すぐ閉じると作業中のスレッドが <code>.png.tmp</code> を残すため</li></ul>' +
-          '<p>変換元とログのリストは、ドラッグ範囲選択・Ctrl+ドラッグ・外側での自動スクロールを足した <code>ListBoxEx</code>(<code>_Common/Wpf/WpfListBoxEx.cs</code>)です。</p>' +
-          '<p class="gg-files">📄 <code>MainWindow.xaml</code> / <code>MainWindow.xaml.cs</code> / <code>App.xaml.cs</code></p>',
+          '<ol><li>画面に<b>写真やフォルダ</b>を入れて、変換開始</li>' +
+          '<li>フォルダをたどって、<b>変換するものの一覧</b>を作る</li>' +
+          '<li>一覧から<b>何枚か同時に</b>配る（既定は4枚ずつ）</li></ol>' +
+          '<div class="gg-note">同じ写真が二重に入っていても、変換は1回だけ。出力名がぶつかるものは、変換せずに知らせます。</div>' +
+          '<details class="as-detail"><summary>くわしく（クラス名・関数名・決まりごと）</summary>' +
+          '<ul><li><code>PlanJobs</code> が変換元をたどり、フォルダの中は <code>EnumerateHeifFiles</code> で探す(サブフォルダを含めるかは画面のチェック)</li>' +
+          '<li>同じファイルの重複は一覧に1回だけ入れる。<code>a.heic</code> と <code>a.heif</code> のように出力名が同じになるものは <code>ConvertJob.Conflict</code> に理由を入れる</li>' +
+          '<li>配るのは <code>Parallel.ForEach</code>(<code>MaxDegreeOfParallelism</code> = 並列数)</li></ul>' +
+          '<p class="gg-files">📄 <code>HeifConverter.cs</code> の <code>PlanJobs</code> / <code>EnumerateHeifFiles</code> / <code>Run</code></p></details>',
       },
       {
-        title: '2. スレッドのつなぎ方',
-        camera: { pos: [0, 17, 30], target: [0, 7.5, 0] },
-        show: ['thr-1', 'thr-2', 'thr-l1', 'thr-l2'],
-        focus: ['main', 'run', 'tpl', 'thr-1', 'thr-2', 'thr-l1', 'thr-l2'],
+        title: '② 1枚を PNG にする',
+        run: ['read', 'wash', 'clean', 'write'],
         html:
-          '<ol><li>画面のスレッドが <code>await Task.Run(() =&gt; HeifConverter.Run(options, progress, token))</code></li>' +
-          '<li><code>Run</code> がまず <code>PlanJobs</code> で一覧を作り(1本のスレッド)、次に <code>Parallel.ForEach</code>(<code>MaxDegreeOfParallelism</code> = 並列数)で1枚ずつ <code>ConvertFile</code></li>' +
-          '<li>件数や失敗は <code>lock</code> と <code>Interlocked</code> で数え、<code>IProgress&lt;ConvertProgress&gt;</code> で画面へ。<code>Progress&lt;T&gt;</code> が画面のスレッドに戻してくれるので、画面側は普通にコントロールを触れる</li>' +
-          '<li>中止は <code>CancellationTokenSource.Cancel()</code> → <code>ParallelOptions.CancellationToken</code> が新しい1枚を配らなくなり、<code>OperationCanceledException</code> を受けて <code>Cancelled = true</code></li></ol>' +
-          '<div class="gg-note">進み具合は100ミリ秒に1回に間引くので、画面に届くのが変換の終了より遅れることがあります。<code>ShowProgress</code> は <code>_isConverting</code> を見て、終わった後に届いた古い通知を捨てます。</div>' +
-          '<p class="gg-files">📄 <code>HeifConverter.cs</code> の <code>Run</code>、<code>MainWindow.xaml.cs</code> の <code>ConvertButton_Click</code> / <code>ShowProgress</code></p>',
-      },
-      {
-        title: '3. 変換層: 1枚を変換する',
-        camera: { pos: [4, 13, 25], target: [4, 2.5, 0] },
-        focus: ['file', 'meta', 'out', 'atomic', 'magick', 'fs', 'L-conv', 'Ln-conv'],
-        html:
+          '<ol><li>写真を読む（<b>縦横の向き</b>は読むときに直る）</li>' +
+          '<li><b>撮影場所（GPS）などを消す</b>。色の情報だけ残す</li>' +
+          '<li>別の名前で書き、<b>書き終わってから</b>本当の名前にする</li></ol>' +
+          '<div class="gg-note">元の写真は<b>読むだけ</b>です。途中で止めても、壊れた PNG は残りません。</div>',
+        detail:
           '<p><code>ConvertFile(sourcePath, outputPath, overwrite, keepTimestamps)</code> の中身:</p>' +
           '<ol><li>出力先に PNG があって上書きしないなら <code>JobOutcome.Skipped</code></li>' +
           '<li><code>new MagickImage(sourcePath)</code> で読む(形式は中身から判断。回転は libheif が適用済み)</li>' +
@@ -154,22 +100,44 @@
           '<p class="gg-files">📄 <code>HeifConverter.cs</code>、<code>_Common/AtomicFile.cs</code></p>',
       },
       {
-        title: '4. 設定層: 前回の入力と保存先',
-        camera: { pos: [1, 15, 25], target: [1, 6.5, 0] },
-        focus: ['settings', 'location', 'folderMenu', 'json', 'main', 'L-set', 'Ln-set'],
+        title: '③ 画面を止めない：進み具合だけ戻す',
+        run: ['start', 'give', 'prog'],
         html:
-          '<p><code>AppSettings</code> は、変換元のリスト・サブフォルダ・上書き・日時・並列数の5つだけを持つクラスです。起動時に <code>Load</code>、閉じるときに <code>Save</code>(Newtonsoft.Json)。壊れていたら既定値で起動します。</p>' +
-          '<p>置き場所は Essentials の他のツールと同じ仕組み:</p>' +
-          '<ul><li><code>UserDataLocation.GetUserDataFolder("HeifToPng")</code> が、exe の横の <b><code>DataFolder.txt</code>(案内板)</b>を読んで実際のフォルダを決める(既定 <code>%LOCALAPPDATA%\\HeifToPng</code>)</li>' +
-          '<li><code>WpfDataFolderMenu.Attach</code> がタイトルバーの右クリックメニューに「データ保存先を変更」を足し、<code>DataFolderMenu.ChangeDataFolder</code> が引っ越しを受け持つ</li>' +
-          '<li>同じシステムメニューに <code>WpfDarkTheme.AttachSystemMenu</code> が「ダークモード」を足す(オン・オフは <code>HKCU\\Software\\StandardTemplate\\DarkMode</code> にアプリ名ごとに保存)</li></ul>' +
-          '<p class="gg-files">📄 <code>AppSettings.cs</code>、<code>_Common/UserDataLocation.cs</code> / <code>DataFolderMenu.cs</code> / <code>Wpf/WpfDataFolderMenu.cs</code> / <code>Wpf/WpfDarkTheme.cs</code></p>',
+          '<p>変換は画面とは<b>別のスレッド</b>で動かします。画面には<b>進み具合だけ</b>が戻ってきます。</p>' +
+          '<ul><li>だから変換中も画面が固まらない</li><li>中止すると、<b>新しい1枚を配るのをやめる</b></li></ul>',
+        detail:
+          '<ol><li>画面のスレッドが <code>await Task.Run(() =&gt; HeifConverter.Run(options, progress, token))</code></li>' +
+          '<li><code>Run</code> がまず <code>PlanJobs</code> で一覧を作り(1本のスレッド)、次に <code>Parallel.ForEach</code>(<code>MaxDegreeOfParallelism</code> = 並列数)で1枚ずつ <code>ConvertFile</code></li>' +
+          '<li>件数や失敗は <code>lock</code> と <code>Interlocked</code> で数え、<code>IProgress&lt;ConvertProgress&gt;</code> で画面へ。<code>Progress&lt;T&gt;</code> が画面のスレッドに戻してくれるので、画面側は普通にコントロールを触れる</li>' +
+          '<li>中止は <code>CancellationTokenSource.Cancel()</code> → <code>ParallelOptions.CancellationToken</code> が新しい1枚を配らなくなり、<code>OperationCanceledException</code> を受けて <code>Cancelled = true</code></li></ol>' +
+          '<div class="gg-note">進み具合は100ミリ秒に1回に間引くので、画面に届くのが変換の終了より遅れることがあります。<code>ShowProgress</code> は <code>_isConverting</code> を見て、終わった後に届いた古い通知を捨てます。</div>' +
+          '<p class="gg-files">📄 <code>HeifConverter.cs</code> の <code>Run</code>、<code>MainWindow.xaml.cs</code> の <code>ConvertButton_Click</code> / <code>ShowProgress</code></p>',
       },
       {
-        title: '5. 失敗の扱い',
-        camera: { pos: [4, 13, 26], target: [4, 3.5, -1] },
-        focus: ['run', 'plan', 'file', 'fail', 'L-conv', 'Ln-conv'],
+        title: '④ 画面：入力を集めて、結果を見せる',
+        run: ['drop', 'start', 'prog'],
         html:
+          '<p>画面の仕事は、<b>入力を集めて渡す</b>ことと、<b>結果をログに出す</b>ことだけです。</p>' +
+          '<ul><li>ボタンでも、ドラッグ＆ドロップでも<b>同じリスト</b>に入る</li>' +
+          '<li>変換中は、押せるのが<b>中止だけ</b>になる</li>' +
+          '<li>途中で閉じても、<b>中止が終わるのを待って</b>から閉じる</li></ul>',
+        detail:
+          '<p><code>MainWindow.xaml.cs</code> は、ボタンとリストの処理だけを持ちます。</p>' +
+          '<ul><li><code>AddSources</code>: フォルダ・ファイルをリストに足す(フルパスにそろえて重複は足さない)。ボタン・ドラッグ＆ドロップ共通</li>' +
+          '<li><code>ConvertButton_Click</code>: 入力を <code>ConvertOptions</code> にまとめて <code>HeifConverter.Run</code> を <code>Task.Run</code> で呼ぶ(<code>async</code>)</li>' +
+          '<li><code>UpdateControlState</code>: 変換中はリスト・オプション・変換開始を押せなくし、中止だけ押せるようにする</li>' +
+          '<li><code>ShowProgress</code> / <code>ShowResult</code>: ステータスバー・プログレスバー・ログへ出す</li>' +
+          '<li><code>Window_Closing</code>: 変換中なら確認して、<b>中止が終わってから</b>閉じ直す(<code>_closeRequested</code>)。すぐ閉じると作業中のスレッドが <code>.png.tmp</code> を残すため</li></ul>' +
+          '<p>変換元とログのリストは、ドラッグ範囲選択・Ctrl+ドラッグ・外側での自動スクロールを足した <code>ListBoxEx</code>(<code>_Common/Wpf/WpfListBoxEx.cs</code>)です。</p>' +
+          '<p class="gg-files">📄 <code>MainWindow.xaml</code> / <code>MainWindow.xaml.cs</code> / <code>App.xaml.cs</code></p>',
+      },
+      {
+        title: '⑤ 1枚失敗しても、次へ進む',
+        nodes: ['file', 'run'],
+        run: ['read', 'prog'],
+        html:
+          '<p>読めない写真があっても止まらず、<b>理由をログに書いて次へ</b>進みます。最後に「変換・スキップ・失敗」の数をまとめて出します。</p>',
+        detail:
           '<p>1枚の失敗で全体を止めず、<b>理由を記録して次へ</b>進みます。</p>' +
           '<table><tr><th>起きること</th><th>扱い</th></tr>' +
           '<tr><td>フォルダが読めない(権限など)</td><td><code>EnumerateHeifFiles</code> が「フォルダを読めません」と記録して、他のフォルダは続ける</td></tr>' +
@@ -181,10 +149,25 @@
           '<p class="gg-files">📄 <code>HeifConverter.cs</code> の <code>Run</code> / <code>DescribeFailure</code>、<code>_Common/StcWpfExceptionGuard.cs</code></p>',
       },
       {
-        title: '6. テスト',
-        camera: { pos: [15, 11, 22], target: [15, 4.5, 0] },
-        show: ['tests', 'dep-tests'],
+        title: '⑥ 設定：前回の続きから',
+        run: ['load'],
         html:
+          '<p>変換元・サブフォルダ・上書き・日時・並列数の<b>5つ</b>は、<b>閉じるときに保存</b>され、次に開いたときに戻ります。ファイルが無い・壊れているときは、既定の設定で動きます。</p>',
+        detail:
+          '<p><code>AppSettings</code> は、変換元のリスト・サブフォルダ・上書き・日時・並列数の5つだけを持つクラスです。起動時に <code>Load</code>、閉じるときに <code>Save</code>(Newtonsoft.Json)。壊れていたら既定値で起動します。</p>' +
+          '<p>置き場所は Essentials の他のツールと同じ仕組み:</p>' +
+          '<ul><li><code>UserDataLocation.GetUserDataFolder("HeifToPng")</code> が、exe の横の <b><code>DataFolder.txt</code>(案内板)</b>を読んで実際のフォルダを決める(既定 <code>%LOCALAPPDATA%\\HeifToPng</code>)</li>' +
+          '<li><code>WpfDataFolderMenu.Attach</code> がタイトルバーの右クリックメニューに「データ保存先を変更」を足し、<code>DataFolderMenu.ChangeDataFolder</code> が引っ越しを受け持つ</li>' +
+          '<li>同じシステムメニューに <code>WpfDarkTheme.AttachSystemMenu</code> が「ダークモード」を足す(オン・オフは <code>HKCU\\Software\\StandardTemplate\\DarkMode</code> にアプリ名ごとに保存)</li></ul>' +
+          '<p class="gg-files">📄 <code>AppSettings.cs</code>、<code>_Common/UserDataLocation.cs</code> / <code>DataFolderMenu.cs</code> / <code>Wpf/WpfDataFolderMenu.cs</code> / <code>Wpf/WpfDarkTheme.cs</code></p>',
+      },
+      {
+        title: 'テスト：本物の小さな HEIC で確かめる',
+        nodes: ['plan', 'run', 'file', 'meta', 'atomic', 'heif', 'png'],
+        html:
+          '<p>本体は画面から切り離してあるので、テストから直接呼べます（<b>14件</b>）。</p>' +
+          '<p>小さな HEIC を<b>本当に変換</b>して、色・向き・<b>GPS が残っていないこと</b>を確かめます。</p>',
+        detail:
           '<p><code>Tests/HeifToPng.Tests</code>(MSTest)の <code>HeifConverterTests</code> が、<code>InternalsVisibleTo</code> で <code>HeifConverter</code> を直接呼びます(14件)。</p>' +
           '<ul><li>拡張子・出力名、サブフォルダのON/OFF、同じファイルの重複、出力名のぶつかり</li>' +
           '<li>本物の小さな HEIC で変換: 色(左が赤・右が青)、<b>縦向きの画像が正しい向き</b>、10bit の画像、既存 PNG のスキップと上書き、日時のコピー</li>' +
@@ -194,9 +177,10 @@
           '<p class="gg-files">📄 <code>Tests/HeifToPng.Tests/HeifConverterTests.cs</code></p>',
       },
       {
-        title: '7. ファイル一覧',
-        camera: { pos: [2, 22, 36], target: [2, 4, 0] },
+        title: 'ファイル一覧とビルド',
         html:
+          '<p>部品とソースファイルの対応は、下の「くわしく」にあります。</p>',
+        detail:
           '<table><tr><th>ファイル</th><th>役割</th></tr>' +
           '<tr><td><code>HeifToPng.csproj</code></td><td>SDK 形式・net48・x64。Magick.NET-Q8-x64 14.17.2 / Newtonsoft.Json / WindowsAPICodePack-Shell、<code>_Common</code> のファイルをリンク</td></tr>' +
           '<tr><td><code>App.xaml(.cs)</code></td><td>起動。例外ガードとダークテーマ(<code>WpfDarkTheme.Install</code>)を入れ、描画をソフトウェア描画(<code>RenderMode.SoftwareOnly</code>)にする</td></tr>' +

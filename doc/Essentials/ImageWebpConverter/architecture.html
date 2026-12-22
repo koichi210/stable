@@ -5,115 +5,65 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>ImageWebpConverter 内部設計</title>
 <link rel="stylesheet" href="../lib/guide.css">
-<style>.gg-body td code, .gg-body li code { word-break: break-all; }</style>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
 <script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/controls/OrbitControls.js"></script>
 <script src="../lib/guide.js"></script>
+<script src="../lib/arch-scene.js"></script>
 </head>
 <body>
 <script>
 (function () {
   var C = GameGuide.colors;
-  // 層の高さ(y)と色
-  var LAYER = {
-    ui:     { y: 16, color: C.third,   name: '画面層\n(WPF)' },
-    set:    { y: 12, color: C.server,  name: '設定層\n(前回の入力・保存先\n・ダークモード)' },
-    ctx:    { y: 8,  color: C.gold,    name: '右クリック層\n(ShellMenu 連携)' },
-    conv:   { y: 4,  color: C.good,    name: '変換層\n(ImageConverter.cs)' },
-    common: { y: 0,  color: C.data,    name: '共通部品\n(_Common)' },
-    ext:    { y: -4, color: C.neutral, name: '外部ライブラリ・OS' }
-  };
-  // 部品の配置。[id, 表示名, 層, x, z]
-  var CLS = [
-    ['app', 'App.xaml(.cs)\n(起動・引数の解釈\n・例外の受け止め)', 'ui', -9, 0],
-    ['xaml', 'MainWindow.xaml\n(リスト・向き・オプション\n・ログ・右クリックのチェック)', 'ui', -2.5, 0],
-    ['main', 'MainWindow.xaml.cs\nConvertButton_Click / AddSources\nShowProgress / ShowResult', 'ui', 5, 0],
-    ['close', 'Window_Closing\n(中止を待ってから閉じる)', 'ui', 12.5, 0],
 
-    ['settings', 'AppSettings\n(settings.json)', 'set', -6, 0],
-    ['location', 'UserDataLocation\n(DataFolder.txt)', 'set', 0.5, 0],
-    ['folderMenu', 'DataFolderMenu /\nWpfDataFolderMenu\n(保存先の変更)', 'set', 7, 0],
-    ['dark', 'WpfDarkTheme\n(ダークモード)', 'set', 13.5, 0],
-
-    ['shelljson', 'ShellMenu.json\n(メニューの中身・clsid)', 'ctx', -9, 0],
-    ['reg', 'ContextMenuRegistrar\n(登録・解除・登録し直し)', 'ctx', -2.5, 0],
-    ['launch', 'LaunchArguments\nopen / towebp / topng\n(Parse / ResolveMode)', 'ctx', 4.5, 0],
-    ['single', 'SingleInstance\n(複数起動を1画面に集める)', 'ctx', 11.5, 0],
-
-    ['run', 'Run\n(全体の段取り・集計)', 'conv', -10, -2.2],
-    ['plan', 'PlanJobs /\nEnumerateTargetFiles\n(画像と zip を集める)', 'conv', -4, -2.2],
-    ['img', 'ConvertImageFile /\nConvertImageBytes\n(1枚を変換)', 'conv', 2, -2.2],
-    ['zip', 'ConvertZipFile / PlanEntries\nFlushImages\n(zip を詰め直す)', 'conv', 8.5, -2.2],
-    ['meta', 'RemoveMetadataExceptColor\n(ICC以外を消す)', 'conv', 15, -2.2],
-    ['dto', 'ConvertOptions / ConvertJob\nConvertProgress / ConvertResult\nConvertMode', 'conv', -7, 2.2],
-    ['out', 'IsImage / IsZip / GetOutputPath\nGetBackupPath\n(拡張子・出力名)', 'conv', 1, 2.2],
-    ['fail', 'DescribeFailure\n(失敗を日本語に)', 'conv', 9, 2.2],
-
-    ['atomic', 'AtomicFile\n(.tmp に書いて置き換え)', 'common', -3, 0],
-    ['guard', 'StcWpfExceptionGuard\n(想定外の例外を表示)', 'common', 5, 0],
-
-    ['magick', 'Magick.NET-Q8-x64\n(PNG・JPEG・WebP)', 'ext', -12, 0],
-    ['tpl', '.NET\nTask.Run / Parallel.ForEach\nProgress<T>', 'ext', -6.8, 0],
-    ['zipapi', 'System.IO.Compression\n(ZipArchive)', 'ext', -1.6, 0],
-    ['json', 'Newtonsoft.Json', 'ext', 3.6, 0],
-    ['fs', 'ファイルシステム\n(読む・書く・日時)', 'ext', 8.8, 0],
-    ['dlg', 'FolderBrowserDialog /\nWindowsAPICodePack', 'ext', 14, 0],
-    ['sdll', 'ShellMenu.dll\n(Essentials\\ShellMenu\nCOM シェル拡張)', 'ext', 19.2, 0]
-  ];
-  var POS = {};
-  CLS.forEach(function (c) { POS[c[0]] = [c[3], LAYER[c[2]].y + 0.5, c[4]]; });
-  function top(id) { var p = POS[id]; return [p[0], p[1] + 0.45, p[2]]; }
-
-  // 依存の矢印 [from, to, 色]
-  var DEPS = [
-    ['main', 'run', C.gold], ['main', 'settings', '#7ef0ff'], ['main', 'folderMenu', '#7ef0ff'], ['main', 'dlg', '#b8b2d6'], ['main', 'reg', '#7ef0ff'], ['main', 'launch', '#7ef0ff'],
-    ['settings', 'json', '#b8b2d6'], ['folderMenu', 'location', '#7ef0ff'],
-    ['app', 'launch', '#7ef0ff'], ['app', 'single', '#7ef0ff'], ['reg', 'shelljson', '#b8b2d6'], ['reg', 'sdll', '#b8b2d6'],
-    ['run', 'plan', '#5ee6a8'], ['run', 'img', '#5ee6a8'], ['run', 'zip', '#5ee6a8'], ['run', 'fail', '#5ee6a8'], ['run', 'tpl', '#b8b2d6'],
-    ['img', 'meta', '#5ee6a8'], ['zip', 'img', '#5ee6a8'], ['img', 'atomic', '#7ef0ff'], ['img', 'magick', '#b8b2d6'], ['meta', 'magick', '#b8b2d6'], ['zip', 'zipapi', '#b8b2d6'],
-    ['plan', 'out', '#5ee6a8'], ['plan', 'fs', '#b8b2d6'], ['atomic', 'fs', '#b8b2d6'], ['app', 'guard', '#7ef0ff']
-  ];
-
-  GameGuide.start({
+  ArchScene.start({
     title: 'ImageWebpConverter 内部設計',
-    back: 'index.html',
-    subtitle: '層構造・クラスと関数の責務・依存の向き(実際の名前)',
-    camera: { pos: [4, 26, 42], target: [4, 5, 0] },
-    floor: false,
-
-    build: function (g) {
-      Object.keys(LAYER).forEach(function (k) {
-        var L = LAYER[k];
-        g.plate({ id: 'L-' + k, size: [38, 3.6], pos: [4, L.y - 0.02, 0], color: '#2d2944', opacity: 0.55, emissive: L.color, emissiveIntensity: 0.12 });
-        g.label(L.name, [-17.5, L.y + 0.9, 0], { id: 'Ln-' + k, size: 0.34, bg: '#000000aa', color: L.color, border: L.color });
-      });
-      CLS.forEach(function (c) {
-        var L = LAYER[c[2]];
-        g.box({
-          id: c[0], size: [4.6, 0.9, 1.9], pos: [c[3], L.y + 0.45, c[4]], color: '#2d2944', emissive: L.color, emissiveIntensity: 0.32,
-          radius: 0.1, edgeColor: L.color, label: c[1], labelSize: 0.28, labelOffset: [0, 1.05, 0], labelBg: '#000000aa'
-        });
-      });
-      DEPS.forEach(function (d) {
-        g.arrow(top(d[0]), top(d[1]), { id: 'dep-' + d[0] + '-' + d[1], color: d[2], lift: 0.5, head: 0.22, radius: 0.03 });
-      });
-      // スレッドの流れ(手順2でだけ見せる)
-      g.flow(top('main'), top('run'), { id: 'thr-1', color: C.gold, lift: 2.2, count: 6, size: 0.12 });
-      g.flow(top('run'), top('main'), { id: 'thr-2', color: C.data, lift: 3.2, count: 6, size: 0.12 });
-      g.label('Task.Run で別スレッドへ', [-3, 14.6, 0], { id: 'thr-l1', size: 0.3, color: C.gold, bg: '#000000cc' });
-      g.label('IProgress で進み具合が戻る\n(100ms に1回)', [2, 6.6, -2.5], { id: 'thr-l2', size: 0.3, color: C.data, bg: '#000000cc' });
-      // テスト(手順8でだけ見せる)
-      g.box({ id: 'tests', size: [7, 1.4, 2.6], pos: [27, 4.6, 0], color: '#2d2944', emissive: C.gold, emissiveIntensity: 0.35, radius: 0.1, edgeColor: C.gold,
-        label: 'ImageWebpConverter.Tests (MSTest 39件)\nImageConverterTests 30件\nContextMenuTests 9件', labelSize: 0.26, labelOffset: [0, 2.0, 0], labelBg: '#000000cc' });
-      g.arrow([23.4, 4.8, 0], [17.5, 4.9, -2.2], { id: 'dep-tests', color: C.gold, lift: 1.6, head: 0.25, label: 'internal を直接呼ぶ', labelSize: 0.26 });
-    },
+    subtitle: 'PNG・JPEG と WebP が入れ替わるまで、どの部品がどうつながって動くか',
+    zones: [{ id: 'app', label: '🖼️ ImageWebpConverter の中', x: 2.5, z: -3.5, w: 41, d: 24 }],
+    nodes: [
+      ['shell', -27, -4, '🖱️ エクスプローラー\n(右クリックメニュー)', C.me],
+      ['entry', -14, -4, '🚪 入口\nApp / SingleInstance', C.server],
+      ['reg', -14, -12, '📌 メニューの登録\nContextMenuRegistrar', C.server],
+      ['settings', -14, 5, '⚙️ 前回の設定\nAppSettings', C.neutral],
+      ['main', -3, -4, '🪟 画面\nMainWindow', C.third],
+      ['run', 8, -4, '⚡ 変換の段取り\nImageConverter.Run', C.good],
+      ['one', 19, -9, '🎨 画像1枚の変換\nConvertImageBytes', C.gold],
+      ['zip', 19, 3, '🗜️ zip の詰め直し\nConvertZipFile', '#ff8fb1'],
+      ['images', 32, -12, '📁 元の画像', C.data],
+      ['out', 32, -5, '🖼️ 変換した画像', C.data],
+      ['zipin', 32, 2, '🗜️ 元の zip\n→ 名前_org.zip', C.data],
+      ['zipout', 32, 9, '🗜️ 新しい zip\n(元と同じ名前)', C.data],
+    ],
+    links: [
+      ['menu', 'shell', 'entry', '動作＋パス', C.me],
+      ['toMain', 'entry', 'main', '変換元と向き', C.server],
+      ['askReg', 'main', 'reg', '追加・解除', C.third],
+      ['addMenu', 'reg', 'shell', 'メニューを登録', C.server],
+      ['load', 'settings', 'main', '前回の入力', C.neutral],
+      ['start', 'main', 'run', '変換開始', C.third],
+      ['prog', 'run', 'main', '進み具合', C.good, 3.4],
+      ['readI', 'images', 'one', '元の画像を読む', C.data],
+      ['give', 'run', 'one', '1枚ずつ配る', C.good],
+      ['write', 'one', 'out', '書けたら改名', C.gold],
+      ['toZip', 'run', 'zip', 'zip は1つずつ', C.good],
+      ['readZ', 'zipin', 'zip', '中の画像を読む', C.data],
+      ['pics', 'zip', 'one', '中の画像', '#ff8fb1', 1],
+      ['back', 'one', 'zip', '変換した画像', C.gold, 6],
+      ['pack', 'zip', 'zipout', '元の順番で入れる', '#ff8fb1'],
+    ],
 
     steps: [
       {
-        title: '0. 全体像: 6つの層',
-        camera: { pos: [4, 26, 42], target: [4, 5, 0] },
-        update: function (g, t) { g.pulse('img', t, 0.04); },
+        title: '全体像：どんな部品でできている？',
         html:
+          '<p>ImageWebpConverter は、<b>PNG・JPEG → WebP</b> と <b>WebP → PNG</b> の<b>両方の向き</b>に変換します。zip の中の画像も直せます。</p>' +
+          '<table><tr><th>色</th><th>役割</th></tr>' +
+          '<tr><td>🟣 画面</td><td>変換元を並べ、進み具合を見せる</td></tr>' +
+          '<tr><td>🟢 段取り</td><td>変換するものを集めて配る</td></tr>' +
+          '<tr><td>🟡🩷 裏方</td><td>画像1枚の変換／zip の詰め直し</td></tr>' +
+          '<tr><td>🟠 入口</td><td>右クリックからの起動とメニューの登録</td></tr>' +
+          '<tr><td>🔵 外</td><td>エクスプローラーと、実際のファイル</td></tr></table>' +
+          '<p>変換の本体は<b>画面のことを知りません</b>。次のステップから、<b>白い荷物</b>が処理の順に運ばれます。</p>',
+        detail:
           '<p>ImageWebpConverter は C# / WPF(.NET Framework 4.8・x64)の小さなツールで、<b>画面</b>と<b>変換</b>をはっきり分けています。変換側(<code>ImageConverter</code>)は画面のことを何も知らないので、テストから直接呼べます。</p>' +
           '<table><tr><th>層</th><th>中身</th></tr>' +
           '<tr><td>画面層</td><td><code>MainWindow</code>(リスト・向き・オプション・ログ・ボタンの処理)と <code>App</code></td></tr>' +
@@ -122,54 +72,37 @@
           '<tr><td>変換層</td><td><code>ImageConverter</code>(静的クラス)と、受け渡し用の小さなクラス・列挙型</td></tr>' +
           '<tr><td>共通部品</td><td>Essentials の他のツールと共有する <code>_Common</code>(サブモジュール)</td></tr>' +
           '<tr><td>外部</td><td>Magick.NET(PNG/JPEG の読み込みと WebP の読み書き)・ZipArchive・.NET の並列処理・JSON・OS・ShellMenu.dll</td></tr></table>' +
-          '<p>矢印は「呼ぶ側 → 呼ばれる側」。上の層から下の層へだけ向いています。</p>',
+          '<p>図の矢印は「荷物(パス・画像・進み具合)が流れる向き」です。図の <code>ImageConverter.Run</code> / <code>ConvertImageBytes</code> / <code>ConvertZipFile</code> は、どれも同じ <code>ImageConverter</code> クラスの関数です。</p>',
       },
       {
-        title: '1. 画面層: MainWindow',
-        camera: { pos: [3, 22, 29], target: [3, 14.5, 0] },
-        focus: ['app', 'xaml', 'main', 'close', 'L-ui', 'Ln-ui'],
+        title: '① 画像を変換する',
+        run: ['start', 'give', 'readI', 'write'],
         html:
-          '<p><code>MainWindow.xaml.cs</code> は、ボタンとリストの処理だけを持ちます。</p>' +
-          '<ul><li><code>AddSources</code>: フォルダ・ファイルをリストに足す(フルパスにそろえて重複は足さない)。ボタン・ドラッグ＆ドロップ・右クリック共通</li>' +
-          '<li><code>ConvertButton_Click</code>: 入力を <code>ConvertOptions</code>(向き・画質・ロスレス込み)にまとめて <code>ImageConverter.Run</code> を <code>Task.Run</code> で呼ぶ(<code>async</code>)</li>' +
-          '<li><code>ModeRadio_Changed</code> / <code>UpdateControlState</code>: 向きに合わせて説明文を替え、WebP にするとき以外は画質・ロスレスを使えなくする。変換中はリスト・オプション・変換開始を押せなくし、中止だけ押せるようにする</li>' +
-          '<li><code>ShowProgress</code> / <code>ShowResult</code>: ステータスバー・プログレスバー・ログへ出す(zip の中の進み具合も足して、バーが1ファイルごとにしか動かないのを防ぐ)</li>' +
-          '<li><code>Window_Closing</code>: 変換中なら確認して、<b>中止が終わってから</b>閉じ直す(<code>_closeRequested</code>)。すぐ閉じると作業中のスレッドが <code>.tmp</code> を残すため</li></ul>' +
-          '<p>画面は GPU ではなく CPU で描きます(<code>App</code> で <code>RenderMode.SoftwareOnly</code>。ボタンとログだけの画面で、GPU 描画だと起動のたびにドライバー一式が読まれてメモリが30MB近く増えるため)。</p>' +
-          '<p class="gg-files">📄 <code>MainWindow.xaml</code> / <code>MainWindow.xaml.cs</code> / <code>App.xaml.cs</code></p>',
-      },
-      {
-        title: '2. スレッドのつなぎ方',
-        camera: { pos: [0, 13, 34], target: [0, 8, 0] },
-        show: ['thr-1', 'thr-2', 'thr-l1', 'thr-l2'],
-        focus: ['main', 'run', 'tpl', 'thr-1', 'thr-2', 'thr-l1', 'thr-l2'],
-        html:
-          '<ol><li>画面のスレッドが <code>await Task.Run(() =&gt; ImageConverter.Run(options, progress, token))</code></li>' +
-          '<li><code>Run</code> がまず <code>PlanJobs</code> で一覧を作り(1本のスレッド)、次に画像ファイルを <code>Parallel.ForEach</code>(<code>MaxDegreeOfParallelism</code> = 並列数)で1枚ずつ <code>ConvertImageFile</code>、そのあと zip を<b>1つずつ</b> <code>ConvertZipFile</code>(中の画像は並列)</li>' +
-          '<li>件数や失敗は <code>lock</code> と <code>Interlocked</code> で数え、<code>IProgress&lt;ConvertProgress&gt;</code> で画面へ。<code>Progress&lt;T&gt;</code> が画面のスレッドに戻してくれるので、画面側は普通にコントロールを触れる</li>' +
-          '<li>中止は <code>CancellationTokenSource.Cancel()</code> → <code>ParallelOptions.CancellationToken</code> が新しい1枚を配らなくなり、<code>OperationCanceledException</code> を受けて <code>Cancelled = true</code></li></ol>' +
-          '<div class="gg-note">進み具合は100ミリ秒に1回に間引くので、画面に届くのが変換の終了より遅れることがあります。<code>ShowProgress</code> は <code>_isConverting</code> を見て、終わった後に届いた古い通知を捨てます。</div>' +
-          '<p class="gg-files">📄 <code>ImageConverter.cs</code> の <code>Run</code>、<code>MainWindow.xaml.cs</code> の <code>ConvertButton_Click</code> / <code>ShowProgress</code></p>',
-      },
-      {
-        title: '3. 変換層: 画像1枚を変換する',
-        camera: { pos: [6, 12, 25], target: [6, 2.5, 0] },
-        focus: ['img', 'meta', 'out', 'atomic', 'magick', 'fs', 'L-conv', 'Ln-conv'],
-        html:
+          '<ol><li>フォルダをたどって<b>変換するものの一覧</b>を作る</li>' +
+          '<li>画像を<b>何枚か同時に</b>変換する</li>' +
+          '<li>元の画像の隣に書き出す</li></ol>' +
+          '<ul><li>撮影場所（GPS）などの<b>撮影情報は残さない</b>。色の情報だけ残す</li>' +
+          '<li>書きかけは別の名前にして、<b>書き終わってから</b>本当の名前にする</li></ul>',
+        detail:
           '<p><code>ConvertImageFile(sourcePath, outputPath, options, …)</code> の中身:</p>' +
           '<ol><li>出力先に変換後の画像があって上書きしないなら <code>JobOutcome.SkippedExists</code></li>' +
           '<li><code>File.ReadAllBytes</code> で読み、<code>ConvertImageBytes(bytes, quality, lossless, mode)</code> へ(zip の中の画像と共通の関数)</li>' +
           '<li><code>ConvertImageBytes</code>(<code>ToWebp</code>): 16383px 超なら <code>ConvertFailedException</code> → <code>AutoOrient</code> → <code>RemoveMetadataExceptColor</code>(<code>ProfileNames</code> から <code>icc</code> 以外を <code>RemoveProfile</code>、<code>AttributeNames</code> を全部 <code>RemoveAttribute</code>) → ロスレスなら <code>lossless=true</code>、でなければ <code>Quality</code> → <code>ToByteArray(MagickFormat.WebP)</code></li>' +
-          '<li><code>ConvertImageBytes</code>(<code>ToPng</code>): 撮影情報を消して <code>compression-level=1</code> で <code>MagickFormat.Png</code></li>' +
+          '<li><code>ConvertImageBytes</code>(<code>ToPng</code>): 撮影情報を消して <code>compression-level=1</code> で <code>MagickFormat.Png</code>(こちらの向きでは <code>AutoOrient</code> はしない)</li>' +
           '<li><code>AtomicFile.Write</code> の一時ファイルへバイト列を書いて置き換え、必要なら <code>File.SetCreationTimeUtc</code> / <code>SetLastWriteTimeUtc</code> で日時を写す</li></ol>' +
           '<p>出力名は <code>GetOutputPath</code>(<code>Path.ChangeExtension</code>。zip は元と同じ名前)。拡張子の判定は <code>IsImage(path, mode)</code>(<code>ToWebp</code> は <code>.png</code> / <code>.jpg</code> / <code>.jpeg</code>、<code>ToPng</code> は <code>.webp</code>)と <code>IsZip</code>、どちらも大文字小文字を問いません。</p>' +
           '<p class="gg-files">📄 <code>ImageConverter.cs</code>、<code>_Common/AtomicFile.cs</code></p>',
       },
       {
-        title: '4. 変換層: zip を詰め直す',
-        camera: { pos: [8, 12, 25], target: [8, 2.5, 0] },
-        focus: ['zip', 'img', 'zipapi', 'atomic', 'fs', 'L-conv', 'Ln-conv'],
+        title: '② zip は解凍せず、詰め直す',
+        run: ['toZip', 'readZ', 'pics', 'back', 'pack'],
         html:
+          '<p>中の画像だけを変換した<b>新しい zip</b> を作り、最後に名前を入れ替えます。</p>' +
+          '<ul><li>元の zip は <code>名前_org.zip</code> として<b>残る</b></li>' +
+          '<li>画像以外のファイルと<b>並び順はそのまま</b></li>' +
+          '<li>変換できない画像は、元のまま入れて知らせる</li></ul>' +
+          '<div class="gg-note"><code>名前_org.zip</code> がもうあるときは、触らずに飛ばします（元の zip を上書きしないため）。</div>',
+        detail:
           '<p><code>ConvertZipFile</code> は、zip を<b>解凍せずに</b>、新しい zip を作って名前を入れ替えます。</p>' +
           '<ol><li><code>GetBackupPath</code>(<code>名前_org.zip</code>)がすでにあれば <code>SkippedExists</code> を返して何もしない(<code>Run</code> が「注意」をログへ)</li>' +
           '<li><code>FileStream</code> を先に自分で開いて <code>ZipArchive</code>(読み取り・Shift_JIS 指定)に渡す(zip でないファイルで例外が出てもストリームが開きっぱなしにならない)</li>' +
@@ -180,10 +113,14 @@
           '<p class="gg-files">📄 <code>ImageConverter.cs</code> の <code>ConvertZipFile</code> / <code>PlanEntries</code> / <code>FlushImages</code> / <code>CopyEntry</code></p>',
       },
       {
-        title: '5. 右クリック層: ShellMenu との連携',
-        camera: { pos: [6, 16, 28], target: [6, 7, 0] },
-        focus: ['shelljson', 'reg', 'launch', 'single', 'sdll', 'app', 'main', 'L-ctx', 'Ln-ctx'],
+        title: '③ 右クリックから、すぐ変換',
+        run: ['askReg', 'addMenu', 'menu', 'toMain'],
         html:
+          '<p>画面下のチェックを入れると、右クリックメニューを登録します（管理者権限は不要）。</p>' +
+          '<ul><li>「変換」を選ぶと、画面が開いて<b>すぐ始まる</b></li>' +
+          '<li>「開く」は画面を出すだけ。向きは<b>選んだファイルから決める</b></li>' +
+          '<li>たくさん選んで起動が分かれても、入口が<b>1つにまとめる</b></li></ul>',
+        detail:
           '<p>右クリックメニューそのものは <b>ShellMenu</b>(<code>Essentials\\ShellMenu</code>)の COM シェル拡張 DLL が出します。メニューの中身は exe の隣の <code>ShellMenu.json</code>(<code>clsid</code> / <code>exe</code> / 項目の <code>text</code>・<code>target</code>・<code>args</code>)。ツール側は登録・解除と、渡された引数を受けるだけです。</p>' +
           '<ul><li><code>ContextMenuRegistrar</code>: ShellMenu.dll を <code>LoadLibraryW</code> で読み、<code>DllRegisterServer</code> / <code>DllUnregisterServer</code> を呼ぶ(HKCU だけに書くので管理者権限は要らない。.NET Framework なので <code>NativeLibrary</code> ではなく P/Invoke)。<code>NeedsRefresh</code> / <code>Refresh</code> は、登録先の DLL がなくなった・JSON を変えたときの登録し直し。別の場所の同じツールを起動しただけでは登録先を奪わない</li>' +
           '<li><code>LaunchArguments.Parse</code>: <code>ImageWebpConverter.exe open|towebp|topng "パス"…</code> を解釈する。<code>ResolveMode</code> は <code>open</code> のとき渡されたファイルから向きを決める(PNG/JPEG があれば WebP へ、WebP だけなら PNG へ。フォルダ・zip だけなら前回のまま)。<code>StartsImmediately</code> は <code>towebp</code> / <code>topng</code> のとき true</li>' +
@@ -193,22 +130,48 @@
           '<p class="gg-files">📄 <code>ContextMenuRegistrar.cs</code> / <code>LaunchArguments.cs</code> / <code>SingleInstance.cs</code> / <code>ShellMenu.json</code>、<code>MainWindow.xaml.cs</code> の <code>ApplyLaunchArguments</code> / <code>ContextMenuCheck_Changed</code></p>',
       },
       {
-        title: '6. 設定層: 前回の入力・保存先・ダークモード',
-        camera: { pos: [4, 18, 28], target: [4, 10.5, 0] },
-        focus: ['settings', 'location', 'folderMenu', 'dark', 'json', 'main', 'L-set', 'Ln-set'],
+        title: '④ 画面：入力を集めて、結果を見せる',
+        run: ['start', 'prog'],
         html:
-          '<p><code>AppSettings</code> は、変換元のリスト・サブフォルダ・上書き・日時・並列数・向き(<code>ConvertMode</code>)・画質・ロスレスを持つクラスです。起動時に <code>Load</code>(画面の組み立てと並行して読む)、閉じるときに <code>Save</code>(Newtonsoft.Json)。壊れていたら既定値で起動します。</p>' +
-          '<p>置き場所は Essentials の他のツールと同じ仕組み:</p>' +
-          '<ul><li><code>UserDataLocation.GetUserDataFolder("ImageWebpConverter")</code> が、exe の横の <b><code>DataFolder.txt</code>(案内板)</b>を読んで実際のフォルダを決める(既定 <code>%LOCALAPPDATA%\\ImageWebpConverter</code>)</li>' +
-          '<li><code>WpfDataFolderMenu.Attach</code> がシステムメニュー(タイトルバー左のアイコン)に「データ保存先を変更」を足し、<code>DataFolderMenu.ChangeDataFolder</code> が引っ越しを受け持つ</li>' +
-          '<li><code>WpfDarkTheme.Install</code> / <code>AttachSystemMenu</code> がダークモードを入れ、同じシステムメニューに切り替え項目を足す。設定は <code>HKCU\\Software\\StandardTemplate\\DarkMode</code>(他の Essentials ツールと共通)</li></ul>' +
-          '<p class="gg-files">📄 <code>AppSettings.cs</code>、<code>_Common/UserDataLocation.cs</code> / <code>DataFolderMenu.cs</code> / <code>Wpf/WpfDataFolderMenu.cs</code> / <code>Wpf/WpfDarkTheme.cs</code></p>',
+          '<p>画面の仕事は、<b>入力を集めて渡す</b>ことと、<b>結果をログに出す</b>ことだけです。</p>' +
+          '<ul><li>向きを変えると、説明文と使える設定が切り替わる</li>' +
+          '<li>変換中は、押せるのが<b>中止だけ</b>になる</li>' +
+          '<li>途中で閉じても、<b>中止が終わるのを待って</b>から閉じる</li></ul>',
+        detail:
+          '<p><code>MainWindow.xaml.cs</code> は、ボタンとリストの処理だけを持ちます。</p>' +
+          '<ul><li><code>AddSources</code>: フォルダ・ファイルをリストに足す(フルパスにそろえて重複は足さない)。ボタン・ドラッグ＆ドロップ・右クリック共通</li>' +
+          '<li><code>ConvertButton_Click</code>: 入力を <code>ConvertOptions</code>(向き・画質・ロスレス込み)にまとめて <code>ImageConverter.Run</code> を <code>Task.Run</code> で呼ぶ(<code>async</code>)</li>' +
+          '<li><code>ModeRadio_Changed</code> / <code>UpdateControlState</code>: 向きに合わせて説明文を替え、WebP にするとき以外は画質・ロスレスを使えなくする。変換中はリスト・オプション・変換開始を押せなくし、中止だけ押せるようにする</li>' +
+          '<li><code>ShowProgress</code> / <code>ShowResult</code>: ステータスバー・プログレスバー・ログへ出す(zip の中の進み具合も足して、バーが1ファイルごとにしか動かないのを防ぐ)</li>' +
+          '<li><code>Window_Closing</code>: 変換中なら確認して、<b>中止が終わってから</b>閉じ直す(<code>_closeRequested</code>)。すぐ閉じると作業中のスレッドが <code>.tmp</code> を残すため</li></ul>' +
+          '<p>画面は GPU ではなく CPU で描きます(<code>App</code> で <code>RenderMode.SoftwareOnly</code>。ボタンとログだけの画面で、GPU 描画だと起動のたびにドライバー一式が読まれてメモリが30MB近く増えるため)。</p>' +
+          '<p class="gg-files">📄 <code>MainWindow.xaml</code> / <code>MainWindow.xaml.cs</code> / <code>App.xaml.cs</code></p>',
       },
       {
-        title: '7. 失敗の扱い',
-        camera: { pos: [4, 13, 26], target: [4, 3.5, -1] },
-        focus: ['run', 'plan', 'img', 'zip', 'fail', 'L-conv', 'Ln-conv'],
+        title: '⑤ 画面を止めない：手分けして変換',
+        run: ['start', 'give', 'prog'],
         html:
+          '<p>変換は画面とは<b>別のスレッド</b>で動かし、画像は<b>設定した並列数</b>（既定4）で手分けします。</p>' +
+          '<ul><li>画面には<b>進み具合</b>だけが戻る。だから固まらない</li>' +
+          '<li>中止すると、<b>新しい1枚を配るのをやめる</b></li>' +
+          '<li>zip は1つずつ。中の画像を手分けする</li></ul>',
+        detail:
+          '<ol><li>画面のスレッドが <code>await Task.Run(() =&gt; ImageConverter.Run(options, progress, token))</code></li>' +
+          '<li><code>Run</code> がまず <code>PlanJobs</code> で一覧を作り(1本のスレッド)、次に画像ファイルを <code>Parallel.ForEach</code>(<code>MaxDegreeOfParallelism</code> = 並列数)で1枚ずつ <code>ConvertImageFile</code>、そのあと zip を<b>1つずつ</b> <code>ConvertZipFile</code>(中の画像は並列)</li>' +
+          '<li>件数や失敗は <code>lock</code> と <code>Interlocked</code> で数え、<code>IProgress&lt;ConvertProgress&gt;</code> で画面へ。<code>Progress&lt;T&gt;</code> が画面のスレッドに戻してくれるので、画面側は普通にコントロールを触れる</li>' +
+          '<li>中止は <code>CancellationTokenSource.Cancel()</code> → <code>ParallelOptions.CancellationToken</code> が新しい1枚を配らなくなり、<code>OperationCanceledException</code> を受けて <code>Cancelled = true</code></li></ol>' +
+          '<div class="gg-note">進み具合は100ミリ秒に1回に間引くので、画面に届くのが変換の終了より遅れることがあります。<code>ShowProgress</code> は <code>_isConverting</code> を見て、終わった後に届いた古い通知を捨てます。</div>' +
+          '<p class="gg-files">📄 <code>ImageConverter.cs</code> の <code>Run</code>、<code>MainWindow.xaml.cs</code> の <code>ConvertButton_Click</code> / <code>ShowProgress</code></p>',
+      },
+      {
+        title: '⑥ 1枚失敗しても、次へ進む',
+        run: ['give', 'readI', 'prog'],
+        html:
+          '<p>読めない画像があっても止まらず、<b>理由をログに書いて次へ</b>進みます。</p>' +
+          '<table><tr><th>ログの印</th><th>意味</th></tr>' +
+          '<tr><td>失敗:</td><td>変換できなかった（件数に数える）</td></tr>' +
+          '<tr><td>注意:</td><td>飛ばした zip のお知らせ（失敗には数えない）</td></tr></table>',
+        detail:
           '<p>1つの失敗で全体を止めず、<b>理由を記録して次へ</b>進みます。</p>' +
           '<table><tr><th>起きること</th><th>扱い</th></tr>' +
           '<tr><td>フォルダが読めない(権限など)</td><td><code>EnumerateTargetFiles</code> が「フォルダを読めません」と記録して、他のフォルダは続ける</td></tr>' +
@@ -218,16 +181,31 @@
           '<tr><td>WebP の上限(16383px)超え</td><td><code>ConvertFailedException</code> のメッセージをそのまま記録</td></tr>' +
           '<tr><td>書けない(使用中・権限)</td><td><code>IOException</code> / <code>UnauthorizedAccessException</code> のメッセージをそのまま記録</td></tr>' +
           '<tr><td>zip として読めない</td><td><code>InvalidDataException</code> → 「zipとして読めません(壊れているか、パスワード付きの可能性があります)」</td></tr>' +
-          '<tr><td>zip の中の1枚が変換できない・名前が重なる</td><td>zip 全体は失敗にせず、その画像は元のまま新しい zip に入れて、ログに「失敗・注意」として残す</td></tr>' +
-          '<tr><td><code>名前_org.zip</code> がすでにある</td><td>失敗ではなく <code>Notes</code>(「注意」)。zip は変換しない</td></tr></table>' +
+          '<tr><td>zip の中の1枚が変換できない・名前が重なる</td><td>zip 全体は失敗にせず、その画像は元のまま新しい zip に入れて、ログに「失敗:」の行として残す(完了の「失敗・注意」の件数にも入る)</td></tr>' +
+          '<tr><td><code>名前_org.zip</code> がすでにある</td><td>失敗ではなく <code>Notes</code>(ログの「注意:」の行)。zip は変換せず「スキップ」に数える</td></tr></table>' +
           '<p>それ以外の想定外の例外は、<code>App</code> で入れている <code>StcWpfExceptionGuard</code> が受け止めて表示します。</p>' +
           '<p class="gg-files">📄 <code>ImageConverter.cs</code> の <code>Run</code> / <code>DescribeFailure</code>、<code>_Common/StcWpfExceptionGuard.cs</code></p>',
       },
       {
-        title: '8. テスト',
-        camera: { pos: [20, 11, 24], target: [20, 4.5, 0] },
-        show: ['tests', 'dep-tests'],
+        title: '⑦ 設定：前回の続きから',
+        run: ['load'],
         html:
+          '<p>変換元・向き・画質・並列数などは、<b>閉じるときに保存</b>され、次に開いたときに戻ります。ファイルが無い・壊れているときは、既定の設定で動きます。</p>',
+        detail:
+          '<p><code>AppSettings</code> は、変換元のリスト・サブフォルダ・上書き・日時・並列数・向き(<code>ConvertMode</code>)・画質・ロスレスを持つクラスです。起動時に <code>Load</code>(画面の組み立てと並行して読む)、閉じるときに <code>Save</code>(Newtonsoft.Json)。壊れていたら既定値で起動します。</p>' +
+          '<p>置き場所は Essentials の他のツールと同じ仕組み:</p>' +
+          '<ul><li><code>UserDataLocation.GetUserDataFolder("ImageWebpConverter")</code> が、exe の横の <b><code>DataFolder.txt</code>(案内板)</b>を読んで実際のフォルダを決める(既定 <code>%LOCALAPPDATA%\\ImageWebpConverter</code>)</li>' +
+          '<li><code>WpfDataFolderMenu.Attach</code> がシステムメニュー(タイトルバー左のアイコン)に「データ保存先を変更」を足し、<code>DataFolderMenu.ChangeDataFolder</code> が引っ越しを受け持つ</li>' +
+          '<li><code>WpfDarkTheme.Install</code> / <code>AttachSystemMenu</code> がダークモードを入れ、同じシステムメニューに切り替え項目を足す。設定は <code>HKCU\\Software\\StandardTemplate\\DarkMode</code>(他の Essentials ツールと共通)</li></ul>' +
+          '<p class="gg-files">📄 <code>AppSettings.cs</code>、<code>_Common/UserDataLocation.cs</code> / <code>DataFolderMenu.cs</code> / <code>Wpf/WpfDataFolderMenu.cs</code> / <code>Wpf/WpfDarkTheme.cs</code></p>',
+      },
+      {
+        title: 'テスト：画面なしで本体を確かめる',
+        nodes: ['run', 'one', 'zip', 'images', 'out', 'zipin', 'zipout'],
+        html:
+          '<p>本体は画面から切り離してあるので、テストから直接呼べます（<b>39件</b>）。</p>' +
+          '<p>その場で作った画像と zip を<b>本当に変換</b>して、色・並び順・撮影情報が消えたことなどを確かめます。</p>',
+        detail:
           '<p><code>Tests/ImageWebpConverter.Tests</code>(MSTest)が、<code>InternalsVisibleTo</code> で <code>ImageConverter</code> などを直接呼びます(<code>ImageConverterTests</code> 30件・<code>ContextMenuTests</code> 9件、計39件)。</p>' +
           '<ul><li>拡張子・出力名、zip 内の名前(フォルダ名の「.」は拡張子と見なさない)、サブフォルダのON/OFF、同じファイルの重複、出力名のぶつかり</li>' +
           '<li>実際に変換: サイズ・色・透明度が保たれる、<b>ロスレスは画素が完全に一致</b>、画質で大きさが変わる、<b>EXIF の向きを反映して GPS は残さない</b>、壊れた画像・大きすぎる画像は例外、WebP → PNG の往復</li>' +
@@ -237,9 +215,10 @@
           '<p class="gg-files">📄 <code>Tests/ImageWebpConverter.Tests/ImageConverterTests.cs</code> / <code>ContextMenuTests.cs</code></p>',
       },
       {
-        title: '9. ファイル一覧',
-        camera: { pos: [4, 26, 42], target: [4, 5, 0] },
+        title: 'ファイル一覧とビルド',
         html:
+          '<p>部品とソースファイルの対応は、下の「くわしく」にあります。</p>',
+        detail:
           '<table><tr><th>ファイル</th><th>役割</th></tr>' +
           '<tr><td><code>ImageWebpConverter.csproj</code></td><td>SDK 形式・net48・x64。Magick.NET-Q8-x64 14.17.2 / Newtonsoft.Json / WindowsAPICodePack-Shell、<code>_Common</code> のファイルをリンク、ShellMenu.dll と ShellMenu.json を出力へコピー</td></tr>' +
           '<tr><td><code>App.xaml(.cs)</code></td><td>起動。例外ガード・ダークモード・CPU 描画の設定、右クリック引数の解釈</td></tr>' +

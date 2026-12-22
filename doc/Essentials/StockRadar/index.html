@@ -37,7 +37,7 @@ ToolPage.start({
     { id: 'ls', type: 'store', label: 'ブラウザの記録', sub: 'localStorage', at: [-5.4, 3.2],
       desc: '入力した予算・前回の結果・並び順を、ブラウザの localStorage に覚えておく。' },
     { id: 'app', type: 'main', label: 'StockRadar', sub: 'server.js', at: [-0.4, 0],
-      desc: 'Node.js のサーバー。待ち受けは <code>127.0.0.1:8766</code> だけ。<code>/api/scan</code>（買い候補）・<code>/api/chart</code>（チャート）・<code>/api/snapshots</code>（スナップショット）・<code>/api/watches</code>（値段の見張り）・<code>/api/avg/*</code>（平均割れ）を受け持つ。画面右上の「⏻ 停止」（PC の画面からだけ）でも止められる。' },
+      desc: 'Node.js のサーバー。待ち受けは <code>127.0.0.1:8766</code> だけ。<code>/api/scan</code>（買い候補）・<code>/api/chart</code>（チャート）・<code>/api/snapshots</code>（スナップショット）・<code>/api/watches</code>（値段の見張り）・<code>/api/avgscan</code>（平均割れ）を受け持つ。画面右上の「⏻ 停止」（PC の画面からだけ）でも止められる。' },
     { id: 'snap', type: 'store', label: 'スナップショット', sub: 'snapshots/*.json', at: [0.6, 4.6],
       desc: '「📸 この結果を保存」で、調べた結果を <code>%LOCALAPPDATA%\\StockRadar\\snapshots\\&lt;保存した時刻&gt;.json</code> に1つずつ保存する。サーバーはほかに、値段の見張り <code>watches.json</code>、平均割れの月足 <code>cache/monthly/</code>、LINE の設定 <code>line.dpapi</code>（<code>line-setup.ps1</code> が書く）、ログ <code>server.log</code> も同じフォルダに書く。' },
     { id: 'yahoo', type: 'service', label: 'Yahoo! Finance', sub: '株価・配当', at: [3.8, -3.2],
@@ -77,7 +77,7 @@ ToolPage.start({
     { href: 'usage.html', icon: '🖱️', title: '使い方', desc: '実際の画面（ダミーデータ）で、期間と予算 → 絞り込み → 買い候補を探す → カードとチャートの見かた → 配当・優待・用語集 → スナップショットで答え合わせ → 値段の見張り（LINE）→ 平均割れを1歩ずつ（全16ステップ）' },
     { href: 'demo.html', icon: '📱', title: '機能デモ（実画面）', desc: '全体紹介（約2分）と、機能ごとの短いデモ（全11本）。探す・カードの見かた・チャート（分足・時足・横に広げる）・絞り込み・並べ替え・スナップショット・用語集・値段の見張り・平均割れ・停止ボタン・配当と優待を、実際の画面にカーソルと字幕を重ねて見られる（数値はすべてダミー）' },
     { href: 'dataflow.html', icon: '🌊', title: 'データの流れ', desc: '画面 → /api/scan → Yahoo! Finance（スクリーナー・日足・配当）と優待ページ → analyze.js → 上位20 → 画面と、キャッシュ・チャート・スナップショット・LINE の見張り・平均割れを光の粒で追う（全12ステップ）' },
-    { href: 'architecture.html', icon: '🏗️', title: '内部設計', desc: 'server.js（入口・取得・キャッシュ）・analyze.js（analyzeShort / analyzeLong …）・line.js・public/app.js・スクリプトとテストの関係を、実際のファイル名・関数名で（全12ステップ）' },
+    { href: 'architecture.html', icon: '🏗️', title: '内部設計', desc: 'ブロックの間を荷物が動く図で、探してカードが並ぶまで・点数の付け方・答え合わせ・LINE の見張り・平均割れ・覚えておく仕組み（全10ステップ。関数名は「くわしく」に）' },
     { href: 'https://github.com/koichi210/Essentials/tree/main/StockRadar', icon: '📖', title: 'ソースと README', desc: '判定のルール（短期・長期・絞り込み・配当と優待・スナップショット）の表と、動かし方' },
   ],
   note: 'ソースは <code>Essentials/StockRadar</code>。決まったルールで機械的に判定しているだけで、決算の中身やニュースは読んでいません。<b>値上がりを保証するものではありません。</b>' +

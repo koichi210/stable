@@ -5,203 +5,228 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>FileArranger 内部設計</title>
 <link rel="stylesheet" href="../lib/guide.css">
-<style>.gg-body table{table-layout:fixed}.gg-body td,.gg-body th{overflow-wrap:anywhere}.gg-body th:first-child,.gg-body td:first-child{width:36%}</style>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
 <script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/controls/OrbitControls.js"></script>
 <script src="../lib/guide.js"></script>
-<script src="fa-img.js"></script>
-<script src="fa-lib.js"></script>
+<script src="../lib/arch-scene.js"></script>
 </head>
 <body>
 <script>
 (function () {
-  var C = FA.col;
-  // 階段状に積んだ5つの層。下ほど手前・低い(= 土台)
-  var LY = [{ y: 0, z: 10 }, { y: 3, z: 4.8 }, { y: 6, z: 0.2 }, { y: 9, z: -4.2 }, { y: 12, z: -8.6 }];
-  var LNAME = ['外部ライブラリ・.NET', '共通部品 _Common (ソースをリンクして共有)', 'アプリ固有のロジック', '画面 MainWindow (partial class を7ファイルに分割)', '入口'];
-  var LCOL = ['#2a2f3c', '#233a5e', '#4a2f5e', '#3a2f66', '#2f4a45'];
-  var BOX = {};   // id -> 中心の座標 [x,y,z]
-  var ALL = {};   // 層ごとの id 一覧
-  var STEPS = [];
+  var C = GameGuide.colors;
 
-  // 層に箱を並べる。rows: 行ごとの [id, 色, 'クラス名\nファイル名'] の配列
-  function layer(g, li, rows, colorOf) {
-    var L = LY[li], ids = ['slab' + li, 'ln' + li];
-    var wide = rows[0].length > 7, gap = wide ? 4.3 : 4.7;   // 8個並べる層だけ、少し詰める
-    FA.plate(g, { id: 'slab' + li, text: '', pos: [0, L.y + 0.03, L.z], size: [wide ? 35 : 31, rows.length > 1 ? 7.4 : 4.2], color: LCOL[li], size2: 0.3 });
-    g.label('L' + li + '  ' + LNAME[li], [-8.5, L.y + 0.5, L.z + (rows.length > 1 ? 4.2 : 2.6)], { id: 'ln' + li, size: 0.42, bg: '#000000b4', color: '#ffffff' });
-    rows.forEach(function (row, r) {
-      var zz = L.z + (rows.length > 1 ? (r === 0 ? -1.9 : 1.9) : 0);
-      row.forEach(function (b, k) {
-        var x = (k - (row.length - 1) / 2) * gap;
-        FA.chip(g, { id: b[0], text: b[2], color: b[1], w: 3.9, h: 0.8, d: 1.8, pos: [x, L.y + 0.45, zz], size: 0.32, lift: 0.95 });
-        BOX[b[0]] = [x, L.y + 0.45, zz];
-        ids.push(b[0]);
-      });
-    });
-    ALL[li] = ids;
-  }
-  function P(id, dy) { var p = BOX[id]; return [p[0], p[1] + (dy || 0), p[2]]; }
-
-  var DEPS = {};  // 依存矢印のグループ: name -> [[from, to, color], ...]
-  function drawDeps(g, name, list, col) {
-    var ids = [];
-    list.forEach(function (d, i) {
-      var id = 'dep-' + name + i, a = P(d[0], 0.45), b = P(d[1], 0.45);
-      g.arrow(a, b, { id: id, color: d[2] || col, lift: 1.4, radius: 0.05, head: 0.3 });
-      g.flow(a, b, { id: id + 'f', color: '#ffffff', lift: 1.4, count: 3, size: 0.07, speed: 0.3 });
-      ids.push(id, id + 'f');
-    });
-    DEPS[name] = ids;
-  }
-
-  var tokLabel, TRACE = [];
-
-  GameGuide.start({
+  ArchScene.start({
     title: 'FileArranger 内部設計',
-    subtitle: 'クラス/レイヤ構成・主要クラスの責務・依存関係を、階段状の3D図で',
-    camera: { pos: [0, 19, 38], target: [0, 6, -2] },
-    build: function (g) {
-      g.scene.fog = null;
-      var U = C.ui, A = C.logic, M = C.store, X = C.tmp;
-      layer(g, 4, [[['e-app', C.fresh, 'App\nApp.xaml / App.xaml.cs'], ['e-asm', C.fresh, 'AssemblyInfo.cs\nInternalsVisibleTo(Tests)']]]);
-      layer(g, 3, [[['u-xaml', U, 'MainWindow.xaml\n画面の定義'], ['u-main', U, 'MainWindow.xaml.cs\n共通・設定の保存/読込'], ['u-md', U, 'MainWindow.\nMoveDirectory.cs'], ['u-rd', U, 'MainWindow.\nRenameDirectory.cs'],
-        ['u-sf', U, 'MainWindow.\nSortFile.cs'], ['u-mf', U, 'MainWindow.\nMoveFile.cs'], ['u-pf', U, 'MainWindow.\nPartitionFile.cs']]]);
-      layer(g, 2, [[['a-logic', A, 'Logic\n(static・純粋な規則)'], ['a-utils', A, 'Utils : StcUtils\n重複回避・名前検索'], ['a-scan', A, 'DirectoryScanner\n速いリストアップ'], ['a-sorter', A, 'FileSorter\n連番リネーム'], ['a-pmx', A, 'ProcessMemoryExtensions\nRestoreLastBatch'],
-        ['a-row', A, 'ListViewRow\n一覧の1行'], ['a-wp', A, 'WorkerParams\n(MoveFile/Partition)'], ['a-wch', A, 'WpfControlHelper\n選択行・列の操作']]]);
-      layer(g, 1, [
-        [['c-stc', M, 'StandardTemplateClass.cs\nStcUtils / StcFileInputOutput'], ['c-pm', M, 'ProcessMemory.cs\nStcProcessMemory'], ['c-wsr', M, 'Wpf/WpfSaveRestore.cs\nWpfSaveRestore'], ['c-wprof', M, 'Wpf/WpfProfile.cs\n設定ファイル一覧・保存ダイアログ'], ['c-wcu', M, 'Wpf/WpfControlUtils.cs\nコンボ/リスト操作'], ['c-pdc', M, 'Wpf/WpfPathDropControls.cs\nTextBoxEx / ComboBoxEx']],
-        [['c-ph', M, 'Wpf/WpfPlaceholder.cs\n入力欄の薄い例文'], ['c-json', M, 'JsonFileStorage.cs\nSave / Load'], ['c-atomic', M, 'AtomicFile.cs\n一時ファイル経由の書込'], ['c-udl', M, 'UserDataLocation.cs\nデータ保存先'], ['c-dfm', M, 'DataFolderMenu.cs ほか\n保存先の変更メニュー'], ['c-dark', M, 'Wpf/WpfDarkTheme.cs\nダークモード'], ['c-guard', M, 'StcWpfExceptionGuard.cs\n未処理例外の受け皿']],
-      ]);
-      layer(g, 0, [[['x-net', X, '.NET Framework / WPF\nSystem.IO・BackgroundWorker'], ['x-json', X, 'Newtonsoft.Json 13\n(NuGet)'], ['x-api', X, 'WindowsAPICodePack-Shell\n(NuGet)'], ['x-vb', X, 'Microsoft.VisualBasic\nStrings.StrConv'], ['x-test', C.gold, 'FileArranger.Tests\n(単体テスト)']]]);
+    subtitle: '一覧を作って、新しい名前を決めて、動かす。どの部品がどうつながって働くか',
+    zones: [{ id: 'app', label: '🗂️ FileArranger の中', x: -5.5, z: -2, w: 22, d: 34 }],
+    nodes: [
+      ['user', -25, -4, '🧑 使う人', C.me],
+      ['settings', -25, 8, '⚙️ 設定ファイル\nFileArranger.json', C.neutral],
+      ['logic', -12, -14, '🏷️ 新しい名前を決める\nLogic', C.good],
+      ['main', -12, -4, '🪟 6つのタブの画面\nMainWindow', C.third],
+      ['worker', -12, 7, '🏃 別スレッド\nBackgroundWorker', C.good],
+      ['scan', 1, -14, '📋 中身を集める\nDirectoryScanner ほか', C.gold],
+      ['sorter', 1, -5, '🔢 連番にそろえる\nFileSorter', C.good],
+      ['history', 1, 3, '↩️ 復元の記録\nStcProcessMemory', '#ff8fb1'],
+      ['mover', 1, 11, '🚚 移す・名前を変える\nUtils ほか', C.good],
+      ['src', 14, -9, '📁 元のフォルダ', C.data],
+      ['dest', 14, 11, '📂 移動先のフォルダ', C.data],
+    ],
+    links: [
+      ['pick', 'user', 'main', 'リストアップ・実行', C.me],
+      ['ask', 'main', 'scan', '入力フォルダ', C.third],
+      ['read', 'src', 'scan', '中身を読む', C.data],
+      ['list', 'scan', 'main', '名前順の一覧', C.gold, 4.0],
+      ['names', 'main', 'logic', '今の名前', C.third],
+      ['newName', 'logic', 'main', '変更後の名前', C.good, 4.0],
+      ['act', 'main', 'mover', '選んだ分を実行', C.third],
+      ['rename', 'mover', 'src', '名前を変える', C.good],
+      ['rec', 'mover', 'history', '1件ずつ記録', '#ff8fb1'],
+      ['sort', 'main', 'sorter', '選んだフォルダ', C.third],
+      ['seq', 'sorter', 'src', '000, 001… に', C.good],
+      ['recS', 'sorter', 'history', '1件ずつ記録', '#ff8fb1'],
+      ['start', 'main', 'worker', '必要な値だけ', C.third],
+      ['one', 'worker', 'mover', '1件ずつ', C.good],
+      ['put', 'mover', 'dest', '移す', C.good],
+      ['prog', 'worker', 'main', '何件目か', C.good, 4.0],
+      ['undo', 'history', 'mover', '新しい順に', '#ff8fb1', 3.6],
+      ['load', 'settings', 'main', '前回の入力', C.neutral],
+      ['save', 'main', 'settings', '設定値保存', C.third, 4.0],
+    ],
 
-      // 依存矢印(ステップ用)
-      drawDeps(g, 'ui', [
-        ['u-main', 'a-logic'], ['u-rd', 'a-logic'], ['u-pf', 'a-logic'], ['u-rd', 'a-utils'], ['u-md', 'a-utils'], ['u-mf', 'a-utils'], ['u-pf', 'a-utils'],
-        ['u-md', 'a-scan'], ['u-sf', 'a-sorter'], ['u-rd', 'a-pmx'], ['u-rd', 'a-row'], ['u-pf', 'a-row'], ['u-mf', 'a-wp'], ['u-pf', 'a-wp'], ['u-rd', 'a-wch'], ['u-pf', 'a-wch'],
-      ], C.gold);
-      drawDeps(g, 'low', [
-        ['a-utils', 'c-stc'], ['a-sorter', 'c-pm'], ['a-pmx', 'c-pm'], ['u-main', 'c-wsr'], ['u-main', 'c-wprof'], ['u-main', 'c-udl'], ['u-main', 'c-dfm'], ['u-main', 'c-dark'], ['u-md', 'c-stc'], ['u-mf', 'c-stc'],
-        ['c-wsr', 'c-stc'], ['c-wsr', 'c-json'], ['c-json', 'c-atomic'], ['e-app', 'c-guard'], ['a-wch', 'a-row'],
-      ], C.cyan);
-      drawDeps(g, 'ext', [
-        ['c-json', 'x-json'], ['c-dfm', 'x-api'], ['a-logic', 'x-vb'], ['u-mf', 'x-net'], ['c-atomic', 'x-net'], ['a-scan', 'x-net'], ['x-test', 'a-logic'], ['x-test', 'u-main'],
-      ], C.warn);
-
-      // 1操作のトレース用の玉(ステップ「1回の操作」)
-      g.sphere({ id: 'tok', radius: 0.38, color: C.gold, emissive: '#ffb000', emissiveIntensity: 0.6, pos: P('u-rd', 2.2) });
-      tokLabel = g.label('start', [0, 1.1, 0], { parent: 'tok', size: 0.4, bg: '#000000c8', color: '#ffe38a' });
-      TRACE = [
-        ['u-rd', 'rd_button_RenameDir_Click\n→ ExecuteRenameFolder'],
-        ['a-utils', 'Utils.\nAvoidFolderNameConflict'],
-        ['c-stc', 'StcFileInputOutput.\nMoveDirectory'],
-        ['x-net', 'System.IO\n(Directory.Move)'],
-        ['c-pm', 'StcProcessMemory.\nAddRestoreItem'],
-        ['u-rd', 'ListupRenameTargetDirectory\n→ 一覧を再取得'],
-      ];
-
-      // ステップに見せる範囲を割り当てる
-      var layerIds = [].concat(ALL[0], ALL[1], ALL[2], ALL[3], ALL[4]);
-      STEPS.forEach(function (st) {
-        var f = st._focus ? st._focus() : layerIds;
-        st.focus = f;
-        if (st._show) st.show = st._show();
-      });
-    },
-    steps: STEPS,
+    steps: [
+      {
+        title: '全体像：どんな部品でできている？',
+        html:
+          '<p>6つのタブは、どれも<b>「一覧を作る → 選ぶ → 動かす」</b>の同じ流れです。だから裏方の部品も共通で使えます。</p>' +
+          '<table><tr><th>色</th><th>役割</th></tr>' +
+          '<tr><td>🟣 画面</td><td>6つのタブと一覧</td></tr>' +
+          '<tr><td>🟡 読み取り</td><td>フォルダの中身を集める</td></tr>' +
+          '<tr><td>🟢 本体</td><td>名前を決める・連番にする・動かす</td></tr>' +
+          '<tr><td>🩷 記録</td><td>「復元」で戻すためのメモ</td></tr>' +
+          '<tr><td>🔵 外</td><td>実際のフォルダとファイル</td></tr></table>' +
+          '<p>次のステップから、<b>白い荷物</b>が処理の順に運ばれます。</p>',
+        detail:
+          '<p>FileArranger は、<b>画面 → アプリ固有のロジック → 共通部品 → 外部ライブラリ</b>と、一方向に依存する作りです。逆向きには呼びません。</p><ul>' +
+          '<li><b>入口</b>: <code>App</code>(起動時に例外の受け皿とダークモードを用意)</li>' +
+          '<li><b>画面</b>: <code>MainWindow</code>。タブごとに partial class のファイルを分割</li>' +
+          '<li><b>アプリ固有のロジック</b>: <code>Logic</code> / <code>Utils</code> / <code>DirectoryScanner</code> / <code>FileSorter</code> など</li>' +
+          '<li><b>共通部品 <code>_Common</code></b>: 複数のツールで共有。<b>dll ではなく、csproj の <code>&lt;Link&gt;</code> でソースを取り込む</b></li>' +
+          '<li><b>外部とテスト</b>: .NET Framework(WPF)・NuGet・テスト</li></ul>' +
+          '',
+      },
+      {
+        title: '① リストアップ：一覧を作る',
+        run: ['pick', 'ask', 'read', 'list'],
+        html:
+          '<p>どのタブも、最初は「リストアップ」。フォルダの中身を集めて、<b>名前順の一覧</b>にします。</p>' +
+          '<ul><li>フォルダ移動のタブだけは、<b>速い専用の読み取り</b>を使う。1つのフォルダを1回だけ、何本も同時に読むので、NAS でも待たされにくい</li>' +
+          '<li>一覧は<b>リストアップした時のフォルダ</b>を覚えている。後から入力欄を書き換えても、対象はずれない</li></ul>',
+        detail:
+          '<p>共通の処理は <code>MainWindow.ListupInto</code>(フォルダの確認 → <code>GetSortedDisplayNames</code> で表示名にして昇順 → 件数の表示)。中身は <code>Directory.GetFiles</code> / <code>GetDirectories</code> で取ります。MoveDir タブだけは <code>DirectoryScanner.GetFoldersWithFiles</code> を使い、「直下にファイルがあるフォルダ」を集めます。</p>' +
+          '<p>リストアップした時のフォルダは、タブごとに <code>_mdListedDir</code> / <code>_rdListedDir</code> / <code>_sfListedDir</code> / <code>_mfListedDir</code> / <code>_pfListedDir</code> に覚えます。</p>',
+      },
+      {
+        title: '② 番号をそろえる：プレビューしてから実行',
+        run: ['names', 'newName', 'act', 'rename', 'rec'],
+        html:
+          '<ol><li>行を選ぶと、名前の<b>うしろの数字</b>を取り出して「変更後」を作る</li>' +
+          '<li>画面に出るだけで、<b>まだ何も変わらない</b></li>' +
+          '<li>「リネーム実行」で実際に名前を変え、<b>1件ずつ記録</b>する</li></ol>' +
+          '<div class="gg-note">同じ名前がもうあれば、末尾に番号と日時を付けて、上書きを避けます。</div>',
+        detail:
+          '<p>RenameDir の「リネーム実行」で呼ばれる関数を、順に並べるとこうなります。</p><ol>' +
+          '<li>画面 <code>ExecuteRenameFolder</code>: 選択行ごとに変更前/変更後のパスを作る</li>' +
+          '<li>アプリ固有 <code>Utils.AvoidFolderNameConflict</code>: 同名があれば接尾辞で回避</li>' +
+          '<li>共通部品 <code>StcFileInputOutput.MoveDirectory</code>: フォルダを移動(改名)</li>' +
+          '<li>.NET <code>System.IO</code>: 実際のファイル操作</li>' +
+          '<li>共通部品 <code>StcProcessMemory.AddRestoreItem</code>: 「元に戻す」用に記録</li>' +
+          '<li>画面 <code>ListupRenameTargetDirectory</code>: 一覧を取り直す</li></ol>' +
+          '<p class="gg-note">1回の実行が終わると <code>IncrementSerialNumber</code> で「1回分」を確定します。</p>',
+      },
+      {
+        title: '③ 連番にする：いったん別名にしてから',
+        run: ['sort', 'seq', 'recS'],
+        html:
+          '<p>フォルダの中のファイルを、名前順に <b>000、001、002…</b> と付け替えます。</p>' +
+          '<ul><li>先に全部を<b>ぶつからない一時の名前</b>にしてから、最後の名前にする。もともと「000.txt」があっても失敗しない</li>' +
+          '<li>途中で失敗しても、そこまでの分は<b>記録が残る</b>ので戻せる</li></ul>',
+        detail:
+          '<p><code>FileSorter.SortFolders</code> → <code>SortFolder</code>。1段目は <code>Guid</code> の一時名(<code>.tmp</code>)、2段目で <code>000.拡張子</code> からの連番にします。どちらの段も1件ずつ <code>AddRestoreItem</code> で記録するので、逆順に戻すと元の名前に戻ります。</p>' +
+          '<p>同じ名前のフォルダやファイルがすでにある番号は<b>飛ばします</b>(その分、後ろの番号がずれます)。途中で例外になっても、<code>finally</code> の <code>CommitBatch</code> でそこまでを「1回分」として確定します。</p>',
+      },
+      {
+        title: '④ ファイルの移動・振り分け：画面を止めない',
+        run: ['start', 'one', 'put', 'prog'],
+        html:
+          '<p>ファイルが多いと時間がかかるので、画面とは<b>別のスレッド</b>で1件ずつ動かします。画面には<b>何件終わったか</b>だけが戻ります。</p>' +
+          '<ul><li>始める前に<b>必要な値をまとめて渡す</b>。途中で画面を触っても影響しない</li>' +
+          '<li>振り分けでは、移動先のフォルダを作る・名前を変えるところまで行う</li></ul>',
+        detail:
+          '<p>MoveFile タブは <code>_bgWorkerMove</code>、PartitionFile タブは <code>_bgPartition</code>。渡す値は <code>MoveFileWorkerParam</code> / <code>PartitionWorkerParam</code>。<code>DoWork</code> の中では画面に触らず、<code>ReportProgress</code> で件数だけを送ります。実行中にもう一度押しても <code>IsBusy</code> を見て何もしません。</p>' +
+          '<p>同じ名前があるとき、MoveFile は拡張子の前に番号と日時を付けて移し、PartitionFile は<b>移さずに飛ばして</b>、最後にまとめて知らせます。フォルダの移動(MoveDir)は別スレッドを使わず、画面のスレッドで行います。</p>',
+      },
+      {
+        title: '⑤ 復元：新しい順に、逆向きに戻す',
+        run: ['undo', 'rename'],
+        html:
+          '<p>「復元」を押すと、記録を<b>新しい方から</b>取り出し、逆向きに名前を変えて戻します。1回押すと<b>実行1回分</b>です。</p>' +
+          '<ul><li>戻せるのは<b>番号そろえ</b>と<b>連番</b>の2つ</li>' +
+          '<li>記録は<b>メモリの上だけ</b>。閉じると消える</li></ul>' +
+          '<div class="gg-note">⚠ フォルダの移動・削除、ファイルの移動・振り分けは戻せません。</div>',
+        detail:
+          '<p><code>ProcessMemoryExtensions.RestoreLastBatch</code> が、直前の1回分を逆順に取り出して <code>move(dest, src)</code> を呼びます。RenameDir は <code>_renameDirMemory</code>、SortFileName は <code>FileSorter</code> の中と、<b>記録は別々</b>です。戻すときに使うのは、RenameDir が <code>Utils.RenameDirectory</code>、SortFileName が <code>File.Move</code> です。</p>',
+      },
+      {
+        title: '⑥ 画面のプログラムは、タブごとに分ける',
+        nodes: ['main'],
+        links: ['ask', 'names', 'act', 'sort', 'start'],
+        html:
+          '<p>1つの画面ですが、プログラムは<b>タブごとに別のファイル</b>です。直したいタブのファイルだけを見れば済みます。</p>' +
+          '<p>リストアップ・選択数の表示・進み具合の表示など、<b>どのタブも同じこと</b>は1か所にまとめてあります。</p>',
+        detail:
+          '<p><code>App.OnStartup</code> が <code>StcWpfExceptionGuard.Install</code> で未処理例外の受け皿を付け、<code>WpfDarkTheme.Install</code> でダークモードを用意してから、<code>MainWindow</code> が開きます。</p>' +
+          '<p><b>MainWindow</b> は1つの <code>partial class</code> を、タブごとのファイルに分けています。</p><table>' +
+          '<tr><th>ファイル</th><th>担当</th></tr>' +
+          '<tr><td>MainWindow.xaml</td><td>6つのタブの画面定義</td></tr>' +
+          '<tr><td>MainWindow.xaml.cs</td><td>起動・設定の保存/読込・ダークモードとデータ保存先のメニュー(システムメニュー)・共通処理(<code>ListupInto</code>、「N / M 選択中」の表示など)・Common タブ</td></tr>' +
+          '<tr><td>.MoveDirectory.cs</td><td>MoveDir タブ(表示階層・移動・削除)</td></tr><tr><td>.RenameDirectory.cs</td><td>RenameDir タブ(番号の自動/手動検索・結合文字のOR検索)</td></tr>' +
+          '<tr><td>.SortFile.cs</td><td>SortFileName タブ</td></tr><tr><td>.MoveFile.cs</td><td>MoveFile タブ</td></tr><tr><td>.PartitionFile.cs</td><td>PartitionFile タブ</td></tr></table>' +
+          '<p>画面側が持つ主な部品: <code>_fio</code>(StcFileInputOutput)、<code>_util</code>(Utils)、<code>_sorter</code>(FileSorter)、<code>_renameDirMemory</code>(履歴)、<code>SaveRestore</code>(設定)、<code>BackgroundWorker</code> ×2(mf/pf)。</p>' +
+          '<p>各タブのファイルが、主に使う部品です。</p><ul>' +
+          '<li>RenameDir・PartitionFile → <code>Logic</code>(名前の組み立て)、<code>ListViewRow</code>(一覧の行)、<code>WpfControlHelper</code></li>' +
+          '<li>MoveDir・MoveFile・RenameDir・PartitionFile → <code>Utils</code>(重複回避)</li>' +
+          '<li>MoveDir → <code>DirectoryScanner</code>(リストアップ)</li>' +
+          '<li>SortFileName → <code>FileSorter</code></li>' +
+          '<li>RenameDir → <code>ProcessMemoryExtensions</code>(復元)</li>' +
+          '<li>MoveFile・PartitionFile → <code>WorkerParams</code>(別スレッドへの受け渡し)</li></ul>' +
+          '<p>ロジック側(<code>Logic</code> など)は画面を知りません。だから画面なしでテストできます。</p>',
+      },
+      {
+        title: '⑦ 設定：前回の続きから',
+        run: ['load', 'save'],
+        html:
+          '<p>入力欄の値は「設定値保存」で<b>設定ファイル</b>に残り、次に起動したときに戻ります。複数の設定を名前で分けて、選び直すこともできます。</p>' +
+          '<ul><li>書くときは<b>一時ファイルに書き切ってから入れ替える</b>ので、途中で落ちても元の設定は壊れない</li>' +
+          '<li>保存・ダークモードなどは、ほかのツールと<b>同じ共通部品</b></li></ul>',
+        detail:
+          '<p>複数のツールで使い回すクラスです。FileArranger の <code>csproj</code> が、必要なファイルだけを <code>&lt;Compile Include="..\\..\\_Common\\…"&gt;</code> + <code>&lt;Link&gt;</code> で取り込みます。</p><table>' +
+          '<tr><th>ファイル</th><th>主なクラス</th></tr>' +
+          '<tr><td>StandardTemplateClass.cs</td><td><code>StcUtils</code>(パス・プロセス)、<code>StcFileInputOutput</code>(<code>MoveDirectory</code> / <code>EnsureDirectory</code> …)、<code>GenericProfile</code></td></tr>' +
+          '<tr><td>ProcessMemory.cs</td><td><code>StcProcessMemory</code>(元に戻す用スタック)</td></tr>' +
+          '<tr><td>Wpf/WpfSaveRestore.cs</td><td><code>WpfSaveRestore</code>(入力欄の値を登録→保存/復元)</td></tr>' +
+          '<tr><td>Wpf/WpfProfile.cs / WpfControlUtils.cs</td><td>設定ファイル一覧・保存ダイアログ / コンボ・リスト操作</td></tr>' +
+          '<tr><td>Wpf/WpfPathDropControls.cs</td><td><code>TextBoxEx</code> / <code>ComboBoxEx</code>(パスのドロップ)</td></tr>' +
+          '<tr><td>JsonFileStorage.cs / AtomicFile.cs</td><td>JSONの保存/読込 / 一時ファイル経由の安全な書込</td></tr>' +
+          '<tr><td>UserDataLocation.cs ほか</td><td>データ保存先(<code>DataFolder.txt</code>)と、変更メニュー(<code>WpfDataFolderMenu</code>)</td></tr>' +
+          '<tr><td>Wpf/WpfDarkTheme.cs</td><td><code>WpfDarkTheme</code>(ダークモード。<code>App</code> が <code>Install</code>、<code>MainWindow</code> が <code>AttachSystemMenu</code> でシステムメニューに切り替え項目を足す。設定はこのPCのレジストリに覚え、Essentials の他ツールと共通)</td></tr></table>' +
+          '<p>共通部品と、外部のライブラリへのつながりです。</p><ul>' +
+          '<li><code>Utils</code> は <code>StcUtils</code> を継承、<code>FileSorter</code> / <code>ProcessMemoryExtensions</code> は <code>StcProcessMemory</code> を使う</li>' +
+          '<li>設定の保存: <code>MainWindow</code> → <code>WpfSaveRestore</code> → <code>GenericProfile</code> → <code>JsonFileStorage</code> → <code>AtomicFile</code>、保存先は <code>UserDataLocation</code></li>' +
+          '<li><code>JsonFileStorage</code> → <b>Newtonsoft.Json</b>、保存先変更ダイアログ → <b>WindowsAPICodePack-Shell</b>、<code>Logic.ChangeWide2Narrow</code> → <b>Microsoft.VisualBasic</b></li>' +
+          '<li>MoveFile の別スレッドは <b>BackgroundWorker</b>(.NET)</li>' +
+          '<li><code>App</code> → <code>StcWpfExceptionGuard</code>・<code>WpfDarkTheme.Install</code>、<code>MainWindow</code> → <code>WpfDarkTheme.AttachSystemMenu</code></li>' +
+          '<li><code>DirectoryScanner</code> → <code>kernel32</code> の <code>FindFirstFileEx</code>(P/Invoke)と <code>Parallel.ForEach</code>(.NET)</li></ul>' +
+          '<p>テスト(<code>FileArranger.Tests</code>)は <code>InternalsVisibleTo</code> で内部クラスを直接呼びます。</p>',
+      },
+      {
+        title: 'テスト：画面を開かずに確かめる',
+        nodes: ['logic', 'sorter', 'mover', 'history', 'scan'],
+        html:
+          '<p>名前の決め方などは<b>画面を知らない部品</b>なので、テストから直接呼べます。<b>123件</b>のテストがあります。</p>' +
+          '<ul><li>リネームや復元は、<b>一時フォルダに本物のファイル</b>を作って確かめる</li><li>本物の設定やフォルダには触らない</li></ul>',
+        detail:
+          '<p>画面から切り離した、このアプリだけの規則と部品です(<code>InternalsVisibleTo</code> でテストから呼べる)。</p><table>' +
+          '<tr><th>クラス</th><th>責務</th></tr>' +
+          '<tr><td><code>Logic</code></td><td>static。番号のゼロ埋め(<code>ToPaddedNumberString</code>)、末尾番号の付け替え(<code>ReplaceRearNumber</code>)、全角→半角、区切り文字より前の切り出し、<code>GetAddCount</code>、<code>DeleteDuplicate</code>、番号の自動検索(<code>ExtractRearNumberString</code> / <code>ExtractRearNumber</code>)、OR検索(<code>MatchesAnyWord</code>)、表示階層(<code>GetAncestorName</code> / <code>GetNamesAtLevel</code>)、振り分け名(<code>GetPartitionDestName</code>)</td></tr>' +
+          '<tr><td><code>DirectoryScanner</code></td><td>MoveDir 専用。<code>FindFirstFileEx</code> でフォルダを1回だけ読み、階層ごとに並列(最大16)で「直下にファイルがあるフォルダ」を集める。リンクは辿らず、長いパス対応</td></tr>' +
+          '<tr><td><code>Utils : StcUtils</code></td><td>重複回避(<code>AvoidFolderNameConflict</code> / <code>AvoidFileNameConflict</code>)、大文字小文字だけ違う改名(<code>RenameDirectory</code>)、一覧の行検索(<code>FindRow</code>)</td></tr>' +
+          '<tr><td><code>FileSorter</code></td><td>フォルダ内を <code>000.ext</code>… に連番リネーム(2段階)。<code>Restore</code> で元に戻す</td></tr>' +
+          '<tr><td><code>ProcessMemoryExtensions</code></td><td>履歴を逆順に戻す <code>RestoreLastBatch</code>(拡張メソッド)</td></tr>' +
+          '<tr><td><code>ListViewRow</code></td><td>一覧の1行(<code>row[0]</code>…)。値を書き換えると画面にも反映(INotifyPropertyChanged)</td></tr>' +
+          '<tr><td><code>WorkerParams.cs</code></td><td><code>MoveFileWorkerParam</code> / <code>PartitionWorkerParam</code>。別スレッドへ渡す値のまとまり</td></tr>' +
+          '<tr><td><code>WpfControlHelper</code></td><td>選択行の取得・列の一括設定・コンボからの検索</td></tr></table>' +
+          '<table><tr><th>テスト(<code>Tests/FileArranger.Tests</code>)</th><th>件数</th></tr>' +
+          '<tr><td><code>LogicTests</code></td><td>39</td></tr><tr><td><code>UtilsTests</code></td><td>24</td></tr><tr><td><code>SaveRestoreTests</code></td><td>18</td></tr><tr><td><code>FileSorterTests</code></td><td>12</td></tr><tr><td><code>WpfControlHelperTests</code></td><td>11</td></tr><tr><td><code>MoveDirectoryTabTests</code></td><td>8</td></tr><tr><td><code>ProcessMemoryTests</code></td><td>6</td></tr><tr><td><code>RenameDirectoryTabTests</code></td><td>5</td></tr></table>',
+      },
+      {
+        title: 'ファイル一覧とビルド',
+        html:
+          '<p>部品とソースファイルの対応は、下の「くわしく」にあります。</p>',
+        detail:
+          '<table><tr><th>ファイル</th><th>役割</th></tr>' +
+          '<tr><td><code>App.xaml(.cs)</code></td><td>起動。例外の受け皿とダークモード</td></tr>' +
+          '<tr><td><code>MainWindow.xaml(.cs)</code></td><td>6つのタブの画面、共通処理、設定、Common タブ</td></tr>' +
+          '<tr><td><code>MainWindow.MoveDirectory.cs</code> / <code>.RenameDirectory.cs</code> / <code>.SortFile.cs</code> / <code>.MoveFile.cs</code> / <code>.PartitionFile.cs</code></td><td>タブごとの処理</td></tr>' +
+          '<tr><td><code>Logic.cs</code> / <code>Utils.cs</code></td><td>名前の決め方 / 同じ名前をよける・フォルダの改名</td></tr>' +
+          '<tr><td><code>DirectoryScanner.cs</code> / <code>FileSorter.cs</code></td><td>速いリストアップ / 連番リネーム</td></tr>' +
+          '<tr><td><code>ProcessMemoryExtensions.cs</code></td><td>1回分をまとめて復元</td></tr>' +
+          '<tr><td><code>ListViewRow.cs</code> / <code>WorkerParams.cs</code> / <code>WpfControlHelper.cs</code></td><td>一覧の1行 / 別スレッドへ渡す値 / 一覧の操作</td></tr>' +
+          '<tr><td><code>FileArranger.csproj</code></td><td>旧形式・.NET Framework 4.0(Client Profile)。<code>_Common</code> のファイルをリンク</td></tr></table>' +
+          '<p>旧形式の csproj なので、ビルドは Visual Studio の MSBuild で <code>FileArranger.sln</code> を Release に。</p>',
+      },
+    ],
   });
-
-  function step(title, html, cam, focus, show, update) {
-    return { title: title, html: html, camera: cam, _focus: focus, _show: show, update: update };
-  }
-  var CAM_ALL = { pos: [0, 19, 38], target: [0, 6, -2] };
-  function camLayer(li) { var L = LY[li]; return { pos: [0, L.y + 11, L.z + 29], target: [0, L.y + 0.5, L.z] }; }
-  function depShow() { return [].concat(DEPS.ui, DEPS.low, DEPS.ext); }
-  function layerFocus(li) { return function () { return ALL[li]; }; }
-
-  STEPS.push(step('5つの層で出来ている',
-    '<p>FileArranger は、<b>画面 → アプリ固有のロジック → 共通部品 → 外部ライブラリ</b>と、下に向かって依存する層構造です。階段状の図の、<b>上が呼ぶ側・下が呼ばれる側</b>です。</p><ul>' +
-    '<li><b>L4 入口</b>: <code>App</code>(起動時に例外の受け皿を設置)</li>' +
-    '<li><b>L3 画面</b>: <code>MainWindow</code>。タブごとに partial class のファイルを分割</li>' +
-    '<li><b>L2 アプリ固有のロジック</b>: <code>Logic</code> / <code>Utils</code> / <code>DirectoryScanner</code> / <code>FileSorter</code> など</li>' +
-    '<li><b>L1 共通部品 <code>_Common</code></b>: 複数のツールで共有。<b>dll ではなく、csproj の <code>&lt;Link&gt;</code> でソースを取り込む</b></li>' +
-    '<li><b>L0</b>: .NET Framework(WPF)・NuGet・テスト</li></ul>' +
-    '<p class="gg-note">ドラッグで回転・ホイールで拡大縮小できます。「次へ」で層ごとに寄ります。</p>',
-    CAM_ALL, null, null, function (g, t) {
-      for (var i = 0; i < 5; i++) { var id = 'slab' + i; g.get(id); }
-    }));
-  STEPS.push(step('入口と画面(L4 / L3)',
-    '<p><code>App.OnStartup</code> が <code>StcWpfExceptionGuard.Install</code> で未処理例外の受け皿を付けてから、<code>MainWindow</code> が開きます。</p>' +
-    '<p><b>MainWindow</b> は1つの <code>partial class</code> を、タブごとのファイルに分けています。</p><table>' +
-    '<tr><th>ファイル</th><th>担当</th></tr>' +
-    '<tr><td>MainWindow.xaml</td><td>6つのタブの画面定義</td></tr>' +
-    '<tr><td>MainWindow.xaml.cs</td><td>起動・設定の保存/読込・ダークモードとデータ保存先のメニュー(システムメニュー)・共通処理(<code>ListupInto</code>、「N / M 選択中」の表示など)・Common タブ</td></tr>' +
-    '<tr><td>.MoveDirectory.cs</td><td>MoveDir タブ(表示階層・移動・削除)</td></tr><tr><td>.RenameDirectory.cs</td><td>RenameDir タブ(番号の自動/手動検索・結合文字のOR検索)</td></tr>' +
-    '<tr><td>.SortFile.cs</td><td>SortFileName タブ</td></tr><tr><td>.MoveFile.cs</td><td>MoveFile タブ</td></tr><tr><td>.PartitionFile.cs</td><td>PartitionFile タブ</td></tr></table>' +
-    '<p>画面側が持つ主な部品: <code>_fio</code>(StcFileInputOutput)、<code>_util</code>(Utils)、<code>_sorter</code>(FileSorter)、<code>_renameDirMemory</code>(履歴)、<code>SaveRestore</code>(設定)、<code>BackgroundWorker</code> ×2(mf/pf)。</p>',
-    { pos: [0, 21, 14], target: [0, 10.2, -6.5] }, function () { return ALL[3].concat(ALL[4]); }, null, function (g, t) { g.pulse(g.get('u-main'), t, 0.05); }));
-  STEPS.push(step('アプリ固有のロジック(L2)',
-    '<p>画面から切り離した、このアプリだけの規則と部品です(<code>InternalsVisibleTo</code> でテストから呼べる)。</p><table>' +
-    '<tr><th>クラス</th><th>責務</th></tr>' +
-    '<tr><td><code>Logic</code></td><td>static。番号のゼロ埋め(<code>ToPaddedNumberString</code>)、末尾番号の付け替え(<code>ReplaceRearNumber</code>)、全角→半角、区切り文字より前の切り出し、<code>GetAddCount</code>、<code>DeleteDuplicate</code>、番号の自動検索(<code>ExtractRearNumberString</code> / <code>ExtractRearNumber</code>)、OR検索(<code>MatchesAnyWord</code>)、表示階層(<code>GetAncestorName</code> / <code>GetNamesAtLevel</code>)、振り分け名(<code>GetPartitionDestName</code>)</td></tr>' +
-    '<tr><td><code>DirectoryScanner</code></td><td>MoveDir 専用。<code>FindFirstFileEx</code> でフォルダを1回だけ読み、階層ごとに並列(最大16)で「直下にファイルがあるフォルダ」を集める。リンクは辿らず、長いパス対応</td></tr>' +
-    '<tr><td><code>Utils : StcUtils</code></td><td>重複回避(<code>AvoidFolderNameConflict</code> / <code>AvoidFileNameConflict</code>)、大文字小文字だけ違う改名(<code>RenameDirectory</code>)、一覧の行検索(<code>FindRow</code>)</td></tr>' +
-    '<tr><td><code>FileSorter</code></td><td>フォルダ内を <code>000.ext</code>… に連番リネーム(2段階)。<code>Restore</code> で元に戻す</td></tr>' +
-    '<tr><td><code>ProcessMemoryExtensions</code></td><td>履歴を逆順に戻す <code>RestoreLastBatch</code>(拡張メソッド)</td></tr>' +
-    '<tr><td><code>ListViewRow</code></td><td>一覧の1行(<code>row[0]</code>…)。値を書き換えると画面にも反映(INotifyPropertyChanged)</td></tr>' +
-    '<tr><td><code>WorkerParams.cs</code></td><td><code>MoveFileWorkerParam</code> / <code>PartitionWorkerParam</code>。別スレッドへ渡す値のまとまり</td></tr>' +
-    '<tr><td><code>WpfControlHelper</code></td><td>選択行の取得・列の一括設定・コンボからの検索</td></tr></table>',
-    camLayer(2), layerFocus(2), null, function (g, t) { g.pulse(g.get('a-logic'), t, 0.05); }));
-  STEPS.push(step('共通部品 _Common(L1)',
-    '<p>複数のツールで使い回すクラスです。FileArranger の <code>csproj</code> が、必要なファイルだけを <code>&lt;Compile Include="..\\..\\_Common\\…"&gt;</code> + <code>&lt;Link&gt;</code> で取り込みます。</p><table>' +
-    '<tr><th>ファイル</th><th>主なクラス</th></tr>' +
-    '<tr><td>StandardTemplateClass.cs</td><td><code>StcUtils</code>(パス・プロセス)、<code>StcFileInputOutput</code>(<code>MoveDirectory</code> / <code>EnsureDirectory</code> …)、<code>GenericProfile</code></td></tr>' +
-    '<tr><td>ProcessMemory.cs</td><td><code>StcProcessMemory</code>(元に戻す用スタック)</td></tr>' +
-    '<tr><td>Wpf/WpfSaveRestore.cs</td><td><code>WpfSaveRestore</code>(入力欄の値を登録→保存/復元)</td></tr>' +
-    '<tr><td>Wpf/WpfProfile.cs / WpfControlUtils.cs</td><td>設定ファイル一覧・保存ダイアログ / コンボ・リスト操作</td></tr>' +
-    '<tr><td>Wpf/WpfPathDropControls.cs</td><td><code>TextBoxEx</code> / <code>ComboBoxEx</code>(パスのドロップ)</td></tr>' +
-    '<tr><td>JsonFileStorage.cs / AtomicFile.cs</td><td>JSONの保存/読込 / 一時ファイル経由の安全な書込</td></tr>' +
-    '<tr><td>UserDataLocation.cs ほか</td><td>データ保存先(<code>DataFolder.txt</code>)と、変更メニュー(<code>WpfDataFolderMenu</code>)</td></tr>' +
-    '<tr><td>Wpf/WpfDarkTheme.cs</td><td><code>WpfDarkTheme</code>(ダークモード。<code>App</code> が <code>Install</code>、<code>MainWindow</code> が <code>AttachSystemMenu</code> でシステムメニューに切り替え項目を足す。設定はこのPCのレジストリに覚え、Essentials の他ツールと共通)</td></tr></table>',
-    camLayer(1), layerFocus(1), null, function (g, t) { g.pulse(g.get('c-wsr'), t, 0.05); }));
-  STEPS.push(step('依存の向き① 画面 → ロジック',
-    '<p>各タブのファイルが、どの部品を使うかの主な線です(矢印は「使う」向き)。</p><ul>' +
-    '<li>RenameDir・PartitionFile → <code>Logic</code>(名前の組み立て)、<code>ListViewRow</code>(一覧の行)、<code>WpfControlHelper</code></li>' +
-    '<li>MoveDir・MoveFile・RenameDir・PartitionFile → <code>Utils</code>(重複回避)</li>' +
-    '<li>MoveDir → <code>DirectoryScanner</code>(リストアップ)</li>' +
-    '<li>SortFileName → <code>FileSorter</code></li>' +
-    '<li>RenameDir → <code>ProcessMemoryExtensions</code>(復元)</li>' +
-    '<li>MoveFile・PartitionFile → <code>WorkerParams</code>(別スレッドへの受け渡し)</li></ul>' +
-    '<p>ロジック側(<code>Logic</code> など)は画面を知りません。だから画面なしでテストできます。</p>',
-    { pos: [0, 15, 28], target: [0, 7.5, -2] }, function () { return ALL[3].concat(ALL[2], DEPS.ui, ['ln3', 'ln2']); }, function () { return DEPS.ui; }));
-  STEPS.push(step('依存の向き② 共通部品と外部',
-    '<p>下の層への線です。</p><ul>' +
-    '<li><code>Utils</code> は <code>StcUtils</code> を継承、<code>FileSorter</code> / <code>ProcessMemoryExtensions</code> は <code>StcProcessMemory</code> を使う</li>' +
-    '<li>設定の保存: <code>MainWindow</code> → <code>WpfSaveRestore</code> → <code>GenericProfile</code> → <code>JsonFileStorage</code> → <code>AtomicFile</code>、保存先は <code>UserDataLocation</code></li>' +
-    '<li><code>JsonFileStorage</code> → <b>Newtonsoft.Json</b>、保存先変更ダイアログ → <b>WindowsAPICodePack-Shell</b>、<code>Logic.ChangeWide2Narrow</code> → <b>Microsoft.VisualBasic</b></li>' +
-    '<li>MoveFile の別スレッドは <b>BackgroundWorker</b>(.NET)</li>' +
-    '<li><code>App</code> → <code>StcWpfExceptionGuard</code>・<code>WpfDarkTheme.Install</code>、<code>MainWindow</code> → <code>WpfDarkTheme.AttachSystemMenu</code></li>' +
-    '<li><code>DirectoryScanner</code> → <code>kernel32</code> の <code>FindFirstFileEx</code>(P/Invoke)と <code>Parallel.ForEach</code>(.NET)</li></ul>' +
-    '<p>テスト(<code>FileArranger.Tests</code>)は <code>InternalsVisibleTo</code> で内部クラスを直接呼びます。</p>',
-    { pos: [0, 17, 32], target: [0, 5, 0] }, function () { return [].concat(ALL[4], ALL[3], ALL[2], ALL[1], ALL[0], DEPS.low, DEPS.ext, ['ln0', 'ln1', 'ln2', 'ln3', 'ln4']); }, function () { return [].concat(DEPS.low, DEPS.ext); }));
-  STEPS.push(step('1回の操作を追う: 「リネーム実行」',
-    '<p>RenameDir の「リネーム実行」が、層をどう降りて戻ってくるかを玉が辿ります。</p><ol>' +
-    '<li><b>L3</b> <code>ExecuteRenameFolder</code>: 選択行ごとに変更前/変更後のパスを作る</li>' +
-    '<li><b>L2</b> <code>Utils.AvoidFolderNameConflict</code>: 同名があれば接尾辞で回避</li>' +
-    '<li><b>L1</b> <code>StcFileInputOutput.MoveDirectory</code>: フォルダを移動(改名)</li>' +
-    '<li><b>L0</b> <code>System.IO</code>: 実際のファイル操作</li>' +
-    '<li><b>L1</b> <code>StcProcessMemory.AddRestoreItem</code>: 「元に戻す」用に記録</li>' +
-    '<li><b>L3</b> <code>ListupRenameTargetDirectory</code>: 一覧を取り直す</li></ol>' +
-    '<p class="gg-note">1回の実行が終わると <code>IncrementSerialNumber</code> で「1回分」を確定します。</p>',
-    { pos: [0, 19, 38], target: [0, 5.5, 0] }, function () { return ['slab0', 'slab1', 'slab2', 'slab3', 'ln0', 'ln1', 'ln2', 'ln3', 'tok', 'u-rd', 'a-utils', 'c-stc', 'x-net', 'c-pm']; }, function () { return ['tok']; },
-    function (g, t) {
-      var n = TRACE.length, seg = 1.7, T = n * seg, tt = t % T, i = Math.floor(tt / seg), k = g.phase(tt - i * seg, 0.35, 1.0);
-      var a = P(TRACE[i][0], 2.2), b = P(TRACE[(i + 1) % n][0], 2.2);
-      g.arcPos('tok', a, b, k, 1.2);
-      g.pulse(g.get(TRACE[i][0]), t, 0.06);
-      if (g._traceIdx !== i) { g._traceIdx = i; g.setLabel(tokLabel, TRACE[i][1], { size: 0.4, bg: '#000000c8', color: '#ffe38a' }); }
-    }));
-  STEPS[STEPS.length - 1].enter = function (g) { g._traceIdx = -1; };
 })();
 </script>
 </body>

@@ -8,119 +8,107 @@
 <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
 <script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/controls/OrbitControls.js"></script>
 <script src="../lib/guide.js"></script>
+<script src="../lib/arch-scene.js"></script>
 </head>
 <body>
 <script>
 (function () {
   var C = GameGuide.colors;
-  // 層(上ほど利用者に近い)
-  var LAYER = {
-    ui:     { y: 18, color: C.me,      name: '画面層\n(MainWindow・App)' },
-    scan:   { y: 13, color: C.server,  name: '探す・読む層\n(Scanner)' },
-    count:  { y: 8,  color: C.good,    name: '行を分ける層\n(LineCounter)' },
-    lang:   { y: 3,  color: C.gold,    name: '言語の定義\n(LanguageDefs)' },
-    common: { y: -2, color: C.data,    name: '共通部品\n(_Common)' },
-    ext:    { y: -7, color: C.neutral, name: '外部ライブラリ・OS' }
-  };
-  // 部品の配置。[id, 表示名, 層, x, z]
-  var CLS = [
-    ['app', 'App.xaml(.cs)\n(例外ガード・ダーク・\n引数を対象に)', 'ui', -11, 0],
-    ['main', 'MainWindow.xaml(.cs)\n(画面)\nCountButton_Click\nShowResults / Steps', 'ui', -3, 0],
-    ['rowv', 'RowView\n(表の1行)', 'ui', 5, 0],
-    ['sett', 'Settings\n(settings.json)', 'ui', 12, 0],
 
-    ['opt', 'ScanOptions\n(対象・言語・除外・\nmin・サイズ上限)', 'scan', -11, 0],
-    ['scanner', 'Scanner\nEnumerateFiles / Walk\nCount(Parallel.ForEach)', 'scan', -3, 0],
-    ['frs', 'FileResult\nScanReport\n(件数・除外の内訳)', 'scan', 5.5, 0],
-
-    ['lc', 'LineCounter\nCount(文字を1回なぞる)\nFindOpener / EndLine', 'count', -8, 0],
-    ['read', 'LineCounter.ReadText\n(BOM → UTF-8 →\nShift_JIS・NUL判定)', 'count', 0, 0],
-    ['cnt', 'LineCount\n(Total / Code /\nComment / Blank)', 'count', 8, 0],
-
-    ['langs', 'Languages\nAll / FromExtension\n/ FromPath', 'lang', -8, 0],
-    ['def', 'LanguageDef\n(名前・拡張子・Openers)', 'lang', 0, 0],
-    ['opn', 'Opener / TokenKind\n(行コメント・ブロック・文字列)', 'lang', 8.5, 0],
-
-    ['dark', 'WpfDarkTheme', 'common', -8, 0],
-    ['udl', 'UserDataLocation\n(保存先)', 'common', 0, 0],
-    ['guard', 'StcWpfExceptionGuard\n(想定外の例外を表示)', 'common', 8, 0],
-
-    ['par', 'System.Threading.Tasks\n(Task.Run / Parallel)', 'ext', -11, 0],
-    ['json', 'System.Text.Json\n(設定)', 'ext', -4, 0],
-    ['enc', 'System.Text.Encoding\n(UTF-8・CP932)', 'ext', 3, 0],
-    ['win', 'Microsoft.Win32\n(OpenFolderDialog /\nSaveFileDialog)', 'ext', 10.5, 0]
-  ];
-  var POS = {};
-  CLS.forEach(function (c) { POS[c[0]] = [c[3], LAYER[c[2]].y + 0.5, c[4]]; });
-  function top(id) { var p = POS[id]; return [p[0], p[1] + 0.45, p[2]]; }
-
-  // 依存の矢印 [from, to, 色]。「呼ぶ側 → 呼ばれる側」
-  var DEPS = [
-    ['app', 'main', C.gold], ['app', 'guard', '#7ef0ff'], ['app', 'dark', '#7ef0ff'],
-    ['main', 'scanner', C.gold], ['main', 'opt', '#b8b2d6'], ['main', 'rowv', '#b8b2d6'], ['main', 'sett', '#7ef0ff'], ['main', 'win', '#b8b2d6'],
-    ['sett', 'json', '#b8b2d6'], ['sett', 'udl', '#7ef0ff'], ['main', 'dark', '#7ef0ff'],
-    ['scanner', 'opt', '#5ee6a8'], ['scanner', 'frs', '#5ee6a8'], ['scanner', 'lc', C.gold], ['scanner', 'read', C.gold], ['scanner', 'langs', '#ffd166'], ['scanner', 'par', '#b8b2d6'],
-    ['lc', 'cnt', '#5ee6a8'], ['lc', 'def', '#ffd166'], ['read', 'enc', '#b8b2d6'],
-    ['langs', 'def', '#ffd166'], ['def', 'opn', '#ffd166']
-  ];
-
-  GameGuide.start({
+  ArchScene.start({
     title: 'StepCounter 内部設計',
-    back: 'index.html',
-    subtitle: '層構造・クラスと関数の責務・依存の向き(実際の名前)',
-    camera: { pos: [0, 24, 46], target: [0, 5.5, 0] },
-    floor: false,
-
-    build: function (g) {
-      g.controls.maxDistance = 120;
-      Object.keys(LAYER).forEach(function (k) {
-        var Lr = LAYER[k];
-        g.plate({ id: 'L-' + k, size: [34, 4.4], pos: [0, Lr.y - 0.02, 0], color: '#2d2944', opacity: 0.55, emissive: Lr.color, emissiveIntensity: 0.12 });
-        g.label(Lr.name, [-18.6, Lr.y + 0.9, 0], { id: 'Ln-' + k, size: 0.34, bg: '#000000aa', color: Lr.color, border: Lr.color });
-      });
-      CLS.forEach(function (c) {
-        var Lr = LAYER[c[2]];
-        g.box({
-          id: c[0], size: [5.6, 0.9, 1.9], pos: [c[3], Lr.y + 0.45, c[4]], color: '#2d2944', emissive: Lr.color, emissiveIntensity: 0.32,
-          radius: 0.1, edgeColor: Lr.color, label: c[1], labelSize: 0.26, labelOffset: [0, 1.05, 0], labelBg: '#000000aa'
-        });
-      });
-      DEPS.forEach(function (d) {
-        g.arrow(top(d[0]), top(d[1]), { id: 'dep-' + d[0] + '-' + d[1], color: d[2], lift: 0.5, head: 0.22, radius: 0.03 });
-      });
-
-      // 画面を止めない工夫(手順2でだけ見せる)
-      g.flow(top('main'), top('scanner'), { id: 'thr-1', color: C.gold, lift: 2.0, count: 6, size: 0.12 });
-      g.flow(top('scanner'), top('main'), { id: 'thr-2', color: C.data, lift: 3.2, count: 6, size: 0.12 });
-      g.label('Task.Run で別スレッドへ\n(探す → 数える の2回)', [-9, 17.5, -2], { id: 'thr-l1', size: 0.32, color: C.gold, bg: '#000000cc' });
-      g.label('結果は await で画面スレッドに戻る\n(進み具合は Progress<int>)', [3, 21.5, -2], { id: 'thr-l2', size: 0.32, color: C.data, bg: '#000000cc' });
-
-      // テスト(手順5でだけ見せる)
-      g.box({ id: 'tests', size: [6.4, 1.2, 2.6], pos: [25, 8.6, 0], color: '#2d2944', emissive: C.gold, emissiveIntensity: 0.35, radius: 0.1, edgeColor: C.gold,
-        label: 'StepCounter.Tests (MSTest 19件)\nLineCounterTests: 行の分類\nScannerTests: 一時フォルダで\n本物のファイルを数える', labelSize: 0.3, labelOffset: [0, 2.0, 0], labelBg: '#000000cc' });
-      g.arrow([21.7, 8.9, 0], [10, 8.9, 0], { id: 'dep-tests', color: C.gold, lift: 2.4, head: 0.25, label: '直接呼ぶ', labelSize: 0.32 });
-    },
+    subtitle: 'フォルダを入れてから「ステップ数」の表が出るまで、どの部品がどう働くか',
+    zones: [{ id: 'app', label: '🔢 StepCounter の中', x: -4, z: -1, w: 29, d: 28 }],
+    nodes: [
+      ['settings', -27, -11, '⚙️ 設定ファイル\nsettings.json', C.neutral],
+      ['user', -27, -1, '🧑 使う人', C.me],
+      ['out', -27, 9, '📄 CSV・\nクリップボード', C.data],
+      ['main', -15, -1, '🪟 画面と表\nMainWindow', C.third],
+      ['scan', -4, -11, '🔍 ファイルを探す\nScanner', C.good],
+      ['report', -4, -1, '📊 数えた結果\nScanReport', C.gold],
+      ['lang', -4, 9, '📚 23言語の目印\nLanguageDefs', C.gold],
+      ['read', 7, -3, '📖 文字にする\nReadText', C.gold],
+      ['count', 7, 9, '🧮 行を3つに分ける\nLineCounter', '#ff8fb1'],
+      ['files', 19, -11, '📁 ソースコード', C.data],
+    ],
+    links: [
+      ['drop', 'user', 'main', 'フォルダを入れる', C.me],
+      ['start', 'main', 'scan', '対象と条件', C.third],
+      ['look', 'files', 'scan', '名前だけ見る', C.data],
+      ['pass', 'scan', 'read', '数えるファイル', C.good],
+      ['open', 'files', 'read', '中身を読む', C.data],
+      ['text', 'read', 'count', '文字', C.gold],
+      ['marks', 'lang', 'count', 'コメントの印', C.gold],
+      ['put', 'count', 'report', '行数', '#ff8fb1'],
+      ['table', 'report', 'main', '表にする', C.gold],
+      ['prog', 'scan', 'main', '何件目か', C.good, 4.0],
+      ['csv', 'main', 'out', '保存・コピー', C.third],
+      ['load', 'settings', 'main', '前回の設定', C.neutral],
+      ['save', 'main', 'settings', '閉じるときに保存', C.third, 4.0],
+    ],
 
     steps: [
       {
-        title: '0. 全体像: 6つの層',
-        camera: { pos: [0, 24, 46], target: [0, 5.5, 0] },
-        update: function (g, t) { g.pulse('scanner', t, 0.04); },
+        title: '全体像：どんな部品でできている？',
         html:
-          '<p>StepCounter は C# / WPF(.NET 10・x64)の小さなツールです。<b>画面</b>・<b>ファイルを探して読む処理</b>・<b>行を3種類に分ける処理</b>・<b>言語ごとの目印の定義</b>を分けてあり、<b>上の層は下の層を呼ぶだけ</b>(矢印は「呼ぶ側 → 呼ばれる側」)です。</p>' +
+          '<p>「<b>探す → 読む → 分ける → 表にする</b>」を、別々の部品が受け持ちます。</p>' +
+          '<table><tr><th>色</th><th>役割</th></tr>' +
+          '<tr><td>🟣 画面</td><td>条件を決める・表に出す</td></tr>' +
+          '<tr><td>🟢 探す</td><td>数えるファイルだけを集める</td></tr>' +
+          '<tr><td>🟡 読み取り・データ</td><td>文字にする／言語の目印／結果</td></tr>' +
+          '<tr><td>🩷 分ける</td><td>コード・コメント・空行に分ける</td></tr>' +
+          '<tr><td>🔵 外</td><td>ソースコードと、書き出し先</td></tr></table>' +
+          '<p>次のステップから、<b>白い荷物</b>が処理の順に運ばれます。</p>',
+        detail:
+          '<p>StepCounter は C# / WPF(.NET 10・x64)の小さなツールです。<b>画面</b>・<b>ファイルを探して読む処理</b>・<b>行を3種類に分ける処理</b>・<b>言語ごとの目印の定義</b>を分けてあり、呼ぶのは<b>画面 → 探す・読む → 行を分ける → 言語の定義</b>の向きだけです。</p>' +
           '<table><tr><th>層</th><th>中身</th></tr>' +
           '<tr><td>画面層</td><td><code>MainWindow</code>(画面と、表・CSV・設定)、<code>App</code>(起動)、<code>RowView</code>(表の1行)、<code>Settings</code></td></tr>' +
           '<tr><td>探す・読む層</td><td><code>Scanner</code>(ファイルを集める・並列に数える)と、その入出力 <code>ScanOptions</code> / <code>FileResult</code> / <code>ScanReport</code></td></tr>' +
           '<tr><td>行を分ける層</td><td><code>LineCounter</code>(文字をなぞって行を分類・文字コード判定)と <code>LineCount</code></td></tr>' +
-          '<tr><td>言語の定義</td><td><code>Languages</code>(24言語の一覧と拡張子の索引)・<code>LanguageDef</code>・<code>Opener</code></td></tr>' +
+          '<tr><td>言語の定義</td><td><code>Languages</code>(23言語の一覧と拡張子の索引)・<code>LanguageDef</code>・<code>Opener</code></td></tr>' +
           '<tr><td>共通部品</td><td>Essentials の他のツールと共有する <code>_Common</code>(ダークモード・保存先・例外ガード)</td></tr>' +
           '<tr><td>外部</td><td>.NET の標準部品だけ(NuGet の追加パッケージはなし)</td></tr></table>',
       },
       {
-        title: '1. 画面層: MainWindow',
-        camera: { pos: [0, 25, 30], target: [0, 16.5, 0] },
-        focus: ['app', 'main', 'rowv', 'sett', 'dark', 'guard', 'win', 'L-ui', 'Ln-ui'],
+        title: '① 探す：中身を開く前に絞る',
+        run: ['drop', 'start', 'look', 'pass'],
         html:
+          '<p>まず<b>ファイル名だけ</b>を見て、数えるものを選びます。中身はまだ読まないので、すぐ終わります。</p>' +
+          '<ul><li>拡張子で言語を決め、<b>選んだ言語だけ</b>残す</li>' +
+          '<li>「node_modules」や「bin」など、<b>自分で書いていないもの</b>のフォルダには入らない</li>' +
+          '<li>同じファイルが2回入っても、数えるのは1回</li></ul>',
+        detail:
+          '<table><tr><th>関数</th><th>役目</th></tr>' +
+          '<tr><td><code>EnumerateFiles(options)</code></td><td>対象を順に見て、ファイルなら言語だけ確かめて入れる(<b>自分で選んだファイルには、フォルダ除外・min の除外は掛けない</b>)。フォルダなら <code>Walk</code>。同じパスは <code>HashSet</code> で1回だけ</td></tr>' +
+          '<tr><td><code>Walk(folder, ...)</code></td><td>フォルダの直下のファイルを見て、サブフォルダへ。<b>除くフォルダ名</b>・ジャンクション/シンボリックリンク(<code>ReparsePoint</code>)には入らない。アクセス拒否・IO エラーは飛ばして続ける</td></tr>' +
+          '<tr><td><code>Count(files, options, progress, token)</code></td><td>1ファイルずつ: 20MB 超 → <code>SkippedTooBig</code>、<code>ReadText</code> が null → <code>SkippedBinary</code>、読めない → <code>Failed</code>、それ以外は <code>LineCounter.Count</code></td></tr></table>' +
+          '<p><code>ScanOptions</code> は、対象・数える言語名・除くフォルダ名・サブフォルダ・min の除外・サイズ上限。<code>ScanReport</code> は結果のファイル一覧と、除いた件数の内訳です。<code>CancellationToken</code> は <code>Parallel.ForEach</code> に渡してあります(いまの画面からは使っていません)。</p>' +
+          '<p class="gg-files">📄 <code>Scanner.cs</code></p>',
+      },
+      {
+        title: '② 数える：読んで、行を3つに分ける',
+        run: ['open', 'text', 'marks', 'put'],
+        html:
+          '<p>ファイルを文字にして、<b>頭から1回だけなぞり</b>ながら、行を分けます。</p>' +
+          '<table><tr><td>コード行</td><td>コードが1文字でもある</td></tr><tr><td>コメント行</td><td>コメントだけ</td></tr><tr><td>空行</td><td>空白だけ</td></tr></table>' +
+          '<div class="gg-note">"http://…" の「//」は<b>文字列の中</b>なので、コメントにしません。順になぞるのは、これを見分けるためです。</div>',
+        detail:
+          '<p><b><code>LineCounter.Count(text, language)</code></b> は、文字を頭から1回だけなぞります。状態は「外」「行コメントの中」「ブロックコメントの中(入れ子の深さ付き)」「文字列の中」のどれか。</p>' +
+          '<ul><li>外にいるとき、<code>FindOpener</code> が言語の <code>Openers</code>(長い目印から順)と一致するか調べる。一致すれば、その種類の中に入る</li>' +
+          '<li>改行で <code>EndLine</code>: 空白以外が無ければ空行、コードがあればコード行、なければコメント行。行コメントと、改行をまたげない文字列は、ここで終わる</li>' +
+          '<li>文字列の中では、エスケープ(<code>\\</code>・PowerShell の <code>`</code>)・重ねた引用符(<code>@""</code>・VB)・閉じ(<code>"""</code> など)を見る</li>' +
+          '<li>目印のオプション: 行頭だけ有効(<code>REM</code>・Ruby の <code>=begin</code>)、直前が空白のときだけ(シェルの <code>#</code>。<code>$#</code> を除くため)、直前が英数字なら文字列にしない(C++ の <code>1\'000</code>)、行頭の三連引用符は docstring としてコメント</li></ul>' +
+          '<p><b><code>ReadText(path)</code></b>: BOM → UTF-8(厳密) → CP932。先頭8000バイトに NUL があれば <code>null</code>(バイナリ)。最後の改行がなくても最後の行は数える。</p>' +
+          '<div class="gg-note"><b>割り切り</b>: 正規表現リテラル(<code>/"/</code>)や C# の <code>$"{x["a"]}"</code> のような入れ子の引用符は見分けません。ずれても改行で立て直るので、誤差は1行ぶんです。</div>' +
+          '<p class="gg-files">📄 <code>LineCounter.cs</code></p>',
+      },
+      {
+        title: '③ 表に出す・持ち出す',
+        run: ['table', 'csv'],
+        html:
+          '<p>結果を<b>言語別</b>と<b>ファイル別</b>の表にします。表は CSV に保存したり、コピーして Excel に貼ったりできます。</p>' +
+          '<p>CSV には、Excel で<b>文字化けしないための印</b>（BOM）を付けています。</p>',
+        detail:
           '<p><b><code>App.OnStartup</code></b> が、例外ガードとダークモードを入れ、ソフトウェア描画に切り替え(小さな表だけの画面なので GPU は使わない)、起動の引数(<code>StepCounter.exe "パス"</code>)を対象に渡して <code>MainWindow</code> を開きます。</p>' +
           '<p><b><code>MainWindow</code></b></p>' +
           '<ul><li><code>AddTarget</code>: 存在するパスだけを、大文字小文字を区別せずに重複なしで対象に足す。ドラッグ＆ドロップ・ボタン・起動引数が全部ここへ</li>' +
@@ -132,11 +120,23 @@
           '<p class="gg-files">📄 <code>App.xaml.cs</code> / <code>MainWindow.xaml(.cs)</code> / <code>_Common/Wpf/WpfDarkTheme.cs</code> / <code>_Common/UserDataLocation.cs</code> / <code>_Common/StcWpfExceptionGuard.cs</code></p>',
       },
       {
-        title: '2. 画面を止めない工夫: スレッドと並列',
-        camera: { pos: [-2, 22, 32], target: [-2, 13, 0] },
-        show: ['thr-1', 'thr-2', 'thr-l1', 'thr-l2'],
-        focus: ['main', 'scanner', 'par', 'thr-1', 'thr-2', 'thr-l1', 'thr-l2'],
+        title: '④ チェックを変えても、数え直さない',
+        nodes: ['user', 'main', 'report'],
+        run: ['table'],
         html:
+          '<p>ファイルごとに<b>コード・コメント・空行の数を別々に</b>覚えています。</p>' +
+          '<p>だから「コメントを除く」に変えても、<b>覚えた数を足し直すだけ</b>。ファイルを読み直さずに、すぐ表が変わります。</p>' +
+          '<div class="gg-note">言語や「除くフォルダ名」を変えたときは、もう一度「カウントする」を押します。</div>',
+        detail:
+          '<p>チェックの <code>Checked</code> / <code>Unchecked</code> → <code>Include_Changed</code> → <code>ShowResults</code>。マウスでもキー操作でも同じように更新されます。足し算は <code>Steps(LineCount)</code>、結果は <code>_report</code>(<code>ScanReport</code>)に残してあります。</p>',
+      },
+      {
+        title: '⑤ 画面を止めない：別スレッドで並べて読む',
+        links: ['start', 'pass', 'open', 'prog'],
+        html:
+          '<p>探す・数える処理は、画面とは<b>別のスレッド</b>で動きます。画面には<b>何件終わったか</b>が戻ってきます。</p>' +
+          '<ul><li>何本も<b>同時に読む</b>ので、ファイルが多くても速い</li><li>同時に読むと順番がばらばらになるので、最後に<b>パス順に並べ直す</b></li></ul>',
+        detail:
           '<p>数える処理は時間がかかるので、<b>別スレッド</b>で動かします。</p>' +
           '<ol><li><code>CountButton_Click</code> は <code>await Task.Run(() =&gt; Scanner.EnumerateFiles(options))</code> でファイルを集め、続けて <code>await Task.Run(() =&gt; Scanner.Count(...))</code> で数えます。<code>Scanner</code> は画面を知りません</li>' +
           '<li><code>Scanner.Count</code> の中は <b><code>Parallel.ForEach</code></b>(最大でコア数ぶん)。ディスクの待ちが主なので、同時に読むほど速い</li>' +
@@ -145,42 +145,50 @@
           '<p class="gg-files">📄 <code>MainWindow.xaml.cs</code> の <code>CountButton_Click</code>、<code>Scanner.cs</code> の <code>Count</code></p>',
       },
       {
-        title: '3. 探す・読む層: Scanner',
-        camera: { pos: [-1, 18, 28], target: [-1, 11, 0] },
-        focus: ['scanner', 'opt', 'frs', 'langs', 'lc', 'read', 'L-scan', 'Ln-scan'],
+        title: '⑥ 言語を足すのは1行だけ',
+        nodes: ['lang', 'count', 'scan'],
+        links: ['marks'],
         html:
-          '<table><tr><th>関数</th><th>役目</th></tr>' +
-          '<tr><td><code>EnumerateFiles(options)</code></td><td>対象を順に見て、ファイルなら言語だけ確かめて入れる(<b>自分で選んだファイルには、フォルダ除外・min の除外は掛けない</b>)。フォルダなら <code>Walk</code>。同じパスは <code>HashSet</code> で1回だけ</td></tr>' +
-          '<tr><td><code>Walk(folder, ...)</code></td><td>フォルダの直下のファイルを見て、サブフォルダへ。<b>除くフォルダ名</b>・ジャンクション/シンボリックリンク(<code>ReparsePoint</code>)には入らない。アクセス拒否・IO エラーは飛ばして続ける</td></tr>' +
-          '<tr><td><code>Count(files, options, progress, token)</code></td><td>1ファイルずつ: 20MB 超 → <code>SkippedTooBig</code>、<code>ReadText</code> が null → <code>SkippedBinary</code>、読めない → <code>Failed</code>、それ以外は <code>LineCounter.Count</code></td></tr></table>' +
-          '<p><code>ScanOptions</code> は、対象・数える言語名・除くフォルダ名・サブフォルダ・min の除外・サイズ上限。<code>ScanReport</code> は結果のファイル一覧と、除いた件数の内訳です。<code>CancellationToken</code> は <code>Parallel.ForEach</code> に渡してあります(いまの画面からは使っていません)。</p>' +
-          '<p class="gg-files">📄 <code>Scanner.cs</code></p>',
-      },
-      {
-        title: '4. 行を分ける層: LineCounter',
-        camera: { pos: [0, 13, 26], target: [0, 6.5, 0] },
-        focus: ['lc', 'read', 'cnt', 'def', 'opn', 'enc', 'L-count', 'Ln-count'],
-        html:
-          '<p><b><code>LineCounter.Count(text, language)</code></b> は、文字を頭から1回だけなぞります。状態は「外」「行コメントの中」「ブロックコメントの中(入れ子の深さ付き)」「文字列の中」のどれか。</p>' +
-          '<ul><li>外にいるとき、<code>FindOpener</code> が言語の <code>Openers</code>(長い目印から順)と一致するか調べる。一致すれば、その種類の中に入る</li>' +
-          '<li>改行で <code>EndLine</code>: 空白以外が無ければ空行、コードがあればコード行、なければコメント行。行コメントと、改行をまたげない文字列は、ここで終わる</li>' +
-          '<li>文字列の中では、エスケープ(<code>\\</code>・PowerShell の <code>`</code>)・重ねた引用符(<code>@""</code>・VB)・閉じ(<code>"""</code> など)を見る</li>' +
-          '<li>目印のオプション: 行頭だけ有効(<code>REM</code>・Ruby の <code>=begin</code>)、直前が空白のときだけ(シェルの <code>#</code>。<code>$#</code> を除くため)、直前が英数字なら文字列にしない(C++ の <code>1\'000</code>)、行頭の三連引用符は docstring としてコメント</li></ul>' +
-          '<p><b><code>ReadText(path)</code></b>: BOM → UTF-8(厳密) → CP932。先頭8000バイトに NUL があれば <code>null</code>(バイナリ)。最後の改行がなくても最後の行は数える。</p>' +
-          '<div class="gg-note"><b>割り切り</b>: 正規表現リテラル(<code>/"/</code>)や C# の <code>$"{x["a"]}"</code> のような入れ子の引用符は見分けません。ずれても改行で立て直るので、誤差は1行ぶんです。</div>' +
-          '<p class="gg-files">📄 <code>LineCounter.cs</code></p>',
-      },
-      {
-        title: '5. 言語の定義と、テスト',
-        camera: { pos: [6, 11, 28], target: [6, 5.5, 0] },
-        show: ['tests', 'dep-tests'],
-        focus: ['langs', 'def', 'opn', 'tests', 'L-lang', 'Ln-lang'],
-        html:
-          '<p><b><code>Languages.All</code></b>が24言語の一覧で、拡張子から言語を引く索引(<code>FromExtension</code> / <code>FromPath</code>、大文字小文字を区別しない)を持ちます。</p>' +
+          '<p>言語ごとの違いは、<b>「コメントや文字列が、何で始まり何で終わるか」の表</b>だけ。数える処理は、どの言語でも同じものを使います。</p>' +
+          '<p>新しい言語は、この表に<b>1行足すだけ</b>で数えられます。</p>',
+        detail:
+          '<p><b><code>Languages.All</code></b>が23言語の一覧で、拡張子から言語を引く索引(<code>FromExtension</code> / <code>FromPath</code>、大文字小文字を区別しない)を持ちます。</p>' +
           '<p>各言語は <code>Lang("名前", "拡張子 …", Opener…)</code> の1行です。<code>Opener</code> は「種類(行コメント・ブロックコメント・文字列)・始まり・終わり・エスケープ・複数行か・入れ子か・行頭だけか」を持ち、<code>Finish()</code> で<b>長い目印が先</b>になるよう並べ替えます(<code>"""</code> を <code>"</code> より、<code>@"</code> を <code>"</code> より先に見つけるため)。</p>' +
           '<div class="gg-note">言語を足すときは、<code>Build()</code> に <code>Lang(...)</code> を1行足すだけです。</div>' +
           '<p><b>テスト</b>(MSTest 19件): <code>LineCounterTests</code> が言語ごとの数え方(行末コメント・複数行コメント・文字列の中の <code>//</code>・docstring・入れ子コメント・最後の改行の有無など)を、<code>ScannerTests</code> が一時フォルダに本物のファイルを作って、除外フォルダ・min・バイナリ・言語外を飛ばすことを確かめます。</p>' +
           '<p class="gg-files">📄 <code>LanguageDefs.cs</code> / <code>Tests/StepCounter.Tests/LineCounterTests.cs</code> / <code>ScannerTests.cs</code></p>',
+      },
+      {
+        title: '⑦ 設定：閉じるときに自動で残す',
+        run: ['load', 'save'],
+        html:
+          '<p>チェック・選んだ言語・除くフォルダ名は、<b>ウィンドウを閉じるときに自動で保存</b>され、次の起動で戻ります。</p>' +
+          '<p>ファイルが無い・壊れているときは、最初の設定で起動します。数える対象のフォルダは保存しません。</p>',
+        detail:
+          '<p><code>LoadSettings</code> / <code>Window_Closing</code>。中身は <code>Settings</code> クラス(含める行3つ・サブフォルダ・圧縮ファイルを除くか・除くフォルダ名・選んだ言語)です。置き場所は <code>UserDataLocation.GetUserDataFolder("StepCounter")</code>(既定 <code>%LOCALAPPDATA%\\StepCounter</code>)の <code>settings.json</code>。</p>',
+      },
+      {
+        title: 'テスト：小さなコードを数えて確かめる',
+        nodes: ['scan', 'read', 'count', 'lang'],
+        html:
+          '<p><b>19件</b>のテストがあります。画面を開かずに、数える部品を直接呼びます。</p>' +
+          '<ul><li>行の分け方は、<b>短いコードを渡して</b>行数を確かめる</li><li>探し方は、<b>一時フォルダに本物のファイル</b>を作って確かめる</li></ul>',
+        detail:
+          '<p><code>Tests/StepCounter.Tests</code>(MSTest)。<code>LineCounterTests</code> 18件が行の分け方、<code>ScannerTests</code> 1件が除外フォルダ・min・バイナリ・言語外を飛ばすことを確かめます。</p>',
+      },
+      {
+        title: 'ファイル一覧とビルド',
+        html:
+          '<p>部品とソースファイルの対応は、下の「くわしく」にあります。</p>',
+        detail:
+          '<table><tr><th>ファイル</th><th>役割</th></tr>' +
+          '<tr><td><code>App.xaml(.cs)</code></td><td>起動。例外の受け皿・ダークモード・起動の引数</td></tr>' +
+          '<tr><td><code>MainWindow.xaml(.cs)</code></td><td>画面・表・CSV・コピー・設定(<code>RowView</code> / <code>Settings</code> も同じファイル)</td></tr>' +
+          '<tr><td><code>Scanner.cs</code></td><td>探す・並べて読む(<code>ScanOptions</code> / <code>FileResult</code> / <code>ScanReport</code>)</td></tr>' +
+          '<tr><td><code>LineCounter.cs</code></td><td>行を分ける・文字コードの判定(<code>LineCount</code>)</td></tr>' +
+          '<tr><td><code>LanguageDefs.cs</code></td><td>言語ごとの目印(<code>Languages</code> / <code>LanguageDef</code> / <code>Opener</code>)</td></tr>' +
+          '<tr><td><code>StepCounter.csproj</code></td><td>.NET 10・WPF・x64。<code>_Common</code> の3ファイルをリンク</td></tr></table>' +
+          '<p>ビルドは <code>dotnet build StepCounter.sln -c Release</code>、テストは <code>dotnet test StepCounter.sln -c Release</code>。</p>',
       },
     ],
   });

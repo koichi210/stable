@@ -164,10 +164,10 @@
         html:
           '<p><code>package.json</code> の <code>activationEvents</code>(<code>onStartupFinished</code>・<code>onView:petsView</code>・各コマンドなど)で、<code>extension.ts</code> の <code>activate()</code> が呼ばれます。</p>' +
           '<ol><li>コマンド(<code>vscode-pets.start</code> ほか)を登録、ステータスバーに「Spawn」アイコンを出す</li>' +
-          '<li><code>PetSpecification.fromConfiguration()</code> で設定(petColor・petType・petSize)を読む。一覧に無い値は既定(brown・dog)へ</li>' +
+          '<li><code>PetSpecification.configuredColorAndType()</code> などで設定(petColor・petType・petSize)を読む。一覧に無い値は既定(brown・dog)へ</li>' +
           '<li>テーマは<b>ワークスペースに保存された値</b>があればそれを、なければ設定 <code>theme</code> を使う</li>' +
           '<li><code>PetWebviewViewProvider</code> を作って、エクスプローラーの <code>petsView</code> として登録</li></ol>' +
-          '<div class="gg-note">コンストラクタ(<code>PetWebviewContainer</code>)の中で <code>setInterval(tick, 100)</code> が始まります。これが全ペットの「心臓」です。</div>'
+          '<div class="gg-note"><code>setInterval(tick, 100)</code> は、表示先(ビューかパネル)ができたときに <code>startTicking</code> で始まり、閉じると止まります。これが全ペットの「心臓」です。ペットの色と名前の一覧(約30ファイル)は、最初に使うときまで読み込みません。</div>'
       },
       {
         title: '2. webview の HTML を作る',
@@ -218,12 +218,12 @@
         update: function (g, t) { travel(g, t, pts(['timer', 'msg', 'tick']), 1.4, ['100ms経過', "{ command: 'tick' }", '']); },
         html:
           '<p>ペットを動かす「時計」は<b>拡張側</b>にあります。</p>' +
-          '<ol><li><code>setInterval</code> が 100ms ごとに <code>tick()</code> を呼ぶ</li>' +
+          '<ol><li>表示先ができると動き出す <code>setInterval</code> が、100ms ごとに <code>tick()</code> を呼ぶ</li>' +
           '<li><code>webview.postMessage({ command: \'tick\' })</code> を送る</li>' +
           '<li>webview の <code>message</code> イベントが <code>onTick()</code> を呼ぶ</li></ol>' +
           '<p><code>onTick</code> は、読み込みが終わっていれば次の順に処理します。</p>' +
           '<pre><code>seekNewFriends()      // 友だち探し\nペット全員の nextFrame()   // 1コマ進める\nkeepApart(pets)       // ペット同士の回避\neggs.nextFrame()      // 卵・💩\nmaybeChat(pets)       // おしゃべり\nsaveState()           // 状態の保存</code></pre>' +
-          '<div class="gg-note">つまり<b>毎秒10コマ</b>。パネル表示モードでは、パネルが見えている間だけ tick を送ります。</div>'
+          '<div class="gg-note">つまり<b>毎秒10コマ</b>。エクスプローラーの欄でもパネルでも、見えている間だけ tick を送ります。</div>'
       },
       {
         title: '6. 状態が切り替わる(nextFrame)',
@@ -305,11 +305,11 @@
         html:
           '<p>状態の保存は<b>2か所</b>にあります。</p>' +
           '<table><tr><th>場所</th><th>中身</th></tr>' +
-          '<tr><td>webview の <code>setState</code>(毎 tick)</td><td>全ペットの <code>petName / petColor / petType / petState(いまの状態名) / petFriend / elLeft / elBottom</code> と <code>petCounter</code></td></tr>' +
+          '<tr><td>webview の <code>setState</code>(毎 tick 調べて、変わったときだけ)</td><td>全ペットの <code>petName / petColor / petType / petState(いまの状態名) / petFriend / elLeft / elBottom</code> と <code>petCounter</code></td></tr>' +
           '<tr><td>拡張の <code>workspaceState</code></td><td>ペット一覧(種類・色・名前)、Change Theme で選んだテーマ(ワークスペースごと)</td></tr></table>' +
           '<p>webview が作り直されると、<code>getState()</code> から全員を復元します。</p>' +
           '<ul><li>描いていない種類(<code>ALL_PETS</code> に無いもの)は読み込まない</li>' +
-          '<li>掴まれたまま保存された子は fly-down から、産卵途中の子は普通の fly から再開(卵は保存しない)</li>' +
+          '<li>掴まれたまま保存された子は fly-down から、産卵途中の子は普通の fly から、手を振っている途中(swipe)の子は最初の状態から再開(卵は保存しない)</li>' +
           '<li>地上の状態だった子は床の高さへ戻す(テーマで床が変わるため)</li>' +
           '<li>友だち関係は<b>名前</b>で結び直す</li></ul>'
       }

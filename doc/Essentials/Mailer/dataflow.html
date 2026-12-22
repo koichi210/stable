@@ -123,7 +123,7 @@
           '<ol><li><code>UserDataLocation.GetUserDataFolder("Mailer")</code>: exeと同じフォルダの<code>DataFolder.txt</code>(1行目=保存先)を読む。無ければ既定の<code>%LOCALAPPDATA%\\Mailer\\</code></li>' +
           '<li><code>RegisterSettingItems()</code>: ブラウザパス・To・Cc・Bcc・件名・本文の6つを<code>SaveRestore.RegisterCtrl</code>で登録(キーは<code>Common|textBox_MailTo</code>のような形)</li>' +
           '<li><code>SaveRestore.LoadOrDefault(Mailer.json)</code>: <code>JsonFileStorage.Load</code>でJSON → <code>GenericProfile</code> → <code>ApplyGenericProfile</code>で各入力欄へ</li>' +
-          '<li><code>WpfProfile.UpdateProfileList</code>: 保存先の<code>*.json</code>を一覧(コンボ)に並べる</li></ol>' +
+          '<li><code>WpfProfile.UpdateProfileList</code>: 保存先の<code>*.json</code>を一覧(コンボ)に並べ、先頭のものを選ぶ。選ばれると<code>SelectionChanged</code>で読み込まれるので、<b>最後に画面に残るのは一覧の先頭のプロファイル</b></li></ol>' +
           '<div class="gg-note">ファイルが無い・壊れている場合は例外にならず、入力欄は空(既定値)のまま始まります。</div>',
         update: function (g, t) {
           ML.chain(g, 'pk1', ['ptr-loc', 'loc-sr'], t, 1.2, 6);
@@ -236,8 +236,8 @@
         html:
           '<p>タイトルバーを右クリックしたシステムメニューの「データ保存先を変更(&amp;D)...」の流れです(<code>WpfDataFolderMenu.Attach</code> → <code>DataFolderMenu.ChangeDataFolder</code>)。</p>' +
           '<ol><li><code>DataFolderChooser</code>でフォルダを選ぶ(キャンセル・今と同じ場所なら何もしない)</li>' +
-          '<li><code>DataFolderMenu.MoveProfiles</code>: 今のプロファイル(<code>*.json</code>)を新しい場所へ移すか確認。同名があればスキップ</li>' +
-          '<li><code>UserDataLocation.SetUserDataFolder</code>で<code>DataFolder.txt</code>を書き換える</li>' +
+          '<li>今のプロファイル(<code>*.json</code>など。サブフォルダも含む)があれば、新しい場所へ移すか確認する</li>' +
+          '<li><code>UserDataLocation.SetUserDataFolder</code>で<code>DataFolder.txt</code>を<b>先に</b>書き換え、そのあと<code>DataFolderMenu.MoveProfiles</code>でファイルを移す(同名があればスキップ)。移すのに失敗したら、<code>DataFolder.txt</code>を元に戻す</li>' +
           '<li>完了ダイアログを閉じると、<code>onFolderChanged</code>が呼ばれる。<code>_userDataFolder</code>を新しい場所に差し替え、起動時と同じ読み込み(<code>LoadOrDefault</code> → プロファイル一覧の更新)をやり直す</li></ol>' +
           '<div class="gg-note"><b>再起動は不要</b>。新しい保存先に設定ファイルが無ければ、画面は空っぽの初期状態になり、プロファイル一覧にも旧保存先のものは出ない。</div>',
         update: function (g, t) {

@@ -61,7 +61,7 @@
     d.chapter('含める行と言語');
     d.cap('「ステップ数に含める行」は、コード行・コメント行・空行のうち、足し合わせるものを選ぶチェックです。\n初期設定は3つともオンで、「すべての行数」になります。');
     markR(d, U('targets', 'IncludeCode', 'IncludeBlank'), 'ステップ数に含める行', 4800); to(d, 'targets', 'IncludeComment', { dur: 1000 }); d.wait(8500);
-    d.cap('「数える言語」も選べます。C/C++・C#・Python・JavaScript・TypeScript をはじめ、24の言語に対応しています。');
+    d.cap('「数える言語」も選べます。C/C++・C#・Python・JavaScript・TypeScript をはじめ、23の言語に対応しています。');
     markR(d, U('targets', 'n:C/C++', 'n:SCSS/Less'), '数える言語', 4600); d.wait(6800);
 
     d.chapter('カウントする');
@@ -141,7 +141,7 @@
   SCRIPTS.langs = function (d) {
     d.chapter('言語を選ぶ'); d.scene('targets.jpg'); begin(d);
     say(d, DUMMY + '\n「数える言語」のチェックで、数える言語を選びます。初期設定はすべてオンです。', 8200);
-    markR(d, U('targets', 'n:C/C++', 'n:SCSS/Less'), '24の言語', 4200); d.wait(1500);
+    markR(d, U('targets', 'n:C/C++', 'n:SCSS/Less'), '23の言語', 4200); d.wait(1500);
     say(d, 'C/C++・C#・Python・JavaScript・TypeScript・Java・Kotlin・Go・Rust・Swift・Dart・Scala・PHP・Ruby・シェル・PowerShell・バッチ・VB・SQL・Lua・HTML/XML・CSS・SCSS/Less が対象です。', 10500);
     d.cap('言語名にマウスを置くと、その言語として数えるファイルの拡張子(.cpp .h など)が出ます。'); d.wait(5600);
 
@@ -230,7 +230,7 @@
       { id: 'overview', icon: '🎬', title: '全体紹介', desc: 'フォルダを入れてから、ステップ数を数えて、表を見るまでの流れを、通しで見ます。', sec: 'まずは全体を見る', script: SCRIPTS.overview },
       { id: 'targets', icon: '📁', title: '数えるものを入れる', desc: 'フォルダ・ファイルの追加、ドラッグ&ドロップ、外しかた。', sec: '機能ごとのデモ', script: SCRIPTS.targets },
       { id: 'include', icon: '☑️', title: 'ステップ数に含める行', desc: 'コード行・コメント行・空行の違いと、除いたときの数の変わりかた。', sec: '機能ごとのデモ', script: SCRIPTS.include },
-      { id: 'langs', icon: '🔤', title: '数える言語', desc: '24言語の選びかた、「すべて外す」「主要だけ」「すべて選ぶ」。', sec: '機能ごとのデモ', script: SCRIPTS.langs },
+      { id: 'langs', icon: '🔤', title: '数える言語', desc: '23言語の選びかた、「すべて外す」「主要だけ」「すべて選ぶ」。', sec: '機能ごとのデモ', script: SCRIPTS.langs },
       { id: 'find', icon: '🔎', title: '探し方', desc: 'サブフォルダ・圧縮ファイル・除くフォルダ名。', sec: '機能ごとのデモ', script: SCRIPTS.find },
       { id: 'results', icon: '📊', title: '結果の見かた', desc: '合計・言語別・ファイル別の表、CSV 保存とコピー。', sec: '機能ごとのデモ', script: SCRIPTS.results }
     ]
