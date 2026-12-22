@@ -1,0 +1,130 @@
+<!doctype html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>MoviePlayer データの流れ</title>
+<link rel="stylesheet" href="../lib/guide.css">
+<style>.gg-body td code, .gg-body li code { word-break: break-all; }</style>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/controls/OrbitControls.js"></script>
+<script src="../lib/guide.js"></script>
+</head>
+<body>
+<script>
+(function () {
+  var C = GameGuide.colors;
+  var ZM = -5, ZV = 4;               // 奥の通り道(MediaElement)と、手前の通り道(VideoSource)
+  // [id, 表示名, x, z, 色]
+  var BOX = [
+    ['file', '動画ファイル', -15, -0.5, '#ffd166'],
+    ['media', 'MediaElement\n(Windows 標準の再生)', -2, ZM, C.third],
+    ['speaker', 'スピーカー', 13, ZM - 2.6, C.third],
+    ['cap', 'VideoCapture\n(OpenCV / FFmpeg)', -8, ZV, C.good],
+    ['cache', '覚えておくコマ\n(キャッシュ・最大 384MB ほど)', 1, ZV, C.data],
+    ['draw', 'DrawFrame\n(WriteableBitmap)', 8, ZV, C.good],
+    ['screen', '画面', 15, -0.5, '#ffffff'],
+    ['png', 'PNG / クリップボード', 8, ZV + 6, '#ffd166'],
+  ];
+  var POS = {};
+  BOX.forEach(function (b) { POS[b[0]] = [b[2], 0.6, b[3]]; });
+  // [id, from, to, 色]
+  var WAYS = [
+    ['m1', 'file', 'media', C.third], ['m2', 'media', 'screen', C.third], ['m3', 'media', 'speaker', C.third],
+    ['v1', 'file', 'cap', C.good], ['v2', 'cap', 'cache', C.good], ['v3', 'cache', 'draw', C.data], ['v4', 'draw', 'screen', C.good],
+    ['p1', 'cache', 'png', C.gold],
+  ];
+  var ALL = { pos: [0, 24, 27], target: [0, 0, 1] };
+  function flows() { return Array.prototype.slice.call(arguments).map(function (w) { return 'fl-' + w; }); }
+
+  GameGuide.start({
+    title: 'MoviePlayer データの流れ',
+    back: 'index.html',
+    subtitle: 'ふつうの再生は奥の道、1コマ単位の仕事は手前の道。光の粒が、いま動いている道',
+    camera: ALL,
+    floor: false,
+
+    build: function (g) {
+      g.scene.fog = null;
+      g.controls.maxDistance = 90;
+      g.plate({ id: 'lane-m', size: [16, 4.4], pos: [-2, 0.02, ZM], color: '#2d2944', label: '再生の道(順方向だけ・音つき)', labelSize: 0.4, labelOffset: [-3.4, 0.3, -2.8], labelColor: '#ffffff' });
+      g.plate({ id: 'lane-v', size: [23, 4.4], pos: [0, 0.02, ZV], color: '#2d2944', label: '1コマ単位の道(コマ送り・逆再生・キャプチャ)', labelSize: 0.4, labelOffset: [-6, 0.3, 3], labelColor: '#ffffff' });
+      BOX.forEach(function (b) {
+        g.box({ id: b[0], size: [4, 1.1, 2.2], pos: POS[b[0]], color: '#2d2944', emissive: b[4], emissiveIntensity: 0.3, radius: 0.1, edgeColor: b[4],
+          label: b[1], labelSize: 0.36, labelOffset: [0, 1.4, 0], labelBg: '#000000cc' });
+      });
+      WAYS.forEach(function (w) {
+        var a = POS[w[1]], b = POS[w[2]];
+        g.arrow(a, b, { id: 'ar-' + w[0], color: w[3], lift: 0.8, head: 0.3, radius: 0.04 });
+        g.flow(a, b, { id: 'fl-' + w[0], color: w[3], lift: 0.8, count: 6, size: 0.16 });
+      });
+      // 覚えているコマの列(先読みと逆再生の説明でだけ見せる)
+      for (var i = 0; i < 9; i++) {
+        g.box({ id: 'fr' + i, size: [0.7, 0.7, 0.12], pos: [-3.4 + i * 1.1, 3.6, ZV], color: i === 4 ? C.gold : '#3a3560', emissive: i === 4 ? C.gold : C.data, emissiveIntensity: 0.35, edgeColor: '#ffffff',
+          label: String(96 + i), labelSize: 0.28, labelOffset: [0, 0.62, 0] });
+      }
+    },
+
+    steps: [
+      {
+        title: '全体の流れ', camera: ALL, show: flows('m1', 'm2', 'm3', 'v1', 'v2', 'v3', 'v4', 'p1'),
+        html:
+          '<p>MoviePlayer は、同じ動画を<b>2つの仕組み</b>で開いて使い分けます。</p>' +
+          '<table><tr><th>道</th><th>受け持ち</th></tr>' +
+          '<tr><td>MediaElement(奥)</td><td>順方向の再生と音</td></tr>' +
+          '<tr><td>VideoSource(手前)</td><td>コマ送り・逆再生・止めたときの表示・キャプチャ</td></tr></table>' +
+          '<p>MediaElement は滑らかに再生できる代わりに、「何コマ目」を指定した表示や逆再生ができません。OpenCV はその逆なので、得意な方に任せます。</p>',
+      },
+      {
+        title: '① 開く', camera: { pos: [-11, 14, 17], target: [-8, 0, 0] }, show: flows('m1', 'v1'),
+        html:
+          '<p><code>VideoSource.Open</code> が OpenCV で開いて、最初の1コマを読みます。画面に出す大きさは、ファイルの申告ではなく<b>実際に読めたコマ</b>で決めます。</p>' +
+          '<p>フルHD より大きい動画は、先頭の10コマを試し読みします。余裕がなければ GPU でも読んで、<b>速かった方</b>を使います(GPU は結果をメモリに戻すのに時間がかかり、CPU の方が速いこともあるため)。</p>' +
+          '<p>並行して MediaElement にも渡します。開けて、映像の縦横も同じなら、再生は MediaElement が受け持ちます。</p>' +
+          '<p class="gg-files">📄 <code>VideoSource.cs</code> の <code>Open</code> / <code>MeasureDecodeFps</code>、<code>MainWindow.xaml.cs</code> の <code>VideoMedia_MediaOpened</code></p>',
+      },
+      {
+        title: '② ふつうに再生する', camera: { pos: [2, 16, 14], target: [2, 0, -3] }, show: flows('m1', 'm2', 'm3'),
+        html:
+          '<p>順方向の再生は MediaElement にそのまま任せます。速度の変更もここです。</p>' +
+          '<p>始めるときは、指定の位置から動き出すまで MediaElement を<b>透明</b>にしておきます。前に止めた場所の絵が一瞬出るのを防ぐためです。</p>' +
+          '<p>右下のコマ番号は、再生時刻 × 1秒あたりのコマ数で計算しています。</p>' +
+          '<p class="gg-files">📄 <code>MainWindow.xaml.cs</code> の <code>PlayMedia</code> / <code>OnRendering</code> / <code>MediaFrameIndex</code></p>',
+      },
+      {
+        title: '③ 止める → 道を乗り換える', camera: { pos: [5, 17, 20], target: [4, 0, 1] }, show: flows('v1', 'v2', 'v3', 'v4'),
+        html:
+          '<p>止めると、再生時刻から「何コマ目か」を出し、そのコマを<b>手前の道で読み直して</b>表示します。MediaElement はそのあとで隠します。</p>' +
+          '<div class="gg-note">時刻からの計算なので、見えていたコマと1〜2コマずれることがあります。ここから先のコマ送りは、番号を直接指定するので正確です。</div>' +
+          '<p class="gg-files">📄 <code>MainWindow.xaml.cs</code> の <code>Pause</code> / <code>PauseMedia</code></p>',
+      },
+      {
+        title: '④ コマ送り・逆コマ送り', camera: { pos: [0, 10, 17], target: [0.5, 1.6, 4] },
+        show: flows('v2', 'v3', 'v4').concat(['fr0', 'fr1', 'fr2', 'fr3', 'fr4', 'fr5', 'fr6', 'fr7', 'fr8']),
+        html:
+          '<p>動画は「前のコマとの違い」で記録されているので、<b>1つ前のコマだけを取り出すのは苦手</b>です。少し手前の区切りから読み直す必要があります。</p>' +
+          '<p>そこで、戻るときは<b>最大24コマをまとめて読んで覚えておき</b>ます。次からは覚えたコマを出すだけなので、すぐ戻れます。</p>' +
+          '<ul><li>覚える量は最大 384MB ほど。4K(1コマ約25MB)なら15コマくらい</li><li>いっぱいになったら、使っていないコマから捨てる</li></ul>' +
+          '<p class="gg-files">📄 <code>VideoSource.cs</code> の <code>Fetch</code> / <code>DecodeRange</code> / <code>AddToCache</code></p>',
+      },
+      {
+        title: '⑤ 逆再生と先読み', camera: { pos: [0, 10, 17], target: [0.5, 1.6, 4] },
+        show: flows('v1', 'v2', 'v3', 'v4').concat(['fr0', 'fr1', 'fr2', 'fr3', 'fr4', 'fr5', 'fr6', 'fr7', 'fr8']),
+        html:
+          '<p>逆再生のあいだは、<b>専用のスレッドが少し先(過去側)まで読んで</b>キャッシュに入れておきます。画面は、読めているコマを待たずに出すだけです。</p>' +
+          '<p>読むのが間に合わないときは、<b>コマを飛ばして時間に合わせ</b>ます。MediaElement で開けない動画の順方向の再生も、この仕組みを使います(音は NAudio)。</p>' +
+          '<p class="gg-files">📄 <code>VideoSource.cs</code> の <code>PrefetchLoop</code> / <code>TryUseLatest</code>、<code>AudioPlayer.cs</code></p>',
+      },
+      {
+        title: '⑥ キャプチャ', camera: { pos: [6, 13, 21], target: [5, 0, 6] }, show: flows('p1'),
+        html:
+          '<p>キャプチャは、<b>画面からではなくキャッシュのコマから</b>作ります。窓をどんな大きさにしていても、動画そのままの大きさになるのはこのためです。</p>' +
+          '<p>PNG への変換はメモリの中で済ませてから書き出すので、日本語のフォルダ名でも大丈夫です。</p>' +
+          '<p class="gg-files">📄 <code>MainWindow.xaml.cs</code> の <code>CaptureToFile</code> / <code>UniquePath</code></p>',
+      },
+    ],
+  });
+})();
+</script>
+</body>
+</html>

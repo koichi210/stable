@@ -1,0 +1,176 @@
+<!doctype html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>MoviePlayer 内部設計</title>
+<link rel="stylesheet" href="../lib/guide.css">
+<style>.gg-body td code, .gg-body li code { word-break: break-all; }</style>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/controls/OrbitControls.js"></script>
+<script src="../lib/guide.js"></script>
+</head>
+<body>
+<script>
+(function () {
+  var C = GameGuide.colors;
+  // 層の高さ(y)と色
+  var LAYER = {
+    ui:     { y: 12, color: C.third,   name: '画面層\n(WPF)' },
+    video:  { y: 8,  color: C.good,    name: '再生層\n(映像・音)' },
+    set:    { y: 4,  color: C.server,  name: '設定層' },
+    common: { y: 0,  color: C.data,    name: '共通部品\n(_Common)' },
+    ext:    { y: -4, color: C.neutral, name: '外部ライブラリ・OS' }
+  };
+  // 部品の配置。[id, 表示名, 層, x, z]
+  var CLS = [
+    ['app', 'App.xaml(.cs)\n(起動・例外の受け止め)', 'ui', -10, 0],
+    ['main', 'MainWindow\n(再生・停止・コマ送り)', 'ui', -3, 0],
+    ['window', 'FitWindow / ToggleFullscreen\n(窓の大きさ・全画面)', 'ui', 4.5, 0],
+    ['capture', 'CaptureToFile /\nCopyToClipboard', 'ui', 12, 0],
+
+    ['media', 'MediaElement\n(順方向の再生と音)', 'video', -9, 0],
+    ['source', 'VideoSource\nUseFrame / TryUseLatest', 'video', -1, -2],
+    ['prefetch', 'PrefetchLoop\n(先読みスレッド)', 'video', 6.5, -2],
+    ['cache', 'キャッシュ\nAddToCache / Touch', 'video', 3, 2.2],
+    ['audio', 'AudioPlayer\n(従来方式の音)', 'video', 13, 0],
+
+    ['settings', 'AppSettings\n(settings.json)', 'set', -5, 0],
+    ['location', 'UserDataLocation /\nDataFolderMenu', 'set', 4, 0],
+
+    ['guard', 'StcWpfExceptionGuard', 'common', -9, 0],
+    ['dark', 'WpfDarkTheme', 'common', 0, 0],
+
+    ['wmp', 'Windows の再生機能\n(コーデック)', 'ext', -9, 0],
+    ['cv', 'OpenCvSharp4\n(OpenCV・FFmpeg)', 'ext', -1, 0],
+    ['json', 'Newtonsoft.Json', 'ext', 6, 0],
+    ['naudio', 'NAudio\n(Media Foundation)', 'ext', 13, 0]
+  ];
+  var POS = {};
+  CLS.forEach(function (c) { POS[c[0]] = [c[3], LAYER[c[2]].y + 0.5, c[4]]; });
+  function top(id) { var p = POS[id]; return [p[0], p[1] + 0.45, p[2]]; }
+
+  // 依存の矢印 [from, to, 色]
+  var DEPS = [
+    ['main', 'media', C.gold], ['main', 'source', C.gold], ['main', 'audio', C.gold], ['capture', 'source', C.gold],
+    ['main', 'settings', '#7ef0ff'], ['main', 'location', '#7ef0ff'], ['app', 'guard', '#7ef0ff'], ['app', 'dark', '#7ef0ff'],
+    ['source', 'cache', '#5ee6a8'], ['source', 'prefetch', '#5ee6a8'], ['prefetch', 'cache', '#5ee6a8'],
+    ['media', 'wmp', '#b8b2d6'], ['source', 'cv', '#b8b2d6'], ['settings', 'json', '#b8b2d6'], ['audio', 'naudio', '#b8b2d6']
+  ];
+  var ALL = { pos: [2, 22, 36], target: [2, 4, 0] };
+
+  GameGuide.start({
+    title: 'MoviePlayer 内部設計',
+    back: 'index.html',
+    subtitle: '層構造・クラスと関数の責務・依存の向き(実際の名前)',
+    camera: ALL,
+    floor: false,
+
+    build: function (g) {
+      Object.keys(LAYER).forEach(function (k) {
+        var L = LAYER[k];
+        g.plate({ id: 'L-' + k, size: [34, 7], pos: [2.5, L.y - 0.02, 0], color: '#2d2944', opacity: 0.55, emissive: L.color, emissiveIntensity: 0.12 });
+        g.label(L.name, [-16.5, L.y + 0.9, 0], { id: 'Ln-' + k, size: 0.34, bg: '#000000aa', color: L.color, border: L.color });
+      });
+      CLS.forEach(function (c) {
+        var L = LAYER[c[2]];
+        g.box({
+          id: c[0], size: [5, 0.9, 1.9], pos: [c[3], L.y + 0.45, c[4]], color: '#2d2944', emissive: L.color, emissiveIntensity: 0.32,
+          radius: 0.1, edgeColor: L.color, label: c[1], labelSize: 0.3, labelOffset: [0, 1.05, 0], labelBg: '#000000aa'
+        });
+      });
+      DEPS.forEach(function (d) {
+        g.arrow(top(d[0]), top(d[1]), { id: 'dep-' + d[0] + '-' + d[1], color: d[2], lift: 0.5, head: 0.22, radius: 0.03 });
+      });
+      // テスト(手順5でだけ見せる)
+      g.box({ id: 'tests', size: [5.4, 1.2, 2.6], pos: [22, 8.6, 0], color: '#2d2944', emissive: C.gold, emissiveIntensity: 0.35, radius: 0.1, edgeColor: C.gold,
+        label: 'MoviePlayer.Tests\n(MSTest 11件)', labelSize: 0.3, labelOffset: [0, 1.6, 0], labelBg: '#000000cc' });
+      g.arrow([19.3, 8.8, 0], [1.6, 9, -2], { id: 'dep-tests', color: C.gold, lift: 1.8, head: 0.25, label: 'internal を直接呼ぶ', labelSize: 0.26 });
+    },
+
+    steps: [
+      {
+        title: '0. 全体像: 5つの層', camera: ALL,
+        update: function (g, t) { g.pulse('source', t, 0.04); },
+        html:
+          '<p>MoviePlayer は C# / WPF(.NET Framework 4.8・x64)のツールです。画面と、動画を読む部分を分けています。</p>' +
+          '<table><tr><th>層</th><th>中身</th></tr>' +
+          '<tr><td>画面層</td><td><code>MainWindow</code>(操作・表示・キャプチャ)と <code>App</code></td></tr>' +
+          '<tr><td>再生層</td><td>順方向の <code>MediaElement</code> と、1コマ単位の <code>VideoSource</code>、予備の音 <code>AudioPlayer</code></td></tr>' +
+          '<tr><td>設定層</td><td>前回の設定と、その置き場所</td></tr>' +
+          '<tr><td>共通部品</td><td>Essentials の他のツールと共有する <code>_Common</code></td></tr>' +
+          '<tr><td>外部</td><td>OpenCvSharp4・NAudio・Newtonsoft.Json・Windows</td></tr></table>' +
+          '<p>矢印は「呼ぶ側 → 呼ばれる側」です。</p>',
+      },
+      {
+        title: '1. 画面層: MainWindow', camera: { pos: [2, 19, 25], target: [2, 10.5, 0] },
+        focus: ['app', 'main', 'window', 'capture', 'L-ui', 'Ln-ui'],
+        html:
+          '<ul><li><code>TogglePlay</code> → <code>Play</code> / <code>Pause</code>: どちらの仕組みで再生するかをここで決める</li>' +
+          '<li><code>Step</code>: 止めてから、いまの番号 ± n のコマを出す</li>' +
+          '<li><code>OnRendering</code>: 画面の描き直しのたびに呼ばれ、番号とシークバーを進める(従来方式ではコマも差し替える)</li>' +
+          '<li><code>DrawFrame</code>: コマの中身を <code>WriteableBitmap</code> に書き込む</li>' +
+          '<li><code>Window_PreviewKeyDown</code>: キー操作の一覧。ボタンやシークバーに矢印キーを取られないよう、窓が先に受け取る</li></ul>' +
+          '<p class="gg-files">📄 <code>MainWindow.xaml</code> / <code>MainWindow.xaml.cs</code></p>',
+      },
+      {
+        title: '2. 2つの再生方式の切り替え', camera: { pos: [0, 16, 25], target: [0, 8, 0] },
+        focus: ['main', 'media', 'source', 'audio', 'wmp', 'cv', 'naudio'],
+        html:
+          '<p><code>_mediaReady</code> が目印です。</p>' +
+          '<ul><li><code>VideoMedia_MediaOpened</code>: 縦横が <code>VideoSource</code> と同じなら <code>true</code>。スマホの縦撮り動画などで向きが食い違うときは使わない</li>' +
+          '<li><code>VideoMedia_MediaFailed</code>: 開けない動画は従来方式へ</li>' +
+          '<li><code>EnableFallbackAudio</code>: 従来方式。映像は <code>VideoSource</code>、音は <code>AudioPlayer</code>(等速の順方向だけ)。音の再生位置を時計にして、映像を合わせる</li></ul>' +
+          '<div class="gg-note">最後まで再生したあとは <code>VideoMedia.Stop()</code> を呼びます。呼ばないと、次に途中から再生しようとしても先頭から始まってしまうためです。</div>' +
+          '<p class="gg-files">📄 <code>MainWindow.xaml.cs</code>、<code>AudioPlayer.cs</code></p>',
+      },
+      {
+        title: '3. VideoSource とスレッド', camera: { pos: [3, 15, 22], target: [3, 7.5, 0] },
+        focus: ['source', 'prefetch', 'cache', 'cv', 'L-video', 'Ln-video'],
+        html:
+          '<p>画面のスレッドと先読みスレッドが同じ動画を触るので、鍵を2つに分けています。</p>' +
+          '<table><tr><th>鍵</th><th>守るもの</th></tr>' +
+          '<tr><td><code>_decodeLock</code></td><td><code>VideoCapture</code> と「次に読む番号」。1コマ読むあいだ持つ</td></tr>' +
+          '<tr><td><code>_cacheLock</code></td><td>キャッシュの出し入れと、コマを使っているあいだ。短時間だけ持つ</td></tr></table>' +
+          '<ul><li>両方取るときは、必ず <code>_decodeLock</code> → <code>_cacheLock</code> の順(お互いに待ち続けるのを防ぐ)</li>' +
+          '<li>コマは外へ渡さず、<code>UseFrame(番号, 使う処理)</code> の中でだけ使わせる。使っている途中で捨てられないようにするため</li>' +
+          '<li><code>TryUseLatest</code> は読み込みを待たない。再生中に画面が固まらない</li></ul>' +
+          '<p class="gg-files">📄 <code>VideoSource.cs</code></p>',
+      },
+      {
+        title: '4. 設定層と共通部品', camera: { pos: [1, 13, 26], target: [1, 3, 0] },
+        focus: ['settings', 'location', 'guard', 'dark', 'json', 'L-set', 'Ln-set', 'L-common', 'Ln-common'],
+        html:
+          '<p><code>AppSettings</code> は、ループ・速度・音量・最後に開いたフォルダの4つを持ちます。壊れていたら既定値で起動します。</p>' +
+          '<ul><li><code>UserDataLocation</code> / <code>DataFolderMenu</code>: 保存先を決める・引っ越す(他のツールと同じ仕組み)</li>' +
+          '<li><code>WpfDarkTheme</code>: ダークモード</li><li><code>StcWpfExceptionGuard</code>: 想定外の例外を受け止めて表示する</li></ul>' +
+          '<p class="gg-files">📄 <code>AppSettings.cs</code>、<code>_Common/</code></p>',
+      },
+      {
+        title: '5. テスト', camera: { pos: [14, 14, 24], target: [13, 8, 0] }, show: ['tests', 'dep-tests'],
+        html:
+          '<p><code>Tests/MoviePlayer.Tests</code>(MSTest・11件)が <code>VideoSource</code> と <code>AudioPlayer</code> を直接呼びます。</p>' +
+          '<ul><li>テストの中で、<b>コマの番号を白黒の模様で描いた動画</b>を作り、読んだコマの模様から番号を読み戻して確かめる(順方向・逆方向・あちこちへ飛ぶ・先読み中に飛ぶ)</li>' +
+          '<li>日本語のファイル名、動画でないファイル、範囲の外の番号</li>' +
+          '<li>音: 途中から鳴らしたときの再生位置</li></ul>' +
+          '<p class="gg-files">📄 <code>Tests/MoviePlayer.Tests/VideoSourceTests.cs</code> / <code>AudioPlayerTests.cs</code></p>',
+      },
+      {
+        title: '6. ファイル一覧', camera: ALL,
+        html:
+          '<table><tr><th>ファイル</th><th>役割</th></tr>' +
+          '<tr><td><code>MoviePlayer.csproj</code></td><td>SDK 形式・net48・x64。OpenCvSharp4 / NAudio / Newtonsoft.Json / WindowsAPICodePack-Shell、<code>_Common</code> のファイルをリンク</td></tr>' +
+          '<tr><td><code>App.xaml(.cs)</code></td><td>起動。例外ガードとダークテーマ</td></tr>' +
+          '<tr><td><code>MainWindow.xaml(.cs)</code></td><td>画面と操作のすべて</td></tr>' +
+          '<tr><td><code>VideoSource.cs</code></td><td>コマの番号を指定して読む・キャッシュ・先読み</td></tr>' +
+          '<tr><td><code>AudioPlayer.cs</code></td><td>従来方式のときの音</td></tr>' +
+          '<tr><td><code>AppSettings.cs</code></td><td>前回の設定</td></tr>' +
+          '<tr><td><code>bin/Release/</code></td><td>ビルド済みの exe と dll(<code>OpenCvSharpExtern.dll</code> が約65MB)</td></tr></table>' +
+          '<p>ビルドは <code>dotnet build MoviePlayer.sln -c Release</code>、テストは <code>dotnet test</code>。</p>',
+      },
+    ],
+  });
+})();
+</script>
+</body>
+</html>

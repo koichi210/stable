@@ -1,0 +1,77 @@
+<!doctype html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>MoviePlayer — stable</title>
+<meta name="theme-color" content="#07040f">
+<link rel="stylesheet" href="../../../portal/portal.css">
+<script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/controls/OrbitControls.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/shaders/CopyShader.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/shaders/LuminosityHighPassShader.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/postprocessing/EffectComposer.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/postprocessing/RenderPass.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/postprocessing/ShaderPass.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/postprocessing/UnrealBloomPass.js"></script>
+<script src="../../../portal/catalog.js"></script>
+<script src="../../../portal/magic.js"></script>
+<script src="../../../portal/toolpage.js"></script>
+</head>
+<body>
+<script>
+ToolPage.start({
+  root: '../../../',
+  id: 'MoviePlayer',
+  caption: '動画を1コマずつ進める・戻す。映っているコマを元の大きさで保存する',
+  lead: '動画を<b>キー1つで1コマずつ</b>進めたり戻したりできる Windows 用の動画プレイヤーです（C# / WPF）。' +
+        '<b>逆再生</b>・<b>繰り返し再生</b>・<b>全画面</b>に対応し、映っているコマを<b>動画そのままの大きさ</b>（窓の大きさではない）の PNG で保存できます。',
+  say: ['動画の「ここ！」という1コマを画像にしたい', 'フォームや動きを1コマずつ確かめたい', '逆再生で見たい', '同じ動画を繰り返し流したい'],
+  sayTitle: 'こんなときに',
+  shot: { src: 'img/start.png', title: 'MoviePlayer', cap: '実際の画面（コマの番号を描いたダミーの動画）' },
+  nodes: [
+    { id: 'user', type: 'person', label: '使う人', at: [-8.6, 0], desc: '動画を開いて、キーかボタンで操作する人。' },
+    { id: 'ui', type: 'screen', label: 'プレイヤーの画面', at: [-4.6, -2.8], img: 'img/start.png',
+      desc: '上に動画、下にシークバーと操作ボタン。全画面のときは、マウスを動かしたときだけ操作パネルが出る。' },
+    { id: 'settings', type: 'store', label: 'settings.json', sub: '前回の設定', at: [-4.6, 3.4],
+      desc: 'ループ・速度・音量・最後に開いたフォルダを覚える。既定の場所は <code>%LOCALAPPDATA%\\MoviePlayer\\</code>。' },
+    { id: 'app', type: 'main', label: 'MoviePlayer', at: [0, 0],
+      desc: 'C# / WPF の画面（<code>MainWindow</code>）。ふつうの再生は Windows に任せ、1コマ単位の仕事は <code>VideoSource</code> に頼む。' },
+    { id: 'file', type: 'file', label: '動画ファイル', sub: 'mp4 / mov / mpg ほか', at: [0.8, -4.8],
+      desc: 'mp4・m4v・mov・mpg・mpeg・avi・mkv・wmv・webm・flv・ts・m2ts・mts・3gp・vob・ogv・asf。元の動画は読むだけで、書き換えない。' },
+    { id: 'media', type: 'code', label: 'MediaElement', sub: 'ふつうの再生・音', at: [4.6, -3.0],
+      desc: 'Windows 標準の再生機能。順方向の再生と音を受け持つ。' },
+    { id: 'source', type: 'code', label: 'VideoSource', sub: 'コマ送り・逆再生', at: [4.4, 1.0],
+      desc: 'OpenCV で、コマの番号を指定して読む。読んだコマはしばらく覚えておくので、戻るのも速い。' },
+    { id: 'png', type: 'file', label: 'PNG', sub: '動画と同じフォルダ', at: [8.4, 3.2],
+      desc: '<code>sample.mp4</code> の109コマ目 → <code>sample_000109.png</code>。同じ名前があれば上書きせず <code>_2</code> を付ける。' },
+  ],
+  links: [['user', 'ui'], ['ui', 'app'], ['app', 'settings'], ['file', 'media', true], ['file', 'source', true], ['app', 'media'], ['app', 'source'], ['source', 'png']],
+  steps: [
+    { by: 'user', title: '動画を開く', flow: [['user', 'ui']], shot: 'img/start.png',
+      text: '「開く…」（<code>Ctrl+O</code>）か、窓へドラッグ＆ドロップ。窓は動画の大きさに合わせて開く（画面より大きければ縮める）。' },
+    { by: 'app', title: '2つの仕組みで開く', flow: [['file', 'media'], ['file', 'source']],
+      text: '1コマ単位で読む <code>VideoSource</code> と、ふつうの再生をする <code>MediaElement</code> の両方で開く。どちらで再生するかは画面のいちばん下に出る。',
+      note: 'MediaElement で開けない動画や、映像の縦横が食い違う動画は、再生も VideoSource が受け持つ' },
+    { by: 'media', title: '再生する', flow: [['app', 'media'], ['media', 'app']], shot: 'img/play.png',
+      text: 'スペースキーで再生・停止。速度は 0.1〜4 倍。「ループ」を入れると、最後まで行ったら最初から繰り返す。' },
+    { by: 'source', title: '1コマずつ進める・戻す', flow: [['app', 'source'], ['source', 'app']],
+      text: '<code>→</code> で1コマ進む、<code>←</code> で1コマ戻る。<code>Shift</code> を押しながらだと10コマ。<code>R</code> で逆再生。',
+      note: '止めた位置は再生時刻から計算するので、再生中に見えていたコマと1〜2コマずれることがある。止めたあとのコマ送りは正確' },
+    { by: 'source', title: '映っているコマを保存する', flow: [['source', 'png']], shot: 'img/capture.png',
+      text: '<code>C</code> キーか「キャプチャ」で、動画そのままの大きさの PNG を動画と同じフォルダに保存する。<code>Ctrl+C</code> ならクリップボードへ。',
+      note: '動画のフォルダに書き込めないときは、ピクチャの中の MoviePlayer フォルダに保存する' },
+    { by: 'app', title: '設定を覚えておく', flow: [['app', 'settings'], ['settings', 'app']],
+      text: '閉じるときに、ループ・速度・音量・最後に開いたフォルダを <code>settings.json</code> に保存し、次の起動で戻す。' },
+  ],
+  pages: [
+    { href: 'usage.html', icon: '🎞️', title: '使い方', desc: '開く → 再生 → コマ送り → キャプチャ → 窓の大きさと全画面 → 設定（全7ステップ）' },
+    { href: 'dataflow.html', icon: '🌊', title: 'データの流れ', desc: 'ふつうの再生とコマ送りで通り道が違う。覚えておくコマ・先読み・逆再生・キャプチャ（全7ステップ）' },
+    { href: 'architecture.html', icon: '🏗️', title: '内部設計', desc: '画面・再生・設定・共通部品・外部の5層と、<code>MainWindow</code> / <code>VideoSource</code> / <code>AudioPlayer</code> の役割（全7ステップ）' },
+    { href: 'https://github.com/koichi210/Essentials/tree/main/MoviePlayer/MoviePlayer/bin/Release', icon: '📦', title: 'ビルド済み exe（Release フォルダ）', desc: 'ビルド済みの exe を置いている GitHub のフォルダ（いつも最新）。exe の横の dll なども一緒に置いて使う' },
+  ],
+  note: 'ソースは <code>Essentials/MoviePlayer</code>（共通部品は <code>Essentials/_Common</code>）。画面写真は、このガイド用に作った<b>ダミーの動画</b>（コマの番号を描いただけのもの）を使っています。',
+});
+</script>
+</body>
+</html>

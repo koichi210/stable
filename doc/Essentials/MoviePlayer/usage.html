@@ -1,0 +1,141 @@
+<!doctype html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>MoviePlayer 使い方</title>
+<link rel="stylesheet" href="../lib/guide.css">
+<style>.gg-body td code, .gg-body li code { word-break: break-all; }</style>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/controls/OrbitControls.js"></script>
+<script src="../lib/guide.js"></script>
+<script src="shots-data.js"></script>
+<script src="mp-common.js"></script>
+</head>
+<body>
+<script>
+(function () {
+  var C = GameGuide.colors;
+  var X0 = -12, X1 = 0, X2 = 12;      // スクショの中心x(開いた直後 / 再生中 / キャプチャしたあと)
+  var OVERVIEW = { pos: [0, 5, 46], target: [0, 3.9, 0] };
+
+  GameGuide.start({
+    title: 'MoviePlayer 使い方',
+    back: 'index.html',
+    subtitle: '実際の画面で、開く → 再生 → 1コマずつ動かす → そのコマを保存する、までを1歩ずつ',
+    camera: OVERVIEW,
+    floor: false,
+
+    build: function (g) {
+      MP.panel(g, 'p-start', 'start', X0);
+      MP.panel(g, 'p-play', 'play', X1);
+      MP.panel(g, 'p-capture', 'capture', X2);
+      g.label('① 開いた直後', [X0, MP.H + 1.3, 0.3], { size: 0.5, color: '#fff' });
+      g.label('② 再生中', [X1, MP.H + 1.3, 0.3], { size: 0.5, color: '#fff' });
+      g.label('③ キャプチャしたあと', [X2, MP.H + 1.3, 0.3], { size: 0.5, color: '#fff' });
+
+      // ステップごとに出す注目枠（ピクセルはスクショ上の座標）
+      MP.hl(g, 'h-open', X0, 14, 751, 68, 777);
+      MP.hl(g, 'h-status', X0, 12, 800, 640, 820, C.good);
+      MP.hl(g, 'h-play', X1, 242, 751, 316, 777, C.good);
+      MP.hl(g, 'h-seek', X1, 16, 730, 1234, 750);
+      MP.hl(g, 'h-loop', X1, 414, 753, 574, 777);
+      MP.hl(g, 'h-volume', X1, 582, 753, 744, 777);
+      MP.hl(g, 'h-step', X2, 153, 751, 406, 777, C.good);
+      MP.hl(g, 'h-rev', X2, 76, 751, 153, 777);
+      MP.hl(g, 'h-frame', X2, 978, 766, 1237, 786);
+      MP.hl(g, 'h-cap', X2, 26, 774, 114, 798, C.good);
+      MP.hl(g, 'h-saved', X2, 12, 800, 358, 820, C.good);
+      MP.hl(g, 'h-scale', X2, 749, 751, 958, 777);
+    },
+
+    steps: [
+      {
+        title: '全体の流れ',
+        camera: OVERVIEW,
+        html:
+          '<p><b>MoviePlayer</b> は、動画を<b>1コマずつ</b>進めたり戻したりできる Windows アプリ(WPF)です。</p>' +
+          '<ol><li>動画を開く</li><li>再生して、見たい場所を探す</li><li>止めて、1コマずつ動かす</li><li>そのコマを PNG に保存する</li></ol>' +
+          '<p>写っているのは、このガイド用に作った<b>ダミーの動画</b>(コマの番号を描いただけのもの)です。ドラッグで回転、ホイールで拡大できます。</p>' +
+          '<p class="gg-files">📄 <code>MainWindow.xaml</code> / <code>MainWindow.xaml.cs</code></p>',
+      },
+      {
+        title: '1. 動画を開く',
+        camera: MP.cam(X0, 330, 740, 7),
+        show: ['h-open', 'h-status'],
+        html:
+          '<p>「開く…」(<code>Ctrl+O</code>)で選ぶか、動画を<b>窓へドラッグ＆ドロップ</b>します。</p>' +
+          '<p>対応: mp4・m4v・mov・mpg・mpeg・avi・mkv・wmv・webm・flv・ts・m2ts・mts・3gp・vob・ogv・asf</p>' +
+          '<p>いちばん下に、動画の大きさ・1秒あたりのコマ数・全部で何コマか・<b>どの仕組みで再生するか</b>が出ます。</p>' +
+          '<div class="gg-note">「Windows標準」なら、ふつうの再生は Windows の再生機能が受け持ちます。Windows 標準で開けない動画は「OpenCVで再生」と出て、重い動画(4K など)ではコマが飛ぶことがあります。</div>' +
+          '<p class="gg-files">📄 <code>MainWindow.xaml.cs</code> の <code>OpenFile</code> / <code>Window_PreviewDrop</code></p>',
+      },
+      {
+        title: '2. 再生する',
+        camera: MP.cam(X1, 420, 730, 8.4),
+        show: ['h-play', 'h-seek', 'h-loop', 'h-volume'],
+        html:
+          '<ul><li><b>スペース</b>か「▶ 再生」で再生・停止</li>' +
+          '<li><b>シークバー</b>をドラッグすると、好きな場所へ飛べる</li>' +
+          '<li><b>ループ</b>(<code>L</code>)を入れると、最後まで行ったら最初から繰り返す</li>' +
+          '<li><b>速度</b>(<code>↑</code> <code>↓</code>)は 0.1・0.25・0.5・1・2・4 倍</li>' +
+          '<li><b>音量</b>とミュート(<code>M</code>)</li></ul>' +
+          '<div class="gg-note">逆再生とコマ送りのときは、音は出ません。</div>' +
+          '<p class="gg-files">📄 <code>MainWindow.xaml.cs</code> の <code>PlayMedia</code> / <code>VideoMedia_MediaEnded</code></p>',
+      },
+      {
+        title: '3. 1コマずつ動かす・逆再生',
+        camera: MP.cam(X2, 420, 730, 8.4),
+        show: ['h-step', 'h-rev', 'h-frame'],
+        html:
+          '<table><tr><th>操作</th><th>動き</th></tr>' +
+          '<tr><td><code>→</code> / <code>←</code></td><td>1コマ進む / 戻る(押しっぱなしで連続)</td></tr>' +
+          '<tr><td><code>Shift</code>+<code>→</code> / <code>←</code></td><td>10コマ進む / 戻る</td></tr>' +
+          '<tr><td>マウスホイール</td><td>1コマずつ</td></tr>' +
+          '<tr><td><code>Home</code> / <code>End</code></td><td>最初 / 最後のコマ</td></tr>' +
+          '<tr><td><code>R</code></td><td>逆再生・停止</td></tr></table>' +
+          '<p>いま何コマ目かは、右下に出ます。</p>' +
+          '<div class="gg-note">再生を止めた瞬間のコマは、見えていたコマと1〜2コマずれることがあります。止めたあとの1コマずつの移動は正確です。4K などの重い動画では、止めてから表示が落ち着くまで少し待つことがあります。</div>' +
+          '<p class="gg-files">📄 <code>MainWindow.xaml.cs</code> の <code>Step</code>、<code>VideoSource.cs</code> の <code>UseFrame</code></p>',
+      },
+      {
+        title: '4. 映っているコマを保存する',
+        camera: MP.cam(X2, 300, 760, 6.6),
+        show: ['h-cap', 'h-saved'],
+        html:
+          '<p><code>C</code> キーか「キャプチャ」で、いま映っているコマを PNG にします。<b>窓の大きさに関係なく、動画そのままの大きさ</b>です(この例では 1280×720)。</p>' +
+          '<table><tr><th>どこに</th><td>動画と<b>同じフォルダ</b>。109コマ目なら <code>sample_000109.png</code></td></tr>' +
+          '<tr><th>同じ名前があったら</th><td>上書きせず、<code>_2</code> <code>_3</code> … を付ける</td></tr>' +
+          '<tr><th>書き込めないとき</th><td>ピクチャの中の <code>MoviePlayer</code> フォルダ</td></tr></table>' +
+          '<p><code>Ctrl+C</code> なら、ファイルを作らずにクリップボードへコピーします。</p>' +
+          '<p class="gg-files">📄 <code>MainWindow.xaml.cs</code> の <code>CaptureToFile</code> / <code>CopyToClipboard</code></p>',
+      },
+      {
+        title: '5. 窓の大きさ・全画面',
+        camera: MP.cam(X2, 700, 730, 8),
+        show: ['h-scale'],
+        html:
+          '<ul><li>窓の端をドラッグすると、縦横の比を保ったまま映像も伸び縮みする</li>' +
+          '<li>「50%」「100%」「200%」(<code>5</code> <code>1</code> <code>2</code> キー)で、動画に対する倍率を指定(画面からはみ出すときは収まる大きさまで)</li>' +
+          '<li><code>Ctrl</code>+ホイールで少しずつ拡大・縮小</li>' +
+          '<li><b>全画面</b>は <code>F</code> / <code>F11</code> / 映像をダブルクリック。<code>Esc</code> で戻る</li></ul>' +
+          '<p>全画面のあいだは操作パネルが隠れ、マウスを動かすと出てきます。</p>' +
+          '<p class="gg-files">📄 <code>MainWindow.xaml.cs</code> の <code>FitWindow</code> / <code>ToggleFullscreen</code></p>',
+      },
+      {
+        title: 'おまけ: 設定・動かすのに要るもの',
+        camera: OVERVIEW,
+        html:
+          '<p>ループ・速度・音量・最後に開いたフォルダは、閉じるときに <code>settings.json</code> へ保存します。保存先は既定で <code>%LOCALAPPDATA%\\MoviePlayer\\</code>。タイトルバーを右クリック →「データ保存先を変更」で引っ越せます。同じメニューで「ダークモード」も切り替えられます。</p>' +
+          '<p>動かすのに要るもの:</p>' +
+          '<ul><li>.NET Framework 4.8、64bit の Windows</li>' +
+          '<li>exe と同じフォルダの dll(動画を読む部品 <code>OpenCvSharpExtern.dll</code> など)</li></ul>' +
+          '<p>exe に動画をドロップしたり、「プログラムから開く」で選んだりしても開けます。</p>' +
+          '<p class="gg-files">📄 <code>AppSettings.cs</code>、<code>_Common/UserDataLocation.cs</code></p>',
+      },
+    ],
+  });
+})();
+</script>
+</body>
+</html>
