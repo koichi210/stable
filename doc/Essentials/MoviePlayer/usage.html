@@ -94,7 +94,7 @@
           '<tr><td>マウスホイール</td><td>1コマずつ</td></tr>' +
           '<tr><td><code>Home</code> / <code>End</code></td><td>最初 / 最後のコマ</td></tr>' +
           '<tr><td><code>R</code></td><td>逆再生・停止</td></tr></table>' +
-          '<p>いま何コマ目かは、右下に出ます。</p>' +
+          '<p>いま何コマ目かは、右下に出ます。再生中は目安なので「約」が付きます。止めれば正確な番号になります。</p>' +
           '<div class="gg-note">再生を止めた瞬間のコマは、見えていたコマと1〜2コマずれることがあります。止めたあとの1コマずつの移動は正確です。4K などの重い動画では、止めてから表示が落ち着くまで少し待つことがあります。</div>' +
           '<p class="gg-files">📄 <code>MainWindow.xaml.cs</code> の <code>Step</code>、<code>VideoSource.cs</code> の <code>UseFrame</code></p>',
       },
@@ -116,7 +116,7 @@
         show: ['h-scale'],
         html:
           '<ul><li>窓の端をドラッグすると、縦横の比を保ったまま映像も伸び縮みする</li>' +
-          '<li>「50%」「100%」「200%」(<code>5</code> <code>1</code> <code>2</code> キー)で、動画に対する倍率を指定(画面からはみ出すときは収まる大きさまで)</li>' +
+          '<li>「50%」「100%」「200%」(<code>5</code> <code>1</code> <code>2</code> キー)で、動画に対する倍率を指定(画面からはみ出すときは収まる大きさまで)。窓は映像にぴったり合う大きさになる</li>' +
           '<li><code>Ctrl</code>+ホイールで少しずつ拡大・縮小</li>' +
           '<li><b>全画面</b>は <code>F</code> / <code>F11</code> / 映像をダブルクリック。<code>Esc</code> で戻る</li></ul>' +
           '<p>全画面のあいだは操作パネルが隠れ、マウスを動かすと出てきます。</p>' +

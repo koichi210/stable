@@ -88,7 +88,7 @@
         html:
           '<p>順方向の再生は MediaElement にそのまま任せます。速度の変更もここです。</p>' +
           '<p>始めるときは、指定の位置から動き出すまで MediaElement を<b>透明</b>にしておきます。前に止めた場所の絵が一瞬出るのを防ぐためです。</p>' +
-          '<p>右下のコマ番号は、再生時刻 × 1秒あたりのコマ数で計算しています。</p>' +
+          '<p>右下のコマ番号は、再生時刻 × 1秒あたりのコマ数で計算しています。MediaElement は「いま映しているコマ」を教えてくれず、映像が数コマ遅れることがあるので、再生中は<b>「約」</b>を付けて出します（止めれば正確）。</p>' +
           '<p class="gg-files">📄 <code>MainWindow.xaml.cs</code> の <code>PlayMedia</code> / <code>OnRendering</code> / <code>MediaFrameIndex</code></p>',
       },
       {

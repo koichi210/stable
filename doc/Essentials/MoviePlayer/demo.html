@@ -82,7 +82,7 @@
     d.chapter('止める'); d.key('Space', { dur: 0 }); cut(d, 'stopped.jpg');
     d.cap('もう一度スペースキー（または「■ 停止」）で、一時停止。\n162コマ目で止まりました。続きから、また再生できます。'); d.wait(5400);
     var i = R('stopped|InfoText'); zoom(d, i, 640); mark(d, i, '', 4400);
-    d.cap('右下に、いまの時刻と「何コマ目か」が出ます。\n再生中は、絵と番号が少しずれることがあります。止めれば正確です。'); d.wait(6600);
+    d.cap('右下に、いまの時刻と「何コマ目か」が出ます。\n再生中の番号は目安なので「約」が付きます。止めれば正確です。'); d.wait(6600);
     d.chapter('好きな場所へ'); d.cam(null);
     d.cap('シークバーのつまみを動かすと、好きな場所へ飛べます。');
     d.cursor(R('stopped|Thumb').cx, R('stopped|Thumb').cy, { dur: 900 }); d.wait(200);
