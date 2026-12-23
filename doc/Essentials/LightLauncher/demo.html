@@ -99,8 +99,8 @@
     d.cap('Ctrl を押しながらクリックすると、ランチャーは隠れません。続けていくつも開きたいときに使います。'); d.wait(2400);
     to(d, 'main', 'item:電卓'); d.key('Ctrl + クリック', { dur: 200 }); d.click(); d.wait(1000);
     to(d, 'main', 'item:メモ帳'); d.key('Ctrl + クリック', { dur: 200 }); d.click(); d.wait(2200);
-    d.cap('「起動したら隠す」「ほかの窓をクリックしたら隠す」は、右上の ≡ のメニューで切ることもできます。');
-    d.scene('appmenu-hot.png'); zoom(d, 'appmenu-hot', 'menu:box'); to(d, 'appmenu-hot', 'mi:起動したら隠す'); markR(d, U('appmenu-hot', 'mi:ほかの窓をクリックしたら隠す', 'mi:起動したら隠す'), '', 3600); d.wait(4600);
+    d.cap('「起動したら隠す」「ほかの窓をクリックしたら隠す」は、右上の ≡ の「設定」で切ることもできます。');
+    d.scene('appmenu-hot.png'); zoom(d, 'appmenu-hot', 'menu:box', 'menu:box\''); to(d, 'appmenu-hot', 'mi:起動したら隠す'); markR(d, U('appmenu-hot', 'mi:ほかの窓をクリックしたら隠す', 'mi:起動したら隠す'), '', 3600); d.wait(4600);
   };
   C.fold = function (d) {
     d.chapter('セクションを畳む'); d.scene('main.png'); zoomR(d, winBody('main')); to(d, 'main', 'sec:資料', { dur: 0, dx: 300 });
@@ -203,19 +203,19 @@
   C.hotkey = function (d) {
     d.chapter('キーで出す'); d.scene('desk.png'); all(d); d.cursor(P('desk', 'cell').cx, P('desk', 'cell').cy, { dur: 0 });
     d.cap('円を描く代わりに、キーでも出せます。最初の設定は Ctrl+Alt+Space です。'); d.wait(2600); d.key('Ctrl + Alt + Space'); d.scene('main.png'); d.cap('出ました。ランチャーを使っているときにもう一度押すと、隠れます。'); d.wait(3600);
-    d.chapter('キーを変える'); d.cap('変えるときは、右上の ≡ を押して「ホットキーを変更...」を選びます。いまのキーも、ここで分かります。'); tap(d, 'main', 'menu', { dur: 900 });
-    d.scene('appmenu-hot.png'); zoom(d, 'appmenu-hot', 'menu:box'); mark(d, 'appmenu-hot', 'mi:ホットキーを変更...', '', 2600); to(d, 'appmenu-hot', 'mi:ホットキーを変更...', { dur: 900 }); d.wait(2600); d.click(); d.wait(300);
+    d.chapter('キーを変える'); d.cap('変えるときは、右上の ≡ を押して「設定」→「ホットキーを変更...」を選びます。いまのキーも、ここで分かります。'); tap(d, 'main', 'menu', { dur: 900 });
+    d.scene('appmenu-set.png'); zoom(d, 'appmenu-set', 'menu:box', 'menu:box\''); to(d, 'appmenu-set', 'mi:設定', { dur: 500 }); mark(d, 'appmenu-set', 'mi:設定', '', 1400); d.wait(1400); d.scene('appmenu-hot.png'); mark(d, 'appmenu-hot', 'mi:ホットキーを変更...', '', 2600); to(d, 'appmenu-hot', 'mi:ホットキーを変更...', { dur: 900 }); d.wait(2600); d.click(); d.wait(300);
     d.scene('hot-dlg.png'); zoom(d, 'hot-dlg', 'dlg'); d.cap('この欄で、使いたいキーをそのまま押します。文字で打つ必要はありません。'); mark(d, 'hot-dlg', 'txt:1', '', 2800); d.wait(3400);
     d.cap('Ctrl と Shift を押しながら…'); d.key('Ctrl + Shift', { dur: 200 }); d.scene('hot-part.png'); d.wait(1500);
     d.cap('L を押しました。Ctrl・Alt・Shift・Win のどれかと、ほかのキー1つの組み合わせにします。'); d.key('Ctrl + Shift + L', { dur: 200 }); d.scene('hot-new.png'); d.wait(4000);
     d.cap('OK を押すと、すぐに使えます。ほかのアプリが使っているキーなら、理由が出て選び直せます。'); d.wait(1800); tap(d, 'hot-new', 'btn:OK', { dur: 900 });
-    d.scene('hot-done.png'); zoom(d, 'hot-done', 'menu:box'); d.cap('もう一度メニューを見ると、Ctrl+Shift+L に変わっています。'); mark(d, 'hot-done', 'mi:ホットキーを変更...', '', 2800); d.wait(3800);
+    d.scene('hot-done.png'); zoom(d, 'hot-done', 'menu:box', 'menu:box\''); d.cap('もう一度メニューを見ると、Ctrl+Shift+L に変わっています。'); mark(d, 'hot-done', 'mi:ホットキーを変更...', '', 2800); d.wait(3800);
     d.cap('キーで出したくないときは、変更の窓で「使わない」を選びます。「既定に戻す」で Ctrl+Alt+Space に戻ります。'); d.scene('hot-new.png'); zoom(d, 'hot-new', 'dlg'); markR(d, U('hot-new', 'btn:使わない', 'btn:既定に戻す'), '', 3400); d.wait(4800);
   };
 
   C.record = function (d, brief) {
-    d.chapter('好きな形を記録'); d.scene('appmenu-ges.png'); zoom(d, 'appmenu-ges', 'menu:box'); to(d, 'appmenu-ges', 'mi:ホットキーを変更...', { dur: 0 });
-    d.cap('円の代わりに、自分で決めた形でも出せます。≡ の「ジェスチャーを記録...」を選びます。'); mark(d, 'appmenu-ges', 'mi:ジェスチャーを記録...', '', 2400); to(d, 'appmenu-ges', 'mi:ジェスチャーを記録...'); d.wait(2400); d.click(); d.wait(300);
+    d.chapter('好きな形を記録'); d.scene('appmenu-set.png'); zoom(d, 'appmenu-set', 'menu:box', 'menu:box\''); to(d, 'appmenu-set', 'mi:設定', { dur: 0 });
+    d.cap('円の代わりに、自分で決めた形でも出せます。≡ の「設定」→「ジェスチャーを記録...」を選びます。'); mark(d, 'appmenu-set', 'mi:設定', '', 1400); d.wait(1500); d.scene('appmenu-ges.png'); mark(d, 'appmenu-ges', 'mi:ジェスチャーを記録...', '', 2400); to(d, 'appmenu-ges', 'mi:ジェスチャーを記録...'); d.wait(2400); d.click(); d.wait(300);
     d.scene('ges-dlg.png'); all(d); d.cap('枠の中に、右ボタンを押したまま、出したい形を描きます。ここでは「Z」にします。'); to(d, 'ges-draw1', 'z:0', { dur: 900 }); d.wait(1200);
     d.key('右ボタンを押したまま', { dur: 0 }); to(d, 'ges-draw1', 'z:2', { dur: 600 }); to(d, 'ges-draw1', 'z:3', { dur: 450 }); d.scene('ges-draw1.png', { fade: 80 }); to(d, 'ges-draw1', 'z:4', { dur: 450 }); to(d, 'ges-draw1', 'z:6', { dur: 600 });
     d.scene('ges-1.png', { fade: 80 }); d.cap('1回目が記録されました。このまま保存もできますが、同じ形を3回描くと、判定が安定します。'); d.wait(brief ? 2800 : 4200);
@@ -228,12 +228,12 @@
     d.scene('desk.png'); d.cap('アプリの上で Z を描くと…(線は説明用です)'); trace(d, 'z', 24, [[12, 'z1.png'], [24, 'z2.png']], 1700);
     d.scene('main.png'); d.cap('ランチャーが出ました。'); mark(d, 'main', 'win', '', 2200); d.wait(2800);
     if (brief) return;
-    d.scene('ges-saved.png'); zoom(d, 'ges-saved', 'menu:box'); d.cap('メニューの表示も「記録した形」に変わります。円に戻したいときは、記録の窓の「時計回りの円に戻す」を押します。'); mark(d, 'ges-saved', 'mi:マウスジェスチャー', '', 3000); d.wait(5200);
+    d.scene('ges-saved.png'); zoom(d, 'ges-saved', 'menu:box', 'menu:box\''); d.cap('メニューの表示も「記録した形」に変わります。円に戻したいときは、記録の窓の「時計回りの円に戻す」を押します。'); mark(d, 'ges-saved', 'mi:マウスジェスチャー', '', 3000); d.wait(5200);
   };
 
   C.menu = function (d) {
-    d.chapter('そのほかの設定'); d.scene('appmenu-boot.png'); zoom(d, 'appmenu-boot', 'menu:box'); to(d, 'appmenu-boot', 'mi:PC 起動時に自動で起動する', { dur: 0 });
-    d.cap('≡ のメニューで「PC 起動時に自動で起動する」にチェックを入れると、パソコンをつけたときから待機します。'); mark(d, 'appmenu-boot', 'mi:PC 起動時に自動で起動する', '', 3000); d.wait(4600);
+    d.chapter('そのほかの設定'); d.scene('appmenu-boot.png'); zoom(d, 'appmenu-boot', 'menu:box', 'menu:box\''); to(d, 'appmenu-boot', 'mi:PC 起動時に自動で起動する', { dur: 0 });
+    d.cap('≡ の「設定」で「PC 起動時に自動で起動する」にチェックを入れると、パソコンをつけたときから待機します。'); mark(d, 'appmenu-boot', 'mi:PC 起動時に自動で起動する', '', 3000); d.wait(4600);
     d.scene('appmenu-dark.png'); to(d, 'appmenu-dark', 'mi:ダークモード', { dur: 500 }); d.cap('「ダークモード」にすると…'); d.wait(1300); d.click(); all(d); d.scene('dark.png'); d.cap('暗い配色になります。'); d.wait(3000);
   };
 

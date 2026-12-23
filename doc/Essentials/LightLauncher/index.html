@@ -36,7 +36,7 @@ ToolPage.start({
     { id: 'hook', type: 'code', label: 'MouseHook', sub: 'WH_MOUSE_LL', at: [-5.5, -4],
       desc: '画面全体のマウスを見る低レベルのフック。専用のスレッドで動かし、右ボタンの入力を <code>GestureTracker</code> に渡す。' },
     { id: 'judge', type: 'code', label: '形の判定', sub: '円 / 記録した形', at: [-1.5, -5],
-      desc: '既定は <code>CircleRecognizer</code>（時計回りの円）。記録してあれば <code>StrokeTemplate</code>（32点に取り直して「ずれ」0.30 以下）。違えば右クリック・右ドラッグとしてアプリへ送り直す。' },
+      desc: '既定は <code>CircleRecognizer</code>（時計回りの円）。記録してあれば <code>StrokeTemplate</code>（32点に取り直して「ずれ」0.45 以下）。違えば右クリック・右ドラッグとしてアプリへ送り直す。' },
     { id: 'tray', type: 'main', label: 'LightLauncher', sub: 'トレイ常駐', at: [-2, 0],
       desc: '<code>TrayContext</code> がトレイのアイコン・フック・窓・二重起動からの「出して」「終了して」を束ねる。隠れている間は時計を止め、メモリを Windows に返す。' },
     { id: 'win', type: 'screen', label: 'ランチャーの窓', sub: '魔法陣 → セクション → 項目', at: [2.5, 3.6], img: 'img/main.png',
@@ -54,7 +54,7 @@ ToolPage.start({
           ['win', 'shared'], ['shared', 'json'], ['win', 'os'], ['tray', 'local']],
   steps: [
     { by: 'tray', title: 'トレイに常駐する', flow: [['tray', 'local']],
-      text: 'メニューの「PC 起動時に自動で起動する」にチェックを入れると、Windows のスタートアップから <code>LightLauncher.exe --tray</code> で起こされ、窓を出さずにトレイに常駐する。もう動いていたら新しく起動せず、動いている方の窓を出す（<code>--exit</code> で終了）。',
+      text: 'メニューの「設定」→「PC 起動時に自動で起動する」にチェックを入れると、Windows のスタートアップから <code>LightLauncher.exe --tray</code> で起こされ、窓を出さずにトレイに常駐する。もう動いていたら新しく起動せず、動いている方の窓を出す（<code>--exit</code> で終了）。',
       note: '常駐して隠れている間はワーキングセット 約 7MB・放置中の CPU 0ms（作者の PC での実測）' },
     { by: 'hook', title: '右ボタンを押しながら円を描く', flow: [['user', 'hook'], ['hook', 'judge']], shot: 'img/gesture-circle.png',
       text: '右ボタンを押した瞬間はいったん止めて、線を集める。<b>時計回りの円</b>（または記録した形）なら、ほかのアプリには何も送らずにランチャーを出す。',
@@ -72,7 +72,7 @@ ToolPage.start({
       text: '≡ かトレイのメニューの「スタートのピン留めを一括登録...」で、スタートメニューにピン留めしたアプリの一覧が出る（Windows 11）。いらないもののチェックを外して「OK」で、選んだセクションにまとめて登録する。',
       note: '登録済みのもの・リンク先が見つからないものは、最初からチェックが外れている。書き込みは1回なので、.bak には登録する前の内容が残る' },
     { by: 'local', title: 'ジェスチャーを好きな形にする', flow: [['tray', 'local']], shot: 'img/gesture-record.png',
-      text: '「ジェスチャーを記録...」で同じ形を3回描いて保存すると、円の代わりにその形で出るようになる。「試すだけ」で出るかどうかと「ずれ」を確かめられる。' },
+      text: 'メニューの「設定」→「ジェスチャーを記録...」で同じ形を3回描いて保存すると、円の代わりにその形で出るようになる。「試すだけ」で出るかどうかと「ずれ」を確かめられる。' },
   ],
   pages: [
     { href: 'usage.html', icon: '🖱️', title: '使い方', desc: '常駐 → 円を描いて出す → 起動・隠す → ＋で登録 → 右クリックで編集 → ドラッグで並べ替え → ≡ メニューと設定 → ホットキーの変更 → ジェスチャーの記録 → スタートのピン留めの一括登録（全13ステップ）' },
@@ -81,7 +81,7 @@ ToolPage.start({
     { href: 'architecture.html', icon: '🧱', title: '内部設計', desc: 'ブロックの間を荷物が動く図で、円を描いて出す・右クリックに戻す・起動・ピン留めの一括登録・3つのランチャーで共通の登録データ・常駐と軽さのための作り（全10ステップ）' },
     { href: 'https://github.com/koichi210/Essentials/tree/main/LightLauncher/LightLauncher/bin/Release', icon: '📦', title: 'ビルド済み exe（Release フォルダ）', desc: 'ビルド済みの exe を置いている GitHub のフォルダ（いつも最新）。exe の横の dll なども一緒に置いて使う。動かすには .NET 10 ランタイムが要る' },
   ],
-  note: '≡ ・トレイのメニューに「ダークモード」があります（選んだ値は他の Essentials ツールと同じ仕組みで覚えます）。ソースは <code>Essentials/LightLauncher</code>（設定ファイルの読み書きは <code>Essentials/Launcher/Launcher/Services</code> を共有）。図の中の画面は、図解用に作ったダミー設定（メモ帳・電卓・サンプルサイト）を読ませて、テストから描画したものです。円を描く絵だけは説明用の絵です。',
+  note: '≡ ・トレイのメニューの「設定」に「ダークモード」があります（選んだ値は他の Essentials ツールと同じ仕組みで覚えます）。ソースは <code>Essentials/LightLauncher</code>（設定ファイルの読み書きは <code>Essentials/Launcher/Launcher/Services</code> を共有）。図の中の画面は、図解用に作ったダミー設定（メモ帳・電卓・サンプルサイト）を読ませて、テストから描画したものです。円を描く絵だけは説明用の絵です。',
 });
 </script>
 </body>

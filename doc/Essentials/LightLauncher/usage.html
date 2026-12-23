@@ -23,8 +23,8 @@
     drag:    ['drag', 420, 560, [6.4, 4.2, 0], 'チップのドラッグ（メモ帳 → 電卓）'],
     dragsec: ['drag-section', 420, 560, [12.2, 4.2, 0], 'セクションのドラッグ（Web → 趣味）'],
     record:  ['gesture-record', 576, 559, [19.6, 4.2, 0], 'ジェスチャーを記録'],
-    tray:    ['menu-tray', 370, 351, [-12, -2.4, 0], 'トレイのアイコンの右クリック'],
-    app:     ['menu-app', 370, 326, [-6.6, -2.4, 0], '≡ のメニュー'],
+    tray:    ['menu-tray', 370, 226, [-15.2, -2.4, 0], 'トレイのアイコンの右クリック'],
+    app:     ['menu-app', 713, 216, [-8.2, -2.4, 0], '≡ のメニューと「設定」の中'],
     mitem:   ['menu-item', 171, 148, [-2.2, -2.4, 0], 'チップの右クリック'],
     msec:    ['menu-section', 305, 164, [1.6, -2.4, 0], 'セクションの右クリック'],
     mcirc:   ['menu-circle', 276, 98, [5.6, -2.1, 0], '魔法陣の右クリック'],
@@ -44,7 +44,7 @@
     return { pos: [c[0] + (dx || 0), c[1] + (dy || 0) + 0.05, dist], target: [c[0] + (dx || 0), c[1] + (dy || 0), 0] };
   }
   function camAt(x, y, dist) { return { pos: [x, y + 0.05, dist], target: [x, y, 0] }; }
-  var WIDE = camAt(3.6, 1.2, 38);
+  var WIDE = camAt(2.8, 1.2, 41);
   var ALL = Object.keys(SHOTS).map(function (k) { return 'p-' + k; });
 
   GameGuide.start({
@@ -75,14 +75,15 @@
       F(g, 'f-ds-src', 'dragsec', [15, 156, 105, 182], '#ffd166', 'つかんだ');
       F(g, 'f-ds-dst', 'dragsec', [9, 346, 77, 372], '#4fa3ff', '落とす先');
       // ≡ メニュー
-      F(g, 'f-a-add', 'app', [0, 0, 370, 65], '#ff9f43', null);
-      F(g, 'f-a-pins', 'app', [0, 23, 370, 44], '#ff9f43', null);
-      F(g, 'f-a-gesture', 'app', [0, 67, 370, 109], '#c77dff', null);
-      F(g, 'f-a-hide', 'app', [0, 109, 370, 151], '#5ee6a8', null);
-      F(g, 'f-a-hotkey', 'app', [0, 151, 370, 172], '#4fa3ff', null);
-      F(g, 'f-a-startup', 'app', [0, 172, 370, 193], '#5ee6a8', null);
-      F(g, 'f-a-dark', 'app', [0, 193, 370, 214], '#c77dff', null);
-      F(g, 'f-a-file', 'app', [0, 217, 370, 301], '#ffd166', null);
+      F(g, 'f-a-add', 'app', [0, 0, 370, 64], '#ff9f43', null);
+      F(g, 'f-a-pins', 'app', [0, 22, 370, 43], '#ff9f43', null);
+      F(g, 'f-a-set', 'app', [0, 68, 370, 88], '#ff5f6d', null);
+      F(g, 'f-a-gesture', 'app', [370, 69, 713, 110], '#c77dff', null);
+      F(g, 'f-a-hide', 'app', [370, 111, 713, 152], '#5ee6a8', null);
+      F(g, 'f-a-hotkey', 'app', [370, 152, 713, 173], '#4fa3ff', null);
+      F(g, 'f-a-startup', 'app', [370, 173, 713, 194], '#5ee6a8', null);
+      F(g, 'f-a-dark', 'app', [370, 194, 713, 215], '#c77dff', null);
+      F(g, 'f-a-file', 'app', [0, 92, 370, 176], '#ffd166', null);
       // ＋ の登録画面(座標は dialog-register.png の上のピクセル)
       F(g, 'f-g-path', 'reg', [20, 44, 514, 72], '#4fa3ff', null);
       F(g, 'f-g-name', 'reg', [20, 79, 514, 106], '#b8b2d6', null);
@@ -128,7 +129,7 @@
           '<tr><td><code>Ctrl+Alt+Space</code></td><td>出す・隠す（ジェスチャーが届かない所用。手順9で変えられる）</td></tr>' +
           '<tr><td>exe をもう一度起動</td><td>動いている方の窓が出る（二重には起動しない）</td></tr></table>' +
           '<pre><code>LightLauncher.exe          常駐して窓を出す\nLightLauncher.exe --tray   窓を出さずに常駐だけ（PC 起動時用）\nLightLauncher.exe --exit   動いている LightLauncher を終了</code></pre>' +
-          '<p>PC の起動時に自動で起動したいときは、<code>≡</code> かトレイのメニューの「<b>PC 起動時に自動で起動する</b>」にチェックを入れます。Windows のスタートアップに <code>--tray</code> 付きで登録され、外せば解除されます（LightLauncher 単体で決められるので、秘書さんの <code>StartupLaunch</code> には書きません）。</p>' +
+          '<p>PC の起動時に自動で起動したいときは、<code>≡</code> かトレイのメニューの「設定」→「<b>PC 起動時に自動で起動する</b>」にチェックを入れます。Windows のスタートアップに <code>--tray</code> 付きで登録され、外せば解除されます（LightLauncher 単体で決められるので、秘書さんの <code>StartupLaunch</code> には書きません）。</p>' +
           '<p class="gg-files">📄 <code>Program.cs</code> / <code>TrayContext.cs</code></p>',
       },
       {
@@ -175,7 +176,7 @@
           '<p>起動すると窓は隠れます。<code>Ctrl</code> を押しながらクリックすると隠れません（続けていくつも開くとき）。</p>' +
           '<p><b>隠す</b>（終了はしない）方法:</p>' +
           '<ul><li>窓の<b>何もない所（赤）を右クリック</b>（間違って出したとき用）</li><li><code>Esc</code>・窓の ×</li><li>ほかの窓をクリックする</li><li>項目を起動する</li></ul>' +
-          '<div class="gg-note">「ほかの窓をクリックしたら隠す」「起動したら隠す」は ≡ のメニューで切れます。終了はトレイか ≡ のメニューの「終了」。</div>' +
+          '<div class="gg-note">「ほかの窓をクリックしたら隠す」「起動したら隠す」は ≡ のメニューの「設定」で切れます。終了はトレイか ≡ のメニューの「終了」。</div>' +
           '<p class="gg-files">📄 <code>LauncherForm.cs</code> の <code>LaunchItem</code> / <code>HideToTray</code>、共有の <code>LaunchService.cs</code></p>',
       },
       {
@@ -231,18 +232,19 @@
       },
       {
         title: '8. ≡ のメニューと、この PC の設定',
-        camera: cam('app', 7.2),
+        camera: cam('app', 9),
         focus: ['p-app'],
-        show: ['f-a-add', 'f-a-gesture', 'f-a-hide', 'f-a-hotkey', 'f-a-startup', 'f-a-dark', 'f-a-file'],
+        show: ['f-a-add', 'f-a-set', 'f-a-gesture', 'f-a-hide', 'f-a-hotkey', 'f-a-startup', 'f-a-dark', 'f-a-file'],
         html:
           '<table><tr><th>メニュー</th><th>中身</th></tr>' +
           '<tr><td>＋ 項目を登録... / セクション・魔法陣を追加（橙）</td><td>手順5の登録画面を出す。セクションは置き場所の魔法陣を選んで名前を入れる。「新しい魔法陣に...」「魔法陣を追加...」は魔法陣の名前と最初のセクションの名前を入れる（魔法陣はセクションの置き場なので、セクションと一緒にできる）</td></tr>' +
           '<tr><td>スタートのピン留めを一括登録...</td><td>スタートメニューのピン留めを選んで、まとめて登録する（手順11）</td></tr>' +
-          '<tr><td>マウスジェスチャー（紫）</td><td>外すとフックごと外す。「ジェスチャーを記録...」は手順10</td></tr>' +
-          '<tr><td>隠す・起動したら隠す（緑）</td><td>手順4の「ほかの窓をクリックしたら隠す」「起動したら隠す」のオン・オフ</td></tr>' +
-          '<tr><td>ホットキーを変更...（青）</td><td>いまのホットキーが出ている。押すと手順9の画面</td></tr>' +
-          '<tr><td>PC 起動時に自動で起動する（緑）</td><td>手順1のとおり、Windows のスタートアップへの登録・解除（チェックの有無はレジストリが正）</td></tr>' +
-          '<tr><td>ダークモード（紫）</td><td>窓・メニュー・ダイアログ・スクロールバーを暗い配色にする。選んだ状態は <code>HKCU\\Software\\StandardTemplate\\DarkMode</code> にアプリ名（<code>LightLauncher</code>）ごとに覚える（ほかの Essentials のダークモード対応ツールと同じ仕組み）</td></tr>' +
+          '<tr><td><b>設定</b>（赤）</td><td>子メニューが開く。下の「設定 →」の項目はこの中</td></tr>' +
+          '<tr><td>設定 → マウスジェスチャー（紫）</td><td>外すとフックごと外す。「ジェスチャーを記録...」は手順10</td></tr>' +
+          '<tr><td>設定 → ほかの窓をクリックしたら隠す・起動したら隠す（緑）</td><td>手順4の隠し方のオン・オフ</td></tr>' +
+          '<tr><td>設定 → ホットキーを変更...（青）</td><td>いまのホットキーが出ている。押すと手順9の画面</td></tr>' +
+          '<tr><td>設定 → PC 起動時に自動で起動する（緑）</td><td>手順1のとおり、Windows のスタートアップへの登録・解除（チェックの有無はレジストリが正）</td></tr>' +
+          '<tr><td>設定 → ダークモード（紫）</td><td>窓・メニュー・ダイアログ・スクロールバーを暗い配色にする。選んだ状態は <code>HKCU\\Software\\StandardTemplate\\DarkMode</code> にアプリ名（<code>LightLauncher</code>）ごとに覚える（ほかの Essentials のダークモード対応ツールと同じ仕組み）</td></tr>' +
           '<tr><td>設定ファイル（黄）</td><td>再読み込み / 設定ファイルを開く / 設定ファイルの場所を変更... / この PC の設定を開く</td></tr></table>' +
           '<p><b>設定ファイルの場所</b>は、MagicLauncher と同じ <code>%LOCALAPPDATA%\\MagicLauncher\\settings.json</code> の <code>configPath</code> で決まります。「設定ファイルの場所を変更...」で選ぶと <code>configPath</code> に書くので、MagicLauncher・WPF 版も同じファイルを使うようになります。</p>' +
           '<p><b>この PC の設定</b>（<code>%LOCALAPPDATA%\\LightLauncher\\settings.json</code>。手で書き換えたら再起動。メニューで変えたものはその場で効く）:</p>' +
@@ -259,7 +261,7 @@
         focus: ['p-hotkey'],
         show: ['f-h-box', 'f-h-extra', 'f-h-ok'],
         html:
-          '<p>トレイか ≡ のメニューの「<b>ホットキーを変更...（いま: …）</b>」で、出し入れのホットキーを変えられます。再起動は要りません。</p>' +
+          '<p>トレイか ≡ のメニューの「設定」→「<b>ホットキーを変更...（いま: …）</b>」で、出し入れのホットキーを変えられます。再起動は要りません。</p>' +
           '<ol><li>欄（青）の中で、使いたいキーを<b>そのまま押す</b>。<code>Ctrl</code>・<code>Alt</code>・<code>Shift</code>・<code>Win</code> のどれかと、ほかのキー1つ（例: <code>Ctrl+Alt+Space</code>、<code>Ctrl+Shift+F12</code>）</li>' +
           '<li>「OK」（緑）で、その場で登録し直す。ほかのアプリや Windows がもう使っているキーは登録できないので、理由が出て、別のキーを選び直せる</li>' +
           '<li>「使わない」でホットキーなし、「既定に戻す」で <code>Ctrl+Alt+Space</code>（灰）</li></ol>' +
@@ -273,17 +275,17 @@
         focus: ['p-record'],
         show: ['f-r-now', 'f-r-try', 'f-r-canvas', 'f-r-result', 'f-r-buttons'],
         html:
-          '<p>トレイか ≡ のメニューの「<b>ジェスチャーを記録...</b>」で、円の代わりに好きな形を出す合図にできます。</p>' +
+          '<p>トレイか ≡ のメニューの「設定」→「<b>ジェスチャーを記録...</b>」で、円の代わりに好きな形を出す合図にできます。</p>' +
           '<ol><li>枠（紫）の中に、右ボタン（左でもよい）を押しながら出したい形を描く。<b>同じ形を3回</b>描くと判定が安定する（1回でも保存できる）</li>' +
-          '<li>前に描いた形と違いすぎる線は入れない。ほぼまっすぐな線は、ふつうの右ドラッグでも出てしまいやすいので注意が出る</li>' +
+          '<li>多少ずれた線も受け付けて、その描き方も覚える。明らかに別の形だけ入れない。ほぼまっすぐな線は、ふつうの右ドラッグでも出てしまいやすいので注意が出る</li>' +
           '<li>「試すだけ」（緑）にすると記録せずに、今の形で出るかどうかと「ずれ」を見られる。3回記録したあとに描いた線も試すだけになる</li>' +
           '<li>「保存」ですぐ使える。「時計回りの円に戻す」で最初の形に戻る（黄）</li></ol>' +
-          '<p>写真は「M」の形を3回（紫）記録して、4回目に描いた線（緑）が「○ この線なら出ます（ずれ 0.02）」と出たところです。</p>' +
+          '<p>写真は「M」の形を3回（紫）記録して、4回目に描いた線（緑）が「○ この線なら出ます（ずれ 0.06）」と出たところです。</p>' +
           '<ul><li>線を等間隔の32点に取り直して、重心と広がりをそろえて比べる。<b>大きさ・場所は見ない。縦横の比・向き・描く順番は見る</b>（Z と逆から描いた Z は別の形）</li>' +
-          '<li>記録した形との「ずれ」が <b>0.30 以下</b>なら出す。手で描いたばらつきは 0.25 以下、違う形はほとんど 0.4 以上（テストで確かめている）</li>' +
+          '<li>記録した形との「ずれ」が <b>0.45 以下</b>なら出す。手で描いたばらつきは 0.27 以下、違う形はほとんど 0.5 以上（テストで確かめている）</li>' +
           '<li>○や□のような閉じた形は、どこから描き始めてもよい（回る向きは見る）</li>' +
           '<li><b>マウスを振る形</b>（右・左・右・左の往復、縦の上・下・上・下）も記録できる。ただし<b>振る回数は記録したときと同じに</b>（右左右左で記録したら右左右では出ない）。2往復くらいがおすすめ</li>' +
-          '<li>四角と三角、左回りの四角とコの字は近すぎて見分けきれない</li></ul>' +
+          '<li>四角と三角と山（∧）、左回りの四角とコの字と V は近すぎて見分けきれない</li></ul>' +
           '<p class="gg-files">📄 <code>GestureRecordDialog.cs</code>、<code>Gesture/StrokeTemplate.cs</code></p>',
       },
       {

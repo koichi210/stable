@@ -144,7 +144,7 @@
         html:
           '<p>動かして離したら、集めた線を判定にかけます。</p>' +
           '<ul><li><b>記録した形が無い</b> → <code>CircleRecognizer.IsClockwiseCircle</code>: 時計回りの円か(反時計回り・小さすぎ・細長い・行ったり来たりは円にしない)</li>' +
-          '<li><b>記録した形がある</b> → <code>StrokeTemplate.Matches</code>: 32点に取り直し、重心と広がりをそろえて、記録した1〜3回分のどれかとの「ずれ」が 0.30 以下か</li></ul>' +
+          '<li><b>記録した形がある</b> → <code>StrokeTemplate.Matches</code>: 32点に取り直し、重心と広がりをそろえて、記録した1〜3回分のどれかとの「ずれ」が 0.45 以下か</li></ul>' +
           '<p>記録した形は、この PC の設定の <code>gestureStroke</code> から読んで、<code>TrayContext</code> がフックの <code>Stroke</code> に渡しています(保存したらすぐ差し替わる。<code>volatile</code> で画面のスレッドから入れ替える)。</p>' +
           '<p class="gg-files">📄 <code>Gesture/CircleRecognizer.cs</code> / <code>StrokeTemplate.cs</code>、<code>LocalSettings.cs</code> の <code>GestureStroke</code>、<code>TrayContext.cs</code> の <code>ApplyGesture</code></p>',
         update: function (g, t) { LC.chain(g, 'pk1', ['local-tracker', 'tracker-judge'], t, 1.3, 3.2); },

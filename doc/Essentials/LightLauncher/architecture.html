@@ -140,11 +140,11 @@
         html:
           '<p>何も記録していなければ<b>時計回りの円</b>、記録してあれば<b>その形</b>と比べます。</p>' +
           '<ul><li>線を<b>32個の点</b>に取り直し、場所と大きさをそろえてから比べる。だから大きく描いても小さく描いても同じ</li>' +
-          '<li>「ずれ」が <b>0.30 以下</b>なら合格</li><li>記録の画面の「試すだけ」も同じ判定なので、試して出れば本番でも出る</li></ul>',
+          '<li>「ずれ」が <b>0.45 以下</b>なら合格</li><li>記録の画面の「試すだけ」も同じ判定なので、試して出れば本番でも出る</li></ul>',
         detail:
           '<table><tr><th>クラス</th><th>やり方</th></tr>' +
           '<tr><td><code>CircleRecognizer</code></td><td>線の外枠の真ん中から見た向きの変化を足していき、<b>時計回りに 300 度以上</b>回っていれば円。小さすぎ・細長すぎ・反時計回りに戻った分が多い(行ったり来たり)線は円にしない</td></tr>' +
-          '<tr><td><code>StrokeTemplate</code></td><td>線を等間隔の<b>32点</b>に取り直し、重心を真ん中に、広がりを1にそろえる。記録した1〜3回分のどれかとの「ずれ」(同じ番号の点どうしの距離の平均)が <b>0.30 以下</b>なら一致。閉じた形は描き始めをずらしても比べる</td></tr></table>' +
+          '<tr><td><code>StrokeTemplate</code></td><td>線を等間隔の<b>32点</b>に取り直し、重心を真ん中に、広がりを1にそろえる。記録した1〜3回分のどれかとの「ずれ」(同じ番号の点どうしの距離の平均)が <b>0.45 以下</b>なら一致。閉じた形は描き始めをずらしても比べる</td></tr></table>' +
           '<p>記録の画面(<code>GestureRecordDialog</code>)も同じ <code>StrokeTemplate</code> で「試すだけ」の判定をするので、画面で ○ が出た線は、本番でも出ます。記録した形は <code>LocalSettings.GestureStroke</code> に <code>"x,y x,y …"</code> の1行ずつで書きます。</p>' +
           '<p class="gg-files">📄 <code>Gesture/CircleRecognizer.cs</code> / <code>StrokeTemplate.cs</code>、<code>GestureRecordDialog.cs</code></p>',
       },
