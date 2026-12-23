@@ -1,0 +1,364 @@
+<!doctype html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>FiddleAroundString 機能デモ</title>
+<!--
+  FiddleAroundString(文字の加工・抜き出し)の機能ごとのデモ(1機能=1本の短い動画風ページ)。demo.html?f=file のように機能を指定します。
+  ・実際のアプリ(Release の exe)を動かし、UI Automation で操作して撮った画面に、カーソル・ズーム・字幕を重ねています。
+    撮影のときだけ、結果をクリップボードへ入れる処理をファイルへの書き出しに差し替えています(画面の動きは同じ)。
+  ・加工・検索しているファイルと Web ページは、すべてデモ用に作ったダミーです。Web ページは手元(127.0.0.1)で配った物で、実在のサイトには接続していません。
+  ・窓のタイトルバーの色は、撮った時点で青と白が混ざったため、白(選ばれていない窓の色)にそろえています。
+  ・「ファイルの中身」「HTML の中身」の画面(fig-*.png)は、ダミーのファイルの中身を並べて描いた図です(字幕にも明記)。
+    実行したあとの中身は、アプリが実際に書き換えたファイルを読んで描いています。
+  ・名前を付けて保存する画面(ファイル選択)は、PC内のフォルダ名が写るため撮っていません(字幕で説明)。
+  ・素材は demo-img/ (スクショ)と demo-pts.js (要素の座標。スクショ上の画素)。画面を変えたら撮り直してください。
+  ・再生部品は ../lib/demo-player.js(Essentials共通)。
+-->
+<script src="../lib/demo-player.js"></script>
+<script src="demo-pts.js"></script>
+</head>
+<body>
+<script>
+(function () {
+  var FW = 832, FH = 612;
+  var DUMMY = '※ 写っているファイルとページは、すべてデモ用に作ったダミーです。';
+  var FIG = '※ ファイルの中身を並べて描いた図です。';
+
+  // ---- 台本の小道具(座標は demo-pts.js から。推測の座標は使わない) ----
+  var cur = ''; // いま出している画面。座標はこの画面のものを使う
+  function sc(d, name, fade) { cur = name; d.scene(name + '.png', { fade: fade == null ? 220 : fade }); }
+  function R(k) {
+    var r = (window.FAS_PTS[cur] || {})[k]; if (!r) throw new Error('座標なし: ' + cur + ' / ' + k);
+    return { x: r.x, y: r.y, w: r.w, h: r.h, cx: r.x + r.w / 2, cy: r.y + r.h / 2 };
+  }
+  function U(ks) { // 複数の要素を囲む枠
+    var x1 = 1e9, y1 = 1e9, x2 = -1e9, y2 = -1e9;
+    [].concat(ks).forEach(function (k) { var r = R(k); x1 = Math.min(x1, r.x); y1 = Math.min(y1, r.y); x2 = Math.max(x2, r.x + r.w); y2 = Math.max(y2, r.y + r.h); });
+    return { x: x1, y: y1, w: x2 - x1, h: y2 - y1, cx: (x1 + x2) / 2, cy: (y1 + y2) / 2 };
+  }
+  function begin(d) { d.cursor(430, 330, { dur: 0 }); }
+  function to(d, k, dur) { var r = R(k); d.cursor(r.x + Math.min(r.w / 2, 150), r.y + Math.min(r.h / 2, 40), { dur: dur || 900 }); }
+  function tap(d, k, dur) { to(d, k, dur); d.wait(120); d.click(); }
+  function mark(d, ks, label, dur) { var r = U(ks); d.mark({ x: r.x - 4, y: r.y - 3, w: r.w + 8, h: r.h + 6 }, { label: label || '', dur: dur || 4200 }); }
+  function zoom(d, ks, minW) {
+    var r = U(ks), pad = 26, w = Math.max(r.w + pad * 2, minW || 460), h = w * FH / FW;
+    if (h < r.h + pad * 2) { h = r.h + pad * 2; w = h * FW / FH; }
+    if (w >= FW) { d.cam(null); return; }
+    d.cam({ x: Math.min(Math.max(r.cx - w / 2, 0), FW - w), y: Math.min(Math.max(r.cy - h / 2, 0), FH - h), w: w, h: h });
+  }
+  function out(d) { d.cam(null, { dur: 700 }); }
+  // 字幕を出して、文字数に応じた時間だけ待つ(引いた時間は、このあとの操作で使う)
+  function say(d, text, less) { d.cap(text); d.wait(Math.max(2200, 1800 + text.length * 80 - (less || 0))); }
+
+  var F = { words: 'textBox_DeleteString', dir: 'textBox_Directory', pat: 'textBox_File', sub: 'checkBox_SubDirectory', cs: 'checkBox_CaseSensitive', line: 'checkBox_DeleteLine', res: 'textBlock_Result' };
+  var RUN = 'button_Execute', SRC = 'textBox_Source', DST = 'textBox_Dest';
+  var T = { path: 'textBox_ReferencePath', common: 'textBox_SearchCommonWord', words: 'textBox_SearchWordList', res: 'textBox_SearchResultList', first: 'checkBox_FirstWordOnly', cs: 'checkBox_OrdinalCase', width: 'checkBox_IgnoreWidth' };
+  var H = { src: 'textBox_SourceList', dst: 'textBox_DestList', word: 'textBox_SearchWord', num: 'textBox_TrimLineNum', first: 'checkBox_FirstWordOnly', cs: 'checkBox_OrdinalCase', bar: 'progressBar_Fetch' };
+  var LIST = 'comboBox_LoadSetting', SAVE = 'button_SaveSetting', URL = 'http://127.0.0.1:18432/';
+
+  // ================= 台本 =================
+  var S = {};
+
+  // ---------- 全体紹介 ----------
+  S.overview = function (d) {
+    d.chapter('はじめに'); sc(d, 'f-empty'); begin(d);
+    say(d, DUMMY + '\nFiddleAroundString は、文字をいじる4つの小さな道具を、1つの窓のタブにまとめたツールです。');
+    d.cap('上のタブで切り替えます。\nファイル加工・データ加工・ファイル抽出・HTML抽出の4つです。');
+    zoom(d, ['tab:ファイル加工', 'tab:HTML抽出']); mark(d, ['tab:ファイル加工', 'tab:HTML抽出'], '4つのタブ', 4600); d.wait(5600); out(d);
+
+    d.chapter('ファイル加工'); sc(d, 'f-ready');
+    d.cap('「ファイル加工」は、フォルダの中のファイルから、決めた文字をまとめて消します。\n消したい文字と、対象のフォルダを入れて「実行」。');
+    mark(d, F.words, '消したい文字', 3600); d.wait(3800); mark(d, [F.dir, F.sub], '対象のファイル', 3200); d.wait(2600);
+    tap(d, RUN); sc(d, 'f-done');
+    d.cap('4個のファイルを調べて、消す文字があった3個を書き換えました。\nファイルは上書きされるので、大事なものは先にコピーしておきます。');
+    mark(d, F.res, '結果', 4600); d.wait(7600);
+
+    d.chapter('データ加工'); tap(d, 'tab:データ加工'); sc(d, 'd-dup-ready');
+    d.cap('「データ加工」は、貼り付けた文字をその場で整えます。\n同じ行を1つにまとめるのが「重複を削除」です。');
+    mark(d, SRC, '貼り付けた文字', 3400); d.wait(4600); tap(d, RUN); sc(d, 'd-dup-done'); mark(d, DST, '重複が消えた', 3600); d.wait(3800);
+    sc(d, 'w-all-done'); d.cap('全角の数字・英字・スペースを、半角にそろえることもできます。'); mark(d, [SRC, DST], '', 3600); d.wait(5600);
+
+    d.chapter('ファイル抽出'); tap(d, 'tab:ファイル抽出'); sc(d, 'r-words');
+    d.cap('「ファイル抽出」は、手元のテキストファイルから、検索ワードを含む行だけを抜き出します。');
+    mark(d, T.path, '探す相手のファイル', 3000); d.wait(3200); mark(d, T.words, '検索ワード', 3000); d.wait(2600);
+    tap(d, RUN); sc(d, 'r-plain'); d.cap('検索ワードごとに「◆」の見出しが付いて、見つかった行が並びます。'); mark(d, T.res, '見つかった行', 4200); d.wait(6200);
+
+    d.chapter('HTML抽出'); tap(d, 'tab:HTML抽出'); sc(d, 'h-ready');
+    d.cap('「HTML抽出」は、Web ページの HTML を取ってきて、決めた文字を含む行を抜き出します。\nURL は何件でも並べられます。');
+    mark(d, H.src, 'ページの URL', 3400); d.wait(5600); tap(d, RUN); sc(d, 'h-busy'); mark(d, H.bar, '進み具合', 1800); d.wait(2200);
+    sc(d, 'h-done'); d.cap('URL ごとに、見つかった行が並びました。'); mark(d, H.dst, '抜き出した行', 3800); d.wait(5000);
+
+    d.chapter('設定の保存'); sc(d, 's-html');
+    d.cap('ファイル抽出と HTML抽出は、入れた条件を「設定保存」で取っておいて、あとで一覧から選んで戻せます。');
+    mark(d, [LIST, SAVE], '設定の一覧と保存', 4600); d.wait(7200);
+
+    d.chapter('おわり');
+    say(d, '結果は画面に出るほか、データ加工・ファイル抽出・HTML抽出ではクリップボードにもコピーされるので、そのまま貼り付けられます。\n気になる機能は、機能ごとのデモでどうぞ。');
+  };
+
+  // ---------- ファイル加工: 文字だけ消す ----------
+  S.file = function (d) {
+    d.chapter('やりたいこと'); sc(d, 'fig-memo-before'); begin(d);
+    d.cap(FIG + '\nメモのファイルに「【下書き】」や「(仮)」が残っています。\n1つずつ開かずに、まとめて消してみます。');
+    mark(d, ['a', 'b'], '', 4200); d.wait(9000);
+
+    d.chapter('消す文字'); sc(d, 'f-empty');
+    d.cap('「指定文字を削除」の下の欄に、消したい文字を1行に1つずつ書きます。空の行は無視されます。');
+    tap(d, F.words); d.wait(700); sc(d, 'f-words'); zoom(d, ['t:【下書き】', 't:(仮)']); mark(d, ['t:【下書き】', 't:(仮)'], '1行に1つ', 4400); d.wait(6600); out(d);
+
+    d.chapter('対象のファイル');
+    d.cap('右側で、どのファイルを書き換えるかを決めます。\n「ディレクトリ」は対象のフォルダ。フォルダをドラッグ&ドロップしても入ります。');
+    tap(d, F.dir); sc(d, 'f-ready'); zoom(d, [F.dir, F.sub]); mark(d, F.dir, 'フォルダ', 4400); d.wait(7000);
+    say(d, '「ファイル」はファイル名の条件です。「*.txt」なら、名前の最後が .txt のファイルだけ。空欄なら全部のファイルが対象です。', 2000);
+    to(d, F.pat, 700); mark(d, F.pat, '*.txt だけ', 3000); d.wait(2600);
+    d.cap('「サブディレクトリも対象」がオンなら、中のフォルダもたどります。最初からオンです。');
+    to(d, F.sub, 700); mark(d, F.sub, '', 3600); d.wait(5600); out(d);
+
+    d.chapter('実行');
+    d.cap('「実行」を押します。確認の画面は出ず、すぐに上書きします。\nバックアップは作らないので、大事なファイルは先にコピーしておきます。');
+    to(d, RUN, 1000); mark(d, RUN, '', 3600); d.wait(7000); d.click(); sc(d, 'f-done');
+    d.cap('「4 個中 3 個のファイルを書き換えました」。\n対象になったのが4個、消す文字があって書き換えたのが3個です。');
+    zoom(d, F.res); mark(d, F.res, '4個のうち3個', 4600); d.wait(7200); out(d);
+
+    d.chapter('結果'); sc(d, 'fig-memo-after', 400);
+    d.cap(FIG + '実行したあとのファイルです。\n「【下書き】」と「(仮)」だけが消えました。緑が変わった行です。');
+    mark(d, ['a', 'b'], '', 4200); d.wait(8000);
+    d.cap('買い物.txt は消す文字が無いので、そのまま。\nreadme.md は「*.txt」に当てはまらないので、触っていません。');
+    mark(d, 'c', '', 3600); mark(d, 'e', '', 3600); d.wait(7000);
+    say(d, '文字コード(UTF-8・UTF-16・Shift_JIS)はファイルごとに判定して、元と同じ文字コードで書き戻します。混ざっていても大丈夫です。');
+  };
+
+  // ---------- ファイル加工: 行を削除 ----------
+  S.line = function (d) {
+    d.chapter('行を削除'); sc(d, 'l-ready0'); begin(d);
+    say(d, DUMMY + '\n今度は、ログのファイルから「debug」を含む行を消します。文字だけでなく、行ごとです。');
+    d.cap('「行を削除」にチェックを入れます。');
+    tap(d, F.line); sc(d, 'l-ready', 120); zoom(d, [F.cs, F.line]); mark(d, F.line, '行ごと消す', 3200); d.wait(4400); out(d);
+    d.cap('「実行」を押すと、フォルダの中の .log ファイル2個が書き換わりました。');
+    tap(d, RUN); sc(d, 'l-done'); mark(d, F.res, '', 3600); d.wait(5400);
+    sc(d, 'fig-log1', 400);
+    d.cap(FIG + '\n「debug」を含む行が、空行になりました。行は詰めないので、ほかの行の位置は変わりません。');
+    mark(d, ['q-2', 'q-4'], '', 4600); d.wait(9000);
+    d.cap('大文字の「DEBUG」の行も消えています。「大文字小文字を区別」がオフ(最初の状態)だからです。');
+    mark(d, 'p-2', '', 3800); d.wait(7000);
+
+    d.chapter('大文字小文字を区別'); sc(d, 'l-ready');
+    d.cap('ファイルを元に戻して、「大文字小文字を区別」もオンにします。');
+    tap(d, F.cs); sc(d, 'l-case', 120); zoom(d, [F.cs, F.line]); mark(d, F.cs, '', 3000); d.wait(4600); out(d);
+
+    d.chapter('サブフォルダを外す');
+    d.cap('「サブディレクトリも対象」を外すと、選んだフォルダの直下だけになります。');
+    tap(d, F.sub); sc(d, 'l-case-nosub', 120); mark(d, F.sub, '直下だけ', 3200); d.wait(4800);
+    d.cap('実行すると「1 個中 1 個」。\n中のフォルダ(old)のログは、対象から外れました。');
+    tap(d, RUN); sc(d, 'l-case-done'); mark(d, F.res, '', 3600); d.wait(6200);
+    sc(d, 'fig-log2', 400);
+    d.cap(FIG + '\n今度は、小文字の「debug」の行だけが空行になりました。「DEBUG」の行は残っています。');
+    mark(d, 'q-4', '', 4200); mark(d, 'q-2', '', 4200); d.wait(8200);
+
+    d.chapter('フォルダが無いとき'); sc(d, 'l-nodir');
+    d.cap('フォルダの名前を間違えると、メッセージが出て、何も書き換えません。');
+    mark(d, 'dlg', '', 3600); d.wait(5600); tap(d, 'd:OK'); d.wait(1200);
+  };
+
+  // ---------- データ加工: 重複 ----------
+  S.dup = function (d) {
+    d.chapter('貼り付ける'); sc(d, 'd-empty'); begin(d);
+    say(d, DUMMY + '\n「データ加工」は、ファイルではなく、貼り付けた文字を整えるタブです。');
+    d.cap('「変更前データ」に、整えたい文字を貼り付けます。1行を1件として扱います。');
+    tap(d, SRC); d.key('Ctrl+V'); sc(d, 'd-src'); mark(d, SRC, '7行(空行を含む)', 4000); d.wait(6200);
+
+    d.chapter('重複を削除');
+    d.cap('「重複を削除」を選びます。');
+    tap(d, 'radioButton_DeleteDuplicate'); sc(d, 'd-dup-ready', 120); mark(d, 'radioButton_DeleteDuplicate', '', 2600); d.wait(3200);
+    d.cap('「実行」を押すと、「変更後データ」に結果が出ます。');
+    tap(d, RUN); sc(d, 'd-dup-done'); mark(d, DST, '4行になった', 4000); d.wait(5200);
+    say(d, '2回あった「りんご」と「みかん」は、最初の1行だけが残りました。並び順はそのままで、空行は取り除かれます。');
+
+    d.chapter('結果を使う');
+    say(d, '結果はクリップボードにも入るので、そのまま Excel やメモ帳に貼り付けられます。', 1500);
+    to(d, DST); d.wait(1500);
+    d.cap('「変更前データ」にファイルをドラッグ&ドロップすると、中身ではなく、ファイルのパスが1行ずつ入ります。\nファイルの一覧を作るときに使えます。');
+    mark(d, SRC, 'ドロップするとパスが入る', 4400); d.wait(8600);
+  };
+
+  // ---------- データ加工: 全角→半角 ----------
+  S.narrow = function (d) {
+    d.chapter('種類を選ぶ'); sc(d, 'w-ready'); begin(d);
+    say(d, DUMMY + '\n全角と半角が混ざった文字を、半角にそろえます。「全角を半角に変換」を選んだところです。');
+    d.cap('その下のチェックで、半角にする種類を選びます。\n数値・英大字・英小字・スペースの4つです。');
+    zoom(d, ['radioButton_ChangeWide2Narrow', 'checkBox_Wide2Narrow_Space']); mark(d, ['checkBox_Wide2Narrow_Number', 'checkBox_Wide2Narrow_Space'], '半角にする種類', 4400); d.wait(6800); out(d);
+    d.cap('1つも選ばずに実行すると、「変換対象が選ばれませんでした」と出ます。');
+    tap(d, RUN); sc(d, 'w-none'); mark(d, 'dlg', '', 3400); d.wait(5000); tap(d, 'd:OK'); sc(d, 'w-ready'); d.wait(500);
+
+    d.chapter('数字だけ');
+    d.cap('「数値」だけにチェックを入れて、実行します。');
+    tap(d, 'checkBox_Wide2Narrow_Number'); sc(d, 'w-num', 120); d.wait(1200); tap(d, RUN); sc(d, 'w-num-done');
+    d.cap('数字だけが半角になりました。英字とスペースは、全角のままです。');
+    zoom(d, ['t:ＡＢＣ－123', 't:201'], 420); mark(d, ['t:ＡＢＣ－123', 't:0045', 't:201'], '', 4200); d.wait(6200); out(d);
+
+    d.chapter('全部そろえる');
+    d.cap('残りの3つにもチェックを入れて、もう一度実行します。');
+    tap(d, 'checkBox_Wide2Narrow_Alpha_Large'); sc(d, 'w-l', 120); tap(d, 'checkBox_Wide2Narrow_Alpha_Small', 500); sc(d, 'w-ls', 120); tap(d, 'checkBox_Wide2Narrow_Space', 500); sc(d, 'w-all', 120); d.wait(900);
+    tap(d, RUN); sc(d, 'w-all-done');
+    d.cap('英字もスペースも半角にそろいました。結果はクリップボードにも入ります。');
+    zoom(d, 't:ABC－123 xyz', 420); d.wait(6000);
+    d.cap('全角のハイフン「－」のような記号は、どの種類にも入らないので、そのまま残ります。');
+    mark(d, 't:－', '記号はそのまま', 4200); d.wait(6600); out(d); d.wait(700);
+  };
+
+  // ---------- ファイル抽出 ----------
+  S.ref = function (d) {
+    d.chapter('探す相手'); sc(d, 'fig-ref'); begin(d);
+    d.cap(FIG + '\n在庫の一覧が入ったテキストファイルです。ここから、ほしい商品の行だけを抜き出します。');
+    mark(d, 'p', '', 3800); d.wait(8200);
+    sc(d, 'r-empty'); d.cap('「ファイル抽出」タブの「リファレンスファイルパス」に、そのファイルを入れます。ドラッグ&ドロップでも入ります。');
+    tap(d, T.path); d.wait(400); sc(d, 'r-path'); mark(d, T.path, 'リファレンスファイル', 4000); d.wait(6200);
+
+    d.chapter('検索ワード');
+    d.cap('「検索ワード」に、探したい言葉を1行に1つずつ書きます。');
+    tap(d, T.words); d.wait(400); sc(d, 'r-words'); mark(d, T.words, '', 3000); d.wait(4200);
+    d.cap('行の最後に、半角スペースで区切ってメモを付けられます。\n「りんご 3」なら、探すのは「りんご」だけです。');
+    zoom(d, ['t:りんご 3', 't:メロン'], 400); mark(d, 't:りんご 3', '「りんご」で探す', 4400); d.wait(7400); out(d);
+
+    d.chapter('実行');
+    tap(d, RUN); sc(d, 'r-plain');
+    d.cap('検索ワードごとに「◆」の見出しが付いて、その言葉を含む行が並びました。\n結果はクリップボードにもコピーされます。');
+    mark(d, T.res, '検索結果', 4200); d.wait(7600);
+    d.cap('「メロン」は見つからなかったので、見出しだけです。'); mark(d, 't:◆メロン', '見つからない', 3600); d.wait(5000);
+
+    d.chapter('共通ワード');
+    d.cap('「共通ワード」を入れると、その言葉も含む行だけに絞れます。ここでは「在庫あり」。');
+    tap(d, T.common); d.wait(400); sc(d, 'r-common-ready'); mark(d, T.common, '在庫あり', 3200); d.wait(4800);
+    tap(d, RUN); sc(d, 'r-common');
+    d.cap('「在庫なし」だった「りんご(ふじ)」の行が、結果から外れました。');
+    mark(d, 't:A001,りんご,120円,在庫あり', '', 3800); d.wait(5600);
+
+    d.chapter('最初の1行だけ');
+    d.cap('「最初にヒットしたワードだけを抽出」をオンにすると、検索ワードごとに、最初に見つかった1行だけになります。');
+    tap(d, T.first); sc(d, 'r-first-ready', 120); mark(d, T.first, '', 3000); d.wait(4600); tap(d, RUN); sc(d, 'r-first');
+    d.cap('「みかん」は2行見つかっていましたが、最初の1行だけになりました。'); mark(d, 't:A003,みかん,80円,在庫あり', '最初の1行', 3800); d.wait(5800);
+
+    d.chapter('ファイルが無いとき'); sc(d, 'r-nofile');
+    d.cap('ファイルが見つからないときは、メッセージとパスが出ます。\nなお、リファレンスファイルは Shift_JIS のテキストとして読みます。');
+    mark(d, 'dlg', '', 3800); d.wait(7600); tap(d, 'd:OK'); d.wait(900);
+  };
+
+  // ---------- ファイル抽出: 全角半角・大文字小文字 ----------
+  S.width = function (d) {
+    d.chapter('ふつうに探す'); sc(d, 'fig-ref'); begin(d);
+    d.cap(FIG + '\n下の3行は「ＵＳＢ(全角)」「USB」「usb」と、書き方がばらばらです。');
+    mark(d, ['p-6', 'p-8'], '書き方がばらばら', 4600); d.wait(8000);
+    sc(d, 'u-ready'); d.cap('検索ワードを「usb」にして、そのまま実行します。'); mark(d, T.words, '', 2600); d.wait(3400); tap(d, RUN); sc(d, 'u-plain');
+    d.cap('「USB」と「usb」の2行が見つかりました。大文字小文字は、最初の状態では区別しません。\n全角の「ＵＳＢ」は見つかっていません。');
+    zoom(d, ['t:B002,USBメモリ,900円,在庫なし', 't:B003,usbハブ,1500円,在庫あり']); mark(d, ['t:B002,USBメモリ,900円,在庫なし', 't:B003,usbハブ,1500円,在庫あり'], '2行', 4400); d.wait(8600); out(d);
+
+    d.chapter('全角半角を区別しない');
+    d.cap('「全角半角を区別しない」をオンにして、もう一度実行します。');
+    tap(d, T.width); sc(d, 'u-width-ready', 120); mark(d, T.width, '', 2600); d.wait(3200); tap(d, RUN); sc(d, 'u-width');
+    d.cap('全角の「ＵＳＢケーブル」も見つかりました。\n半角にそろえて比べますが、結果に出るのは元の行のままです。');
+    zoom(d, 't:B001,ＵＳＢケーブル,700円,在庫あり'); mark(d, 't:B001,ＵＳＢケーブル,700円,在庫あり', '全角も見つかった', 4400); d.wait(7600); out(d);
+
+    d.chapter('大文字小文字を区別する');
+    d.cap('「大文字小文字を区別する」もオンにすると、小文字の「usb」だけになります。');
+    tap(d, T.cs); sc(d, 'u-case-ready', 120); mark(d, T.cs, '', 2600); d.wait(3200); tap(d, RUN); sc(d, 'u-case');
+    mark(d, 't:B003,usbハブ,1500円,在庫あり', '小文字だけ', 4000); d.wait(5400);
+    say(d, 'この2つのチェックは、検索ワードだけでなく、共通ワードにも効きます。');
+  };
+
+  // ---------- HTML抽出 ----------
+  S.html = function (d) {
+    d.chapter('ページの中身'); sc(d, 'fig-html'); begin(d);
+    d.cap('※ ダミーのページの HTML を並べて描いた図です。\nWeb ページの元の文字(HTML)から、商品名と値段の行を抜き出してみます。');
+    mark(d, ['p-7', 'p-8'], '商品名と値段', 4600); d.wait(9400);
+
+    d.chapter('取得元'); sc(d, 'h-empty');
+    d.cap('「HTML抽出」タブの「取得元」に、ページの URL を1行に1つずつ入れます。\nこのデモでは、手元で配ったダミーのページを使います。');
+    tap(d, H.src); d.wait(400); sc(d, 'h-url'); mark(d, H.src, '3つのページ', 4200); d.wait(7600);
+
+    d.chapter('検索文字と行数');
+    d.cap('「検索文字先頭」に、目印になる文字を入れます。ここでは class="name"。行の中のどこにあっても見つかります。');
+    tap(d, H.word); d.wait(300); sc(d, 'h-ready'); zoom(d, [H.word, H.num], 560); mark(d, H.word, '目印の文字', 4000); d.wait(7000);
+    d.cap('「取得行数」は、見つかった行から数えて何行取るか。2 にすると、名前の行と、その次の値段の行が取れます。');
+    mark(d, H.num, '2行ずつ', 4000); d.wait(7400); out(d);
+
+    d.chapter('取得する');
+    tap(d, RUN); sc(d, 'h-busy');
+    d.cap('「実行」を押すと、上から順に取りに行きます。\nタイトルに何件目か、下のバーに進み具合が出ます。ボタンは「取得中...」になり、二重には押せません。');
+    mark(d, H.bar, '進み具合', 4400); mark(d, RUN, '', 4400); d.wait(9000);
+    sc(d, 'h-done', 350);
+    d.cap('終わると、URL ごとに「◆」の見出しが付いて、結果が並びます。クリップボードにもコピーされます。');
+    mark(d, H.dst, '取得値', 3400); d.wait(4600); zoom(d, ['t:◆' + URL + 'fruits.html', 't:<td class="price">120円</td>'], 420);
+    mark(d, ['t:<td class="name">りんご</td>', 't:<td class="price">120円</td>'], '見つかった行と次の行', 4000); d.wait(5000); out(d);
+
+    d.chapter('最初の1件だけ');
+    d.cap('「最初にヒットしたワードだけを抽出」をオンにすると、ページごとに、最初の1件だけになります。');
+    tap(d, H.first); sc(d, 'h-first-ready', 120); mark(d, H.first, '', 2600); d.wait(3600); tap(d, RUN); sc(d, 'h-first', 350);
+    mark(d, H.dst, '1ページに1件', 3800); d.wait(5000);
+
+    d.chapter('うまくいかないとき'); sc(d, 'h-bad-ready');
+    d.cap('取得行数に数字以外を入れると、メッセージが出て、取りに行きません。\n空欄と 0 は、1行として扱います。');
+    mark(d, H.num, '数字ではない', 2600); d.wait(1800); tap(d, RUN); sc(d, 'h-bad');
+    mark(d, 'dlg', '', 3600); d.wait(6600); tap(d, 'd:OK'); sc(d, 'h-miss-ready'); d.wait(300);
+    d.cap('取れないページが混ざっていると、「ソース取得に失敗しました。」と、その URL が出ます。');
+    mark(d, 't:' + URL + 'nothing.html', '無いページ', 2600); d.wait(2800); tap(d, RUN); sc(d, 'h-miss'); mark(d, 'dlg', '', 3200); d.wait(4200);
+    tap(d, 'd:OK'); sc(d, 'h-miss-done');
+    d.cap('OK を押すと、残りのページの取得は続きます。取れなかったページは、見出しだけになります。');
+    mark(d, 't:◆' + URL + 'nothing.html', '見出しだけ', 4200); d.wait(7000);
+  };
+
+  // ---------- 設定 ----------
+  S.settings = function (d) {
+    d.chapter('保存する'); sc(d, 's-ready'); begin(d);
+    say(d, DUMMY + '\nファイル抽出と HTML抽出のタブは、入れた条件をファイルに取っておけます。\nいまの条件を保存してみます。');
+    d.cap('「設定保存」を押します。');
+    tap(d, SAVE); sc(d, 's-ask');
+    d.cap('「現在の設定ファイルに保存しますか？」と出ます。\n「はい」なら、いまのファイルに上書き。「いいえ」なら、名前を付けて別に保存できます。');
+    mark(d, 'dlg', '', 3800); d.wait(8200);
+    tap(d, 'd:はい'); sc(d, 's-saved'); d.cap('「設定値を保存しました♪」と、保存した場所が出ます。'); mark(d, 'dlg', '', 3400); d.wait(5000);
+    tap(d, 'd:OK'); sc(d, 's-restart');
+    say(d, '※ 名前を付けて保存する画面は、PC内のフォルダ名が写るので省略しています。\nここでは「USB機器」と「くだもの」を、別に用意しました。');
+
+    d.chapter('選んで戻す');
+    d.cap('一覧を開くと、保存した設定が並びます。');
+    tap(d, LIST); sc(d, 's-list', 120); mark(d, 'dlg', '', 3000); d.wait(4200);
+    d.cap('「USB機器.json」を選びます。');
+    tap(d, 'd:USB機器.json'); sc(d, 's-usb');
+    d.cap('選んだだけで、共通ワード・検索ワード・チェックが、保存したときの内容に入れ替わりました。');
+    mark(d, [T.common, T.width], '', 4000); mark(d, T.words, '', 4000); d.wait(7000);
+    say(d, 'ファイル抽出では、リファレンスファイルのパスと検索結果も、いっしょに保存されます。');
+
+    d.chapter('HTML抽出の設定'); tap(d, 'tab:HTML抽出'); sc(d, 's-html');
+    d.cap('HTML抽出の設定は、別に保存されています。\n保存するのは、検索文字・取得行数・大文字小文字の区別の3つです。');
+    mark(d, [H.word, H.num, H.cs], '保存する条件', 4400); d.wait(7600);
+    tap(d, LIST); sc(d, 's-html-list', 120); d.wait(900); tap(d, 'd:在庫を取る.json'); sc(d, 's-html-stock');
+    d.cap('「在庫を取る.json」を選ぶと、検索文字と行数が変わりました。\n取得元の URL は設定に入らないので、入れたまま残ります。');
+    mark(d, [H.word, H.num], '入れ替わった', 4200); mark(d, H.src, 'そのまま', 4200); d.wait(8400);
+
+    d.chapter('次に起動したとき'); sc(d, 's-restart');
+    say(d, '起動したときは、既定のファイル(TrimFileData.json・TrimHtmlData.json)の内容が入ります。いつも使う条件は、ここに保存しておくと便利です。');
+    say(d, '保存する場所は、タイトルバーの右クリックメニュー「データ保存先を変更」で変えられます。');
+  };
+
+  var ONE = 'ファイルを書き換える', TWO = '貼り付けた文字を整える', THREE = '行を抜き出す', FOUR = '条件を取っておく';
+  DesktopDemo.start({
+    title: 'FiddleAroundString 機能デモ', icon: '🔤', back: 'index.html', backLabel: '← FiddleAroundString の図解にもどる',
+    lead: '最初に全体紹介(約1分半)を見ると、4つのタブでできることがひととおり分かります。そのあと、気になる機能を1本ずつの短いデモで見られます。実際のアプリの画面を使っています。写っているファイルとページは、デモ用に作ったダミーです。',
+    frame: { w: FW, h: FH, title: 'FiddleAroundString ― ダミーのファイルで動作' }, imgBase: 'demo-img/',
+    features: [
+      { id: 'overview', icon: '🎬', title: '全体紹介', desc: 'ファイル加工・データ加工・ファイル抽出・HTML抽出の4つのタブと、設定の保存を通しで見ます。', sec: 'まずは全体を見る', top: true, script: S.overview },
+      { id: 'file', icon: '🧹', title: 'ファイルから文字を消す', desc: '消したい文字とフォルダを決めて、たくさんのファイルをまとめて書き換えます。実行の前と後の中身も見られます。', sec: ONE, script: S.file },
+      { id: 'line', icon: '✂️', title: '行ごと消す', desc: '「行を削除」「大文字小文字を区別」「サブディレクトリも対象」の違い。', sec: ONE, script: S.line },
+      { id: 'dup', icon: '🧾', title: '重複を削除', desc: '貼り付けた一覧の、同じ行を1つにまとめます。', sec: TWO, script: S.dup },
+      { id: 'narrow', icon: '🔡', title: '全角を半角に変換', desc: '数字・英字・スペースのうち、選んだ種類だけを半角にします。', sec: TWO, script: S.narrow },
+      { id: 'ref', icon: '🔎', title: 'ファイルから抜き出す', desc: '検索ワードを含む行だけを抜き出します。共通ワードでの絞り込みと、最初の1行だけの抽出も。', sec: THREE, script: S.ref },
+      { id: 'width', icon: '🅰️', title: '表記のゆれに合わせて探す', desc: '全角と半角、大文字と小文字を区別するかどうかで、見つかる行がどう変わるか。', sec: THREE, script: S.width },
+      { id: 'html', icon: '🌐', title: 'Web ページから抜き出す', desc: 'URL を並べて、HTML から目印の文字を含む行を取り出します。取れなかったときの動きも。', sec: THREE, script: S.html },
+      { id: 'settings', icon: '💾', title: '設定の保存と読み込み', desc: 'ファイル抽出と HTML抽出の条件を保存して、一覧から選んで戻します。', sec: FOUR, script: S.settings }
+    ]
+  });
+})();
+</script>
+</body>
+</html>

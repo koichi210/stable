@@ -1,0 +1,248 @@
+<!doctype html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>MoviePlayer 機能デモ</title>
+<!--
+  MoviePlayer の機能ごとのデモ(1機能=1本の短い動画風ページ)。demo.html?f=step のように機能を指定します。
+  ・実際のアプリ(Release の MoviePlayer.exe、無改変)を動かして撮ったスクショに、カーソル・ズーム・字幕を重ねています。
+  ・映っている動画は、このデモ用に作ったダミー(ボールが弾むだけ・音声なし・全360コマ)です。
+  ・再生中の場面は、再生しながら撮った連続の画面を、元の時間の間隔で並べています(実物より動きは粗い)。
+  ・「再現図」は、ファイルを窓へドラッグするところと、settings.json の中身だけです(字幕にも明記)。
+  ・窓の大きさの場面は、1920x1080 の画面に窓を置いたようすの縮小です(背景と置き場所はイメージ。窓の中身と大きさは実物)。
+  ・動画を選ぶ画面・フォルダを選ぶ画面は、PC内のフォルダ名が写るため撮っていません(字幕で説明)。
+  ・素材は demo-img/ (スクショ)と demo-pts.js (要素の座標と連続コマ)。画面を変えたら撮り直してください。
+  ・再生部品は ../lib/demo-player.js(Essentials共通)。
+-->
+<script src="../lib/demo-player.js"></script>
+<script src="demo-pts.js"></script>
+</head>
+<body>
+<script>
+(function () {
+  var FW = window.MP_FRAME.w, FH = window.MP_FRAME.h, SH = window.MP_FRAME.shift; // 1235 x 824
+  var DUMMY = '※ 映っている動画は、デモ用に作ったダミーです。';
+
+  // ---- 台本の小道具(座標は demo-pts.js から) ----
+  function R(k) {
+    var r = window.MP_PTS[k]; if (!r) throw new Error('座標なし: ' + k);
+    return { x: r.x, y: r.y, w: r.w, h: r.h, cx: r.x + r.w / 2, cy: r.y + r.h / 2 };
+  }
+  function U() {
+    var x1 = 1e9, y1 = 1e9, x2 = -1e9, y2 = -1e9;
+    for (var i = 0; i < arguments.length; i++) { var r = R(arguments[i]); x1 = Math.min(x1, r.x); y1 = Math.min(y1, r.y); x2 = Math.max(x2, r.x + r.w); y2 = Math.max(y2, r.y + r.h); }
+    return { x: x1, y: y1, w: x2 - x1, h: y2 - y1, cx: (x1 + x2) / 2, cy: (y1 + y2) / 2 };
+  }
+  function to(d, k, dur) { var r = R(k); d.cursor(r.cx, r.cy, { dur: dur == null ? 900 : dur }); }
+  function tap(d, k, dur) { to(d, k, dur); d.wait(150); d.click(); }
+  function box(r, w) { // r を中心に、幅 w のズーム範囲(画面の外へは出さない)
+    var h = w * FH / FW;
+    return { x: Math.max(0, Math.min(FW - w, r.cx - w / 2)), y: Math.max(0, Math.min(FH - h, r.cy - h / 2)), w: w, h: h };
+  }
+  function zoom(d, r, w) { d.cam(box(r, w)); }
+  function mark(d, r, label, dur) { d.mark({ x: r.x - 4, y: r.y - 4, w: r.w + 8, h: r.h + 8 }, { label: label, dur: dur || 3600 }); }
+  function cut(d, f) { d.scene(f, { fade: 0 }); }
+  function play(d, name) { window.MP_SEQ[name].forEach(function (s) { cut(d, s[0]); d.wait(s[1]); }); }
+  function frames(d, list, ms) { list.forEach(function (n) { cut(d, 'f' + n + '.jpg'); d.wait(ms); }); }
+  // ファイルを窓へドラッグ(再現図)
+  function dropFile(d) {
+    d.cursor(97, 300, { dur: 700 }); d.wait(250);
+    cut(d, 'drag1.jpg'); d.cursor(330, 340, { dur: 350 });
+    cut(d, 'drag2.jpg'); d.cursor(600, 400, { dur: 350 }); d.wait(500);
+  }
+
+  var S = {};
+
+  // ---------- 開く ----------
+  S.open = function (d) {
+    d.chapter('窓へドロップ'); d.scene('empty.jpg'); d.cursor(760, 520, { dur: 0 });
+    d.cap(DUMMY + '\n起動した直後の画面です。ここに動画を入れます。'); d.wait(4600);
+    d.scene('drag0.jpg'); d.cap('動画のファイルを、窓へドラッグ＆ドロップします。\n※ ファイルを運んでいるところは再現図です。'); d.wait(1500);
+    dropFile(d); d.wait(900);
+    d.scene('open.jpg', { fade: 300 });
+    d.cap('開きました。最初のコマが映ります。\n窓は動画の大きさに合わせて広がります（画面より大きい動画は、収まるように縮めます）。'); d.wait(6400);
+    d.chapter('「開く…」から');
+    d.cap('「開く…」か Ctrl+O で、ファイルを選んで開くこともできます。前に開いたフォルダから始まります。\n（選ぶ画面は、PC内のフォルダ名が写るため省略しています）');
+    zoom(d, R('open|Open'), 700); mark(d, R('open|Open'), '開く…', 5200); to(d, 'open|Open'); d.wait(6600);
+    d.chapter('動画の情報を見る');
+    d.cap('いちばん下に、動画の場所・大きさ・1秒のコマ数・全部のコマ数が出ます。');
+    var info = { x: 5, y: 799, w: 590, h: 20, cx: 300, cy: 809 };
+    zoom(d, info, 700); mark(d, info, '', 5000); d.cursor(420, 780, { dur: 800 }); d.wait(4800);
+    d.cap('最後の［再生: Windows標準］は、ふつうの再生を Windows の再生機能が受け持つ、という意味です。\nWindows で開けない動画は「OpenCVで再生」と出て、アプリが自分で再生します。'); d.wait(8600);
+    d.cam(null); d.cap('mp4・mov・avi・mkv・wmv・webm など、よくある形式を開けます。\n動画は読むだけで、書き換えません。'); d.wait(5600);
+  };
+
+  // ---------- 再生と一時停止 ----------
+  S.play = function (d) {
+    d.chapter('再生する'); d.scene('open.jpg'); d.cursor(560, 560, { dur: 0 });
+    d.cap(DUMMY + '\n「▶ 再生」か、スペースキーで再生します。'); mark(d, R('open|PlayButton'), '再生（スペース）', 3200); d.wait(2400);
+    tap(d, 'open|PlayButton');
+    d.cap('再生中です。ボタンは「■ 停止」に変わります。'); play(d, 'play');
+    d.chapter('止める'); d.key('Space', { dur: 0 }); cut(d, 'stopped.jpg');
+    d.cap('もう一度スペースキー（または「■ 停止」）で、一時停止。\n162コマ目で止まりました。続きから、また再生できます。'); d.wait(5400);
+    var i = R('stopped|InfoText'); zoom(d, i, 640); mark(d, i, '', 4400);
+    d.cap('右下に、いまの時刻と「何コマ目か」が出ます。\n再生中は、絵と番号が少しずれることがあります。止めれば正確です。'); d.wait(6600);
+    d.chapter('好きな場所へ'); d.cam(null);
+    d.cap('シークバーのつまみを動かすと、好きな場所へ飛べます。');
+    d.cursor(R('stopped|Thumb').cx, R('stopped|Thumb').cy, { dur: 900 }); d.wait(200);
+    var a = R('stopped|Thumb'), b = R('f200|Thumb'), c = R('f236|Thumb');
+    d.drag(a.cx, a.cy, b.cx, b.cy, { approach: 1, dur: 600 }); cut(d, 'f200.jpg');
+    d.drag(b.cx, b.cy, c.cx, c.cy, { approach: 1, dur: 600 }); cut(d, 'f236.jpg'); mark(d, c, '236コマ目', 2600); d.wait(3600);
+    b = R('f110|Thumb'); d.cap('バーの好きな所をクリックしても、そこへ飛びます。');
+    d.cursor(b.cx, b.cy, { dur: 1000 }); d.click(); cut(d, 'f110.jpg'); mark(d, b, '110コマ目', 2600); d.wait(4200);
+  };
+
+  // ---------- コマ送り ----------
+  S.step = function (d) {
+    d.chapter('10コマずつ近づく'); d.scene('stopped.jpg'); d.cursor(560, 560, { dur: 0 });
+    d.cap(DUMMY + '\nボールが地面に当たる瞬間を探します。いまは162コマ目です。'); d.wait(4600);
+    d.cap('Shift を押しながら → で、10コマ進みます。'); d.key('Shift + →'); cut(d, 'f172.jpg'); d.wait(3600);
+    d.chapter('1コマずつ進む');
+    d.cap('→ キーなら、1コマずつ。押しっぱなしで続けて進みます。'); d.key('→', { dur: 400 }); frames(d, [174, 176, 177, 178], 420); d.wait(2000);
+    d.cap('「1コマ進む」ボタンでも同じです。'); mark(d, R('f178|NextButton'), '1コマ進む', 2600); tap(d, 'f178|NextButton', 1100); cut(d, 'f179.jpg'); d.wait(1500);
+    d.click(); cut(d, 'f180.jpg');
+    d.cap('180コマ目。地面に当たった瞬間を見つけました。\nこの動画では、光るのは2コマだけ（30分の2秒）です。'); d.wait(5000);
+    d.click(); cut(d, 'f181.jpg'); d.wait(1300); d.click(); cut(d, 'f182.jpg');
+    d.cap('行きすぎました。もう光っていません。'); d.wait(2800);
+    d.chapter('1コマ戻る');
+    d.cap('「1コマ戻る」か ← キーで戻ります。'); mark(d, R('f182|PrevButton'), '1コマ戻る', 2600); tap(d, 'f182|PrevButton', 900); cut(d, 'f181.jpg'); d.wait(1000); d.click(); cut(d, 'f180.jpg'); d.wait(2200);
+    var i = R('f180|InfoText'); zoom(d, i, 640); mark(d, i, '', 3400); d.cap('ぴったり180コマ目に戻りました。'); d.wait(3800);
+    d.chapter('ホイール・最初・最後'); d.cam(null);
+    d.cap('マウスホイールでも、1コマずつ動かせます（手前へ回すと進む、奥へ回すと戻る）。'); d.wait(4600);
+    d.cap('Home で最初のコマ、End で最後のコマへ飛びます。'); d.key('Home'); cut(d, 'f001.jpg'); d.wait(2200); d.key('End'); cut(d, 'f360.jpg'); d.wait(3200);
+  };
+
+  // ---------- 逆再生 ----------
+  S.reverse = function (d) {
+    d.chapter('逆再生する'); d.scene('f236.jpg'); d.cursor(560, 560, { dur: 0 });
+    d.cap(DUMMY + '\nいまは236コマ目。ここから、うしろ向きに再生します。'); d.wait(3800);
+    d.cap('「◀ 逆再生」か R キーを押します。'); mark(d, R('f236|ReverseButton'), '逆再生（R）', 2800); tap(d, 'f236|ReverseButton', 1100);
+    play(d, 'rev');
+    d.chapter('止める'); d.key('R', { dur: 0 }); cut(d, 'revstop.jpg');
+    d.cap('もう一度 R で止まります。236コマ目から186コマ目まで、さかのぼりました。'); d.wait(5000);
+    d.cap('もう一度、続けて見てみます。番号が減っていくのに注目してください。'); cut(d, 'f236.jpg'); zoom(d, { cx: 200, cy: 130 }, 1000); d.wait(2600);
+    play(d, 'rev'); cut(d, 'revstop.jpg'); d.wait(1600); d.cam(null);
+    d.chapter('知っておくこと');
+    d.cap('逆再生のあいだ、音は出ません。\n速度の設定は逆再生にも効きます。最初のコマまで行くと止まり、ループを入れていれば最後から繰り返します。'); d.wait(7400);
+  };
+
+  // ---------- ループ・速度・音量 ----------
+  S.loop = function (d) {
+    d.chapter('繰り返し再生'); d.scene('f318.jpg'); d.cursor(560, 560, { dur: 0 });
+    d.cap(DUMMY + '\n終わり近くの318コマ目です。「ループ」（L キー）を入れます。'); mark(d, R('f318|LoopCheck'), 'ループ（L）', 3400); d.wait(1800);
+    tap(d, 'f318|LoopCheck'); cut(d, 'loop318.jpg'); d.wait(1800);
+    d.cap('再生すると、最後まで行ったあと、止まらずに最初へ戻ります。'); tap(d, 'loop318|PlayButton', 700); play(d, 'loop'); d.wait(3000);
+    d.chapter('速度を変える'); d.scene('speed.jpg', { fade: 250 });
+    d.cap('速度は、一覧から選びます。↑ ↓ キーでも変えられます。');
+    var c = R('vol|SpeedCombo'), z = box({ cx: c.cx, cy: 760 }, 640); d.cam(z); to(d, 'vol|SpeedCombo', 1000); d.wait(1300); d.click();
+    // 一覧は窓の下へはみ出すので、窓を SH 画素だけ上へずらした絵に切り替える(ズーム中なので見た目はつながる)
+    cut(d, 'combo.jpg'); d.cam({ x: z.x, y: z.y - SH, w: z.w, h: z.h }, { dur: 0 }); d.cursor(c.cx, c.cy - SH, { dur: 0 }); d.cam(z, { dur: 500 });
+    d.cap('0.1・0.25・0.5・1・2・4倍の6段階です。'); mark(d, R('combo|List'), '', 3000); d.wait(3000);
+    var l = R('combo|List'); d.cursor(l.x + 24, l.y + 31, { dur: 700 }); d.wait(200); d.click();
+    cut(d, 'slow0.jpg'); d.cam({ x: z.x, y: z.y, w: z.w, h: z.h }, { dur: 0 }); d.cursor(l.x + 24, l.y + 31 + SH > FH ? FH - 20 : l.y + 31 + SH, { dur: 0 });
+    d.cap('0.25倍にしました。'); mark(d, R('slow0|SpeedCombo'), '0.25倍', 2400); d.wait(2600);
+    d.cam(null); d.cap('再生すると、4分の1の速さで、ゆっくり動きます。'); tap(d, 'slow0|PlayButton'); play(d, 'slow'); d.wait(1200);
+    d.chapter('音量とミュート'); d.scene('vol.jpg');
+    d.cap('音量はスライダーで。「ミュート」（M キー）で音を消せます。'); zoom(d, U('vol|VolumeSlider', 'vol|MuteCheck'), 640);
+    mark(d, R('vol|VolumeSlider'), '音量', 2600); to(d, 'vol|VolumeSlider'); d.wait(2400); tap(d, 'vol|MuteCheck'); cut(d, 'mute.jpg'); mark(d, R('mute|MuteCheck'), 'ミュート（M）', 2600); d.wait(3400);
+    d.cam(null); d.cap('コマ送りと逆再生のあいだは、音は出ません。'); d.wait(3800);
+  };
+
+  // ---------- キャプチャ ----------
+  S.capture = function (d) {
+    d.chapter('このコマを保存'); d.scene('f180.jpg'); d.cursor(560, 560, { dur: 0 });
+    d.cap(DUMMY + '\n保存したいコマを映しておきます。ここでは180コマ目です。'); d.wait(4200);
+    d.cap('「キャプチャ」か C キーを押します。'); mark(d, R('f180|Cap'), 'キャプチャ（C）', 2800); d.wait(700); tap(d, 'f180|Cap', 1200); cut(d, 'cap1.jpg');
+    var st = { x: 5, y: 799, w: 520, h: 20, cx: 262, cy: 809 };
+    zoom(d, st, 680); mark(d, st, '', 5600);
+    d.cap('下に、保存した場所が出ました。\n動画と同じフォルダに「動画の名前_コマの番号.png」で保存します。'); d.wait(6600);
+    d.chapter('上書きしない');
+    d.cap('同じコマをもう一度保存すると…'); d.wait(700); tap(d, 'cap1|Cap', 700); cut(d, 'cap2.jpg'); mark(d, st, '', 4600);
+    d.cap('名前に「_2」が付きました。前の画像は上書きしません。'); d.wait(5000);
+    d.chapter('窓が小さくても元の大きさ'); d.cam(null);
+    d.scene('cap50.jpg', { fade: 350 }); d.cursor(R('cap50|Cap').cx + 150, R('cap50|Cap').cy + 60, { dur: 0 });
+    d.cap('窓を50%に縮めて、保存しました。\n下の表示を見ると、画像の大きさは 1280×720 のままです。');
+    zoom(d, { cx: FW / 2, cy: 560 }, 760); to(d, 'cap50|Cap', 900); var s5 = R('cap50|StatusText'); mark(d, { x: s5.x, y: s5.y, w: 480, h: s5.h }, '1280×720', 4200); d.wait(6000);
+    d.cam(null); d.scene('png.jpg', { fade: 350 }); d.cap('保存された PNG です。\n窓の大きさではなく、動画そのままの大きさで残ります。操作ボタンなどは写りません。'); d.wait(6200);
+    d.chapter('ほかの方法');
+    d.cap('Ctrl+C なら、ファイルを作らずにクリップボードへコピーします。\n動画のフォルダに書き込めないときは、ピクチャの中の MoviePlayer フォルダに保存します。'); d.wait(7200);
+  };
+
+  // ---------- 窓の大きさ・全画面 ----------
+  S.window = function (d) {
+    d.chapter('50%・100%・200%'); d.scene('f180.jpg'); d.cursor(560, 560, { dur: 0 });
+    d.cap(DUMMY + '\n「50%」「100%」「200%」で、窓を動画の何倍にするかを選びます。キーなら 5・1・2 です。');
+    var b = U('f180|50%', 'f180|200%'); zoom(d, b, 640); mark(d, b, '窓の倍率（5・1・2）', 4600); to(d, 'f180|50%', 1200); d.wait(5000);
+    d.click(); d.cam(null, { dur: 0 }); d.scene('d-w50.jpg', { fade: 300 }); d.cursor(R('d-w50|50%').cx, R('d-w50|50%').cy, { dur: 0 });
+    d.cap('50%。画面全体で見ると、このくらいの大きさです。\n※ ここからは画面全体の縮小図です。背景と置き場所はイメージです。'); mark(d, R('d-w50|Win'), '50%', 3000); d.wait(6000);
+    tap(d, 'd-w50|100%', 600); d.scene('d-w100b.jpg', { fade: 300 }); d.cap('100%。動画の1画素が、画面の1画素になります。'); mark(d, R('d-w100b|Win'), '', 2600); d.wait(4200);
+    tap(d, 'd-w100b|200%', 700); d.scene('d-w200.jpg', { fade: 300 }); d.cap('200%。画面からはみ出すときは、収まる大きさで止まります。\nこの例は 1280×720 の動画なので、2倍までは広がりません。'); mark(d, R('d-w200|Win'), '', 2600); d.wait(6200);
+    d.cap('Ctrl を押しながらホイールで、少しずつ大きさを変えられます。\n窓の端をドラッグしても、映像は縦横の比を保って伸び縮みします。'); d.wait(6200);
+    d.chapter('全画面');
+    d.cap('「全画面」か F キー、映像のダブルクリックで、画面いっぱいに映します。'); mark(d, R('d-w200|Full'), '全画面（F）', 2800); tap(d, 'd-w200|Full', 1000); d.scene('d-full1.jpg', { fade: 300 }); d.wait(3000);
+    d.scene('d-full2.jpg', { fade: 400 }); d.cap('操作パネルは、しばらくすると隠れます。'); d.wait(3400);
+    d.cursor(700, 560, { dur: 700 }); d.scene('d-full1.jpg', { fade: 200 }); d.cap('マウスを動かすと、また出てきます。'); d.wait(3400);
+    d.cap('Esc キーで、元の窓に戻ります。'); d.key('Esc'); d.scene('d-w100b.jpg', { fade: 300 }); d.wait(3600);
+  };
+
+  // ---------- 設定 ----------
+  S.settings = function (d) {
+    d.chapter('閉じるときに覚える'); d.scene('set1.jpg'); d.cursor(560, 560, { dur: 0 });
+    d.cap(DUMMY + '\nループを入れて、速度を0.5倍、音量を下げました。このまま閉じます。');
+    var u = U('set1|LoopCheck', 'set1|VolumeSlider'); zoom(d, u, 640); mark(d, u, 'ループ・速度・音量', 4600); d.wait(5600);
+    d.cam(null); d.wait(700); d.cursor(1211, 15, { dur: 900 }); d.wait(200); d.click();
+    d.scene('json.jpg', { fade: 350 }); d.cap('閉じるときに、settings.json へ保存します。\n※ 中身を読みやすく描いた再現図です。値は、実際に保存されたものです。'); mark(d, R('json|Vals'), '', 4600); d.wait(6200);
+    d.chapter('次の起動で戻る'); d.scene('set2.jpg', { fade: 350 }); d.cap('次に起動すると、ループ・速度・音量が、閉じたときのままです。');
+    u = U('set2|LoopCheck', 'set2|VolumeSlider'); zoom(d, u, 640); mark(d, u, '前回のまま', 4200); d.cursor(u.cx, u.cy - 90, { dur: 800 }); d.wait(5000);
+    d.cap('最後に開いたフォルダも覚えていて、「開く…」はそこから始まります。\nミュートは覚えません。'); d.wait(5200);
+    d.chapter('タイトルバーのメニュー'); d.cam(null); d.scene('open.jpg', { fade: 350 }); d.cursor(420, 200, { dur: 0 }); d.wait(500);
+    d.cap('タイトルバーを右クリックすると、メニューが出ます。'); d.cursor(17, 16, { dur: 1000 }); d.wait(150); d.click(); cut(d, 'sysmenu.jpg'); zoom(d, R('sys|Menu'), 640); d.wait(2600);
+    d.cap('「データ保存先を変更」: settings.json を置くフォルダを変えられます。'); mark(d, R('sys|Data'), 'データ保存先を変更', 3600); to(d, 'sys|Data', 800); d.wait(4400);
+    d.cap('「ダークモード」: タイトルバーやボタンを、暗い色に切り替えます。'); mark(d, R('sys|Dark'), 'ダークモード', 3600); to(d, 'sys|Dark', 500); d.wait(4600);
+  };
+
+  // ---------- 全体紹介 ----------
+  S.overview = function (d) {
+    d.chapter('MoviePlayer とは'); d.scene('empty.jpg'); d.cursor(760, 520, { dur: 0 });
+    d.cap(DUMMY + '\nMoviePlayer は、動画を1コマずつ動かせる、Windows 用のプレイヤーです。\n「ここ！」という1コマを探して、画像に保存できます。'); d.wait(7000);
+    d.chapter('開く'); d.scene('drag0.jpg'); d.cap('動画を、窓へドロップして開きます。\n※ ファイルを運んでいるところは再現図です。'); d.wait(700); dropFile(d);
+    d.scene('open.jpg', { fade: 300 }); d.wait(2600);
+    d.chapter('再生'); d.cap('「▶ 再生」かスペースキーで再生します。'); mark(d, R('open|PlayButton'), '再生（スペース）', 2000); tap(d, 'open|PlayButton', 1100); play(d, 'play');
+    d.key('Space', { dur: 0 }); cut(d, 'stopped.jpg'); d.cap('見たい場所の手前で、もう一度スペースキー。止まりました。'); d.wait(4000);
+    d.chapter('コマ送り'); d.cap('Shift+→ で10コマ、→ で1コマずつ進みます。'); d.key('Shift + →'); cut(d, 'f172.jpg'); d.wait(1600);
+    d.key('→', { dur: 300 }); frames(d, [174, 176, 177, 178, 179], 420); cut(d, 'f180.jpg');
+    d.cap('地面に当たった瞬間、180コマ目を見つけました。\n行きすぎたら ← で戻れます。'); d.wait(5200);
+    d.chapter('キャプチャ'); d.cap('「キャプチャ」か C キーで、このコマを PNG に保存します。'); mark(d, R('f180|Cap'), 'キャプチャ（C）', 2400); tap(d, 'f180|Cap', 1200); cut(d, 'cap1.jpg');
+    var st = { x: 5, y: 799, w: 520, h: 20, cx: 262, cy: 809 }; zoom(d, st, 680); mark(d, st, '', 4000); d.wait(4600);
+    d.cam(null); d.scene('png.jpg', { fade: 350 }); d.cap('窓の大きさに関係なく、動画そのままの大きさで残ります。'); d.wait(4600);
+    d.chapter('逆再生'); d.scene('f236.jpg', { fade: 300 }); d.cap('「◀ 逆再生」か R キーで、うしろ向きに再生します。'); tap(d, 'f236|ReverseButton', 1200); play(d, 'rev'); cut(d, 'revstop.jpg'); d.wait(2600);
+    d.chapter('ループと速度'); d.scene('loop318.jpg', { fade: 300 }); d.cap('「ループ」を入れると、最後まで行ったら最初へ戻ります。'); mark(d, R('loop318|LoopCheck'), 'ループ', 2400); tap(d, 'loop318|PlayButton', 1200); play(d, 'loop'); d.wait(1800);
+    d.scene('slow0.jpg', { fade: 300 }); d.cap('速度は 0.1〜4倍。これは0.25倍の、ゆっくり再生です。'); mark(d, R('slow0|SpeedCombo'), '0.25倍', 2400); tap(d, 'slow0|PlayButton', 1200); play(d, 'slow');
+    d.chapter('大きさと全画面'); d.scene('d-w50.jpg', { fade: 350 }); d.cursor(R('d-w50|100%').cx, R('d-w50|100%').cy, { dur: 0 }); d.cap('窓は、動画の50%・100%・200%にそろえられます。\n※ 画面全体の縮小図です。背景と置き場所はイメージです。'); d.wait(2600);
+    d.click(); d.scene('d-w100b.jpg', { fade: 300 }); d.wait(2400); tap(d, 'd-w100b|Full', 800); d.scene('d-full1.jpg', { fade: 300 }); d.wait(1800);
+    d.scene('d-full2.jpg', { fade: 400 }); d.cap('全画面では、操作パネルが自動で隠れます。マウスを動かすと出ます。'); d.wait(4600);
+    d.chapter('設定を覚える'); d.scene('set2.jpg', { fade: 350 }); var u = U('set2|LoopCheck', 'set2|VolumeSlider'); d.cursor(u.cx, u.cy - 90, { dur: 0 });
+    d.cap('ループ・速度・音量は、次に起動したときも前回のままです。\nくわしくは、機能ごとの短いデモで見られます。'); mark(d, u, '前回のまま', 4600); d.wait(6200);
+  };
+
+  DesktopDemo.start({
+    title: 'MoviePlayer 機能デモ', icon: '🎞️', back: 'index.html', backLabel: '← MoviePlayer の図解にもどる',
+    lead: '最初に全体紹介(約1分20秒)を見ると、MoviePlayer でできることがひととおり分かります。そのあと、気になる機能を1本ずつの短いデモで見られます。実際のアプリの画面を撮ったスクショに、カーソルと字幕を重ねています。映っている動画は、デモ用に作ったダミーです。',
+    frame: { w: FW, h: FH, title: 'MoviePlayer ― ダミーの動画で動作' }, imgBase: 'demo-img/',
+    features: [
+      { id: 'overview', icon: '🎬', title: '全体紹介', desc: '開く → 再生 → コマ送り → キャプチャ → 逆再生 → ループと速度 → 全画面まで、主な使い方をひととおり。', sec: 'まずは全体を見る', top: true, script: S.overview },
+      { id: 'open', icon: '📂', title: '動画を開く', desc: '窓へドロップ、または「開く…」。動画の大きさやコマ数の見かたも。', sec: '見る', script: S.open },
+      { id: 'play', icon: '▶️', title: '再生と一時停止', desc: 'スペースキーで再生・停止。シークバーで好きな場所へ。', sec: '見る', script: S.play },
+      { id: 'reverse', icon: '◀️', title: '逆再生', desc: 'R キーで、うしろ向きに再生。', sec: '見る', script: S.reverse },
+      { id: 'loop', icon: '🔁', title: 'ループ・速度・音量', desc: '最後まで行ったら最初から。0.1〜4倍の速度と、音量・ミュート。', sec: '見る', script: S.loop },
+      { id: 'step', icon: '⏭️', title: 'コマ送り・コマ戻し', desc: '1コマずつ、10コマずつ動かして、一瞬の場面を探す。', sec: '1コマを探して残す', script: S.step },
+      { id: 'capture', icon: '📷', title: 'キャプチャ（PNG）', desc: '映っているコマを、動画そのままの大きさの PNG で保存する。', sec: '1コマを探して残す', script: S.capture },
+      { id: 'window', icon: '🖥️', title: '窓の大きさ・全画面', desc: '50%・100%・200%、少しずつの拡大縮小、全画面。', sec: '画面と設定', script: S.window },
+      { id: 'settings', icon: '⚙️', title: '設定を覚える', desc: 'ループ・速度・音量は次の起動でも前回のまま。保存先の変更とダークモード。', sec: '画面と設定', script: S.settings }
+    ]
+  });
+})();
+</script>
+</body>
+</html>

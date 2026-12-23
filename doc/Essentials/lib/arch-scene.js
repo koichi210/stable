@@ -71,6 +71,7 @@
       if (s.run && s.run.length) {
         st.show.push('parcel');
         if (st.focus) st.focus.push('parcel');
+        st.minSec = 1.2 + (RUN_SEC + REST_SEC) * s.run.length;
         st.update = function (g, t) { carry(g, s.run, t); };
       }
       return st;

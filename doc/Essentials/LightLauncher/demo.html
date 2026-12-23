@@ -1,0 +1,276 @@
+<!doctype html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>LightLauncher 機能デモ</title>
+<!--
+  LightLauncher の機能ごとのデモ(1機能=1本の短い動画風ページ)。demo.html?f=gesture のように機能を指定します。
+  ・LightLauncher の窓・メニュー・ダイアログは、実際のアプリ(WinForms)を動かして撮った画面です。カーソル・ズーム・字幕を重ねています。
+  ・うしろのデスクトップと「売上メモ」のアプリ、ふつうの右クリックメニュー、開いたフォルダ、円やZの線は、説明用に描いた再現図です(字幕にも書いています)。
+  ・登録している項目・リンク先は、すべてデモ用に作ったダミーです。
+  ・画面を大きく見せるため、撮影用にだけ「中身を1.6倍表示」にしたビルドで撮っています(確認の窓とツールチップは Windows の部品なので元の大きさ)。
+  ・撮影用のビルドでは、マウスのフック・ホットキーの登録・リンク先の起動・レジストリの読み書きを止めています。
+  ・素材は demo-img/ (1920x1080) と demo-pts.js (ボタンなどの位置。その画像の画素)。画面を変えたら撮り直してください。
+  ・再生部品は ../lib/demo-player.js(Essentials共通)。
+-->
+<script src="../lib/demo-player.js"></script>
+<script src="demo-pts.js"></script>
+</head>
+<body>
+<script>
+(function () {
+  var FW = 1920, FH = 1080;
+  var DUMMY = '※ 登録している項目はデモ用のダミー、うしろのデスクトップは説明用の再現図です。';
+
+  // ---- 台本の小道具(座標は demo-pts.js から。推測の座標は使わない) ----
+  function P(s, k) { var r = (window.LL_PTS[s] || {})[k]; if (!r) throw new Error('座標なし: ' + s + '/' + k); return r; }
+  function to(d, s, k, o) { var r = P(s, k); o = o || {}; d.cursor(r.cx + (o.dx || 0), r.cy + (o.dy || 0), { dur: o.dur }); }
+  function tap(d, s, k, o) { to(d, s, k, o); d.wait(150); d.click(); d.wait(250); }
+  function rtap(d, s, k, o) { to(d, s, k, o); d.wait(150); d.key('右クリック', { dur: 0 }); d.click(); d.wait(350); }
+  function U() { // 複数の要素を囲む枠(s, k1, k2, ...)
+    var s = arguments[0], x1 = 1e9, y1 = 1e9, x2 = -1e9, y2 = -1e9;
+    for (var i = 1; i < arguments.length; i++) { var r = P(s, arguments[i]); x1 = Math.min(x1, r.x); y1 = Math.min(y1, r.y); x2 = Math.max(x2, r.x + r.w); y2 = Math.max(y2, r.y + r.h); }
+    return { x: x1, y: y1, w: x2 - x1, h: y2 - y1, cx: (x1 + x2) / 2, cy: (y1 + y2) / 2 };
+  }
+  function zoomR(d, r, pad, minW) { // 矩形 r が収まる 16:9 の範囲へズーム
+    pad = pad == null ? 40 : pad; var w = Math.max(r.w + pad * 2, minW || 760), h = w * FH / FW;
+    if (h < r.h + pad * 2) { h = r.h + pad * 2; w = h * FW / FH; }
+    if (w >= FW) { d.cam(null); return; }
+    d.cam({ x: Math.min(Math.max(r.cx - w / 2, 0), FW - w), y: Math.min(Math.max(r.cy - h / 2, 0), FH - h), w: w, h: h });
+  }
+  function zoom(d, s) { zoomR(d, U.apply(null, [s].concat([].slice.call(arguments, 2)))); }
+  function markR(d, r, label, dur) { d.mark({ x: r.x - 5, y: r.y - 4, w: r.w + 10, h: r.h + 8 }, { label: label || '', dur: dur || 3000 }); }
+  function mark(d, s, k, label, dur) { markR(d, P(s, k), label, dur); }
+  function all(d) { d.cam(null); }
+  // 右ボタンを押したまま線をなぞる。pre: 座標の名前(c=円, z=Z)、n: 点の数、sc: [[何点目, 画像], ...]
+  function trace(d, pre, n, sc, dur) {
+    to(d, 'desk', pre + ':0', { dur: 900 }); d.wait(300);
+    var each = dur / n, t = 0, next = 0;
+    for (var i = 1; i <= n; i++) {
+      if (t >= next) { d.key('右ボタンを押したまま', { dur: 0 }); next += 1000; }
+      to(d, 'desk', pre + ':' + i, { dur: each }); t += each;
+      sc.forEach(function (x) { if (x[0] === i) d.scene(x[1], { fade: 60 }); });
+    }
+    d.key('ボタンを離す', { dur: 350 });
+  }
+  function circle(d) { trace(d, 'c', 36, [[12, 'circ1.png'], [24, 'circ2.png'], [36, 'circ3.png']], 2300); }
+  function winBody(s) { return U(s, 'circle:いつもの', 'item:お絵かき', 'menu'); }
+
+  // ================= 台本の部品(機能ごとの動画と、全体紹介で使い回す) =================
+  var C = {};
+
+  C.gesture = function (d, brief) {
+    d.chapter('円を描いて出す'); d.scene('desk.png'); all(d); d.cursor(P('desk', 'other').cx, P('desk', 'other').cy, { dur: 0 });
+    d.cap(DUMMY + '\nLightLauncher は、ふだんは画面に出ていません。右下のタスクトレイで待っています。');
+    mark(d, 'desk', 'tray', '', 3600); d.wait(4200);
+    d.cap('どのアプリの上でも、右ボタンを押したまま、時計回りに円を1周描いて、離します。\n(紫の線は説明用です。本物では線は出ません)');
+    circle(d);
+    d.scene('main.png'); d.cap('描いた円の真ん中に、ランチャーが出ました。'); mark(d, 'main', 'win', '', 2600); d.wait(3400);
+    if (brief) return;
+    d.cap('中身は「魔法陣 → セクション → 項目」の順に並びます。項目のボタンを押すと、そのアプリ・フォルダ・Webページが開きます。');
+    zoomR(d, winBody('main')); mark(d, 'main', 'circle:いつもの', '魔法陣', 3400); d.wait(1200);
+    mark(d, 'main', 'sec:資料', 'セクション', 3000); d.wait(1200); mark(d, 'main', 'item:電卓', '項目', 2600); d.wait(3200);
+  };
+  C.normalRight = function (d) {
+    d.chapter('ふつうの右クリックはそのまま'); d.scene('desk.png'); all(d); d.cursor(P('desk', 'other').cx, P('desk', 'other').cy, { dur: 0 });
+    d.cap('右ボタンを動かさずに押して離せば、いつもの右クリックです。'); d.wait(1500); rtap(d, 'desk', 'cell');
+    d.scene('ctx.png'); d.cap('アプリのいつものメニューが出ます(この絵は再現図)。0.4秒の長押しや、円にならない右ドラッグも、そのままアプリに渡ります。'); mark(d, 'ctx', 'menu', '', 3600); d.wait(5200);
+    d.cap('反時計回り、小さすぎる円、細長い形、行ったり来たりでは、ランチャーは出ません。全画面のゲームや動画が前にあるときも、円は見ません。'); d.wait(5600);
+  };
+  C.hide = function (d) {
+    d.chapter('隠す'); d.scene('main.png'); all(d); to(d, 'main', 'sec:読みもの', { dur: 0, dx: 200 });
+    d.cap('間違って出したときは、窓の中の「何もない所」を右クリックします。'); d.wait(1600);
+    d.key('右クリック', { dur: 0 }); d.cursor(P('main', 'win').cx + 200, P('main', 'win').y + P('main', 'win').h - 60, { dur: 700 }); d.key('右クリック', { dur: 0 }); d.click(); d.wait(200);
+    d.scene('desk.png'); d.cap('すぐに隠れます。Esc キー、窓の ×、ほかの窓のクリックでも隠れます。\n隠れるだけで終了はしません。円を描けば、また出てきます。'); d.wait(5600);
+  };
+
+  C.launch = function (d, brief) {
+    d.chapter('クリックで起動'); d.scene('main.png'); all(d); to(d, 'main', 'win', { dur: 0, dx: 420 });
+    d.cap('項目にマウスを載せると、リンク先とメモが出ます。'); to(d, 'main', 'item:資料フォルダ', { dur: 900 }); d.wait(200);
+    d.scene('hover.png'); zoom(d, 'hover', 'sec:資料', 'item:サンプルサイト', 'item:お絵かき'); d.wait(3400);
+    d.cap('クリックすると開きます。'); d.wait(500); d.click(); d.wait(300);
+    all(d); d.scene('opened.png'); d.cap('「資料フォルダ」が開き、ランチャーは自動で隠れました(開いたフォルダの絵は再現図)。'); mark(d, 'opened', 'exp', '', 3000); d.wait(3800);
+    if (brief) return;
+    d.cap('アプリはそのまま起動し、URL はいつものブラウザで開きます。'); d.wait(3400);
+  };
+  C.keep = function (d) {
+    d.chapter('続けていくつも開く'); d.scene('main.png'); all(d); to(d, 'main', 'item:電卓', { dur: 0, dy: 100 });
+    d.cap('Ctrl を押しながらクリックすると、ランチャーは隠れません。続けていくつも開きたいときに使います。'); d.wait(2400);
+    to(d, 'main', 'item:電卓'); d.key('Ctrl + クリック', { dur: 200 }); d.click(); d.wait(1000);
+    to(d, 'main', 'item:メモ帳'); d.key('Ctrl + クリック', { dur: 200 }); d.click(); d.wait(2200);
+    d.cap('「起動したら隠す」「ほかの窓をクリックしたら隠す」は、右上の ≡ のメニューで切ることもできます。');
+    d.scene('appmenu-hot.png'); zoom(d, 'appmenu-hot', 'menu:box'); to(d, 'appmenu-hot', 'mi:起動したら隠す'); markR(d, U('appmenu-hot', 'mi:ほかの窓をクリックしたら隠す', 'mi:起動したら隠す'), '', 3600); d.wait(4600);
+  };
+  C.fold = function (d) {
+    d.chapter('セクションを畳む'); d.scene('main.png'); zoomR(d, winBody('main')); to(d, 'main', 'sec:資料', { dur: 0, dx: 300 });
+    d.cap('セクションの見出しをクリックすると、中の項目を畳めます。'); d.wait(1400); tap(d, 'main', 'sec:資料');
+    d.scene('collapsed.png'); d.cap('「資料」が畳まれました。もう一度クリックすると開きます。畳んだ状態は、このパソコンだけで覚えます。'); mark(d, 'collapsed', 'sec:資料', '', 3200); d.wait(5200);
+  };
+
+  C.register = function (d, brief) {
+    d.chapter('＋ で登録'); d.scene('main.png'); all(d); to(d, 'main', 'add', { dur: 0, dy: 250 });
+    d.cap('項目を増やすときは、検索欄の右の「＋」を押します。'); d.wait(1500); to(d, 'main', 'add'); d.scene('add-hover.png'); d.wait(200); d.click(); d.wait(300);
+    d.scene('reg-empty.png'); zoom(d, 'reg-empty', 'dlg'); d.cap('登録の窓が出ます。必ず入れるのは「パス / URL」だけです。アプリ・ファイル・フォルダの場所か、URL を入れます。');
+    mark(d, 'reg-empty', 'txt:1', '', 3000); d.wait(brief ? 2600 : 3800); tap(d, 'reg-empty', 'txt:1');
+    d.scene('reg-path.png'); d.wait(1500);
+    if (!brief) { d.cap('右の「参照...」で、ファイルを選んで入れることもできます。'); mark(d, 'reg-path', 'btn:参照...', '', 2600); d.wait(3200); }
+    d.cap('名前を入れて、「既存のタグ」から置きたいセクションをクリックします。'); to(d, 'reg-path', 'txt:3'); d.click(); d.wait(600); tap(d, 'reg-path', 'btn:しごと');
+    d.scene('reg-tag.png'); mark(d, 'reg-tag', 'txt:4', '', 2200); d.wait(2600);
+    if (!brief) d.cap('絵文字とメモは、好みで入れます。絵文字は空なら自動、メモはマウスを載せたときに出ます。');
+    to(d, 'reg-tag', 'txt:6', { dur: 700 }); d.scene('reg-full.png'); if (!brief) { mark(d, 'reg-full', 'txt:5', '', 2800); mark(d, 'reg-full', 'txt:6', '', 2800); d.wait(3800); } else d.wait(800);
+    tap(d, 'reg-full', 'btn:OK'); d.scene('reg-done.png'); zoomR(d, winBody('reg-done'));
+    d.cap('「しごと」に「日報フォーム」が増えました。'); mark(d, 'reg-done', 'item:日報フォーム', '', 3000); d.wait(3600);
+  };
+  C.registerNew = function (d) {
+    d.chapter('新しいセクションに入れる'); d.scene('reg2-full.png'); zoom(d, 'reg2-full', 'dlg'); to(d, 'reg2-full', 'txt:4', { dur: 0 });
+    d.cap('タグに、まだ無い名前を入れるとどうなるでしょう。ここでは「会議」と入れました。'); mark(d, 'reg2-full', 'txt:4', '', 3000); d.wait(3800);
+    tap(d, 'reg2-full', 'btn:OK'); d.scene('reg2-done.png'); zoomR(d, U('reg2-done', 'circle:いつもの', 'item:お絵かき', 'item:会議メモ'));
+    d.cap('「会議」セクションが自動でできて、その中に入りました。色も自動で付きます。\nタグはカンマ(,)で区切って何個でも付けられ、先頭のタグが置き場所になります。'); markR(d, U('reg2-done', 'sec:会議', 'item:会議メモ'), '', 3400); d.wait(6000);
+  };
+  C.pins = function (d) {
+    d.chapter('スタートからまとめて'); d.scene('appmenu-pins.png'); zoom(d, 'appmenu-pins', 'menu:box'); to(d, 'appmenu-pins', 'mi:スタートのピン留めを一括登録...', { dur: 0 });
+    d.cap('≡ の「スタートのピン留めを一括登録...」なら、スタートメニューにピン留めしたアプリを、一覧から選んでまとめて登録できます(Windows 11)。'); mark(d, 'appmenu-pins', 'mi:スタートのピン留めを一括登録...', '', 3600); d.wait(5600);
+    d.cap('一覧には、そのパソコンに入っているアプリの名前が出るので、ここでは画面を省いています。登録済みのものは、最初からチェックが外れています。'); d.wait(5200);
+  };
+
+  C.edit = function (d) {
+    d.chapter('項目を編集'); d.scene('main.png'); zoomR(d, winBody('main')); to(d, 'main', 'item:手順書', { dur: 0, dy: 200 });
+    d.cap('項目を右クリックすると、メニューが出ます。'); d.wait(1200); rtap(d, 'main', 'item:手順書');
+    d.scene('mitem-edit.png'); d.cap('「編集...」を選びます。'); d.wait(700); tap(d, 'mitem-edit', 'mi:編集...');
+    d.scene('edit-dlg.png'); zoom(d, 'edit-dlg', 'dlg'); d.cap('名前とリンク先を直せます。名前を「操作の手順書」に変えて、OK を押します。'); to(d, 'edit-dlg', 'txt:1'); d.click(); d.wait(1000);
+    d.scene('edit-typed.png'); d.wait(1500); tap(d, 'edit-typed', 'btn:OK');
+    d.scene('edit-done.png'); zoomR(d, winBody('edit-done')); d.cap('名前が変わりました。'); mark(d, 'edit-done', 'item:操作の手順書', '', 2600); d.wait(3200);
+  };
+  C.section = function (d) {
+    d.chapter('セクションの名前を変える'); d.scene('edit-done.png'); zoomR(d, winBody('edit-done')); to(d, 'edit-done', 'sec:ツール', { dur: 0, dx: 250 });
+    d.cap('セクションの見出しも、右クリックでメニューが出ます。'); d.wait(1000); rtap(d, 'edit-done', 'sec:ツール');
+    d.scene('msec.png'); zoom(d, 'msec', 'menu:box', 'circle:いつもの'); d.cap('「名前を変更...」を選んで、「よく使う道具」にします。'); d.wait(700); tap(d, 'msec', 'mi:名前を変更...');
+    d.scene('ren-typed.png'); zoom(d, 'ren-typed', 'dlg'); d.wait(1500); tap(d, 'ren-typed', 'btn:OK');
+    d.scene('ren-done.png'); zoomR(d, winBody('ren-done')); d.cap('セクションの名前が変わりました。中の項目はそのままです。'); mark(d, 'ren-done', 'sec:よく使う道具', '', 2800); d.wait(3600);
+    d.chapter('セクションを追加'); d.cap('セクションを増やすときは、置きたい魔法陣の見出しを右クリックします。'); to(d, 'ren-done', 'circle:趣味', { dur: 900 }); all(d); d.wait(700); rtap(d, 'ren-done', 'circle:趣味');
+    d.scene('mcircle.png'); tap(d, 'mcircle', 'mi:セクションを追加...'); d.scene('addsec-typed.png'); zoom(d, 'addsec-typed', 'dlg'); d.cap('名前を入れて OK を押します。'); d.wait(1500); tap(d, 'addsec-typed', 'btn:OK');
+    all(d); d.scene('addsec-done.png'); d.cap('「趣味」の一番下に「音楽」ができました。'); mark(d, 'addsec-done', 'sec:音楽', '', 2800); d.wait(3400);
+  };
+  C.del = function (d) {
+    d.chapter('項目を削除'); d.scene('addsec-done.png'); all(d); to(d, 'addsec-done', 'item:お絵かき', { dur: 0, dy: 200 });
+    d.cap('いらない項目は、右クリックの「削除...」で消します。'); d.wait(1000); rtap(d, 'addsec-done', 'item:お絵かき');
+    d.scene('mdel.png'); tap(d, 'mdel', 'mi:削除...'); d.scene('del-confirm.png'); zoomR(d, P('del-confirm', 'mb'), 60, 620);
+    d.cap('確認が出ます。「はい」を押したときだけ消えます。\n登録は魔法陣ランチャーと共通なので、そちらからも消えます。'); d.wait(4200); tap(d, 'del-confirm', 'mb:はい(Y)');
+    all(d); d.scene('del-done.png'); d.cap('「お絵かき」が消えました。消えるのは登録だけで、アプリやファイルそのものは消えません。'); mark(d, 'del-done', 'sec:よく使う道具', '', 2600); d.wait(4600);
+  };
+
+  function dragTo(d, before, a, b, mid, after) {
+    to(d, before, a, { dur: 700 }); d.wait(300); d.key('押したまま動かす', { dur: 0 });
+    var r = P(before, a), q = P(before, b); d.drag(r.cx, r.cy, r.cx + (q.cx - r.cx) * 0.6, r.cy + (q.cy - r.cy) * 0.6, { approach: 0, dur: 600 });
+    d.scene(mid, { fade: 80 }); d.cursor(q.cx, q.cy, { dur: 500 }); d.wait(1100); d.scene(after); d.wait(200);
+  }
+  C.sortItem = function (d) {
+    d.chapter('項目を入れ替える'); d.scene('main.png'); zoomR(d, winBody('main')); to(d, 'main', 'item:週間予定', { dur: 0, dy: 120 });
+    d.cap('項目をドラッグして、同じセクションのほかの項目に重ねます。落とせる先は、青い枠で光ります。'); d.wait(2000);
+    dragTo(d, 'main', 'item:週間予定', 'item:売上メモ', 'drag-item.png', 'drag-item-done.png');
+    d.cap('「週間予定」と「売上メモ」が入れ替わりました。'); markR(d, U('drag-item-done', 'item:週間予定', 'item:売上メモ'), '', 2600); d.wait(3400);
+  };
+  C.sortSection = function (d) {
+    d.chapter('セクションを入れ替える'); d.scene('drag-item-done.png'); zoomR(d, winBody('drag-item-done')); to(d, 'drag-item-done', 'sec:資料', { dur: 0, dx: 200 });
+    d.cap('セクションは、見出しをほかの見出しに重ねると入れ替わります。'); d.wait(1500);
+    dragTo(d, 'drag-item-done', 'sec:資料', 'sec:しごと', 'drag-sec.png', 'drag-sec-done.png'); d.cap('「資料」が上に来ました。中の項目も一緒に動きます。'); mark(d, 'drag-sec-done', 'sec:資料', '', 2600); d.wait(3400);
+    d.chapter('別の魔法陣へ移す'); all(d); d.cap('見出しを、別の魔法陣の見出しに重ねると、そちらへ引っ越します。「ツール」を「趣味」へ移します。'); d.wait(1800);
+    dragTo(d, 'drag-sec-done', 'sec:ツール', 'circle:趣味', 'drag-move.png', 'drag-move-done.png'); d.cap('「趣味」の中に入りました。'); mark(d, 'drag-move-done', 'sec:ツール', '', 2600); d.wait(3200);
+  };
+  C.sortCircle = function (d) {
+    d.chapter('魔法陣を入れ替える'); d.scene('drag-move-done.png'); all(d); to(d, 'drag-move-done', 'circle:趣味', { dur: 0, dx: 200 });
+    d.cap('魔法陣どうしも、見出しを重ねて入れ替えられます。'); d.wait(1300);
+    dragTo(d, 'drag-move-done', 'circle:趣味', 'circle:いつもの', 'drag-circle.png', 'drag-circle-done.png'); d.cap('「趣味」が一番上になりました。\n並び順は共通の設定ファイルに書くので、魔法陣ランチャーと WPF 版のランチャーでも、同じ順番になります。'); mark(d, 'drag-circle-done', 'circle:趣味', '', 2800); d.wait(5600);
+  };
+
+  C.search = function (d, brief) {
+    d.chapter('検索して起動'); d.scene('main.png'); all(d); to(d, 'main', 'search', { dur: 0, dy: 300 });
+    d.cap('ランチャーが出たら、そのまま文字を打てます。クリックしなくても、検索欄に入ります。'); mark(d, 'main', 'search', '', 2600); d.wait(2800);
+    d.key('「写真」と入力'); d.scene('find2.png'); zoom(d, 'find2', 'search', 'drop', 'menu'); d.cap('合う項目が、すぐ下に候補として並びます。名前・メモ・セクション名から探します。'); d.wait(3800);
+    d.key('↓'); d.scene('find2-down.png'); d.cap('↑↓ キーで選んで、Enter で起動します。マウスでクリックしても開けます。'); mark(d, 'find2-down', 'drop:春の写真', '', 2600); d.wait(brief ? 2600 : 3800);
+    if (brief) return;
+    d.key('Enter'); d.wait(200); all(d); d.scene('desk.png'); d.cap('選んだ項目が開いて、ランチャーは隠れます(開いた先の画面は省いています)。'); d.wait(3200);
+  };
+  C.searchMore = function (d) {
+    d.chapter('言葉を足して絞る'); d.scene('find2.png'); zoom(d, 'find2', 'search', 'drop', 'menu'); to(d, 'find2', 'menu', { dur: 0, dy: 260 });
+    d.cap('空白で区切って言葉を足すと、全部入っているものだけに絞れます。'); d.wait(2200); d.key('「写真 春」'); d.scene('find3.png'); mark(d, 'find3', 'drop:春の写真', '', 2600); d.wait(3200);
+    d.chapter('メモでも見つかる'); d.key('「会議」'); d.scene('find-note.png'); d.cap('「会議」では「資料フォルダ」が見つかりました。名前には入っていませんが、メモに「会議で使う資料」と書いてあるからです。'); mark(d, 'find-note', 'drop:資料フォルダ', '', 2800); d.wait(5000);
+    d.key('「ゲーム」'); d.scene('find-none.png'); d.cap('合うものが無いときは、そのことが出ます。'); mark(d, 'find-none', 'note', '', 2400); d.wait(3000);
+    d.key('Esc'); d.scene('main.png'); all(d); d.cap('Esc を押すと、まず言葉が消えます。もう一度押すと、ランチャーが隠れます。Ctrl+F で、いつでも検索欄に戻れます。'); d.wait(4800);
+  };
+
+  C.hotkey = function (d) {
+    d.chapter('キーで出す'); d.scene('desk.png'); all(d); d.cursor(P('desk', 'cell').cx, P('desk', 'cell').cy, { dur: 0 });
+    d.cap('円を描く代わりに、キーでも出せます。最初の設定は Ctrl+Alt+Space です。'); d.wait(2600); d.key('Ctrl + Alt + Space'); d.scene('main.png'); d.cap('出ました。ランチャーを使っているときにもう一度押すと、隠れます。'); d.wait(3600);
+    d.chapter('キーを変える'); d.cap('変えるときは、右上の ≡ を押して「ホットキーを変更...」を選びます。いまのキーも、ここで分かります。'); tap(d, 'main', 'menu', { dur: 900 });
+    d.scene('appmenu-hot.png'); zoom(d, 'appmenu-hot', 'menu:box'); mark(d, 'appmenu-hot', 'mi:ホットキーを変更...', '', 2600); to(d, 'appmenu-hot', 'mi:ホットキーを変更...', { dur: 900 }); d.wait(2600); d.click(); d.wait(300);
+    d.scene('hot-dlg.png'); zoom(d, 'hot-dlg', 'dlg'); d.cap('この欄で、使いたいキーをそのまま押します。文字で打つ必要はありません。'); mark(d, 'hot-dlg', 'txt:1', '', 2800); d.wait(3400);
+    d.cap('Ctrl と Shift を押しながら…'); d.key('Ctrl + Shift', { dur: 200 }); d.scene('hot-part.png'); d.wait(1500);
+    d.cap('L を押しました。Ctrl・Alt・Shift・Win のどれかと、ほかのキー1つの組み合わせにします。'); d.key('Ctrl + Shift + L', { dur: 200 }); d.scene('hot-new.png'); d.wait(4000);
+    d.cap('OK を押すと、すぐに使えます。ほかのアプリが使っているキーなら、理由が出て選び直せます。'); d.wait(1800); tap(d, 'hot-new', 'btn:OK', { dur: 900 });
+    d.scene('hot-done.png'); zoom(d, 'hot-done', 'menu:box'); d.cap('もう一度メニューを見ると、Ctrl+Shift+L に変わっています。'); mark(d, 'hot-done', 'mi:ホットキーを変更...', '', 2800); d.wait(3800);
+    d.cap('キーで出したくないときは、変更の窓で「使わない」を選びます。「既定に戻す」で Ctrl+Alt+Space に戻ります。'); d.scene('hot-new.png'); zoom(d, 'hot-new', 'dlg'); markR(d, U('hot-new', 'btn:使わない', 'btn:既定に戻す'), '', 3400); d.wait(4800);
+  };
+
+  C.record = function (d, brief) {
+    d.chapter('好きな形を記録'); d.scene('appmenu-ges.png'); zoom(d, 'appmenu-ges', 'menu:box'); to(d, 'appmenu-ges', 'mi:ホットキーを変更...', { dur: 0 });
+    d.cap('円の代わりに、自分で決めた形でも出せます。≡ の「ジェスチャーを記録...」を選びます。'); mark(d, 'appmenu-ges', 'mi:ジェスチャーを記録...', '', 2400); to(d, 'appmenu-ges', 'mi:ジェスチャーを記録...'); d.wait(2400); d.click(); d.wait(300);
+    d.scene('ges-dlg.png'); all(d); d.cap('枠の中に、右ボタンを押したまま、出したい形を描きます。ここでは「Z」にします。'); to(d, 'ges-draw1', 'z:0', { dur: 900 }); d.wait(1200);
+    d.key('右ボタンを押したまま', { dur: 0 }); to(d, 'ges-draw1', 'z:2', { dur: 600 }); to(d, 'ges-draw1', 'z:3', { dur: 450 }); d.scene('ges-draw1.png', { fade: 80 }); to(d, 'ges-draw1', 'z:4', { dur: 450 }); to(d, 'ges-draw1', 'z:6', { dur: 600 });
+    d.scene('ges-1.png', { fade: 80 }); d.cap('1回目が記録されました。このまま保存もできますが、同じ形を3回描くと、判定が安定します。'); d.wait(brief ? 2800 : 4200);
+    d.scene('ges-3.png'); d.cap('3回描きました。'); d.wait(1800);
+    if (!brief) {
+      d.chapter('試し書き'); d.scene('ges-ok.png'); d.cap('このあとに描いた線は、試し書きです。小さめの Z を描くと「この線なら出ます」。大きさや場所は違ってもかまいません。'); mark(d, 'ges-ok', 'canvas', '', 2400); d.wait(5200);
+      d.scene('ges-ng.png'); d.cap('円を描くと「この線では出ません」。形が違うからです。'); d.wait(3800);
+    }
+    d.chapter('保存して使う'); d.cap('「保存」を押すと、すぐに使えます。'); tap(d, brief ? 'ges-3' : 'ges-ng', 'btn:保存', { dur: 900 });
+    d.scene('desk.png'); d.cap('アプリの上で Z を描くと…(線は説明用です)'); trace(d, 'z', 24, [[12, 'z1.png'], [24, 'z2.png']], 1700);
+    d.scene('main.png'); d.cap('ランチャーが出ました。'); mark(d, 'main', 'win', '', 2200); d.wait(2800);
+    if (brief) return;
+    d.scene('ges-saved.png'); zoom(d, 'ges-saved', 'menu:box'); d.cap('メニューの表示も「記録した形」に変わります。円に戻したいときは、記録の窓の「時計回りの円に戻す」を押します。'); mark(d, 'ges-saved', 'mi:マウスジェスチャー', '', 3000); d.wait(5200);
+  };
+
+  C.menu = function (d) {
+    d.chapter('そのほかの設定'); d.scene('appmenu-boot.png'); zoom(d, 'appmenu-boot', 'menu:box'); to(d, 'appmenu-boot', 'mi:PC 起動時に自動で起動する', { dur: 0 });
+    d.cap('≡ のメニューで「PC 起動時に自動で起動する」にチェックを入れると、パソコンをつけたときから待機します。'); mark(d, 'appmenu-boot', 'mi:PC 起動時に自動で起動する', '', 3000); d.wait(4600);
+    d.scene('appmenu-dark.png'); to(d, 'appmenu-dark', 'mi:ダークモード', { dur: 500 }); d.cap('「ダークモード」にすると…'); d.wait(1300); d.click(); all(d); d.scene('dark.png'); d.cap('暗い配色になります。'); d.wait(3000);
+  };
+
+  // ================= 1本ずつの台本 =================
+  // 字幕を読む時間を取るため、長めの待ちだけ少し延ばす
+  function J(fn) { return function (d) { var w = d.wait; d.wait = function (ms) { w(ms >= 1500 ? Math.round(ms * 1.3) : ms); }; fn(d); d.wait = w; }; }
+  var S = {};
+  S.overview = function (d) {
+    C.gesture(d, true); C.launch(d, true); C.search(d, true); C.register(d, true); C.sortItem(d); C.record(d, true); C.menu(d);
+    d.chapter('おわり'); d.scene('main.png'); all(d); d.cap('以上が、LightLauncher の主な機能です。\n機能ごとの詳しいデモは、「機能一覧」から見られます。'); d.wait(4600);
+  };
+  S.gesture = function (d) { C.gesture(d); C.normalRight(d); C.hide(d); };
+  S.launch = function (d) { C.launch(d); C.keep(d); C.fold(d); };
+  S.search = function (d) { C.search(d); C.searchMore(d); };
+  S.register = function (d) { C.register(d); C.registerNew(d); C.pins(d); };
+  S.edit = function (d) { C.edit(d); C.section(d); C.del(d); };
+  S.sort = function (d) { C.sortItem(d); C.sortSection(d); C.sortCircle(d); };
+  S.hotkey = function (d) { C.hotkey(d); };
+  S.record = function (d) { C.record(d); };
+
+  DesktopDemo.start({
+    title: 'LightLauncher 機能デモ', icon: '🪶', back: 'index.html', backLabel: '← LightLauncher の図解にもどる',
+    lead: 'LightLauncher は、右ボタンで円を描くと、マウスの所に出てくる軽いランチャーです。最初に全体紹介(約2分)を見ると、できることがひととおり分かります。そのあと、気になる機能を1本ずつの短いデモで見られます。ランチャーの窓は、実際のアプリを動かして撮った画面です。うしろのデスクトップ・開いたフォルダ・描いた線は説明用の再現図で、登録している項目はすべてダミーです。',
+    frame: { w: FW, h: FH, title: 'デスクトップ（再現図）と LightLauncher' }, imgBase: 'demo-img/',
+    features: [
+      { id: 'overview', icon: '🎬', title: '全体紹介', sec: 'まずは全体を見る', top: true, desc: '円を描いて出す → クリックで起動 → 検索 → ＋で登録 → 並べ替え → 好きな形を記録 → そのほかの設定、までをひととおり。', script: J(S.overview) },
+      { id: 'gesture', icon: '🌀', title: '円を描いて出す・隠す', sec: '出す・使う', desc: '右ボタンで時計回りの円を描いて出す。ふつうの右クリックはそのまま使える。隠し方も。', script: J(S.gesture) },
+      { id: 'launch', icon: '🚀', title: 'クリックで起動する', sec: '出す・使う', desc: 'リンク先とメモを見て開く。Ctrl を押しながらで隠さずに続けて開く。セクションを畳む。', script: J(S.launch) },
+      { id: 'search', icon: '🔍', title: '検索して起動する', sec: '出す・使う', desc: '出たらそのまま文字を打って、↑↓ と Enter で起動。言葉を足して絞る。メモでも見つかる。', script: J(S.search) },
+      { id: 'register', icon: '➕', title: '＋ で登録する', sec: '登録と整理', desc: 'パスや URL・名前・タグを1画面で登録。初めてのタグならセクションも自動でできる。', script: J(S.register) },
+      { id: 'edit', icon: '✏️', title: '右クリックで編集・削除', sec: '登録と整理', desc: '項目の名前を直す、セクションの名前を変える・増やす、確認つきで消す。', script: J(S.edit) },
+      { id: 'sort', icon: '↕️', title: 'ドラッグで並べ替え', sec: '登録と整理', desc: '項目・セクション・魔法陣を入れ替える。セクションを別の魔法陣へ移す。', script: J(S.sort) },
+      { id: 'hotkey', icon: '⌨️', title: 'ホットキーを変える', sec: '出し方を変える', desc: 'キーで出し入れする。使いたいキーをそのまま押して、好きな組み合わせに変える。', script: J(S.hotkey) },
+      { id: 'record', icon: '✍️', title: 'ジェスチャーを記録する', sec: '出し方を変える', desc: '円の代わりに、自分で描いた形で出せるようにする。試し書きで確かめて保存。', script: J(S.record) }
+    ]
+  });
+})();
+</script>
+</body>
+</html>

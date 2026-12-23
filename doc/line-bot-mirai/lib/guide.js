@@ -17,6 +17,7 @@
  *         camera: { pos: [...], target: [...] },   // 省略時はカメラを動かさない
  *         focus: ['id1', 'id2'],                      // 指定した id 以外を薄くする（省略時は全部表示）
  *         show:  ['id3'],                             // このステップでだけ見せる id（他のステップでは隠す）
+ *         minSec: 6,                                // 自動再生のとき、最低これだけの秒数は見せる（省略可）
  *         enter(g) {},                                // ステップに入った瞬間（位置のリセットなど）
  *         update(g, t, dt) {},                        // 毎フレーム。t はステップ開始からの秒数
  *       },
@@ -133,6 +134,7 @@
     this._setupDom();
     this._setupThree();
     this._setupUx();
+    this._setupAuto();
     var self = this;
     cfg.build && cfg.build(this);
     Object.keys(this.objects).forEach(function (id) { self.dim[id] = { cur: 1, target: 1 }; });
@@ -582,6 +584,7 @@
     try { history.replaceState(null, '', i === 0 ? location.pathname + location.search : '#' + (i + 1)); } catch (e) { /* file:// で失敗しても困らない */ }
 
     if (s.enter) s.enter(this);
+    this._autoStep();
   };
 
   // 親グループが focus 指定されていれば子も明るいまま
@@ -615,6 +618,7 @@
       var dt = Math.min(self.clock.getDelta(), 0.05);
       total += dt;
       self.stepTime += dt;
+      self._autoTick();
 
       if (self.camAnim) {
         var a = self.camAnim;
@@ -662,6 +666,72 @@
         p = p.parent;
       }
     });
+  };
+
+  // ------------------------------------------------------------- 自動再生
+  // 「データの流れ」「内部設計」のページだけ、手順を順番に見せるボタンを出す（使い方・遊び方には出さない）。
+  // 1手順の長さは説明の文字数から決める（荷物の動く手順は、最後まで運び終わるまで待つ）。長い説明は時間に合わせて下へ送る。
+  // ほかのページで使いたいときは cfg.autoplay: true、出したくないときは false
+  var AUTO_PAGES = /\/(dataflow|architecture|architecture-3d|game-guide|overview)(\.html)?$/;
+  var AUTO_SPEEDS = [{ k: 1, t: 'ふつう' }, { k: 1.5, t: 'はやい' }, { k: 0.7, t: 'ゆっくり' }];
+  Guide.prototype._setupAuto = function () {
+    var self = this, on = this.cfg.autoplay == null ? AUTO_PAGES.test(location.pathname) : this.cfg.autoplay;
+    if (!on) return;
+    var bar = document.createElement('div');
+    bar.className = 'gg-auto';
+    bar.innerHTML = '<button type="button" class="play" title="手順を順番に見せる（スペースキー）"></button>' +
+      '<button type="button" class="speed" title="自動再生の速さを変える"></button><div class="track"><i></i></div>';
+    var nav = this.prevBtn.parentNode;
+    nav.parentNode.insertBefore(bar, nav);
+    var a = this.auto = { playing: false, t: 0, sec: 1, speed: 0, follow: true, last: 0,
+      btn: bar.querySelector('.play'), fill: bar.querySelector('i') };
+    var KEY = 'gg-auto-speed', sp = bar.querySelector('.speed');
+    try { a.speed = Math.min(AUTO_SPEEDS.length - 1, Math.max(0, parseInt(localStorage.getItem(KEY), 10) || 0)); } catch (e) { /* 覚えられなくても困らない */ }
+    function speedText() { sp.textContent = '速さ：' + AUTO_SPEEDS[a.speed].t; }
+    speedText();
+    sp.onclick = function () {
+      a.speed = (a.speed + 1) % AUTO_SPEEDS.length; speedText();
+      try { localStorage.setItem(KEY, String(a.speed)); } catch (e) { /* 同上 */ }
+    };
+    a.btn.onclick = function () { self.play(!a.playing); };
+    document.addEventListener('keydown', function (e) {
+      if (e.key !== ' ' || /^(BUTTON|A|INPUT|SUMMARY|TEXTAREA|SELECT)$/.test(e.target.tagName)) return;
+      e.preventDefault(); self.play(!a.playing);
+    });
+    // 自分で説明を動かしたら、その手順の間は下へ送るのをやめる。「くわしく」を開いたら、読み終わるまで待てるように止める
+    ['wheel', 'touchmove', 'pointerdown'].forEach(function (n) { self.bodyEl.addEventListener(n, function () { a.follow = false; }, { passive: true }); });
+    this.bodyEl.addEventListener('toggle', function (e) { if (e.target.open) self.play(false); }, true);
+    this.play(false);
+  };
+  Guide.prototype.play = function (on) {
+    var a = this.auto, last = this.cfg.steps.length - 1;
+    if (!a) return;
+    if (on && this.stepIndex === last && a.t >= a.sec) this.go(0); // 最後まで見たあとは最初から
+    if (on && !a.playing) { a.last = performance.now(); a.follow = true; }
+    a.playing = on;
+    a.btn.textContent = on ? '⏸ 止める' : this.stepIndex === last && a.t >= a.sec ? '↻ もう一度' : '▶ 自動再生';
+    a.btn.setAttribute('aria-pressed', String(on));
+  };
+  Guide.prototype._autoStep = function () { // 手順が変わったとき：この手順を見せる秒数を決め直す
+    var a = this.auto; if (!a) return;
+    var box = this.bodyEl.cloneNode(true);
+    Array.prototype.forEach.call(box.querySelectorAll('details'), function (d) { d.parentNode.removeChild(d); });
+    var chars = box.textContent.replace(/\s+/g, '').length, s = this.cfg.steps[this.stepIndex];
+    a.t = 0; a.follow = true;
+    a.sec = Math.max(5, s.minSec || 0, Math.min(30, 2 + chars / 13));
+    a.fill.style.width = '0';
+    if (!a.playing) this.play(false);
+  };
+  Guide.prototype._autoTick = function () {
+    var a = this.auto; if (!a || !a.playing) return;
+    var now = performance.now(), dt = Math.min(0.5, (now - a.last) / 1000); // 別のタブを見ていた時間は数えない
+    a.last = now; a.t += dt * AUTO_SPEEDS[a.speed].k;
+    a.fill.style.width = Math.min(100, a.t / a.sec * 100) + '%';
+    var over = this.bodyEl.scrollHeight - this.bodyEl.clientHeight, det = this.bodyEl.querySelector('details');
+    if (det) over = Math.min(over, det.offsetTop - this.bodyEl.offsetTop + det.offsetHeight - this.bodyEl.clientHeight);
+    if (a.follow && over > 4) this.bodyEl.scrollTop = over * clamp01((a.t / a.sec - 0.25) / 0.6);
+    if (a.t < a.sec) return;
+    if (this.stepIndex < this.cfg.steps.length - 1) this.go(this.stepIndex + 1); else this.play(false);
   };
 
   // ------------------------------------------------------------- 操作の補助

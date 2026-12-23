@@ -1,0 +1,286 @@
+<!doctype html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>MagicLauncher 機能デモ</title>
+<!--
+  MagicLauncher(魔法陣ランチャー)の機能ごとのデモ(1機能=1本の短い動画風ページ)。demo.html?f=open のように機能を指定します。
+  ・本物のサーバと画面を、確認用のモード(MAGIC_LAUNCHER_DRY_RUN=1)と架空の launcher.json で動かして撮った画面に、
+    カーソル・ズーム・字幕を重ねています。登録した名前・URL・フォルダは、すべてデモ用に作ったダミーです。
+  ・素材は demo-img/ (画面。1280x720 の窓を1.25倍で撮った 1600x900)と demo-pts.js (ボタンや円の位置。その画像の画素)。
+    円の位置は、DOM の矩形と、アプリの確認用の関数(__magicLauncher.where)で測った値です。画面を変えたら撮り直してください。
+  ・再生部品は ../lib/demo-player.js(Essentials共通)。
+-->
+<script src="../lib/demo-player.js"></script>
+<script src="demo-pts.js"></script>
+</head>
+<body>
+<script>
+(function () {
+  var FW = 1600, FH = 900, K = 1.25;
+  var DUMMY = '※ 登録してある名前・URL・フォルダは、すべてデモ用のダミーです。';
+
+  // ---- 台本の小道具(座標は demo-pts.js から。推測の座標は使わない) ----
+  function P(s, k) {
+    var a = (window.ML_PTS[s] || {})[k]; if (!a) throw new Error('座標なし: ' + s + '/' + k);
+    return { x: a[0], y: a[1], w: a[2], h: a[3], cx: a[0] + a[2] / 2, cy: a[1] + a[3] / 2 };
+  }
+  function U() { // 複数の要素を囲む枠(s, k1, k2, ...)
+    var s = arguments[0], x1 = 1e9, y1 = 1e9, x2 = -1e9, y2 = -1e9;
+    for (var i = 1; i < arguments.length; i++) { var r = P(s, arguments[i]); x1 = Math.min(x1, r.x); y1 = Math.min(y1, r.y); x2 = Math.max(x2, r.x + r.w); y2 = Math.max(y2, r.y + r.h); }
+    return { x: x1, y: y1, w: x2 - x1, h: y2 - y1, cx: (x1 + x2) / 2, cy: (y1 + y2) / 2 };
+  }
+  function to(d, s, k, dur) { var r = P(s, k); d.cursor(r.cx, r.cy, { dur: dur || 900 }); }
+  function tap(d, s, k, dur) { to(d, s, k, dur); d.wait(200); d.click(); }
+  function rtap(d, s, k, dur) { to(d, s, k, dur); d.wait(200); d.key('右クリック', { dur: 100 }); d.click(); d.wait(450); }
+  function zoomR(d, r, o) { // 矩形 r が収まる 16:9 の範囲へズーム
+    o = o || {}; var pad = (o.pad != null ? o.pad : 40) * K, w = Math.max(r.w + pad * 2, (o.minW || 520) * K), h = w * FH / FW;
+    if (h < r.h + pad * 2) { h = r.h + pad * 2; w = h * FW / FH; }
+    if (w >= FW) { d.cam(null, { dur: o.dur }); return; }
+    d.cam({ x: Math.min(Math.max(r.cx - w / 2, 0), FW - w), y: Math.min(Math.max(r.cy - h / 2, 0), FH - h), w: w, h: h }, { dur: o.dur });
+  }
+  function zoom(d, s) { zoomR(d, U.apply(null, [s].concat(Array.prototype.slice.call(arguments, 2)))); }
+  function all(d) { d.cam(null); }
+  function markR(d, r, label, dur) {
+    var x0 = Math.max(2, r.x - 6 * K), y0 = Math.max(2, r.y - 5 * K), x1 = Math.min(FW - 2, r.x + r.w + 6 * K), y1 = Math.min(FH - 2, r.y + r.h + 5 * K);
+    d.mark({ x: x0, y: y0, w: x1 - x0, h: y1 - y0 }, { label: label || '', dur: dur || 3200 });
+  }
+  function mark(d, s, k, label, dur) { markR(d, P(s, k), label, dur); }
+  function start(d, x, y) { d.cursor(x, y, { dur: 0 }); }
+  function item(s, n) { return U(s, 'it:' + n, 'lab:' + n); } // 円と名前の札
+
+  // ================= 台本の部品(機能ごとの動画と、全体紹介で使い回す) =================
+  var C = {};
+
+  C.intro = function (d) {
+    d.chapter('画面の見かた'); d.scene('main'); all(d); start(d, 800, 830);
+    d.cap('MagicLauncher は、よく開く Web ページ・フォルダ・ファイルを、光る魔法陣の上に並べてクリックで開くランチャーです。'); d.wait(6300);
+    d.cap('start.bat で起動すると、ブラウザに出ます。\n' + DUMMY); d.wait(5800);
+    d.cap('小さな円が、登録した項目です。名前の札の絵文字で、Web・フォルダ・ファイルの区別が付きます。');
+    markR(d, item('main', '資料フォルダ'), 'フォルダ', 3600); markR(d, item('main', '開発の手引き'), 'Web', 3600); d.wait(4800);
+    d.cap('項目はタグごとに枝分かれしていて、上の段にもタグと件数が並びます。タグを置く場所を決めると、「仕事」「くらし」のように魔法陣を分けられます。');
+    markR(d, U('main', 'chip:資料', 'chip:趣味'), 'タグ', 4200); markR(d, U('main', 'hub:仕事', 'hlab:仕事'), '魔法陣の中心', 4200); d.wait(6600);
+  };
+
+  C.open = function (d) {
+    d.chapter('クリックで開く'); d.scene('main'); all(d);
+    d.cap('円か名前の札にマウスを乗せると、中心からその円までの線が光ります。'); to(d, 'main', 'it:社内ポータル');
+    d.scene('hover'); zoom(d, 'hover', 'hub:仕事', 'it:社内ポータル', 'lab:社内ポータル'); d.wait(3200);
+    d.cap('そのままクリックすると、Windows の既定のアプリで開きます。Web ページはブラウザ、フォルダはエクスプローラー、ファイルは関連付けられたアプリです。');
+    d.click(); d.wait(500); d.scene('opened'); all(d); d.wait(6600);
+    d.cap('結果は、下に短く出ます。このデモは確認用のモード(DRY RUN)なので、実際には開かずに「開くはずだった先」を出しています。ふだんは「開きました: 社内ポータル」と出ます。');
+    mark(d, 'opened', 'toast', '', 4600); d.wait(8100);
+  };
+
+  C.missing = function (d) {
+    d.chapter('見つからないとき'); d.scene('main'); all(d); start(d, 700, 640);
+    d.cap('このパソコンに見つからない項目は、⚠️ と点線の札になります。');
+    markR(d, item('main', '古いフォルダ'), '見つからない項目', 3000); d.wait(3400);
+    tap(d, 'main', 'it:古いフォルダ'); d.wait(300); d.scene('missing');
+    d.cap('クリックすると、赤い知らせで、どの場所が見つからなかったかを教えてくれます。直すときは、右クリックで編集します。');
+    mark(d, 'missing', 'toast', '', 4400); d.wait(5400);
+  };
+
+  C.focus = function (d) {
+    d.chapter('魔法陣へ寄る'); d.scene('main'); all(d); start(d, 700, 640);
+    d.cap('円のない空いている所をクリックすると、その魔法陣が真ん中に来て、画面に収まるところまで寄ります。');
+    tap(d, 'focus', '@mouse'); d.wait(300); d.scene('focus', { fade: 600 }); d.wait(4200);
+    d.cap('魔法陣の外をクリックするか、Esc キーを押すと、全体の表示に戻ります。'); d.key('Esc'); d.scene('main', { fade: 600 }); d.wait(3600);
+  };
+
+  C.add = function (d) {
+    d.chapter('右クリックで登録'); d.scene('main'); all(d); start(d, 800, 640);
+    d.cap('新しく登録するときは、何もない所を右クリックします。'); d.wait(1400);
+    rtap(d, 'add', '@mouse'); d.scene('add'); zoom(d, 'add', 'dlg');
+    d.cap('「登録」の窓が開きます。パスか URL を入れれば、あとは空のままでも登録できます(名前はパスから付きます)。');
+    mark(d, 'add', '#f-path', '必要なのはここだけ', 3600); to(d, 'add', '#f-path'); d.wait(4400);
+    d.scene('add-typed'); d.cap('URL と名前を入れて、タグは下の候補から「趣味」を選びました。先頭のタグが、円の色と置き場所を決めます。');
+    to(d, 'add-typed', 'tagchip:趣味'); mark(d, 'add-typed', 'tagchip:趣味', '', 3000); d.wait(3800);
+    tap(d, 'add-typed', '#f-save'); d.wait(300); d.scene('added', { fade: 500 }); all(d);
+    d.cap('「趣味」の枝に「天気予報」の円が増えました。並びは自動で整います。'); markR(d, item('added', '天気予報'), '新しい円', 3600); d.wait(4400);
+  };
+
+  C.edit = function (d) {
+    d.chapter('編集'); d.scene('added'); all(d); start(d, 800, 830);
+    d.cap('直したいときは、その円を右クリックします。'); d.wait(1200);
+    rtap(d, 'added', 'it:天気予報'); d.scene('edit'); zoom(d, 'edit', 'dlg');
+    d.cap('今の内容が入った「編集」の窓が開きます。'); d.wait(2200);
+    to(d, 'edit', '#f-name'); d.click(); d.scene('edit-typed'); d.cap('名前を「天気（週間）」に変えて、絵文字に ☀️ を入れました。絵文字が空のときは、種類に合わせて自動で付きます。');
+    to(d, 'edit-typed', '#f-emoji'); mark(d, 'edit-typed', '#f-emoji', '', 3200); d.wait(4200);
+    tap(d, 'edit-typed', '#f-save'); d.wait(300); d.scene('edited', { fade: 500 }); all(d);
+    d.cap('札の名前と絵文字が変わりました。'); markR(d, item('edited', '天気（週間）'), '', 2800); d.wait(3200);
+  };
+
+  C.del = function (d) {
+    d.chapter('削除'); d.scene('edited'); all(d); start(d, 800, 830);
+    d.cap('消すときも、右クリックの「編集」の窓から。左下の「削除」を押します。'); d.wait(800);
+    rtap(d, 'edited', 'it:天気（週間）'); d.scene('edit-typed'); zoom(d, 'edit-typed', 'dlg'); d.wait(800);
+    tap(d, 'edit-typed', '#f-delete'); d.scene('del-armed', { fade: 120 });
+    d.cap('1回目では消えません。ボタンが「リンクを削除します」に変わるので、もう一度押すと消えます。消えるのは登録だけで、元のファイルやフォルダはそのままです。');
+    mark(d, 'del-armed', '#f-delete', 'もう一度押すと削除', 4200); d.wait(6500);
+    d.click(); d.wait(300); d.scene('deleted', { fade: 500 }); all(d); d.cap('円が消えて、枝も元の形に整いました。'); mark(d, 'deleted', 'toast', '', 2600); d.wait(3400);
+  };
+
+  C.exec = function (d) {
+    d.chapter('プログラムの登録'); d.scene('main'); all(d); start(d, 500, 300);
+    d.cap('上の段のタグを右クリックすると、そのタグが最初から付いた「登録」の窓が開きます。');
+    rtap(d, 'main', 'chip:開発'); d.scene('add-exec'); zoom(d, 'add-exec', 'dlg'); d.wait(3400);
+    d.cap('.bat や .exe などを入れると、「クリックで実行されます」と注意が出ます。設定ファイルをほかの人と共有しているときは、気を付けましょう。');
+    mark(d, 'add-exec', '#f-warn', '', 4600); to(d, 'add-exec', '#f-warn'); d.wait(5900);
+  };
+
+  C.rename = function (d) {
+    d.chapter('タグの名前を変える'); d.scene('main'); all(d); start(d, 800, 640);
+    d.cap('枝分かれの所にあるタグを右クリックすると、タグの名前を変えられます。');
+    rtap(d, 'main', 'tag:開発'); d.scene('rename'); zoom(d, 'rename', 'dlg'); d.wait(1800);
+    d.cap('「開発」を「制作」に書き換えて、「変更」を押します。'); d.wait(500); d.scene('rename-typed', { fade: 100 }); d.wait(1800); tap(d, 'rename-typed', '#r-save'); d.wait(300);
+    d.scene('renamed', { fade: 500 }); all(d); d.cap('このタグが付いた項目が、まとめて「制作」に変わりました。魔法陣の中心を右クリックすると、魔法陣の名前も変えられます。');
+    mark(d, 'renamed', 'tlab:制作', '', 3600); mark(d, 'renamed', 'chip:制作', '', 3600); d.wait(5600);
+  };
+
+  C.swap = function (d) {
+    d.chapter('円を入れ替える'); d.scene('main'); all(d); start(d, 700, 640);
+    d.cap('円を左ボタンで押したまま動かすと、光の玉になって持ち上がります。元の場所には穴が残ります。');
+    to(d, 'main', 'it:資料フォルダ'); zoom(d, 'main', 'it:週間予定', 'it:資料フォルダ', 'it:古いフォルダ', 'hub:仕事'); d.wait(500);
+    d.key('左ボタンを押したまま', { dur: 400 }); to(d, 'swap-mid', '@mouse', 600); d.scene('swap-mid', { fade: 100 }); d.wait(3000);
+    d.cap('同じ色の(先頭のタグが同じ)円に重ねると、相手の札が光ります。そこで離すと…'); to(d, 'swap-over', '@mouse', 800); d.scene('swap-over', { fade: 100 }); mark(d, 'swap-over', 'lab:週間予定', '', 2600); d.wait(3400);
+    d.scene('swap-done', { fade: 500 }); d.cap('2つの場所が入れ替わりました。途中でやめたいときは、Esc キーか、何もない所で離せば元に戻ります。');
+    markR(d, item('swap-done', '資料フォルダ'), '', 3000); markR(d, item('swap-done', '週間予定'), '', 3000); d.wait(5200);
+  };
+
+  C.tagSwap = function (d) {
+    d.chapter('タグごと入れ替える'); d.scene('swap-done'); all(d); start(d, 700, 640);
+    d.cap('枝分かれの所のタグもドラッグできます。「連絡」を「資料」に重ねてみます。'); to(d, 'swap-done', 'tag:連絡'); d.wait(700);
+    d.key('左ボタンを押したまま', { dur: 400 }); to(d, 'tswap-over', '@mouse', 1100); d.scene('tswap-over', { fade: 150 }); d.wait(2400);
+    d.scene('tswap-done', { fade: 600 }); d.cap('枝が丸ごと入れ替わって、上の段の並びも変わりました。');
+    markR(d, U('tswap-done', 'chip:連絡', 'chip:資料'), '', 3000); mark(d, 'tswap-done', 'tlab:連絡', '', 3000); mark(d, 'tswap-done', 'tlab:資料', '', 3000); d.wait(3800);
+    d.cap('別の魔法陣の空いている所で離すと、そのタグを、その魔法陣へ引っ越しさせることもできます。'); d.wait(4300);
+  };
+
+  C.hubSwap = function (d) {
+    d.chapter('魔法陣を並べ替える'); d.scene('tswap-done'); all(d); start(d, 700, 640);
+    d.cap('魔法陣の中心をドラッグして、別の魔法陣の中心に重ねると…'); to(d, 'tswap-done', 'hub:仕事'); d.wait(400);
+    d.key('左ボタンを押したまま', { dur: 400 }); to(d, 'cswap-over', '@mouse', 1300); d.scene('cswap-over', { fade: 150 }); d.wait(2000);
+    d.scene('cswap-done', { fade: 600 }); d.cap('魔法陣の左右が入れ替わりました。並べ替えた結果は設定ファイルに保存されるので、次に開いたときも同じ並びです。'); d.wait(5200);
+  };
+
+  C.tag = function (d) {
+    d.chapter('タグで絞り込む'); d.scene('main'); all(d); start(d, 700, 640);
+    d.cap('上の段か、枝分かれの所のタグをクリックすると、そのタグの付いた円だけが明るく残ります。'); d.wait(600);
+    tap(d, 'main', 'chip:開発'); d.wait(200); d.scene('tag1', { fade: 700 }); mark(d, 'tag1', '#ml-count', '合う件数', 3600); d.wait(4400);
+    d.cap('もう1つ「連絡」もクリックすると、両方のタグが付いたものだけになります。2つ目のタグとのつながりは、点線で見えます。');
+    tap(d, 'tag1', 'chip:連絡'); d.wait(200); d.scene('tag2', { fade: 700 }); markR(d, item('tag2', '作業ボード'), '両方のタグ付き', 3800); d.wait(5000);
+    d.cap('Esc キーか、検索欄の「×」で元に戻ります。'); mark(d, 'tag2', '#ml-clear', '', 1600); d.wait(1800); d.key('Esc'); d.scene('main', { fade: 700 }); d.wait(2000);
+  };
+
+  C.search = function (d) {
+    d.chapter('キーを打って検索'); d.scene('main'); all(d); start(d, 800, 660);
+    d.cap('どこにもクリックせず、そのままキーを打つと、検索欄に入ります。'); d.wait(2300); d.key('e x a m p l e', { dur: 900 });
+    d.scene('search1'); d.cap('打つたびに候補が並び、魔法陣の側も、合わない円が暗くなります。名前だけでなく、パス・タグ・メモも探します。');
+    mark(d, 'search1', '#ml-drop', '候補', 3800); d.wait(5100);
+    d.cap('空白で区切って「連絡」を足すと、両方に合うものだけに絞れます。'); d.scene('search2'); zoom(d, 'search2', '#ml-q', '#ml-drop'); mark(d, 'search2', '#ml-count', '', 2600); d.wait(3800);
+    d.key('↓', { dur: 400 }); d.scene('search-sel', { fade: 80 }); d.cap('↑↓ キーで選んで、Enter キーで開きます。マウスに持ちかえずに済みます。'); mark(d, 'search-sel', 'drop1', '', 2800); d.wait(3400);
+    d.key('Enter'); d.cap('候補の行をクリックしても開きます。右クリックなら編集です。'); d.wait(3200);
+  };
+
+  C.cols = function (d) {
+    d.chapter('並べ方'); d.scene('main'); all(d); start(d, 1200, 300);
+    d.cap('右上の「⚙ 設定」を押します。'); d.wait(100); tap(d, 'main', '#ml-settings-btn'); d.wait(300); d.scene('set'); zoom(d, 'set', 'sec1', 'sec2');
+    d.cap('「魔法陣を横に並べる数」を決められます。「1つ」にしてみます。'); mark(d, 'set', 'sec1', '', 2600); d.wait(2800);
+    tap(d, 'set', 'cols:1'); d.wait(400); d.scene('cols1', { fade: 600 }); all(d); d.cap('魔法陣が縦に並びました。縦長の窓で使うときに便利です。保存ボタンはなく、押したらすぐ設定ファイルに入ります。'); d.wait(5200);
+  };
+
+  C.split = function (d) {
+    d.chapter('魔法陣を分ける・色'); d.scene('set-tags'); zoom(d, 'set-tags', 'ccol:仕事', 'tcir:趣味', '#s-close'); start(d, 700, 400);
+    d.cap('設定の下のほうです。丸い色見本を押すと、魔法陣やタグの色を選べます。'); markR(d, U('set-tags', 'tcol:資料', 'tcol:趣味'), '', 3200); to(d, 'set-tags', 'tcol:連絡'); d.wait(3400);
+    d.cap('右の欄は、そのタグを置く魔法陣の名前です。「趣味」の欄を「あそび」に書き換えて、Enter キーを押します。');
+    tap(d, 'set-tags', 'tcir:趣味'); d.wait(400); d.scene('split-typed'); mark(d, 'split-typed', 'tcir:趣味', '', 2800); d.wait(3200); d.key('Enter');
+    d.scene('split', { fade: 600 }); all(d); d.cap('窓を閉じると、「あそび」という3つ目の魔法陣ができています。色を選んでいない魔法陣には、自動で色が付きます。');
+    markR(d, U('split', 'hub:あそび', 'hlab:あそび'), '新しい魔法陣', 3600); d.wait(5200);
+  };
+
+  C.idle = function (d, brief) {
+    d.chapter('待機中の動き');
+    if (!brief) {
+      d.scene('set'); zoom(d, 'set', 'sec1', 'sec2'); start(d, 800, 420);
+      d.cap('「待機中の動き」は、「反時計回りに回る」「ふわふわ漂う」「動かさない」の3つから選べます。'); mark(d, 'set', 'sec2', '', 3600); to(d, 'set', 'idle:orbit'); d.wait(4000);
+    }
+    d.scene('main', { fade: 500 }); all(d); if (brief) start(d, 900, 640);
+    d.cap('マウスをブラウザの外に出して1秒たつと、魔法陣がゆっくり動き出します。'); d.cursor(FW + 60, 700, { dur: 1100 }); d.wait(1300);
+    d.scene('idle1', { fade: 1200 }); d.wait(2800); d.scene('idle3', { fade: 1500 });
+    d.cap('少し引いた広い画面の中を、大きさを変えながら反時計回りに回ります。(このデモでは、途中の画面を2枚つないで見せています)'); d.wait(5700);
+    d.cap('マウスを戻すと、全体の表示に戻って、すぐ使えます。'); d.cursor(1100, 640, { dur: 900 }); d.scene('main', { fade: 900 }); d.wait(3000);
+  };
+
+  C.share = function (d) {
+    d.chapter('設定ファイルを共有'); d.scene('main'); all(d); start(d, 1200, 300);
+    d.cap('登録した内容は launcher.json という1つのファイルに入っています。OneDrive などに置くと、複数のパソコンで同じ魔法陣を使えます。'); d.wait(5400);
+    tap(d, 'main', '#ml-settings-btn'); d.wait(300); d.scene('set'); zoom(d, 'set', 'sec0'); d.cap('「⚙ 設定」の一番上が、設定ファイルの場所です。あらかじめ共有する場所に、launcher.json をコピーしておきました。'); mark(d, 'set', '#s-path', '', 3400); d.wait(6000);
+    d.scene('share-typed'); zoom(d, 'share-typed', 'sec0'); d.cap('ファイル名まで入れて、「この場所を使う」を押します。(ここはデモ用のフォルダです。%USERPROFILE% のような書き方も使えます)');
+    to(d, 'share-typed', '#s-path'); d.wait(3900); tap(d, 'share-typed', '#s-path-use'); d.wait(300);
+    d.scene('share-used'); zoom(d, 'share-used', 'sec0'); d.cap('「いま使っている場所」が変わり、13件が読み込まれました。ほかのパソコンでも同じ場所を指定すれば、共有できます。この指定だけは、パソコンごとに覚えます。'); d.wait(7100);
+  };
+
+  C.shareSync = function (d) {
+    d.chapter('ほかの PC の変更'); d.scene('main', { fade: 500 }); all(d); start(d, 800, 660);
+    d.cap('ほかのパソコンで「共有の掲示板」が登録されたとします。(このデモでは、設定ファイルに1件書き足して再現しています)'); d.wait(5500);
+    d.scene('share-after', { fade: 700 }); d.cap('何もしなくても、10秒ごとの確認で気付いて、新しい円が出てきます。'); markR(d, item('share-after', '共有の掲示板'), '増えた円', 3800); d.wait(4600);
+  };
+
+  C.broken = function (d) {
+    d.chapter('ファイルが壊れたとき'); d.scene('share-after'); all(d); start(d, 800, 660);
+    d.cap('手で直していて、カンマを1つ消してしまいました。設定ファイルが読めなくなると…'); d.wait(3900);
+    d.scene('broken', { fade: 600 }); d.cap('赤い帯で、どこが読めないかを教えてくれます。魔法陣が空に見えますが、登録が消えたわけではありません。'); mark(d, 'broken', '#ml-banner', '', 4600); d.wait(5600);
+    d.cap('読めない間は、保存を断ります。空の内容で上書きしてしまわないためです。'); d.wait(3800);
+    d.scene('share-after', { fade: 700 }); d.cap('ファイルを直して保存すると、自動で読み直して元に戻ります。保存のたびに、1つ前の内容も launcher.json.bak に残しています。'); d.wait(6600);
+  };
+
+  C.list = function (d) {
+    d.chapter('☰ 一覧'); d.scene('main'); all(d); start(d, 1100, 400);
+    d.cap('文字で探したいときは、右上の「☰ 一覧」を押します。'); d.wait(1100); tap(d, 'main', '#ml-list-btn'); d.wait(300); d.scene('list');
+    d.cap('魔法陣の横に、タグごとの一覧が出ます。行をクリックで開く、右クリックで編集です。もう一度「☰ 一覧」を押すと閉じます。'); mark(d, 'list', '#ml-listpanel', '', 4200); to(d, 'list', 'li:作業ボード'); d.wait(5400);
+  };
+
+  C.tilt = function (d) {
+    d.chapter('傾ける・ズーム'); d.scene('main'); all(d); start(d, 700, 700);
+    d.cap('円のない所を左ボタンでドラッグすると、魔法陣を立体的に傾けられます。'); d.cursor(800, 800, { dur: 700 }); d.key('左ボタンを押したまま', { dur: 400 });
+    d.cursor(P('tilt', '@mouse').cx, P('tilt', '@mouse').cy, { dur: 1100 }); d.scene('tilt', { fade: 500 }); d.wait(3200);
+    d.cap('右ボタンのドラッグで移動、ホイールで拡大・縮小です。迷ったら、魔法陣の外をクリックすれば全体の表示に戻ります。'); d.wait(5300);
+  };
+
+  C.lite = function (d) {
+    d.chapter('🍃 Light 版'); d.scene('main', { fade: 500 }); all(d); start(d, 1100, 400);
+    d.cap('3D を使わず軽く動かしたいときは、「🍃 Light」を押します。'); d.wait(1800); tap(d, 'main', '#ml-lite'); d.wait(300); d.scene('lite', { fade: 500 });
+    d.cap('文字の一覧と検索だけの画面になりました。クリックで開く・右クリックで編集・設定は、同じように使えます。'); mark(d, 'lite', '#ml-lite', '', 3600); d.wait(5000);
+    d.cap('もう一度押すと、魔法陣に戻ります。どちらを使うかは、ブラウザが覚えています。'); d.wait(4000);
+  };
+
+  // ================= 機能ごとの台本 =================
+  // scene('main') のように拡張子なしで書けるよう、.jpg を補う
+  function J() { var fs = arguments; return function (d) { var orig = d.scene; d.scene = function (n, o) { orig(n + '.jpg', o); }; for (var i = 0; i < fs.length; i++) fs[i](d); d.scene = orig; }; }
+  function idleBrief(d) { C.idle(d, true); }
+  function end(d) {
+    d.chapter('おわり'); d.scene('main', { fade: 500 }); all(d);
+    d.cap('以上が、MagicLauncher の主な機能です。\n入れ替えや設定の細かい使い方は、「機能一覧」の短いデモで見られます。'); d.wait(5800);
+  }
+
+  DesktopDemo.start({
+    title: 'MagicLauncher 機能デモ', icon: '🔮', back: 'index.html', backLabel: '← MagicLauncher の図解にもどる',
+    lead: 'MagicLauncher は、よく開く Web ページ・フォルダ・ファイルを、光る魔法陣の上に並べてクリックで開くランチャーです。最初に全体紹介(約2分)を見ると、できることがひととおり分かります。そのあと、気になる機能を1本ずつの短いデモで見られます。実際の画面を、確認用のモード(DRY RUN。クリックしても本当には開かない)で動かして撮っています。登録してある名前・URL・フォルダは、すべてデモ用のダミーです。',
+    frame: { w: FW, h: FH, title: 'MagicLauncher' }, imgBase: 'demo-img/',
+    features: [
+      { id: 'overview', icon: '🎬', title: '全体紹介', sec: 'まずは全体を見る', top: true, desc: '画面の見かた → クリックで開く → 右クリックで登録 → ドラッグで入れ替え → キーを打って検索 → 待機中の動き、までをひととおり。', script: J(C.intro, C.open, C.add, C.swap, C.search, idleBrief, end) },
+      { id: 'open', icon: '👆', title: 'クリックで開く', sec: '毎日の使い方', desc: '円をクリックして開く。見つからないときの知らせと、魔法陣へ寄る・全体に戻す操作も。', script: J(C.intro, C.open, C.missing, C.focus) },
+      { id: 'find', icon: '🔍', title: '絞り込みと検索', sec: '毎日の使い方', desc: 'タグをクリックして絞り込む。キーを打って探し、↑↓ と Enter で開く。', script: J(C.tag, C.search) },
+      { id: 'view', icon: '👀', title: '一覧・傾ける・Light 版', sec: '毎日の使い方', desc: '文字の一覧を横に出す、魔法陣を立体的に傾ける、3D なしの軽い画面に切り替える。', script: J(C.list, C.tilt, C.lite) },
+      { id: 'register', icon: '✏️', title: '右クリックで登録・編集・削除', sec: '登録と並べ替え', desc: '何もない所を右クリックで登録、円を右クリックで編集と削除。プログラムを登録したときの注意と、タグの名前の変更も。', script: J(C.add, C.edit, C.del, C.exec, C.rename) },
+      { id: 'drag', icon: '🔄', title: 'ドラッグで入れ替え', sec: '登録と並べ替え', desc: '円・タグ・魔法陣の中心をつかんで、重ねて離すと入れ替わる。', script: J(C.swap, C.tagSwap, C.hubSwap) },
+      { id: 'settings', icon: '⚙️', title: '設定(並べ方・色・待機中の動き)', sec: '設定', desc: '横に並べる数、色、魔法陣を分ける、マウスが外に出たときの回る動き。', script: J(C.cols, C.split, function (d) { C.idle(d, false); }) },
+      { id: 'share', icon: '☁️', title: '設定ファイルの共有', sec: '設定', desc: '設定ファイルを共有フォルダに置いて、複数の PC で使う。ほかの PC の変更の反映と、ファイルが壊れたときの赤い帯も。', script: J(C.share, C.shareSync, C.broken) }
+    ]
+  });
+})();
+</script>
+</body>
+</html>
