@@ -127,7 +127,7 @@
           '<p>能力の名前・効き目・数字は、<b>データの表</b>に書いてあります。対局の係は、表の「効き目の種類」を見て処理を選びます。</p>' +
           '<ul><li>王・飛・角は駒の種類、ふつうの兵は兵種で決まる</li>' +
           '<li>使ったら、その人は3ターンに1回だけ</li>' +
-          '<li>カードは<b>作りかけ</b>で、使うと手札から消えるだけ</li></ul>',
+          '<li>カードも同じで、表の「効果の種類」を見て処理を選ぶ</li></ul>',
         detail:
           '<table><tr><th>effect</th><th>すること</th></tr>' +
           '<tr><td><code>attack_boost</code></td><td>駒に <code>attackBoost</code> を付け、次の戦いで使って消す</td></tr>' +
@@ -137,7 +137,7 @@
           '<tr><td><code>global_boost</code></td><td>味方ぜんぶの兵を増やす（<code>maxUses</code> 3回）</td></tr></table>' +
           '<ul><li>待ちターンと勝負がついたかは <code>useAbility()</code> の中で確かめる。LAN で届いた操作も、同じ確認を通る</li>' +
           '<li>範囲攻撃で王が倒れることもあるので、最後に <code>checkGameOver()</code></li>' +
-          '<li>カードは10種類40枚（<code>cards.ts</code>）。偏りのない切り方（Fisher–Yates）でまぜ、5枚ずつ配って残りが山札。<code>effect</code> と <code>param</code> は用意してあるが、<code>useCard()</code> はまだ読んでいない</li></ul>' +
+          '<li>カードは10種類40枚（<code>cards.ts</code>）。偏りのない切り方（Fisher–Yates）でまぜ、5枚ずつ配って残りが山札。<code>useCard()</code> が <code>effect</code> と <code>param</code> を読み、兵をその場で増やすか、続く効果を <code>CardStatus</code>（プレイヤーごと）に残す。攻撃の倍率は攻撃や番の終わりで、守りの倍率は次の自分の番で消える</li></ul>' +
           '<p class="gg-files">📄 <code>src/game/data/abilities.ts</code>、<code>src/game/data/cards.ts</code></p>',
       },
       {
@@ -158,7 +158,7 @@
           '<tr><td>王までの距離1マス</td><td>−10</td><td>−5</td></tr>' +
           '<tr><td>倒せない攻撃</td><td colspan="2">−1000</td></tr></table>' +
           '<ul><li>倒せるかは <code>attackWins()</code> が、駒の<b>写し</b>で本物の戦闘の計算を試して調べる</li>' +
-          '<li>同じ点なら、先に見つけた手。成れるときは必ず成る。能力とカードは使わない</li>' +
+          '<li>同じ点なら、先に見つけた手。成れるときは必ず成る。能力は使わない。カードは中級から、<code>chooseCpuCard()</code> が1枚選ぶ</li>' +
           '<li><code>scheduleCpuTurnIfNeeded()</code> が約1.1秒待ってから考え、動いた0.5秒後に番を戻す。タイマーは <code>timers</code> にまとめて持ち、リセットで全部止める</li></ul>' +
           '<p class="gg-files">📄 <code>src/game/ai.ts</code> の <code>chooseCpuMove()</code>、<code>controller.ts</code> の <code>runCpuTurn()</code></p>',
       },
@@ -208,7 +208,7 @@
           '<ul><li>2人は同じ駒の並びで、盤のまん中を中心に180度まわした形（<code>INITIAL_LAYOUT</code>）</li>' +
           '<li>まとめ方は Vite の <code>iife</code> 形式（<code>vite.config.ts</code>）。ふつうの <code>&lt;script&gt;</code> で読めるので、サーバー無しの <code>file://</code> でも動く</li>' +
           '<li><code>js/game.js</code> が読めないと、「読み込み中…」の文が消えずに残り、作り直し方が分かるようにしてある</li>' +
-          '<li>セーブはない。「手動配置」も作りかけで、自動配置と同じ動きになる</li></ul>' +
+          '<li>セーブはない。「手動配置」は CPU 対戦だけで、決めるまで対戦を始めない（<code>placePiece()</code>）</li></ul>' +
           '<p class="gg-files">📄 <code>src/game/config.ts</code>、<code>src/game/data/pieces.ts</code>、<code>vite.config.ts</code></p>',
       },
       {
