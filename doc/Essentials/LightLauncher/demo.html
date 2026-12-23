@@ -10,7 +10,7 @@
   ・うしろのデスクトップと「売上メモ」のアプリ、ふつうの右クリックメニュー、開いたフォルダ、円やZの線は、説明用に描いた再現図です(字幕にも書いています)。
   ・登録している項目・リンク先は、すべてデモ用に作ったダミーです。
   ・画面を大きく見せるため、撮影用にだけ「中身を1.6倍表示」にしたビルドで撮っています(確認の窓とツールチップは Windows の部品なので元の大きさ)。
-  ・撮影用のビルドでは、マウスのフック・ホットキーの登録・リンク先の起動・レジストリの読み書きを止めています。
+  ・撮影用のビルドでは、マウスのフック・ショートカットキーの登録・リンク先の起動・レジストリの読み書きを止めています。
   ・素材は demo-img/ (1920x1080) と demo-pts.js (ボタンなどの位置。その画像の画素)。画面を変えたら撮り直してください。
   ・再生部品は ../lib/demo-player.js(Essentials共通)。
 -->
@@ -203,13 +203,13 @@
   C.hotkey = function (d) {
     d.chapter('キーで出す'); d.scene('desk.png'); all(d); d.cursor(P('desk', 'cell').cx, P('desk', 'cell').cy, { dur: 0 });
     d.cap('円を描く代わりに、キーでも出せます。最初の設定は Ctrl+Alt+Space です。'); d.wait(2600); d.key('Ctrl + Alt + Space'); d.scene('main.png'); d.cap('出ました。ランチャーを使っているときにもう一度押すと、隠れます。'); d.wait(3600);
-    d.chapter('キーを変える'); d.cap('変えるときは、右上の ≡ を押して「設定」→「ホットキーを変更...」を選びます。いまのキーも、ここで分かります。'); tap(d, 'main', 'menu', { dur: 900 });
-    d.scene('appmenu-set.png'); zoom(d, 'appmenu-set', 'menu:box', 'menu:box\''); to(d, 'appmenu-set', 'mi:設定', { dur: 500 }); mark(d, 'appmenu-set', 'mi:設定', '', 1400); d.wait(1400); d.scene('appmenu-hot.png'); mark(d, 'appmenu-hot', 'mi:ホットキーを変更...', '', 2600); to(d, 'appmenu-hot', 'mi:ホットキーを変更...', { dur: 900 }); d.wait(2600); d.click(); d.wait(300);
+    d.chapter('キーを変える'); d.cap('変えるときは、右上の ≡ を押して「設定」→「ショートカットキーを変更...」を選びます。いまのキーも、ここで分かります。'); tap(d, 'main', 'menu', { dur: 900 });
+    d.scene('appmenu-set.png'); zoom(d, 'appmenu-set', 'menu:box', 'menu:box\''); to(d, 'appmenu-set', 'mi:設定', { dur: 500 }); mark(d, 'appmenu-set', 'mi:設定', '', 1400); d.wait(1400); d.scene('appmenu-hot.png'); mark(d, 'appmenu-hot', 'mi:ショートカットキーを変更...', '', 2600); to(d, 'appmenu-hot', 'mi:ショートカットキーを変更...', { dur: 900 }); d.wait(2600); d.click(); d.wait(300);
     d.scene('hot-dlg.png'); zoom(d, 'hot-dlg', 'dlg'); d.cap('この欄で、使いたいキーをそのまま押します。文字で打つ必要はありません。'); mark(d, 'hot-dlg', 'txt:1', '', 2800); d.wait(3400);
     d.cap('Ctrl と Shift を押しながら…'); d.key('Ctrl + Shift', { dur: 200 }); d.scene('hot-part.png'); d.wait(1500);
     d.cap('L を押しました。Ctrl・Alt・Shift・Win のどれかと、ほかのキー1つの組み合わせにします。'); d.key('Ctrl + Shift + L', { dur: 200 }); d.scene('hot-new.png'); d.wait(4000);
     d.cap('OK を押すと、すぐに使えます。ほかのアプリが使っているキーなら、理由が出て選び直せます。'); d.wait(1800); tap(d, 'hot-new', 'btn:OK', { dur: 900 });
-    d.scene('hot-done.png'); zoom(d, 'hot-done', 'menu:box', 'menu:box\''); d.cap('もう一度メニューを見ると、Ctrl+Shift+L に変わっています。'); mark(d, 'hot-done', 'mi:ホットキーを変更...', '', 2800); d.wait(3800);
+    d.scene('hot-done.png'); zoom(d, 'hot-done', 'menu:box', 'menu:box\''); d.cap('もう一度メニューを見ると、Ctrl+Shift+L に変わっています。'); mark(d, 'hot-done', 'mi:ショートカットキーを変更...', '', 2800); d.wait(3800);
     d.cap('キーで出したくないときは、変更の窓で「使わない」を選びます。「既定に戻す」で Ctrl+Alt+Space に戻ります。'); d.scene('hot-new.png'); zoom(d, 'hot-new', 'dlg'); markR(d, U('hot-new', 'btn:使わない', 'btn:既定に戻す'), '', 3400); d.wait(4800);
   };
 
@@ -229,6 +229,21 @@
     d.scene('main.png'); d.cap('ランチャーが出ました。'); mark(d, 'main', 'win', '', 2200); d.wait(2800);
     if (brief) return;
     d.scene('ges-saved.png'); zoom(d, 'ges-saved', 'menu:box', 'menu:box\''); d.cap('メニューの表示も「記録した形」に変わります。円に戻したいときは、記録の窓の「時計回りの円に戻す」を押します。'); mark(d, 'ges-saved', 'mi:マウスジェスチャー', '', 3000); d.wait(5200);
+  };
+
+  C.launchKey = function (d) {
+    d.chapter('キーに exe や bat を登録'); d.scene('main.png'); all(d); to(d, 'main', 'win', { dur: 0, dy: 200 });
+    d.cap('よく使う exe や bat を、キーだけで起動できます。右上の ≡ から「ホットキー...」を選びます。'); tap(d, 'main', 'menu', { dur: 900 });
+    d.scene('appmenu-lhk.png'); zoom(d, 'appmenu-lhk', 'menu:box'); mark(d, 'appmenu-lhk', 'mi:ホットキー...', '', 2200); to(d, 'appmenu-lhk', 'mi:ホットキー...'); d.wait(2000); d.click(); d.wait(300);
+    d.scene('lhk-empty.png'); zoom(d, 'lhk-empty', 'dlg'); d.cap('「追加...」を押します。'); d.wait(1200); tap(d, 'lhk-empty', 'btn:追加...', { dur: 900 });
+    d.scene('lhk-new.png'); zoom(d, 'lhk-new', 'dlg\''); d.cap('上の欄で、使いたいキーをそのまま押します。'); mark(d, 'lhk-new', 'txt:1', '', 2200); d.wait(2600); d.key('Ctrl + Alt + 1', { dur: 200 }); d.scene('lhk-key.png'); d.wait(2000);
+    d.cap('「参照...」で、起動するファイルを選びます(ファイルを選ぶ画面は省いています)。'); tap(d, 'lhk-key', 'btn:参照...', { dur: 900 }); d.wait(700); d.scene('lhk-full.png'); mark(d, 'lhk-full', 'txt:3', '', 2200); d.wait(2800); tap(d, 'lhk-full', 'btn:OK\'', { dur: 800 });
+    d.scene('lhk-one.png'); zoom(d, 'lhk-one', 'dlg'); d.cap('一覧に入りました。同じようにして、いくつでも登録できます。'); d.wait(2600); d.scene('lhk-two.png'); d.wait(2000);
+    d.cap('「OK」を押すと、すぐに効きます。'); tap(d, 'lhk-two', 'btn:OK', { dur: 900 });
+    d.chapter('どこからでも起動'); d.scene('desk.png'); all(d); d.cap('ほかのアプリを使っている最中でも…'); d.wait(1800); d.key('Ctrl + Alt + 1'); d.scene('lhk-run.png');
+    d.cap('登録した bat が動きました(動いた画面は再現図)。ランチャーを出す必要はありません。'); mark(d, 'lhk-run', 'win', '', 2600); d.wait(4400);
+    d.chapter('気をつけること'); d.scene('lhk-two.png'); zoom(d, 'lhk-two', 'dlg'); d.cap('登録したキーは、使っているアプリには届かなくなります。コピーの Ctrl+C のような、よく使うキーは避けてください。'); d.wait(5000);
+    d.cap('ほかのアプリがもう使っているキーは登録できず、理由が出ます。やめるときは、選んで「削除」です。'); mark(d, 'lhk-two', 'btn:削除', '', 2600); d.wait(4600);
   };
 
   C.menu = function (d) {
@@ -253,6 +268,7 @@
   S.sort = function (d) { C.sortItem(d); C.sortSection(d); C.sortCircle(d); };
   S.hotkey = function (d) { C.hotkey(d); };
   S.record = function (d) { C.record(d); };
+  S.launchkey = function (d) { C.launchKey(d); };
 
   DesktopDemo.start({
     title: 'LightLauncher 機能デモ', icon: '🪶', back: 'index.html', backLabel: '← LightLauncher の図解にもどる',
@@ -266,8 +282,9 @@
       { id: 'register', icon: '➕', title: '＋ で登録する', sec: '登録と整理', desc: 'パスや URL・名前・タグを1画面で登録。初めてのタグならセクションも自動でできる。', script: J(S.register) },
       { id: 'edit', icon: '✏️', title: '右クリックで編集・削除', sec: '登録と整理', desc: '項目の名前を直す、セクションの名前を変える・増やす、確認つきで消す。', script: J(S.edit) },
       { id: 'sort', icon: '↕️', title: 'ドラッグで並べ替え', sec: '登録と整理', desc: '項目・セクション・魔法陣を入れ替える。セクションを別の魔法陣へ移す。', script: J(S.sort) },
-      { id: 'hotkey', icon: '⌨️', title: 'ホットキーを変える', sec: '出し方を変える', desc: 'キーで出し入れする。使いたいキーをそのまま押して、好きな組み合わせに変える。', script: J(S.hotkey) },
-      { id: 'record', icon: '✍️', title: 'ジェスチャーを記録する', sec: '出し方を変える', desc: '円の代わりに、自分で描いた形で出せるようにする。試し書きで確かめて保存。', script: J(S.record) }
+      { id: 'hotkey', icon: '⌨️', title: 'ショートカットキーを変える', sec: '出し方を変える', desc: 'キーで出し入れする。使いたいキーをそのまま押して、好きな組み合わせに変える。', script: J(S.hotkey) },
+      { id: 'record', icon: '✍️', title: 'ジェスチャーを記録する', sec: '出し方を変える', desc: '円の代わりに、自分で描いた形で出せるようにする。試し書きで確かめて保存。', script: J(S.record) },
+      { id: 'launchkey', icon: '🎹', title: 'ホットキーで exe・bat を起動', sec: 'キーで起動する', desc: 'キーと exe・bat の組をいくつでも登録。どのアプリを使っていても、キーを押すだけで動く。', script: J(S.launchkey) }
     ]
   });
 })();

@@ -116,7 +116,7 @@
           '<li><code>BuildElements</code>: 幅に合わせてチップを横に流し、<code>Element</code>(種類と四角)の一覧を作る。<code>OnPaint</code> はそれを描くだけ、<code>HitTest</code> はそれを探すだけ。チップの<b>すき間が「何もない所」</b>(右クリックで隠れる)</li>' +
           '<li>いちばん上の<b>検索欄</b>（本物の <code>TextBox</code> を1つだけ載せる）と、その下の<b>候補のプルダウン</b>（<code>SuggestList</code>。フォーカスは取らない）も <code>LauncherView</code> の中。言葉を打つたびに <code>ApplyFilter</code> が、空白で区切った言葉が名前・メモ・セクション名にすべて入る項目だけに絞る</li>' +
           '<li>ドラッグで落としたときの操作は <code>DropKindFor</code>(つかんだ物 × 落とした先 → 入れ替え・移動・何もしない)。実際の書き込みは <code>LauncherForm.Drop</code></li>' +
-          '<li><code>LauncherForm</code>: 出す・隠す・ホットキー(<code>RegisterHotKey</code>。変えるときは <code>HotkeyDialog</code> で押したキーを受け取り、その場で登録し直す)・右クリックのメニュー・ダイアログ・設定の読み書きの呼び出し</li></ul>' +
+          '<li><code>LauncherForm</code>: 出す・隠す・ショートカットキー(<code>RegisterHotKey</code>。変えるときは <code>HotkeyDialog</code> で押したキーを受け取り、その場で登録し直す)・右クリックのメニュー・ダイアログ・設定の読み書きの呼び出し</li><li><code>LaunchHotkeys</code>: キーで exe・bat を起動する「ホットキー」。同じ <code>RegisterHotKey</code> を1組ずつ登録し、<code>LauncherForm</code> が受けた <code>WM_HOTKEY</code> の番号から起動するものを引く。登録の画面を開いている間は全部外す</li></ul>' +
           '<p class="gg-files">📄 <code>LauncherView.cs</code> / <code>ViewData.cs</code> / <code>LauncherForm.cs</code> / <code>Dialogs.cs</code></p>',
       },
       {
@@ -161,7 +161,7 @@
           '<ul><li>場所は MagicLauncher の <code>settings.json</code> の <code>configPath</code>(無ければ <code>%LOCALAPPDATA%\\LightLauncher\\launcher.json</code>)</li>' +
           '<li>書くたびにディスクから読み直して差分だけ当てる・<code>.bak</code> に1世代・JavaScript と同じ書き出し(<code>JsJson</code>)・読めないファイルには書かない・使わない値も残す</li>' +
           '<li>並べ替え4つ(<code>SetCircleOrder</code> / <code>SwapTags</code> / <code>MoveTagToCircle</code> / <code>SwapItems</code>)の正解は、MagicLauncher の <code>server.js</code> に実際に書かせたファイル。WPF 版の <code>Launcher.Tests</code> で1バイトずつ比べている</li>' +
-          '<li><code>LocalSettings</code> は LightLauncher だけの設定(ジェスチャー・記録した形・ホットキー・閉じたセクション・窓の大きさ)。共有の設定ファイルには書かない</li>' +
+          '<li><code>LocalSettings</code> は LightLauncher だけの設定(ジェスチャー・記録した形・ショートカットキー・ホットキー・閉じたセクション・窓の大きさ)。共有の設定ファイルには書かない</li>' +
           '<li>「PC 起動時に自動で起動する」は <code>StartupRegistration</code> が <code>HKCU\\…\\Run</code> の <code>LightLauncher</code> に <code>"exe" --tray</code> を書く・消す。登録しているかはレジストリが正で、設定ファイルには二重に持たない（起動時に <code>RefreshIfRegistered</code> が、exe の場所がずれていたら書き直す）</li>' +
           '<li>ダークモードは共通の <code>_Common/WinFormsDarkTheme.cs</code> をリンクして使う。<code>Program</code> が <code>Install("LightLauncher")</code>、<code>LauncherForm</code> と各ダイアログが <code>Attach</code>、自前描画の <code>LauncherView</code> は <code>IWinFormsDarkThemeAware.ApplyDarkTheme</code> で色を入れ替える。選んだ値は <code>HKCU\\Software\\StandardTemplate\\DarkMode</code> にアプリ名ごとに覚える</li></ul>' +
           '<p class="gg-files">📄 <code>LightLauncher.csproj</code> の <code>&lt;Compile Include="..\\..\\Launcher\\Launcher\\Services\\…" Link="Shared\\…"&gt;</code>、<code>LocalSettings.cs</code>、<code>StartupRegistration.cs</code></p>',
@@ -192,7 +192,7 @@
           '<tr><td>隠れている間は時計を止め、<code>TrimMemory</code> で使っていないメモリを Windows に返す</td><td>放置中の CPU 0ms・ワーキングセット 約 7MB</td></tr>' +
           '<tr><td>フックの時計は右ボタンを押している間だけ</td><td>マウスを動かしているだけでは何もしない</td></tr>' +
           '<tr><td><code>InvariantGlobalization</code> / <code>ConcurrentGarbageCollection=false</code> / <code>TieredPGO=false</code></td><td>ICU(各国語の辞書)を読まない・裏の GC スレッドを持たない</td></tr></table>' +
-          '<p><b>テスト</b>(<code>Tests/LightLauncher.Tests</code>、MSTest): 円の判定、記録したジェスチャーの判定(振る形を含む16の形を手で描いたばらつき付きで総当たり、閉じた形の描き始め、保存と読み込み、記録の画面の流れ)、右ボタンの扱い(右クリック・長押し・右ドラッグの送り直し、見ない場所)、並べ方、ドラッグの組み合わせ、ホットキーの読み取り、この PC の設定、PC 起動時の自動起動の登録・解除、ピン留めの読み取り(並び順・重複・Windows 10 の XML を断る)と一括登録の画面。まとめて追加する <code>AddItems</code> のテストは WPF 版の <code>Launcher.Tests</code> にあります。</p>' +
+          '<p><b>テスト</b>(<code>Tests/LightLauncher.Tests</code>、MSTest): 円の判定、記録したジェスチャーの判定(振る形を含む16の形を手で描いたばらつき付きで総当たり、閉じた形の描き始め、保存と読み込み、記録の画面の流れ)、右ボタンの扱い(右クリック・長押し・右ドラッグの送り直し、見ない場所)、並べ方、ドラッグの組み合わせ、ショートカットキーの読み取り、この PC の設定、PC 起動時の自動起動の登録・解除、ピン留めの読み取り(並び順・重複・Windows 10 の XML を断る)と一括登録の画面。まとめて追加する <code>AddItems</code> のテストは WPF 版の <code>Launcher.Tests</code> にあります。</p>' +
           '<p class="gg-files">📄 <code>LightLauncher.csproj</code>、<code>LauncherForm.cs</code> の <code>TrimMemory</code>、<code>Tests/LightLauncher.Tests/</code></p>',
       },
       {
@@ -204,7 +204,7 @@
           '<tr><td><code>LauncherForm</code><br><code>LauncherView</code><br><code>ViewData</code></td><td>窓・描画・並べ方</td></tr>' +
           '<tr><td><code>Dialogs</code></td><td>登録・編集・名前の入力</td></tr>' +
           '<tr><td><code>StartPins</code><br><code>StartPinsDialog</code></td><td>ピン留めの一括登録</td></tr>' +
-          '<tr><td><code>GestureRecordDialog</code><br><code>HotkeyDialog</code></td><td>ジェスチャーの記録・ホットキーの変更</td></tr>' +
+          '<tr><td><code>GestureRecordDialog</code><br><code>HotkeyDialog</code><br><code>LaunchHotkeysDialog</code></td><td>ジェスチャーの記録・ショートカットキーの変更・ホットキーの一覧</td></tr>' +
           '<tr><td><code>LocalSettings</code><br><code>StartupRegistration</code></td><td>この PC の設定・自動起動</td></tr>' +
           '<tr><td><code>Native</code></td><td>Windows の関数の呼び出し</td></tr></table>' +
           '<pre><code>dotnet build LightLauncher/LightLauncher.csproj -c Release\ndotnet test Tests/LightLauncher.Tests/LightLauncher.Tests.csproj</code></pre>' +
