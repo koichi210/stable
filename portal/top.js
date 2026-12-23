@@ -258,6 +258,7 @@
         label: el, hover: 0, appear: 0, delay: c.delay + 0.35 + dist * 0.06 + i * 0.04, hay: hay(it, g.name) };
       hit.userData.node = node;
       bindLabel(el, node);
+      (c.nodeList = c.nodeList || []).push(node);
       nodes.push(node); hitList.push(hit);
     });
   }
@@ -426,6 +427,43 @@
       });
       if (!moved) break;
     }
+  }
+
+  // ---- 狭い画面で名前どうしがぶつかる分を、画面上で数 px だけよける
+  // relax() は PX_PER_UNIT の縮尺で並べるが、名前の縮小には下限があるので、それより小さく映る画面では少し重なる。
+  // s は 1 単位が何 px か。魔法陣の中身は回らないので、よける量は s だけで決まる → s が 4% 以上変わったときだけ計算する
+  var DODGE_MAX = 16; // よける量の上限(px)。円から離れすぎると、どの円の名前か分からなくなる
+  function declutter(c, s) {
+    var key = Math.round(Math.log(s) / 0.04) + '/' + c.labScale + '/' + st.w;
+    if (key === c.dodgeKey) return;
+    c.dodgeKey = key;
+    var list = c.nodeLabels.map(function (el, i) {
+      var n = c.nodeList[i], w = el.offsetWidth, h = el.offsetHeight;
+      var x = n.pos[0] * s, y = -(n.pos[1] - n.R - LABEL_DY) * s + (parseFloat(getComputedStyle(el).marginTop) || 0);
+      return { el: el, x0: x, y0: y, x: x, y: y, w: w / 2 + 1, h: h / 2 + 1 };
+    });
+    var hl = c.hubLabel, link = hl.classList.contains('link');
+    var hub = { x: 0, y: (c.hubR + 0.75) * s, w: hl.offsetWidth / 2 - (link ? 10 : 0) + 1, h: hl.offsetHeight / 2 - (link ? 3 : 0) + 1, fixed: true };
+    var core = { x: 0, y: 0, w: c.hubR * s * 0.8, h: c.hubR * s * 0.8, fixed: true }; // 中心の魔法陣の上にも乗らない
+    var all = list.concat(hub, core);
+    for (var it = 0; it < 60; it++) {
+      var moved = false;
+      for (var i = 0; i < list.length; i++) for (var j = i + 1; j < all.length; j++) {
+        var a = list[i], b = all[j], dx = b.x - a.x, dy = b.y - a.y;
+        var ox = a.w + b.w - Math.abs(dx), oy = a.h + b.h - Math.abs(dy);
+        if (ox <= 0 || oy <= 0) continue;
+        moved = true;
+        var k = b.fixed ? 1 : 0.5; // 中心の名前は動かさず、小さい円の名前だけよける
+        if (ox < oy) { var mx = (ox + 0.2) * k * (dx >= 0 ? 1 : -1); a.x -= mx; if (!b.fixed) b.x += mx; }
+        else { var my = (oy + 0.2) * k * (dy >= 0 ? 1 : -1); a.y -= my; if (!b.fixed) b.y += my; }
+      }
+      list.forEach(function (a) {
+        a.x = Math.max(a.x0 - DODGE_MAX, Math.min(a.x0 + DODGE_MAX, a.x));
+        a.y = Math.max(a.y0 - DODGE_MAX, Math.min(a.y0 + DODGE_MAX, a.y));
+      });
+      if (!moved) break;
+    }
+    list.forEach(function (a) { a.el.style.translate = (a.x - a.x0).toFixed(1) + 'px ' + (a.y - a.y0).toFixed(1) + 'px'; });
   }
 
   // 検索の対象にする文字（名前・ID・技術・説明・グループ名）。全角半角・大文字小文字は区別しない
@@ -895,6 +933,7 @@
       var lab = Math.max(labMin, Math.min(1, ppu * c.obj.scale.x / PX_PER_UNIT)).toFixed(2);
       if (lab !== c.labScale) { c.labScale = lab; c.nodeLabels.forEach(function (el) { el.style.setProperty('--lab', lab); }); c.hubLabel.style.setProperty('--lab', lab); }
     });
+    CIRCLES.forEach(function (c) { declutter(c, ppu * c.obj.scale.x); });
     labels.update(camera, st.w, st.h);
     st.render();
     requestAnimationFrame(frameLoop);
