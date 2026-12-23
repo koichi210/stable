@@ -45,7 +45,7 @@
   var esc = M.esc;
 
   function start(cfg) {
-    var item = CAT.item(cfg.id) || { id: cfg.id, name: cfg.id, emoji: '✨', group: 'desk', tech: '', summary: '' };
+    var item = CAT.item(cfg.id) || { id: cfg.id, name: cfg.id, emoji: '✨', group: 'file', tech: '', summary: '' };
     var grp = CAT.group(item.group) || CAT.groups[0];
     var root = cfg.root || '';
     var nodesCfg = cfg.nodes || [];
@@ -87,7 +87,7 @@
     var sh = '<a class="home" href="' + root + 'index.html" title="トップ"><span>🔮</span><span class="t">トップ</span></a>';
     function sideLink(it, cur) {
       return '<li><a href="' + root + it.href + '" title="' + esc(it.name) + '"' + (cur ? ' class="cur" aria-current="page"' : '') + '>' +
-        '<span>' + it.emoji + '</span><span>' + esc(it.name) + '</span></a></li>';
+        '<span>' + it.emoji + '</span><span>' + esc(it.name) + (it.run ? ' <small class="mk">' + CAT.mark(it) + '</small>' : '') + '</span></a></li>';
     }
     CAT.groups.forEach(function (g) {
       var its = CAT.items.filter(function (it) { return it.group === g.id; });
@@ -102,7 +102,7 @@
         CAT.games.forEach(function (it) { sh += sideLink(it, it.id === item.id); });
         its.filter(function (it) { return it !== hub; }).forEach(function (it) { sh += sideLink(it, it.id === item.id); });
       } else {
-        sh += '<h4 style="--c:' + g.color + '">' + esc(g.name) + '</h4><ul style="--c:' + g.color + '">';
+        sh += '<h4 style="--c:' + g.color + '">' + esc(g.full) + '</h4><ul style="--c:' + g.color + '">';
         its.forEach(function (it) { sh += sideLink(it, it.id === item.id); });
       }
       sh += '</ul>';

@@ -1,11 +1,11 @@
 /*
  * トップページの魔法陣（index.html から読む）。
- * 魔法陣は3つ。上の真ん中＝Windows ツール、左下＝常駐・Web ／ LINE ボット、右下＝FeasibilityStudy（試作ゲーム）。
- * それぞれ 中心の結晶 → グループの分岐点 → 円 を回路っぽい折れ線でつなぎ、光の粒を流す。
- * 横長の画面では三角に、縦長の画面（スマホ縦）では上から縦に並べる。
+ * 魔法陣は「何をしたいか」で7つ（ファイル整理／画像・動画・本／ランチャー／作業の時短／見守り・デスクトップ／LINE ボット／ゲーム）。
+ * それぞれ 中心の結晶 → （多いときは分岐点 →） 円 を回路っぽい折れ線でつなぎ、光の粒を流す。大きさは円の数で決まる。
+ * 並びは画面の縦横比に合わせて、いちばん大きく映る詰め方を自動で選ぶ（pack()）。
  * 真正面から見た2D表示で、角度は変えない（ドラッグは移動）。魔法陣の空いた所をクリックするとその魔法陣をアップに、アップ中にその外側をクリックすると全体表示に戻る。
  * PC だけ、マウスがウィンドウの外に出ると魔法陣が反時計回りに回り（中心から離れたり近づいたり、大きさも変わる）、戻るといつもの並びに戻って止まる。右上の「固定する」で止めたままにできる。スマホはずっと止まったまま。
- * 小さな円をクリックするとその説明ページへ移る。右下の中心（FeasibilityStudy）もクリックで一覧ページへ。データは portal/catalog.js。
+ * 小さな円をクリックするとその説明ページへ移る。ゲームの中心（FeasibilityStudy）もクリックで一覧ページへ。データは portal/catalog.js。
  */
 (function () {
   'use strict';
@@ -39,39 +39,46 @@
 
   var board = new T.Group(); scene.add(board);
 
-  // ---------------------------------------------------------------- 3つの魔法陣の中身
+  // ---------------------------------------------------------------- 魔法陣の中身
   var fsGroup = CAT.group('fs');
-  function toolGroups(ids) {
-    return ids.map(function (id) {
-      var g = CAT.group(id);
-      return { id: g.id, filter: g.id, name: g.name, color: g.color,
-        items: CAT.items.filter(function (it) { return it.group === g.id && !it.center; }) };
-    });
+  function toolGroup(id) {
+    var g = CAT.group(id);
+    return { id: g.id, name: g.full, color: g.color, items: CAT.items.filter(function (it) { return it.group === g.id && !it.center; }) };
   }
-  function countOf(groups) { return groups.reduce(function (s, g) { return s + g.items.length; }, 0); }
-  var deskGroups = toolGroups(['desk']), sideGroups = toolGroups(['side', 'line']);
-  // 並び順＝ [上の真ん中, 左下, 右下]（縦に並べるときは上から）。alt: 最初の円を内側(0)・外側(1)のどちらに置くか（あとは交互）
+  // 円の数 → 魔法陣の大きさ（frameR: 外枠、nodeR: 円を置く距離の内側・外側、juncR: 分岐点までの距離）
+  function sizeFor(n) {
+    if (n <= 2) return { hubR: 1.6, juncR: 3.4, nodeR: [4.4, 4.8], frameR: 6.8 };
+    if (n <= 4) return { hubR: 1.7, juncR: 3.6, nodeR: [5.0, 5.8], frameR: 8.2 };
+    if (n <= 7) return { hubR: 1.9, juncR: 4.2, nodeR: [6.0, 7.4], frameR: 9.6 };
+    return { hubR: 2.2, juncR: 4.7, nodeR: [7.3, 10], frameR: 12.6 };
+  }
+  function tint(color, to, k) { return '#' + new T.Color(color).lerp(new T.Color(to), k).getHexString(); }
+  // alt: 最初の円を内側(0)・外側(1)のどちらに置くか（あとは交互）
   // hubSpin: 中心の魔法陣の部品をそろえて回す向き（1＝反時計回り、-1＝時計回り、無し＝部品ごとにばらばら）
+  function circleOf(id, i) {
+    var g = toolGroup(id);
+    return { seed: 'stable-' + id, title: g.name, sub: g.items.length + '本', color: g.color, alt: 1, delay: i * 0.08, groups: [g] };
+  }
+  var othello = toolGroup('othello');
+  // 並び順＝ゲームを囲む順（左上から時計回り）。先頭のゲームは真ん中から詰め始める
   var CIRCLES = [
-    { seed: 'stable', title: 'Windows ツール', sub: 'デスクトップで使うツール ' + countOf(deskGroups) + '本',
-      hubR: 2.2, juncR: 4.7, nodeR: [6.8, 9.2], frameR: 11.6, delay: 0, alt: 1, hubSpin: 1,
-      hubColor: '#ff86e0', glyphColor: '#ffc4f0', frameColor: '#c9539f', coreColor: '#ffe2f8',
-      groups: deskGroups },
-    { seed: 'stable-side', title: '常駐・Web・LINE', sub: '常駐ツール・Web・LINE ボット ' + countOf(sideGroups) + '本',
-      hubR: 2.2, juncR: 4.7, nodeR: [6.8, 9.2], frameR: 11.6, delay: 0.2, alt: 1,
-      hubColor: '#6ff5d8', glyphColor: '#b6fff0', frameColor: '#3aa88f', coreColor: '#7ff3ff',
-      groups: sideGroups },
-    { seed: 'fs', title: 'FeasibilityStudy', sub: '試作ゲーム ' + CAT.games.length + '本', center: CAT.item('FeasibilityStudy'),
-      hubR: 2.2, juncR: 4.7, nodeR: [6.8, 9.2], frameR: 11.6, delay: 0.4, alt: 0,
-      hubColor: '#ffc94d', glyphColor: '#ffe3a0', frameColor: '#c98a2e', coreColor: '#fff1c2',
+    { seed: 'fs', title: fsGroup.over, sub: '試作ゲーム ' + CAT.games.length + '本・オセロ ' + othello.items.length + '本', center: CAT.item('FeasibilityStudy'),
+      color: fsGroup.color, alt: 0, delay: 0,
       groups: CAT.genres.map(function (gen) {
-        return { id: 'fs-' + gen.id, filter: 'fs', name: fsGroup.name + '・' + gen.name, color: fsGroup.color,
+        return { id: 'fs-' + gen.id, name: fsGroup.name + '・' + gen.name, color: fsGroup.color,
           items: CAT.games.filter(function (x) { return x.genre === gen.id; }) };
-      }) },
-  ];
+      }).concat(othello) },
+  ].concat(['file', 'media', 'launch', 'speed', 'line', 'watch'].map(circleOf));
+  CIRCLES[1].hubSpin = 1;
   CIRCLES.forEach(function (c) {
     c.groups = c.groups.filter(function (g) { return g.items.length; });
-    c.filters = {}; c.groups.forEach(function (g) { c.filters[g.filter] = true; }); // 凡例で絞ったとき、中心を暗くするかの判定用
+    c.runs = {}; // 印（常駐・右クリック）で絞ったとき、中心を暗くするかの判定用
+    var n = 0;
+    c.groups.forEach(function (g) { n += g.items.length; g.items.forEach(function (it) { if (it.run) c.runs[it.run] = true; }); });
+    var sz = sizeFor(n);
+    for (var k in sz) c[k] = sz[k];
+    c.hubColor = tint(c.color, '#ffffff', 0.2); c.glyphColor = tint(c.color, '#ffffff', 0.6);
+    c.frameColor = tint(c.color, '#07040f', 0.25); c.coreColor = tint(c.color, '#ffffff', 0.75);
   });
 
   var nodes = [], hubs = [], hitList = [], traces = [], junctions = [];
@@ -82,7 +89,7 @@
   // 名前ラベルの見積もり用（relax() が使う）。buildCircle より前に決めておくこと
   // LABEL_DY: 円の下端からラベルの上端までのすきま。ラベルは CSS(.mg-node-label.below) で上端をここに合わせるので、ズームしても円に食い込まない
   // PX_PER_UNIT はアップ表示（魔法陣1つを画面いっぱい）での縮尺の目安。全体表示は縮尺が小さいので、狭い画面では多少近づく
-  var PX_PER_UNIT = 30, LABEL_DY = 0.08, LABEL_H = 0.85;
+  var PX_PER_UNIT = 26, NAME_PPU = 20, LABEL_DY = 0.08, LABEL_H = 0.85;
   var MAX_BRANCH = 4; // 中心・分岐点から直接つながる小さな円の数の上限（オグさん指定）
   // 回路の線で使う8方向（routeAll() が使う。これも buildCircle より前に）
   var OCT = [[1, 0], [-1, 0], [0, 1], [0, -1]].concat([[1, 1], [1, -1], [-1, 1], [-1, -1]].map(function (d) { return [d[0] / Math.SQRT2, d[1] / Math.SQRT2]; }));
@@ -129,7 +136,7 @@
       var hubHalo = M.glow(c.hubColor, c.hubR * 4.2, 0.0); hubHalo.position.z = -0.05; cg.add(hubHalo);
       var hubHit = hitCircle(c.hubR * 1.15);
       hubHit.position.z = 0.05; cg.add(hubHit);
-      var hn = { it: c.center, g: { name: fsGroup.name, color: c.hubColor, filter: fsGroup.id }, circle: c, pos: [0, 0],
+      var hn = { it: c.center, g: { name: fsGroup.name, color: c.hubColor }, circle: c, pos: [0, 0],
         label: hubLabel, halo: hubHalo, hover: 0, isHub: true, hay: hay(c.center, fsGroup.name) };
       hubHit.userData.node = hn;
       bindLabel(hubLabel, hn);
@@ -160,7 +167,6 @@
     var turn = (M.rng(c.seed + '-turn')() - 0.5) * 0.7;
     // 分岐点が中心の下の名前（タイトル＋説明）にかぶる向きなら、かぶらない向きまで全体を少しずつ回す。
     // 名前は文字の大きさが決まっているので、魔法陣が小さく映る全体表示の縮尺（NAME_PPU）で広さを見積もる
-    var NAME_PPU = 20;
     var nameBox = { x: 0, y: -c.hubR - 0.75, w: Math.max(textPx(c.title, 12, 18), textPx(c.sub, 6.5, 11)) / NAME_PPU / 2 + 0.6, h: 42 / NAME_PPU / 2 + 0.5 };
     function junctionsHitName(tn) {
       var u = 0;
@@ -211,7 +217,7 @@
         dist += (jr() - 0.5) * 1.2;
         slots.push({ it: it, g: g, i: i, a: a, dist: dist, col: col, J: J, trunkPts: trunkPts, useJunction: useJunction,
           R: 0.88 + M.rng(it.id + '-size')() * 0.34, // 大小を少しばらつかせる
-          lw: labelWidth(it.name) });
+          lw: labelWidth(it.name) + (it.run ? 18 / PX_PER_UNIT : 0) });
       });
     });
 
@@ -244,7 +250,7 @@
       el.className = 'mg-node-label below';
       el.href = it.href;
       el.style.setProperty('--c', g.color);
-      el.innerHTML = '<span class="e">' + it.emoji + '</span><span class="n">' + M.esc(it.name) + '</span>';
+      el.innerHTML = '<span class="e">' + it.emoji + '</span><span class="n">' + M.esc(it.name) + '</span>' + (it.run ? '<span class="mk">' + CAT.mark(it) + '</span>' : '');
       labels.add(el, anchor(cg, [P[0], P[1] - R - LABEL_DY]));
       (c.nodeLabels = c.nodeLabels || []).push(el);
 
@@ -382,7 +388,7 @@
     // 中心の魔法陣と、その下の名前（タイトル）にもかぶらないようにする
     var hubRects = [{ x: 0, y: 0, w: c.hubR + 0.3, h: c.hubR + 0.3 },
       // 名前は2行（タイトル＋小さい説明）で、高さ約 42px。中心は -hubR-0.75
-      { x: 0, y: -c.hubR - 0.75, w: Math.max(textPx(c.title, 12, 18), textPx(c.sub, 6.5, 11)) / PX_PER_UNIT / 2 + 0.3, h: 42 / PX_PER_UNIT / 2 + 0.15 }];
+      { x: 0, y: -c.hubR - 0.75, w: Math.max(textPx(c.title, 12, 18), textPx(c.sub, 6.5, 11)) / NAME_PPU / 2 + 0.2, h: 42 / NAME_PPU / 2 + 0.1 }];
     // 分岐点にもかぶらないようにする（円も名前も、分岐点の小さな輪から離す）
     var juncs = [];
     slots.forEach(function (sl) {
@@ -444,7 +450,8 @@
     var m = M.ribbon(pts, w, col, op);
     m.renderOrder = 1; m.position.z = -0.01;
     parent.add(m);
-    var tr = { mesh: m, group: g.id, filter: g.filter, item: iid };
+    var tr = { mesh: m, group: g.id, circle: parent, runs: {}, item: iid };
+    g.items.forEach(function (it) { if (it.run && (!iid || iid === it.id)) tr.runs[it.run] = true; });
     traces.push(tr);
     return tr;
   }
@@ -455,24 +462,27 @@
     el.addEventListener('click', function (e) { e.preventDefault(); open(node); });
   }
 
-  // ---------------------------------------------------------------- 凡例・情報
+  // ---------------------------------------------------------------- 印のボタン・情報
+  // 魔法陣そのものが分類なので色の凡例は置かず、使い方の印（🔔 常駐／🖱️ 右クリック）で光らせるボタンだけ置く
   var legend = document.getElementById('mg-legend');
-  var groupFilter = null;
-  var chips = CAT.groups.map(function (g) {
-    var count = g.id === fsGroup.id ? CAT.games.length : CAT.items.filter(function (it) { return it.group === g.id && !it.center; }).length;
-    return { id: g.id, name: g.name, color: g.color, count: count };
-  }).filter(function (g) { return g.count; });
-  chips.forEach(function (g) {
+  var runFilter = null, runPinned = null; // runPinned: クリックで選んだまま（乗せただけのときは離すと戻る）
+  CAT.runs.forEach(function (r) {
     var b = document.createElement('button');
-    b.type = 'button'; b.className = 'mg-chip'; b.style.setProperty('--c', g.color);
-    b.innerHTML = '<i></i>' + M.esc(g.name) + ' <small>' + g.count + '</small>';
-    b.addEventListener('mouseenter', function () { if (!isTouch) groupFilter = g.id; });
-    b.addEventListener('mouseleave', function () { if (!isTouch) groupFilter = null; });
-    b.addEventListener('click', function () { groupFilter = groupFilter === g.id ? null : g.id; });
+    var count = CAT.items.filter(function (it) { return it.run === r.id; }).length;
+    b.type = 'button'; b.className = 'mg-chip'; b.setAttribute('aria-pressed', 'false');
+    b.title = r.name + 'のツールだけ明るくする';
+    b.innerHTML = r.mark + ' ' + M.esc(r.name) + ' <small>' + count + '</small>';
+    b.addEventListener('mouseenter', function () { if (!isTouch) runFilter = r.id; });
+    b.addEventListener('mouseleave', function () { if (!isTouch) runFilter = runPinned; });
+    b.addEventListener('click', function () {
+      runFilter = runPinned = runPinned === r.id ? null : r.id;
+      [].forEach.call(legend.children, function (x) { x.setAttribute('aria-pressed', String(x === b && !!runPinned)); });
+    });
     legend.appendChild(b);
   });
 
   var hover = null;
+  function runText(it) { var r = CAT.runs.filter(function (x) { return x.id === it.run; })[0]; return r ? '　' + r.mark + ' ' + r.name : ''; }
   function setHover(n) {
     if (hover === n) return;
     hover = n;
@@ -481,7 +491,7 @@
     if (!n) { info.classList.remove('show'); return; }
     info.style.setProperty('--c', n.g.color);
     info.innerHTML =
-      '<div class="k">' + M.esc(n.g.name) + '</div>' +
+      '<div class="k">' + M.esc(n.g.name) + runText(n.it) + '</div>' +
       '<div class="t">' + n.it.emoji + ' ' + M.esc(n.it.name) + '</div>' +
       '<div class="tech">' + M.esc(n.it.tech) + '</div>' +
       '<p>' + M.esc(n.it.summary) + '</p>' +
@@ -519,52 +529,50 @@
   applySearch(); // 戻るボタンで戻ってきたとき、ブラウザが入力欄の文字を残していることがある
 
   // ---------------------------------------------------------------- 並べ方とカメラ
-  // 3つの外枠がちょうど収まる箱（中心は原点）。w,h は箱の半分の幅・高さ。
-  // 三角(tri)＝上の真ん中・左下・右下 ／ 縦並び(col)＝上から順に。画面に大きく映る方を選ぶ（スマホ縦は col になる）
-  var GAP_BETWEEN = 1.6, FIT = 0.95; // FIT: 外枠の記号の輪が少し欠けるくらいまで寄る
-  var box = { w: 1, h: 1 }, layout = null;
-  function radii() { return CIRCLES.map(function (c) { return c.frameR + 0.45; }); }
-  function centered(p, l, r, t, b) { // 箱の真ん中を原点へ
-    var mx = (l + r) / 2, my = (t + b) / 2;
-    return { p: p.map(function (q) { return [q[0] - mx, q[1] - my]; }), w: (r - l) / 2, h: (t - b) / 2 };
+  // 外枠が全部ちょうど収まる箱（中心は原点）。w,h は箱の半分の幅・高さ。
+  // 使える画面（上の見出し・検索窓などを除いた範囲）の縦横比に合わせて、いちばん大きく映る詰め方を選ぶ
+  var GAP_BETWEEN = 0.9;
+  var box = { w: 1, h: 1 };
+  function margins() { return st.w <= 760 ? { t: 98, b: 46, x: 8 } : st.w <= 1000 ? { t: 112, b: 34, x: 14 } : { t: 70, b: 14, x: 18 }; }
+  // aspect＝幅÷高さ。先頭（ゲーム）の周りにほかを並べ、向きと広がりを変えた始まりの形から「中心へ寄せる → 重なりを押し離す」をくり返す。乱数は使わないので毎回同じ形
+  function pack(aspect) {
+    var R = CIRCLES.map(function (c) { return c.frameR + 0.45; }), n = R.length, best = null;
+    for (var s = 0; s < 48; s++) {
+      var turn = (s % 24) * Math.PI / 12 / 2, wide = s < 24 ? 1 : 1.7, off = (s % 3 - 1) * 9;
+      var p = R.map(function (r, i) {
+        if (!i) return aspect >= 1 ? [off, 0] : [0, off];
+        var a = Math.PI * 0.8 - (i - 1) / (n - 1) * Math.PI * 2 + turn, x = Math.cos(a) * 26, y = Math.sin(a) * 26;
+        return aspect >= 1 ? [x * wide, y] : [x, y * wide];
+      });
+      for (var it = 0; it < 420; it++) {
+        var pull = it < 300 ? 0.03 * (1 - it / 300) : 0; // 最後は寄せずに、重なりだけ無くす
+        p.forEach(function (q) { q[0] -= q[0] * pull / Math.sqrt(aspect); q[1] -= q[1] * pull * Math.sqrt(aspect); });
+        for (var i = 0; i < n; i++) for (var j = i + 1; j < n; j++) {
+          var dx = p[j][0] - p[i][0], dy = p[j][1] - p[i][1], d = Math.hypot(dx, dy) || 0.01, lack = R[i] + R[j] + GAP_BETWEEN - d;
+          if (lack <= 0) continue;
+          var m = lack / d / 2;
+          p[i][0] -= dx * m; p[i][1] -= dy * m; p[j][0] += dx * m; p[j][1] += dy * m;
+        }
+      }
+      var l = Infinity, r2 = -Infinity, t = -Infinity, b = Infinity;
+      p.forEach(function (q, i) { l = Math.min(l, q[0] - R[i]); r2 = Math.max(r2, q[0] + R[i]); b = Math.min(b, q[1] - R[i]); t = Math.max(t, q[1] + R[i]); });
+      var w = (r2 - l) / 2, h = (t - b) / 2, size = Math.max(h, w / aspect);
+      // ファイル整理（囲む順の先頭）が左上に来る並びを、少しくらい小さくても優先する
+      var fx = p[1][0] - (l + r2) / 2, fy = p[1][1] - (t + b) / 2, score = size * (fx < 0 && fy > 0 ? 1 : 1.06);
+      if (!best || score < best.score - 1e-6) best = { score: score, size: size, w: w, h: h, p: p.map(function (q) { return [q[0] - (l + r2) / 2, q[1] - (t + b) / 2]; }) };
+    }
+    return best;
   }
-  function triArrangement(sx) {
-    // sx: 下の2つの中心の左右の開き（半分）。開くほど上の魔法陣が下がり、全体が横長になる
-    var R = radii(), a = R[0], b = R[1], c = R[2], g = GAP_BETWEEN;
-    var reach = a + Math.max(b, c) + g;
-    var dy = Math.sqrt(Math.max(0, reach * reach - sx * sx));
-    return centered([[0, dy], [-sx, 0], [sx, 0]], -sx - b, sx + c, dy + a, -Math.max(b, c));
-  }
-  function colArrangement() {
-    var R = radii(), y = 0, p = [];
-    R.forEach(function (r, i) { if (i) y -= R[i - 1] + GAP_BETWEEN + r; p.push([0, y]); });
-    return centered(p, -Math.max.apply(null, R), Math.max.apply(null, R), R[0], y - R[R.length - 1]);
-  }
-  function arrangements() {
-    var R = radii(), g = GAP_BETWEEN;
-    var sMin = (R[1] + R[2] + g) / 2;                // 下の2つがくっつく所
-    var reach = R[0] + Math.max(R[1], R[2]) + g;
-    var sMax = Math.sqrt(Math.max(0, reach * reach - Math.pow(R[0] * 0.95, 2))); // 上の魔法陣が下の2つより半径ぶんは上に残る所
-    var list = [];
-    for (var k = 0; k <= 12; k++) list.push(triArrangement(sMin + (Math.max(sMin, sMax) - sMin) * k / 12));
-    list.forEach(function (ar) { ar.mode = 'tri'; });
-    var col = colArrangement(); col.mode = 'col'; list.push(col);
-    return list;
-  }
-  function distanceFor(ar) {
-    var t = Math.tan((camera.fov * Math.PI / 180) / 2), aspect = st.w / st.h;
-    return Math.max(ar.h * FIT / t, ar.w * FIT / (t * aspect)) * (st.w < 700 ? 1.0 : 1.05);
-  }
-  function applyLayout() {
-    var best = null, bestD = Infinity;
-    arrangements().forEach(function (ar) { var d = distanceFor(ar); if (d < bestD - 1e-6) { best = ar; bestD = d; } });
+  var packed = null, packedFor = 0; // 縦横比が変わったときだけ計算し直す
+  function applyLayout() { // 戻り値: 全体表示で、画面の高さの半分が何単位ぶんか
+    var m = margins(), uw = Math.max(80, st.w - m.x * 2), uh = Math.max(80, st.h - m.t - m.b), aspect = uw / uh;
+    if (!packed || Math.abs(aspect - packedFor) > 1e-3) { packed = pack(aspect); packedFor = aspect; }
     CIRCLES.forEach(function (c, i) {
-      c.base = { x: best.p[i][0], y: best.p[i][1] }; // いつもの並び（回っている間はここから離れ、止まると戻る）
+      c.base = { x: packed.p[i][0], y: packed.p[i][1] }; // いつもの並び（回っている間はここから離れ、止まると戻る）
       if (idle.blend <= 0) c.obj.position.set(c.base.x, c.base.y, 0);
     });
-    box.w = best.w; box.h = best.h; layout = best.mode;
-    document.body.dataset.layout = best.mode;
-    return bestD;
+    box.w = packed.w; box.h = packed.h;
+    return packed.size * st.h / uh;
   }
 
   var fly = null; // { from, to, t } クリック時に円へ寄る
@@ -577,13 +585,9 @@
     fly = { from: camera.position.clone(), fromT: controls.target.clone(), to: new T.Vector3(x, y, d), toT: new T.Vector3(x, y, 0), t: 0, dur: dur };
   }
   function homeView() { // 全体表示のカメラ位置 { x, y, d }
-    var d = applyLayout();
-    // 三角の配置で上が詰まる画面では、上の真ん中の検索窓に外枠がかぶらないよう少し引いて下げる
-    var ox = 0, oy = 0;
-    if (layout === 'tri' && st.w > 760) { d *= 1.06; oy = box.h * 0.05; }
-    // スマホ縦（縦並び）は、上の見出し・検索窓と下の凡例に隠れないよう、引いて少し下げる
-    if (layout === 'col' && st.w <= 760) { d *= 1.24; oy = box.h * 0.03; }
-    return { x: ox, y: oy, d: d };
+    var half = applyLayout(), m = margins();
+    // 上の見出し・検索窓のぶん、使える範囲の真ん中が画面の真ん中より下にずれるので、カメラをそのぶん上げる
+    return { x: 0, y: (m.t - m.b) / 2 * (half * 2 / st.h), d: half / Math.tan((camera.fov * Math.PI / 180) / 2) };
   }
   function home(instant) {
     focused = null;
@@ -826,7 +830,7 @@
       c.hubGlyph.rotation.z += dt * 0.05 * dir;
       M.tickSpin(c.hub, dt); M.tickSpin(c.core, dt);
       var appearHub = M.ease((time - 0.05 - c.delay) / 0.8);
-      var fsDim = !groupFilter || c.filters[groupFilter] ? 1 : 0.35;
+      var fsDim = !runFilter || c.runs[runFilter] ? 1 : 0.35;
       // 検索中は、その魔法陣に当たりが1つも無ければ中心も暗くする
       c.qDim = M.damp(c.qDim == null ? 1 : c.qDim, !match || circleHit[i] ? 1 : 0.2, 8, dt);
       fsDim *= c.qDim;
@@ -843,7 +847,7 @@
 
     nodes.forEach(function (n) {
       n.appear = M.ease((time - n.delay) / 0.7);
-      var on = hover === n, inGroup = !groupFilter || groupFilter === n.g.filter;
+      var on = hover === n, inGroup = !runFilter || runFilter === n.it.run;
       var hit = !match || !!match[n.it.id], lit = match && hit; // lit: 検索に当たった円（いつもより明るく）
       n.hover = M.damp(n.hover, on ? 1 : 0, 10, dt);
       var dim = !hit ? 0.1 : inGroup ? 1 : 0.22;
@@ -858,9 +862,9 @@
     });
     traces.forEach(function (tr) {
       // 中心（FeasibilityStudy）に乗ったときは、その魔法陣の線を全部光らせる
-      var hot = hover && (hover.isHub ? tr.filter === hover.g.filter
+      var hot = hover && (hover.isHub ? tr.circle === hover.circle.obj
         : (tr.item === hover.it.id || (!tr.item && tr.group === hover.g.id)));
-      var inGroup = !groupFilter || groupFilter === tr.filter;
+      var inGroup = !runFilter || !!tr.runs[runFilter];
       // 検索中は、当たった円へつながる線だけ光らせる（幹の線はグループ内に1つでも当たりがあれば）
       var qHit = !match || (tr.item ? match[tr.item] : groupHit[tr.group]);
       if (match && qHit) hot = true;
@@ -884,12 +888,12 @@
     controls.update();
     clampPan();
     // 魔法陣が小さく映っているときは名前のラベルも小さくする（PX_PER_UNIT の縮尺でラベルどうしがぶつからないよう並べてあるので、それより小さく映る分だけ縮める）。
-    // 魔法陣ごとに、その魔法陣の大きさ（回っている間の拡大・縮小も込み）で決める。最小 0.72 倍、回っている間は 0.6 倍まで
+    // 魔法陣ごとに、その魔法陣の大きさ（回っている間の拡大・縮小も込み）で決める。最小 0.66 倍、回っている間は 0.6 倍まで
     var ppu = st.h / (2 * camera.position.distanceTo(controls.target) * Math.tan((camera.fov * Math.PI / 180) / 2));
-    var labMin = 0.72 - 0.12 * M.ease(idle.blend);
+    var labMin = 0.66 - 0.06 * M.ease(idle.blend);
     CIRCLES.forEach(function (c) {
       var lab = Math.max(labMin, Math.min(1, ppu * c.obj.scale.x / PX_PER_UNIT)).toFixed(2);
-      if (lab !== c.labScale) { c.labScale = lab; c.nodeLabels.forEach(function (el) { el.style.setProperty('--lab', lab); }); }
+      if (lab !== c.labScale) { c.labScale = lab; c.nodeLabels.forEach(function (el) { el.style.setProperty('--lab', lab); }); c.hubLabel.style.setProperty('--lab', lab); }
     });
     labels.update(camera, st.w, st.h);
     st.render();
@@ -906,7 +910,7 @@
     CAT.groups.forEach(function (g) {
       var items = CAT.items.filter(function (it) { return it.group === g.id; });
       if (!items.length) return;
-      html += '<h3 style="--c:' + g.color + '">' + M.esc(g.name) + '</h3><ul style="--c:' + g.color + '">';
+      html += '<h3 style="--c:' + g.color + '">' + M.esc(g.full) + '</h3><ul style="--c:' + g.color + '">';
       items.forEach(function (it) {
         html += li(it, false);
         if (it.center) CAT.games.forEach(function (x) { html += li(x, true); }); // FeasibilityStudy の下に各ゲーム
