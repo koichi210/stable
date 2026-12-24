@@ -18,13 +18,14 @@
   ArchScene.start({
     title: 'MoviePlayer 内部設計',
     subtitle: 'ふつうの再生と1コマずつの再生を、どの部品が受け持って動くか',
-    zones: [{ id: 'app', label: '🎬 MoviePlayer の中', x: 0, z: -2.5, w: 33, d: 27 }],
+    zones: [{ id: 'app', label: '🎬 MoviePlayer の中', x: -4, z: -2.5, w: 43, d: 27 }],
     nodes: [
       ['user', -25, -4, '👤 使う人', C.me],
       ['settings', -12, -13, '⚙️ 前回の設定\nAppSettings', C.neutral],
       ['main', -12, -4, '🪟 画面\nMainWindow', C.third],
-      ['audio', -12, 6, '🔊 予備の音\nAudioPlayer', '#ff8fb1'],
+      ['audio', -12, 6, '🔊 大きな音の係\nAudioPlayer', '#ff8fb1'],
       ['media', 1, -13, '▶️ ふつうの再生と音\nMediaElement', C.good],
+      ['keys', -21, -13, '⌨️ ホットキー表\nHotkeyMap', C.neutral],
       ['source', 1, -4, '🎞️ 1コマずつ読む\nVideoSource', C.good],
       ['cache', 13, 0, '🗃️ 覚えたコマ\n(メモリ)', C.gold],
       ['ahead', 13, 8, '🏃 先読み係\nPrefetchLoop', C.gold],
@@ -34,6 +35,9 @@
     links: [
       ['op', 'user', 'main', 'キー・ボタン', C.me],
       ['load', 'settings', 'main', '前回の設定', C.neutral],
+      ['map', 'settings', 'keys', '変えたキー', C.neutral],
+      ['find', 'keys', 'main', 'どの操作か', C.neutral],
+      ['readAu', 'movie', 'audio', '音だけ読む', C.data],
       ['play', 'main', 'media', '再生して', C.third],
       ['view', 'media', 'main', '映像と音', C.good, 5.5],
       ['readM', 'movie', 'media', '続けて読む', C.data],
@@ -57,14 +61,14 @@
           '<table><tr><th>係</th><th>得意なこと</th></tr>' +
           '<tr><td>▶️ ふつうの再生</td><td>順方向をなめらかに、音つきで</td></tr>' +
           '<tr><td>🎞️ 1コマずつ</td><td>コマ送り・逆再生・キャプチャ</td></tr></table>' +
-          '<p>黄色の部品は「1コマずつ」の手伝い、ピンクは予備の音です。</p>' +
+          '<p>黄色の部品は「1コマずつ」の手伝い、ピンクは<b>100%を超える大きな音</b>を出す係です。</p>' +
           '<p>次のステップから、<b>白い荷物</b>が処理の順に運ばれます。</p>',
         detail:
           '<p>MoviePlayer は C# / WPF(.NET Framework 4.8・x64)のツールです。画面と、動画を読む部分を分けています。</p>' +
           '<table><tr><th>層</th><th>中身</th></tr>' +
-          '<tr><td>画面層</td><td><code>MainWindow</code>(操作・表示・キャプチャ)と <code>App</code></td></tr>' +
-          '<tr><td>再生層</td><td>順方向の <code>MediaElement</code> と、1コマ単位の <code>VideoSource</code>、予備の音 <code>AudioPlayer</code></td></tr>' +
-          '<tr><td>設定層</td><td>前回の設定と、その置き場所</td></tr>' +
+          '<tr><td>画面層</td><td><code>MainWindow</code>(操作・表示・キャプチャ)、<code>SettingsWindow</code>(設定画面)、<code>App</code></td></tr>' +
+          '<tr><td>再生層</td><td>順方向の <code>MediaElement</code> と、1コマ単位の <code>VideoSource</code>、大きな音の <code>AudioPlayer</code></td></tr>' +
+          '<tr><td>設定層</td><td>前回の設定(<code>AppSettings</code>)と、キーの対応表(<code>HotkeyMap</code>)</td></tr>' +
           '<tr><td>共通部品</td><td>Essentials の他のツールと共有する <code>_Common</code></td></tr>' +
           '<tr><td>外部</td><td>OpenCvSharp4・NAudio・Newtonsoft.Json・Windows</td></tr></table>' +
           '<p>図の矢印は「荷物(操作・コマ・音)が流れる向き」です。「覚えたコマ」と「先読み係」は、どちらも <code>VideoSource</code> の中にあります。</p>',
@@ -85,33 +89,51 @@
       },
       {
         title: '② ふつうの再生：なめらかに、音つきで',
-        run: ['play', 'readM', 'view', 'sound'],
+        run: ['play', 'readM', 'view'],
         html:
           '<p>順方向の再生は、Windows の再生部品（<b>MediaElement</b>）に任せます。GPU を使うので軽く、音も付きます。</p>' +
-          '<p>この部品で開けない動画や、<b>縦横の向きが食い違う</b>動画では、「1コマずつ」の係が代わりに映し、音は<b>予備の音</b>が鳴らします。</p>',
+          '<p>10秒送りなどで飛ばすときも、<b>止めずに位置だけ変える</b>ので、再生が続きます。</p>' +
+          '<p>この部品で開けない動画や、<b>縦横の向きが食い違う</b>動画では、「1コマずつ」の係が代わりに映し、音は<b>大きな音の係</b>が鳴らします。</p>',
         detail:
           '<p><code>_mediaReady</code> が目印です。</p>' +
           '<ul><li><code>VideoMedia_MediaOpened</code>: 縦横が <code>VideoSource</code> と同じなら <code>true</code>。スマホの縦撮り動画などで向きが食い違うときは使わない</li>' +
           '<li><code>VideoMedia_MediaFailed</code>: 開けない動画は従来方式へ</li>' +
-          '<li><code>EnableFallbackAudio</code>: 従来方式。映像は <code>VideoSource</code>、音は <code>AudioPlayer</code>(等速の順方向だけ)。音の再生位置を時計にして、映像を合わせる</li></ul>' +
+          '<li><code>EnableFallbackAudio</code>: 従来方式。映像は <code>VideoSource</code>、音は <code>AudioPlayer</code>(順方向だけ)。音の再生位置を時計にして、映像を合わせる</li>' +
+          '<li><code>MoveTo</code>: 送り戻し・コマ送り・シークバーが全部ここを通る。再生中なら <code>VideoMedia.Position</code> を変えるだけで、止めない</li></ul>' +
           '<div class="gg-note">最後まで再生したあとは <code>VideoMedia.Stop()</code> を呼びます。呼ばないと、次に途中から再生しようとしても先頭から始まってしまうためです。</div>' +
           '<p class="gg-files">📄 <code>MainWindow.xaml.cs</code>、<code>AudioPlayer.cs</code></p>',
       },
       {
-        title: '③ コマ送り：番号で1コマを指定する',
+        title: '③ 100%を超える音：音だけ別の係に',
+        run: ['play', 'view', 'sound', 'readAu'],
+        html:
+          '<p>Windows の再生部品は、音を<b>100%までしか</b>大きくできません。そこで100%を超えるあいだだけ、部品のほうの音を消して、<b>大きな音の係</b>が同じ動画の音を読み、大きくして鳴らします。</p>' +
+          '<ul><li>速さを変えても、<b>声の高さは変えない</b></li>' +
+          '<li>大きくしすぎて<b>音が割れない</b>ように、飛び出たところだけ抑える</li>' +
+          '<li>映像とのずれを見張って、ずれたら<b>その分だけ音を飛ばす・待つ</b></li></ul>',
+        detail:
+          '<p>音は <code>MediaFoundationReader</code> → <code>TempoSampleProvider</code> → <code>GainSampleProvider</code> → <code>WaveOutEvent</code>(NAudio)の順に流れます。</p>' +
+          '<ul><li><code>TempoSampleProvider</code>: 短く切った音を、波の形が合う位置で重ねてつなぐ(WSOLA)。音の高さを保ったまま、速さだけ変わる</li>' +
+          '<li><code>GainSampleProvider</code>: 増幅と、音割れ防止</li>' +
+          '<li><code>MainWindow.CheckBoostSync</code>: 映像の時刻と <code>AudioPlayer.PlayedSeconds</code> を比べ、ずれたら <code>Shift</code> で直す。鳴らし直すと、そのたびに遅れが出るため</li>' +
+          '<li>出力は、開いているあいだ同じものを使い続ける。止めているあいだは無音を渡す</li></ul>' +
+          '<p class="gg-files">📄 <code>AudioPlayer.cs</code>、<code>TempoSampleProvider.cs</code>、<code>GainSampleProvider.cs</code></p>',
+      },
+      {
+        title: '④ コマ送り：番号で1コマを指定する',
         run: ['op', 'ask', 'readS', 'frame', 'keep', 'reuse'],
         html:
-          '<p>コマ送りでは、まず再生を止め、<b>「何番目のコマ」と番号で</b>頼みます。だから、ぴったり1コマずつ動きます。</p>' +
+          '<p>止めてあるときのコマ送りは、<b>「何番目のコマ」と番号で</b>頼みます。だから、ぴったり1コマずつ動きます。</p>' +
           '<ul><li>読んだコマは<b>覚えておく</b>。同じコマは読み直さない</li>' +
           '<li>覚える量には上限があり、<b>古いものから</b>忘れる</li></ul>' +
           '<details class="as-detail"><summary>くわしく（クラス名・関数名・決まりごと）</summary>' +
-          '<ul><li><code>Step</code> が <code>Pause</code> → <code>ShowIndex(いまの番号 ± n)</code>。<code>ShowIndex</code> は <code>VideoSource.UseFrame</code> でコマを受け取り、<code>DrawFrame</code> で画面に描く</li>' +
+          '<ul><li><code>Step</code> → <code>MoveTo(いまの番号 ± n)</code> → <code>ShowIndex</code>。再生中に押したときは、止めずに位置だけずれる。<code>ShowIndex</code> は <code>VideoSource.UseFrame</code> でコマを受け取り、<code>DrawFrame</code> で画面に描く</li>' +
           '<li>覚える量は最大 384MB(<code>CacheBytesLimit</code>)。コマ数にすると、大きさに応じて3〜240コマ</li>' +
           '<li>少し先(30コマまで)へ進むときは、飛ばずに順に読む(<code>ForwardSkipLimit</code>)</li></ul>' +
           '<p class="gg-files">📄 <code>MainWindow.xaml.cs</code> の <code>Step</code> / <code>ShowIndex</code>、<code>VideoSource.cs</code> の <code>UseFrame</code></p></details>',
       },
       {
-        title: '④ 逆再生：先読み係が、ためておく',
+        title: '⑤ 逆再生：先読み係が、ためておく',
         run: ['ask', 'wake', 'readA', 'stock', 'reuse', 'frame'],
         html:
           '<p>動画は<b>後ろ向きに読むのが苦手</b>です。そこで先読み係が、少し前へ戻って<b>何コマかまとめて読み</b>、ためておきます。画面はそれを逆順に出すだけです。</p>' +
@@ -129,42 +151,45 @@
           '<p class="gg-files">📄 <code>VideoSource.cs</code></p>',
       },
       {
-        title: '⑤ キャプチャ：いまのコマを画像にする',
+        title: '⑥ キャプチャ：いまのコマを画像にする',
         run: ['op', 'ask', 'frame', 'save'],
         html:
-          '<p>画面を撮るのではなく、<b>動画のコマそのもの</b>を保存します。だから窓を小さくしていても、<b>元の大きさ</b>の画像になります。</p>' +
-          '<ul><li>保存先は動画と同じフォルダ。書けないときはピクチャの中</li>' +
+          '<p>窓の見た目を撮るのではなく、<b>動画の絵を元の大きさで</b>写し取ります。だから窓を小さくしていても、<b>元の大きさ</b>の画像になります。</p>' +
+          '<ul><li>再生中でも<b>止めずに</b>撮れる。ファイルに書くのは裏で行う</li>' +
+          '<li>保存先は動画と同じフォルダか、設定したフォルダ。書けないときはピクチャの中</li>' +
           '<li>同じ名前があれば上書きせず、<b>「_2」「_3」</b>を付ける</li></ul>' +
           '<details class="as-detail"><summary>くわしく（クラス名・関数名・決まりごと）</summary>' +
-          '<ul><li><code>CaptureToFile</code>: <code>UseFrame</code> の中で PNG のバイト列にして(<code>Cv2.ImEncode</code>)、<code>File.WriteAllBytes</code> で書く。日本語のパスでも書けるようにするため</li>' +
+          '<ul><li><code>CaptureToFile</code>: 止めてあれば <code>UseFrame</code> のコマ、再生中なら <code>CapturePlayingImage</code> が <code>MediaElement</code> に映っている絵を、動画の大きさで写す</li>' +
+          '<li>PNG への変換と書き込みは <code>Task.Run</code>。1秒ほどかかることがあり、画面のスレッドで行うと再生が引っかかるため</li>' +
           '<li>名前は <code>動画の名前_コマの番号(6桁).png</code>。重なったら <code>UniquePath</code> が番号を付ける</li>' +
-          '<li>動画のフォルダに書けないときは <code>ピクチャ\\MoviePlayer</code></li>' +
+          '<li>保存先に書けないときは <code>ピクチャ\\MoviePlayer</code></li>' +
           '<li><code>CopyToClipboard</code>: 同じコマをクリップボードへ</li></ul>' +
           '<p class="gg-files">📄 <code>MainWindow.xaml.cs</code> の <code>CaptureToFile</code> / <code>CopyToClipboard</code></p></details>',
       },
       {
-        title: '⑥ 操作の受け口：どちらの係に頼むか決める',
-        run: ['op', 'play', 'ask'],
+        title: '⑦ 操作の受け口：キーを表で引いて、係に頼む',
+        run: ['map', 'op', 'find', 'play', 'ask'],
         html:
-          '<p>キー・ボタン・シークバーの操作は、全部<b>画面</b>が受け取り、2つの係に振り分けます。</p>' +
+          '<p>キーとホイールは、まず<b>ホットキー表</b>で「どの操作か」を調べます。設定画面で変えたキーも、この表に入るだけなので、動かす側は何も変わりません。</p>' +
           '<table><tr><th>操作</th><th>頼む相手</th></tr>' +
-          '<tr><td>再生</td><td>▶️ ふつうの再生</td></tr>' +
+          '<tr><td>再生・再生中の送り戻し</td><td>▶️ ふつうの再生</td></tr>' +
           '<tr><td>コマ送り・逆再生・止めてシーク</td><td>🎞️ 1コマずつ</td></tr></table>',
         detail:
           '<ul><li><code>TogglePlay</code> → <code>Play</code> / <code>Pause</code>: どちらの仕組みで再生するかをここで決める</li>' +
-          '<li><code>Step</code>: 止めてから、いまの番号 ± n のコマを出す</li>' +
+          '<li><code>HotkeyMap</code>: 34種類の操作に、キーを2つまで。同じキーを別の操作に割り当てたら、元の操作から外す(<code>Set</code>)</li>' +
+          '<li>設定画面・ボタンの説明・画面の下の案内は、全部この表から文字を作る。だから、キーを変えると案内も変わる</li>' +
           '<li><code>OnRendering</code>: 画面の描き直しのたびに呼ばれ、番号とシークバーを進める(従来方式ではコマも差し替える)</li>' +
           '<li><code>DrawFrame</code>: コマの中身を <code>WriteableBitmap</code> に書き込む</li>' +
-          '<li><code>Window_PreviewKeyDown</code>: キー操作の一覧。ボタンやシークバーに矢印キーを取られないよう、窓が先に受け取る</li></ul>' +
-          '<p class="gg-files">📄 <code>MainWindow.xaml</code> / <code>MainWindow.xaml.cs</code></p>',
+          '<li><code>Window_PreviewKeyDown</code> / <code>Window_PreviewMouseWheel</code> → <code>TryFind</code> → 操作。ボタンやシークバーに矢印キーを取られないよう、窓が先に受け取る</li></ul>' +
+          '<p class="gg-files">📄 <code>MainWindow.xaml.cs</code>、<code>Hotkeys.cs</code>、<code>ActionText.cs</code></p>',
       },
       {
-        title: '⑦ 設定：前回の続きから',
-        run: ['load'],
+        title: '⑧ 設定：前回の続きから',
+        run: ['load', 'map'],
         html:
-          '<p>ループ・速度・音量・最後に開いたフォルダの<b>4つ</b>を覚えて、次に開いたときに戻します。ファイルが無い・壊れているときは、既定の設定で動きます。</p>',
+          '<p>ループ・速度・音量・最後に開いたフォルダと、設定画面で決めた<b>秒数・保存先・キー</b>を覚えて、次に開いたときに戻します。ファイルが無い・壊れているときは、既定の設定で動きます。</p>',
         detail:
-          '<p><code>AppSettings</code> は、ループ・速度・音量・最後に開いたフォルダの4つを持ちます。壊れていたら既定値で起動します。</p>' +
+          '<p><code>AppSettings</code> が全部を持ちます。壊れていたら既定値で起動します。あとの版で操作が増えたときは、その操作だけ初期値のキーが入ります(使っているキーと重なるなら、設定してあるほうを残す)。</p>' +
           '<ul><li><code>UserDataLocation</code> / <code>DataFolderMenu</code>: 保存先を決める・引っ越す(他のツールと同じ仕組み)</li>' +
           '<li><code>WpfDarkTheme</code>: ダークモード</li><li><code>StcWpfExceptionGuard</code>: 想定外の例外を受け止めて表示する</li></ul>' +
           '<p class="gg-files">📄 <code>AppSettings.cs</code>、<code>_Common/</code></p>',
@@ -173,14 +198,15 @@
         title: 'テスト：番号を描いた動画で確かめる',
         nodes: ['source', 'cache', 'ahead', 'movie', 'audio'],
         html:
-          '<p><b>コマの番号を模様で描いた動画</b>をその場で作り、頼んだ番号と本当に同じコマが返るかを確かめます（<b>11件</b>）。</p>' +
+          '<p><b>コマの番号を模様で描いた動画</b>をその場で作り、頼んだ番号と本当に同じコマが返るかを確かめます。音とホットキーの分も合わせて<b>29件</b>あります。</p>' +
           '<p>順方向・逆方向・あちこちへ飛ぶ動きを、画面なしで試します。</p>',
         detail:
-          '<p><code>Tests/MoviePlayer.Tests</code>(MSTest・11件)が <code>VideoSource</code> と <code>AudioPlayer</code> を直接呼びます。</p>' +
+          '<p><code>Tests/MoviePlayer.Tests</code>(MSTest・29件)が、画面を使わない部品を直接呼びます。</p>' +
           '<ul><li>テストの中で、<b>コマの番号を白黒の模様で描いた動画</b>を作り、読んだコマの模様から番号を読み戻して確かめる(順方向・逆方向・あちこちへ飛ぶ・先読み中に飛ぶ)</li>' +
           '<li>日本語のファイル名、動画でないファイル、範囲の外の番号</li>' +
-          '<li>音: 途中から鳴らしたときの再生位置</li></ul>' +
-          '<p class="gg-files">📄 <code>Tests/MoviePlayer.Tests/VideoSourceTests.cs</code> / <code>AudioPlayerTests.cs</code></p>',
+          '<li>音: 途中から鳴らしたときの再生位置、速さを変えても高さが変わらないこと、大きくしても割れないこと</li>' +
+          '<li>ホットキー: 初期値、保存して読み戻す、同じキーを割り当てたとき</li></ul>' +
+          '<p class="gg-files">📄 <code>Tests/MoviePlayer.Tests/</code> の <code>VideoSourceTests.cs</code> / <code>AudioPlayerTests.cs</code> / <code>SoundProviderTests.cs</code> / <code>HotkeyTests.cs</code></p>',
       },
       {
         title: 'ファイル一覧とビルド',
@@ -190,9 +216,12 @@
           '<table><tr><th>ファイル</th><th>役割</th></tr>' +
           '<tr><td><code>MoviePlayer.csproj</code></td><td>SDK 形式・net48・x64。OpenCvSharp4 / NAudio / Newtonsoft.Json / WindowsAPICodePack-Shell、<code>_Common</code> のファイルをリンク</td></tr>' +
           '<tr><td><code>App.xaml(.cs)</code></td><td>起動。例外ガードとダークテーマ</td></tr>' +
-          '<tr><td><code>MainWindow.xaml(.cs)</code></td><td>画面と操作のすべて</td></tr>' +
+          '<tr><td><code>MainWindow.xaml(.cs)</code></td><td>画面と操作</td></tr>' +
+          '<tr><td><code>SettingsWindow.xaml(.cs)</code></td><td>設定画面(秒数・保存先・ホットキー)</td></tr>' +
+          '<tr><td><code>Hotkeys.cs</code> / <code>ActionText.cs</code></td><td>キーの対応表と、操作の名前</td></tr>' +
           '<tr><td><code>VideoSource.cs</code></td><td>コマの番号を指定して読む・キャッシュ・先読み</td></tr>' +
-          '<tr><td><code>AudioPlayer.cs</code></td><td>従来方式のときの音</td></tr>' +
+          '<tr><td><code>AudioPlayer.cs</code></td><td>100%を超える音と、従来方式のときの音</td></tr>' +
+          '<tr><td><code>TempoSampleProvider.cs</code> / <code>GainSampleProvider.cs</code></td><td>高さを保つ速さの変更 / 増幅と音割れ防止</td></tr>' +
           '<tr><td><code>AppSettings.cs</code></td><td>前回の設定</td></tr>' +
           '<tr><td><code>bin/Release/</code></td><td>ビルド済みの exe と dll(<code>OpenCvSharpExtern.dll</code> が約65MB)</td></tr></table>' +
           '<p>ビルドは <code>dotnet build MoviePlayer.sln -c Release</code>、テストは <code>dotnet test</code>。</p>',

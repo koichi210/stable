@@ -20,6 +20,7 @@
     ['file', '動画ファイル', -15, -0.5, '#ffd166'],
     ['media', 'MediaElement\n(Windows 標準の再生)', -2, ZM, C.third],
     ['speaker', 'スピーカー', 13, ZM - 2.6, C.third],
+    ['audio', 'AudioPlayer\n(NAudio・大きな音)', -2, ZM - 5.2, '#ff8fb1'],
     ['cap', 'VideoCapture\n(OpenCV / FFmpeg)', -8, ZV, C.good],
     ['cache', '覚えておくコマ\n(キャッシュ・最大 384MB ほど)', 1, ZV, C.data],
     ['draw', 'DrawFrame\n(WriteableBitmap)', 8, ZV, C.good],
@@ -30,7 +31,7 @@
   BOX.forEach(function (b) { POS[b[0]] = [b[2], 0.6, b[3]]; });
   // [id, from, to, 色]
   var WAYS = [
-    ['m1', 'file', 'media', C.third], ['m2', 'media', 'screen', C.third], ['m3', 'media', 'speaker', C.third],
+    ['m1', 'file', 'media', C.third], ['m2', 'media', 'screen', C.third], ['m3', 'media', 'speaker', C.third], ['a1', 'file', 'audio', '#ff8fb1'], ['a2', 'audio', 'speaker', '#ff8fb1'],
     ['v1', 'file', 'cap', C.good], ['v2', 'cap', 'cache', C.good], ['v3', 'cache', 'draw', C.data], ['v4', 'draw', 'screen', C.good],
     ['p1', 'cache', 'png', C.gold],
   ];
@@ -67,12 +68,13 @@
 
     steps: [
       {
-        title: '全体の流れ', camera: ALL, show: flows('m1', 'm2', 'm3', 'v1', 'v2', 'v3', 'v4', 'p1'),
+        title: '全体の流れ', camera: ALL, show: flows('m1', 'm2', 'm3', 'a1', 'a2', 'v1', 'v2', 'v3', 'v4', 'p1'),
         html:
           '<p>MoviePlayer は、同じ動画を<b>2つの仕組み</b>で開いて使い分けます。</p>' +
           '<table><tr><th>道</th><th>受け持ち</th></tr>' +
           '<tr><td>MediaElement(奥)</td><td>順方向の再生と音</td></tr>' +
-          '<tr><td>VideoSource(手前)</td><td>コマ送り・逆再生・止めたときの表示・キャプチャ</td></tr></table>' +
+          '<tr><td>VideoSource(手前)</td><td>コマ送り・逆再生・止めたときの表示・キャプチャ</td></tr>' +
+          '<tr><td>AudioPlayer(いちばん奥)</td><td>100%を超える音</td></tr></table>' +
           '<p>MediaElement は滑らかに再生できる代わりに、「何コマ目」を指定した表示や逆再生ができません。OpenCV はその逆なので、得意な方に任せます。</p>',
       },
       {
@@ -86,20 +88,28 @@
       {
         title: '② ふつうに再生する', camera: { pos: [2, 16, 14], target: [2, 0, -3] }, show: flows('m1', 'm2', 'm3'),
         html:
-          '<p>順方向の再生は MediaElement にそのまま任せます。速度の変更もここです。</p>' +
+          '<p>順方向の再生は MediaElement にそのまま任せます。速度の変更もここです。10秒送りなどで飛ばすときも、止めずに再生位置だけを変えます。</p>' +
           '<p>始めるときは、指定の位置から動き出すまで MediaElement を<b>透明</b>にしておきます。前に止めた場所の絵が一瞬出るのを防ぐためです。</p>' +
           '<p>右下のコマ番号は、再生時刻 × 1秒あたりのコマ数で計算しています。MediaElement は「いま映しているコマ」を教えてくれず、映像が数コマ遅れることがあるので、再生中は<b>「約」</b>を付けて出します（止めれば正確）。</p>' +
           '<p class="gg-files">📄 <code>MainWindow.xaml.cs</code> の <code>PlayMedia</code> / <code>OnRendering</code> / <code>MediaFrameIndex</code></p>',
       },
       {
-        title: '③ 止める → 道を乗り換える', camera: { pos: [5, 17, 20], target: [4, 0, 1] }, show: flows('v1', 'v2', 'v3', 'v4'),
+        title: '③ 音量が100%を超えたら', camera: { pos: [2, 17, 10], target: [2, 0, -6] }, show: flows('m1', 'm2', 'a1', 'a2'),
+        html:
+          '<p>MediaElement の音は100%までです。それより上げると、<b>MediaElement は無音にして、音だけ別の道</b>へ切り替えます。映像はそのままです。</p>' +
+          '<ol><li>同じ動画から音だけを読む</li><li>再生の速さに合わせて伸び縮みさせる(<b>高さは変えない</b>)</li><li>大きくして、割れそうなところを抑える</li></ol>' +
+          '<div class="gg-note">2つの道は別々に進むので、少しずつずれることがあります。映像の時刻と比べて、ずれた分だけ音を飛ばすか、無音をはさんで待ちます。</div>' +
+          '<p class="gg-files">📄 <code>MainWindow.xaml.cs</code> の <code>SyncBoostAudio</code> / <code>CheckBoostSync</code>、<code>AudioPlayer.cs</code></p>',
+      },
+      {
+        title: '④ 止める → 道を乗り換える', camera: { pos: [5, 17, 20], target: [4, 0, 1] }, show: flows('v1', 'v2', 'v3', 'v4'),
         html:
           '<p>止めると、再生時刻から「何コマ目か」を出し、そのコマを<b>手前の道で読み直して</b>表示します。MediaElement はそのあとで隠します。</p>' +
           '<div class="gg-note">時刻からの計算なので、見えていたコマと1〜2コマずれることがあります。ここから先のコマ送りは、番号を直接指定するので正確です。</div>' +
           '<p class="gg-files">📄 <code>MainWindow.xaml.cs</code> の <code>Pause</code> / <code>PauseMedia</code></p>',
       },
       {
-        title: '④ コマ送り・逆コマ送り', camera: { pos: [0, 10, 17], target: [0.5, 1.6, 4] },
+        title: '⑤ コマ送り・逆コマ送り', camera: { pos: [0, 10, 17], target: [0.5, 1.6, 4] },
         show: flows('v2', 'v3', 'v4').concat(['fr0', 'fr1', 'fr2', 'fr3', 'fr4', 'fr5', 'fr6', 'fr7', 'fr8']),
         html:
           '<p>動画は「前のコマとの違い」で記録されているので、<b>1つ前のコマだけを取り出すのは苦手</b>です。少し手前の区切りから読み直す必要があります。</p>' +
@@ -108,7 +118,7 @@
           '<p class="gg-files">📄 <code>VideoSource.cs</code> の <code>Fetch</code> / <code>DecodeRange</code> / <code>AddToCache</code></p>',
       },
       {
-        title: '⑤ 逆再生と先読み', camera: { pos: [0, 10, 17], target: [0.5, 1.6, 4] },
+        title: '⑥ 逆再生と先読み', camera: { pos: [0, 10, 17], target: [0.5, 1.6, 4] },
         show: flows('v1', 'v2', 'v3', 'v4').concat(['fr0', 'fr1', 'fr2', 'fr3', 'fr4', 'fr5', 'fr6', 'fr7', 'fr8']),
         html:
           '<p>逆再生のあいだは、<b>専用のスレッドが少し先(過去側)まで読んで</b>キャッシュに入れておきます。画面は、読めているコマを待たずに出すだけです。</p>' +
@@ -116,10 +126,10 @@
           '<p class="gg-files">📄 <code>VideoSource.cs</code> の <code>PrefetchLoop</code> / <code>TryUseLatest</code>、<code>AudioPlayer.cs</code></p>',
       },
       {
-        title: '⑥ キャプチャ', camera: { pos: [6, 13, 21], target: [5, 0, 6] }, show: flows('p1'),
+        title: '⑦ キャプチャ', camera: { pos: [6, 13, 21], target: [5, 0, 6] }, show: flows('p1'),
         html:
-          '<p>キャプチャは、<b>画面からではなくキャッシュのコマから</b>作ります。窓をどんな大きさにしていても、動画そのままの大きさになるのはこのためです。</p>' +
-          '<p>PNG への変換はメモリの中で済ませてから書き出すので、日本語のフォルダ名でも大丈夫です。</p>' +
+          '<p>止めてあるときのキャプチャは、<b>画面からではなくキャッシュのコマから</b>作ります。再生中は、MediaElement に映っている絵を<b>動画の大きさで描き直して</b>写します。どちらも、窓の大きさには左右されません。</p>' +
+          '<p>PNG への変換と書き込みは裏で行うので、再生は止まりません。変換はメモリの中で済ませてから書き出すので、日本語のフォルダ名でも大丈夫です。</p>' +
           '<p class="gg-files">📄 <code>MainWindow.xaml.cs</code> の <code>CaptureToFile</code> / <code>UniquePath</code></p>',
       },
     ],
