@@ -208,6 +208,7 @@
           '<pre><code>export function skipShop(state) {\n  if (state.phase !== \'shop\') return state; // そのまま返す\n  const s = cloneState(state);\n  …\n  s.phase = \'turn-end\';\n  return s;\n}</code></pre>' +
           '<ul><li><code>commitState()</code> は <code>next === this._state</code> なら、描き直しも送信もしない</li>' +
           '<li>地図は <code>GameScene.createBoard()</code> が <code>RenderTexture</code> に描き、元の部品は捨てる。WebGL がリセットされたら描き直す</li>' +
+          '<li>地図とコマは拡大・移動するカメラ、文字とボタンは動かないカメラがうつす。拡大中だけ2倍こまかい絵に切りかえる（計算は <code>boardView.ts</code>）</li>' +
           '<li>パネルは <code>actionUIKey()</code> の「中身のしるし」が前と同じなら触らない。CPU の番を待つ間は作り直しが起きない</li>' +
           '<li>音は未使用なので、音のしくみ自体を作らない（<code>main.ts</code> の <code>noAudio</code>）</li></ul>',
       },

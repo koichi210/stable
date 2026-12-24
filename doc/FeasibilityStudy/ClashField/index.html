@@ -31,7 +31,7 @@ ToolPage.start({
   sayTitle: 'こんなときに',
   shot: { src: 'img/play.png', title: '試合中の画面', cap: '実際の画面' },
   nodes: [
-    { id: 'you', type: 'person', label: 'プレイヤー（あなた）', at: [-8.5, 0], desc: 'キーボードの WASD で移動、マウスで照準、左クリックで攻撃、Shift で必殺技。' },
+    { id: 'you', type: 'person', label: 'プレイヤー（あなた）', at: [-8.5, 0], desc: 'キーボードの WASD か矢印キーで移動、マウスで照準、左クリックで攻撃、Shift で必殺技。' },
     { id: 'web', type: 'screen', label: 'ブラウザの画面', sub: '選択・試合表示', at: [-5, 0], img: 'img/play.png',
       desc: 'キャラ選択画面（<code>SelectScene</code>）と、試合中の HP・ゲージ・残り時間の表示（<code>ui/Hud.ts</code>）。<code>play.html</code> をダブルクリックで開ける。' },
     { id: 'game', type: 'main', label: 'GameScene.ts', sub: '1試合の進行役', at: [0, 0],

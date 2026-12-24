@@ -213,7 +213,7 @@
         detail:
           '<ul><li>土台は <code>BoardScene</code>（抽象クラス）。<code>GameScene</code> / <code>SangokuGameScene</code> / <code>WorldGameScene</code> が受けつぎ、<code>startBattle()</code>・<code>nextTurn()</code>・<code>checkGameEnd()</code> などを書く。固定表示も <code>MapHudScene</code> を3つが受けつぐ</li>' +
           '<li><b>三国分立</b>：<code>prefectures-sangoku.json</code>（45県）。京が残っている勢力は <code>aliveFactions()</code>。LAN対戦は2人＋CPU1勢力で、ホストが選んだ勢力（<code>hostFaction</code>）から、残りを固定の順番で割り振る</li>' +
-          '<li><b>ワールド編</b>：<code>prefectures-world.json</code>（50マス）。お金・政策・強化は <code>logic/Economy.ts</code>。CPU の強さはいつも中級で、LAN対戦にはまだつないでいない</li>' +
+          '<li><b>ワールド編</b>：<code>prefectures-world.json</code>（50マス）。お金・政策・強化は <code>logic/Economy.ts</code>。CPU の強さはいつも中級。LAN対戦は2人＋CPU2陣営で、お金と強化も盤面といっしょに送る</li>' +
           '<li><b>小窓</b>：<code>openModal()</code> が下の画面の入力を止め、閉じたら戻す。中身は <code>ModalScene</code> を受けつぎ、選ばれた結果はコールバックで返す。前は全部を1つの画面に置いていて、将軍選択を閉じたあとに落ちることがあったので分けた</li>' +
           '<li><b>文字</b>：Phaser は英字で文字の高さを測り、日本語や絵文字の上が切れるので、<code>main.ts</code> で測る見本に日本語と絵文字を足している</li></ul>' +
           '<div class="gg-note"><b>セーブはありません</b>。ページを閉じると最初からです。<b>まだ使っていないデータ</b>：将軍の攻撃・防御・速度・兵種・スキル（合戦では名前と「討ち取られる」だけ）、地形、県ごとの兵糧。</div>',
