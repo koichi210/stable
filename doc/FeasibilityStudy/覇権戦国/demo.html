@@ -1,0 +1,31 @@
+<!doctype html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>覇権戦国 機能デモ</title>
+<!--
+  覇権戦国 の機能ごとのデモ(1機能=1本の短い動画風ページ)。demo.html?f=<id> で、その機能を再生します。
+  ・本物のゲームを動かして撮った画面(demo-img/)に、カーソル・ズーム・字幕を重ねています。
+  ・台本とボタンの位置は demo-data.js(撮影のときに画面から測った値)。再生部品は ../../Essentials/lib/demo-player.js。
+-->
+<script src="../../Essentials/lib/demo-player.js"></script>
+<script src="demo-data.js"></script>
+</head>
+<body>
+<script>
+(function () {
+  var cfg = window.FS_DEMO;
+  cfg.features.forEach(function (f) {
+    f.script = function (d) {
+      f.ops.forEach(function (o) {
+        if (o[0] === 'scene') d.scene(o[1], { fade: o[2] });
+        else d[o[0]].apply(null, o.slice(1));
+      });
+    };
+  });
+  DesktopDemo.start(cfg);
+})();
+</script>
+</body>
+</html>

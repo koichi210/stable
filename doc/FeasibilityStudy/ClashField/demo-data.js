@@ -1,0 +1,14 @@
+// 自動で作ったデータ(撮影のときに測った位置と台本)。手で直さず、撮り直して作り直す
+window.FS_DEMO = {"title":"ClashField 機能デモ","icon":"🔫","back":"index.html","backLabel":"← ClashField の説明にもどる","lead":"本物のゲームを動かして撮った画面に、カーソルと字幕を重ねた短いデモです。動きは、少しずつ撮った画面をつないで見せています。","frame":{"w":1300,"h":790,"title":"ClashField"},"imgBase":"demo-img/","features":[
+{"id":"tour","icon":"🎬","title":"全体紹介","desc":"キャラを選んで試合を始め、動いて攻撃するまで","sec":"まずはここから","top":true,"ops":[
+  ["chapter","キャラをえらぶ"],["cap","1対1で戦うアクションゲームだよ。使えるキャラを押すと、すぐに試合が始まる。"],["scene","s01.webp",220],["wait",3000],["cursor",210,140,{"dur":800}],["wait",150],["click"],["scene","s02.webp",220],
+  ["chapter","画面の見方"],["cap","青が自分、赤が相手。左上に HP と弾の数が出るよ。"],["wait",2800],
+  ["chapter","動く"],["cap","W・A・S・D キーで動く。"],["key","W"],["scene","s03.webp",60],["wait",280],["scene","s04.webp",60],["wait",280],["scene","s05.webp",60],["wait",280],["scene","s06.webp",60],["wait",280],["scene","s07.webp",60],["wait",280],["scene","s08.webp",60],["wait",280],["key",null],
+  ["chapter","攻撃する"],["cap","マウスでねらって、左クリックで攻撃！"],["scene","s09.webp",220],["cursor",590,450,{"dur":700}],["click"],["scene","s10.webp",40],["wait",260],["scene","s11.webp",40],["wait",260],["scene","s12.webp",40],["wait",260],["scene","s13.webp",40],["wait",260],["wait",260],["scene","s14.webp",40],["wait",260],["wait",260],["wait",260],["scene","s15.webp",40],["wait",260],["cap","当たると相手の HP が減って、必殺技のゲージがたまるよ。"],["wait",2600]]},
+{"id":"ult","icon":"🌟","title":"必殺技を使う","desc":"ゲージがたまったら Shift キーで必殺技","sec":"機能ごとのデモ","top":false,"ops":[
+  ["chapter","ためる"],["cap","攻撃を当ててゲージがたまると、必殺技が使えるようになる。"],["scene","s16.webp",220],["wait",2800],
+  ["chapter","使う"],["cap","敵の近くで Shift キー！ ジェルの必殺技は「吸引波」。"],["key","Shift"],["wait",900],["scene","s17.webp",40],["wait",260],["scene","s18.webp",40],["wait",260],["scene","s19.webp",40],["wait",260],["scene","s20.webp",40],["wait",260],["scene","s21.webp",40],["wait",260],["wait",260],["scene","s22.webp",40],["wait",260],["scene","s23.webp",40],["wait",260],["key",null],["cap","相手にダメージを与えて、自分の HP も回復したよ。キャラごとに必殺技がちがうよ。"],["scene","s24.webp",220],["wait",3200]]},
+{"id":"grow","icon":"💎","title":"キャラを強くする・増やす","desc":"試合でもらえる魔力石を使って、レベルアップや解放をする","sec":"機能ごとのデモ","top":false,"ops":[
+  ["chapter","魔力石"],["cap","試合をすると、魔力石と経験値がもらえるよ。左上が、持っている魔力石。"],["scene","s25.webp",220],["cam",{"x":0,"y":0,"w":650,"h":395}],["mark",{"x":29,"y":11,"w":155,"h":26},{"label":"","dur":2500}],["wait",2800],["cam",null],
+  ["chapter","レベルアップ"],["cap","「Lvアップ」を押すと、魔力石を使ってキャラが強くなる。"],["cursor",210,236,{"dur":800}],["wait",150],["click"],["scene","s26.webp",220],["wait",1500],["cap","ジェルが Lv2 になったね。"],["cam",{"x":0,"y":0,"w":650,"h":395}],["mark",{"x":193,"y":82,"w":34,"h":24},{"label":"","dur":2500}],["wait",2400],["cam",null],
+  ["chapter","新しいキャラ"],["cap","🔒のキャラは、レベルと魔力石がそろうと使えるようになるよ。"],["cursor",1050,140,{"dur":800}],["wait",150],["click"],["scene","s27.webp",220],["wait",1600],["cap","「ゲッカ」が仲間入り！"],["wait",2600]]}]};
