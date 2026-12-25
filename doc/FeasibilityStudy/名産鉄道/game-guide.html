@@ -105,14 +105,15 @@
           '<ol><li>画面は「サイコロをふりたい」と<b>お願いを渡すだけ</b></li>' +
           '<li>進行係が「今その人の番？」を確かめる</li>' +
           '<li>ルールが目を決め、1マスずつ進める。行き先が2つ以上なら、そこで止まる</li>' +
-          '<li>新しい状態が返り、画面が描き直す</li></ol>' +
+          '<li>新しい状態が返り、画面が<b>サイコロとコマの動きを見せてから</b>描き直す</li></ol>' +
           '<div class="gg-note">人がいる県に入るたびに、バトルもこの中で片づきます。</div>',
         detail:
           '<p>操作は <code>GameAction</code>（<code>{ type: \'roll\' }</code>・<code>{ type: \'choose\', nextId }</code> など）という小さなデータです。</p>' +
           '<ul><li><code>GameSession.request()</code> → <code>tryApplyRequest()</code> → <code>applyAction()</code> → <code>commitState()</code> → <code>GameScene.renderAll()</code></li>' +
           '<li>目は <code>1 + floor(random × 6)</code>。残りマスは <code>pendingMoves</code></li>' +
           '<li><code>advanceMovement()</code> が残り 0 までくり返す。候補は <code>nextStations()</code>: となりの県から<b>1つ前の県（<code>cameFrom</code>）を除く</b>。残りが 1 つなら自動で進み、2 つ以上なら段階を <code>choosing</code> にして止まる。行き止まりは折り返す</li>' +
-          '<li>1マスごとに <code>resolveBattlesAt()</code>。強さは <code>battlePower()</code> ＝ 兵隊＋武器＋防具。奪う処理は <code>stealOne()</code> が名産品と領土で共通</li></ul>' +
+          '<li>1マスごとに <code>resolveBattlesAt()</code>。強さは <code>battlePower()</code> ＝ 兵隊＋武器＋防具。奪う処理は <code>stealOne()</code> が名産品と領土で共通</li>' +
+          '<li>ルールは何駅ぶんも一度に進めるので、<code>walkedPath()</code>（<code>src/game/walk.ts</code>）が前後の状態をくらべて<b>通った駅を割り出し</b>、<code>GameScene.playMove()</code> が1駅ずつ動かす。演出のためのデータは状態にも通信にも足していない。動いている間はボタンを出さず、CPU も着くまで待つ</li></ul>' +
           '<p>地図は「マスの列」ではなく、県どうしを線で結んだ<b>グラフ</b>です。</p>' +
           '<pre><code>{ "id": 13, "name": "東京都", "x": 650, "y": 350,\n  "neighbors": [11, 12, 14, 19],\n  "products": [ {"name": "…", "price": 400}, … ] }</code></pre>' +
           '<p>つながりは両方の県に書いてあり、画面の線は id の小さい側から1回だけ引きます。<code>x, y</code> は見やすく並べた画面上の位置です。</p>',
@@ -210,7 +211,8 @@
           '<li>地図は <code>GameScene.createBoard()</code> が <code>RenderTexture</code> に描き、元の部品は捨てる。WebGL がリセットされたら描き直す</li>' +
           '<li>地図とコマは拡大・移動するカメラ、文字とボタンは動かないカメラがうつす。拡大中だけ2倍こまかい絵に切りかえる（計算は <code>boardView.ts</code>）</li>' +
           '<li>パネルは <code>actionUIKey()</code> の「中身のしるし」が前と同じなら触らない。CPU の番を待つ間は作り直しが起きない</li>' +
-          '<li>音は未使用なので、音のしくみ自体を作らない（<code>main.ts</code> の <code>noAudio</code>）</li></ul>',
+          '<li>音のファイルはなく、<code>src/ui/music.ts</code> の楽譜から Web Audio でその場で作る。最初のクリックで鳴り始め、音量はブラウザに覚える</li>' +
+          '<li>名産品92種類の絵は <code>src/ui/productArt.ts</code> の SVG。使う大きさごとに1枚の画像にまとめてから使うので、小さくてもつぶれにくい</li></ul>',
       },
       {
         title: '確かめ方：自動テスト',

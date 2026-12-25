@@ -27,7 +27,8 @@
     nodes: [
       ['user', -18, -4, '🧑 遊ぶ人', C.me],
       ['ls', -18, 4, '💾 ブラウザの保存\nlocalStorage', C.data],
-      ['html', -6, -4, '🪟 6つの画面\nsection', C.third],
+      ['html', -6, -4, '🪟 7つの画面\nsection', C.third],
+      ['iq', -6, -12, '🧠 IQテスト\niq-test.js', C.good],
       ['state', -6, 4, '📦 ゲームの状態\nwindow.gameState', C.gold],
       ['learn', 6, -12, '📖 ラーニング\nanswerQuestion', C.good],
       ['battle', 6, -4, '⚔️ 日本統一バトル\nstartConquestBattle', C.good],
@@ -44,6 +45,8 @@
       ['toBattle', 'html', 'battle', '攻める・答える', C.third],
       ['toGacha', 'html', 'gacha', '引く', C.third],
       ['toChars', 'html', 'chars', '選ぶ', C.third],
+      ['toIq', 'html', 'iq', '開く・答える', C.third],
+      ['iqGot', 'iq', 'state', '正解の数', C.good, 6],
       ['load', 'data', 'bank', '全部の問題', C.data],
       ['qL', 'bank', 'learn', '学年・教科別', C.data],
       ['qB', 'bank', 'battle', 'ランダムに1問', C.data],
@@ -67,13 +70,13 @@
         html:
           '<p>ブラウザだけで動くクイズゲームです。ボタンを押すと担当の処理が<b>1つの箱(状態)を書き換え</b>、画面を描き直します。</p>' +
           '<table><tr><th>まとまり</th><th>中身</th></tr>' +
-          '<tr><td>🟢 処理</td><td>ラーニング・ガチャ・育成・バトル</td></tr>' +
+          '<tr><td>🟢 処理</td><td>ラーニング・IQテスト・ガチャ・育成・バトル</td></tr>' +
           '<tr><td>🟡 状態</td><td>コイン・キャラ・領土など全部</td></tr>' +
           '<tr><td>🔵🟠 共通</td><td>問題と、4択の道具</td></tr></table>' +
           '<p>次のステップから、<b>白い荷物</b>が処理の順に運ばれます。</p>',
         detail:
           '<p>このページは、いちばん新しい版 <code>sodatemon-magna.html</code> の説明です。素の JavaScript だけで、ライブラリもビルドも使いません。</p>' +
-          '<ul><li><b>画面</b>: ラーニング・ガチャ・編成・バトル・キャラ・オプションの6つの <code>&lt;div class="section"&gt;</code>。<code>showSection()</code> が <code>active</code> を付け替えて1つだけ見せる</li>' +
+          '<ul><li><b>画面</b>: ラーニング・IQテスト・ガチャ・編成・バトル・キャラ・オプションの7つの <code>&lt;div class="section"&gt;</code>。<code>showSection()</code> が <code>active</code> を付け替えて1つだけ見せる</li>' +
           '<li><b>関数</b>: <code>window.answerQuestion = function…</code> の形。HTML の <code>onclick</code> から直接呼ぶため</li>' +
           '<li><b>描き直し</b>: <code>updateStats()</code>(上の数字)、<code>updateCharacterDisplay()</code>、<code>updateCompositionDisplay()</code>、<code>updateConquestMapDisplay()</code> など、場所ごとの関数</li>' +
           '<li><b>表</b>: 領土 <code>TERRITORIES</code>(38)、勢力 <code>WARLORDS</code>(24)、ガチャのキャラ表、<code>BATTLE_RULES</code> は本体に直接書いてある</li></ul>' +
@@ -184,6 +187,23 @@
           '<li>保存の名前は版ごとに違うので、同じブラウザでも版をまたいで共有されない</li></ul>',
       },
       {
+        title: 'IQテスト：問題をプログラムで作る',
+        run: ['click', 'toIq', 'iqGot', 'draw', 'see'],
+        html:
+          '<ol><li>500問のうち400問(数・図・論理)は<b>プログラムが作り</b>、言葉の100問は手で書く</li>' +
+          '<li>図は画像ファイルではなく「形・向き・数」のデータ。表示のときに絵(SVG)にする</li>' +
+          '<li>本番は、4分野から20問。<b>まだ出ていない問題</b>と、まだ選んでいない種類を先にする</li>' +
+          '<li>正解の数だけを本体に知らせ、本体がコインと XP を足す</li></ol>',
+        detail:
+          '<ul><li><code>mountIqTest(場所, { onCorrect })</code>: 画面は全部この中で作る。本体は置き場所と、ごほうびの足し方だけを渡す</li>' +
+          '<li>点数 <code>iqScore()</code>: むずかしさ(1〜3)を重みにして <code>70 + 70 × 取れた重み ÷ 全部の重み</code>。検査として統計を取ったものではなく、<b>遊びのめやす</b></li>' +
+          '<li>残り時間は「終わる時刻」から毎回計算する。画面を裏に回していても、のびない</li>' +
+          '<li>記録は <code>sodatemon_iq_v1</code>。本体のセーブとは別で、終わるたびに自動で保存</li>' +
+          '<li>問題の作り直しは <code>node tools/make-iq-questions.mjs</code>。同じ種(たね)の乱数を使うので、何度作っても同じ500問になる</li>' +
+          '<li>テストは、作ったときとは<b>別の解き方</b>で図・数・論理の問題を解き直し、答えが1つだけかを確かめる。言葉の問題は人が読んで確かめる</li></ul>' +
+          '<p class="gg-files">📄 <code>js/iq-test.js</code>、<code>js/iq-figure.js</code>、<code>data/questions-iq.js</code>、<code>tools/</code></p>',
+      },
+      {
         title: '12個の HTML と、共通ファイル',
         nodes: ['data', 'bank', 'quiz', 'explain'],
         links: ['load', 'wrong'],
@@ -225,13 +245,14 @@
         html:
           '<table><tr><th>場所</th><th>中身</th></tr>' +
           '<tr><td><code>sodatemon-magna.html</code></td><td>ゲーム本体(画面・処理・領土の表)</td></tr>' +
-          '<tr><td><code>data/</code></td><td>問題9ファイルと、仕分けの <code>questions.js</code></td></tr>' +
+          '<tr><td><code>data/</code></td><td>問題9ファイルと、仕分けの <code>questions.js</code>。IQテストの問題は <code>questions-iq.js</code></td></tr>' +
+          '<tr><td><code>tools/</code></td><td>IQテストの問題を作るプログラム</td></tr>' +
           '<tr><td><code>js/</code>・<code>css/</code></td><td>共通の処理と見た目</td></tr>' +
           '<tr><td><code>tests/</code></td><td>自動テスト</td></tr></table>' +
           '<p>HTML をダブルクリックするか、<code>ひとりで遊ぶ.bat</code>。HTML だけを別の場所へ移すと、<code>data</code> や <code>js</code> が読めず動きません。</p>',
         detail:
           '<ul><li><code>serve.mjs</code>: 画面を配るだけの小さなサーバー(Node だけで動く)。ひとり用は <code>localhost:5100</code>、<code>--lan</code> はポート80(使用中なら5100)で同じ Wi-Fi にも配る。対戦はしない。保存はそれぞれの端末の中</li>' +
-          '<li>読み込む順: 問題9ファイル → <code>questions.js</code> → <code>explain.js</code> → <code>legacy-names.js</code> → <code>quiz-menu.js</code> → 本体</li>' +
+          '<li>読み込む順: 問題9ファイル → <code>questions.js</code> → <code>explain.js</code> → <code>legacy-names.js</code> → <code>quiz-menu.js</code> → IQテストの3ファイル → 本体</li>' +
           '<li>見た目の共通部分は <code>css/menu-game.css</code>。文字の形(Google Fonts)だけネットから読む</li>' +
           '<li>バトルの強さを変えるときは、本体の <code>BATTLE_RULES</code> を直す</li></ul>',
       },

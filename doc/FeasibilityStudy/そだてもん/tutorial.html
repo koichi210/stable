@@ -21,6 +21,7 @@
   var SC = [-28, 0, -26];    // 画面の見方
   var QZ = [0, 0, 26];       // ラーニング（クイズ）
   var RW = [28, 0, 26];      // 正解のごほうび
+  var IQ = [0, 0, 52];       // IQテスト
   var GA = [28, 0, 0];       // ガチャ
   var CH = [56, 0, 0];       // キャラを育てる
   var AW = [28, 0, -26];     // 覚醒
@@ -143,12 +144,12 @@
       ui('ui-xp', 416, 110, 250, 64, '#fffdf6', '⭐ XP 0');
       ui('ui-lv', 683, 110, 250, 64, '#fffdf6', '📚 レベル Lv1');
       ui('ui-cost', 951, 110, 250, 64, '#fffdf6', '編成コスト 0/10');
-      var MENU = ['ラーニング', 'ガチャ', '編成', 'バトル', 'キャラ', 'オプション'];
+      var MENU = ['ラーニング', 'IQテスト', 'ガチャ', '編成', 'バトル', 'キャラ', 'オプション'];
       MENU.forEach(function (m, i) {
-        ui('ui-m' + i, 105 + i * 178, 190, 168, 44, i === 0 ? ACCENT : '#fffdf6', m, [0, 0.55, 0], 0.26);
+        ui('ui-m' + i, 94 + i * 152, 190, 144, 44, i === 0 ? ACCENT : '#fffdf6', m, [0, 0.55, 0], 0.26);
       });
       ui('ui-body', 550, 520, 1060, 440, '#fffdf6', 'えらんだメニューの画面\n（さいしょは ラーニング）', [0, 0.7, 0], 0.34);
-      g.label('いちばん上：自分の数字　その下：メニュー6つ', [SC[0], 0.4, SC[2] - 4.7], { parent: 'sc', id: 'sc-title', size: 0.34, color: '#ffffff', bg: '#000000aa' });
+      g.label('いちばん上：自分の数字　その下：メニュー7つ', [SC[0], 0.4, SC[2] - 4.7], { parent: 'sc', id: 'sc-title', size: 0.34, color: '#ffffff', bg: '#000000aa' });
 
       // ======================= ラーニング（QZ） =======================
       g.group('qz', {});
@@ -166,6 +167,29 @@
       g.box({ parent: 'qz', id: 'qz-next', size: [6.6, 0.25, 0.6], pos: P(QZ, [0, 0.13, 1.9]), color: ACCENT, edges: false });
       g.label('次の問題へ', P(QZ, [0, 0.55, 1.9]), { parent: 'qz', id: 'qz-next-l', size: 0.3, bg: '#000000aa' });
       g.label('4つから1つえらんでね', P(QZ, [0, 3.4, -2.2]), { parent: 'qz', id: 'qz-msg', size: 0.36, bg: '#000000aa', color: '#bff5d9' });
+
+      // ======================= IQテスト（IQ） =======================
+      g.group('iq', {});
+      g.plate({ parent: 'iq', size: [8.6, 7.4], pos: P(IQ, [0, 0.01, 0.2]), color: '#cfc6a8', opacity: 1 });
+      // n個の形（丸・三角・四角）を1マスにならべる。left は、そのマスのまんなか
+      function shapes(id, center, kind, n) {
+        for (var i = 0; i < n; i++) g.cylinder({ parent: 'iq', id: id + '-' + i, radius: 0.17, height: 0.14, segments: [28, 3, 4][kind],
+          pos: P(center, [(i - (n - 1) / 2) * 0.36, 0.2, 0]), color: ['#4da3ff', '#ff9f43', '#5ec27a'][kind] });
+      }
+      for (var ir = 0; ir < 3; ir++) for (var ic = 0; ic < 3; ic++) {
+        var ip = P(IQ, [(ic - 1) * 1.4, 0, -2.2 + ir * 1.4]);
+        g.box({ parent: 'iq', id: 'iq-b' + ir + ic, size: [1.25, 0.12, 1.25], pos: P(ip, [0, 0.07, 0]), color: PAPER });
+        if (ir < 2 || ic < 2) shapes('iq-s' + ir + ic, ip, ir, ic + 1);
+      }
+      g.label('？', P(IQ, [1.4, 0.6, 0.6]), { parent: 'iq', id: 'iq-q', size: 0.7, color: ACCENT });
+      shapes('iq-ans', P(IQ, [1.4, 0, 0.6]), 2, 3);
+      [[2, 2], [0, 3], [2, 3], [1, 3]].forEach(function (a, i) {
+        var cp = P(IQ, [-2.7 + i * 1.8, 0, 2.7]);
+        g.box({ parent: 'iq', id: 'iq-c' + i, size: [1.5, 0.12, 1.0], pos: P(cp, [0, 0.07, 0]), color: '#fffdf6' });
+        shapes('iq-cs' + i, cp, a[0], a[1]);
+        g.label(['ア', 'イ', 'ウ', 'エ'][i], P(cp, [0, 0.25, 0.85]), { parent: 'iq', id: 'iq-cl' + i, size: 0.3, bg: '#000000aa' });
+      });
+      g.label('？に入るのはどれ？', P(IQ, [0, 1.0, -3.6]), { parent: 'iq', id: 'iq-msg', size: 0.36, bg: '#000000aa', color: '#bff5d9' });
 
       // ======================= 正解のごほうび（RW） =======================
       g.group('rw', {});
@@ -330,7 +354,7 @@
           '<p>開くと、こんな画面になるよ。</p>' +
           '<table><tr><th>場所</th><th>なにがある？</th></tr>' +
           '<tr><td>いちばん上</td><td>💰 <b>コイン</b>（最初は5000）、⭐ <b>XP</b>、📚 <b>レベル</b>。右はしは ⚔️ <b>編成コスト</b>（使っている分／上限）</td></tr>' +
-          '<tr><td>その下</td><td>メニューが6つ：<b>ラーニング・ガチャ・編成・バトル・キャラ・オプション</b></td></tr>' +
+          '<tr><td>その下</td><td>メニューが7つ：<b>ラーニング・IQテスト・ガチャ・編成・バトル・キャラ・オプション</b></td></tr>' +
           '<tr><td>下の広いところ</td><td>えらんだメニューの中身。さいしょは <b>ラーニング</b></td></tr></table>' +
           '<p>メニューのボタンを押すと、下の画面が切り替わるよ。上の <b>🎓 チュートリアル</b> を押すと、このページが開く。</p>',
         camera: { pos: [SC[0], 13, SC[2] + 8.5], target: [SC[0], 0, SC[2] + 0.6] },
@@ -397,6 +421,30 @@
           setLbl(g, 'rw-msg', n === 0 ? 'まだ0問' : n + '問正解 → コイン+' + n * 10 + '・XP+' + xp + '・キャラLv+' + n, { size: 0.34, color: '#bff5d9', bg: '#000000aa' });
           g.get('rw-char').position.y = (k < 0.4 && n > 0 && n <= 10 && t < 10.4) ? Math.sin(k / 0.4 * Math.PI) * 0.3 : 0;
           g.pulse('rw-ok', t, 0.08);
+        },
+      },
+      {
+        title: 'IQテスト：頭のたいそう',
+        html:
+          '<p>メニューの <b>IQテスト</b> は、<b>数・図形・言葉・論理</b> の4つの力をためすところ。問題は全部で <b>500問</b>、13種類あるよ。</p>' +
+          '<table><tr><th></th><th>どんなもの？</th></tr>' +
+          '<tr><td>🧠 本番</td><td><b>20問・15分</b>。終わると点数（70〜140）と、分野ごとの正解数、答え合わせが出る</td></tr>' +
+          '<tr><td>✏️ れんしゅう</td><td>種類をえらんで1問ずつ。すぐに答えと説明が出る。時間は気にしなくてOK</td></tr></table>' +
+          '<ul><li>むずかしい問題ほど、点数が大きい。分からないときは <b>わからない（次へ）</b></li>' +
+          '<li>ごほうびはラーニングと同じで、正解1問ごとに <b>コイン+10・XP+2</b>。本番は、終わったときにまとめてもらえる</li>' +
+          '<li>記録は自動で残る。<b>本番のとちゅうで「やめる」</b> と、そこまでの答えは消えるよ</li></ul>' +
+          '<div class="gg-note">点数は、このゲームで遊ぶための <b>めやす</b>。病院や学校で受ける本当のIQ検査の数字とはちがうよ。図の問題は、このページ用に作った例。よこの列で形が同じ、右へ行くほど1こずつふえているね。</div>',
+        camera: { pos: [IQ[0], 9.5, IQ[2] + 7.5], target: [IQ[0], 0, IQ[2] + 0.3] },
+        focus: ['iq'],
+        enter: function () { shown = {}; },
+        update: function (g, t) {
+          var k = t % 9, ok = k > 4.5;
+          for (var r = 0; r < 3; r++) for (var c = 0; c < 3; c++) g.setColor('iq-b' + r + c, k > 1.2 && k < 4.5 && r === Math.min(2, Math.floor((k - 1.2) / 1.1)) ? '#ffe7a8' : PAPER);
+          g.setColor('iq-c2', ok ? '#5ee6a8' : '#fffdf6');
+          g.get('iq-q').visible = !ok;
+          for (var i = 0; i < 3; i++) g.get('iq-ans-' + i).visible = ok;
+          setLbl(g, 'iq-msg', k < 1.2 ? '？に入るのはどれ？' : !ok ? 'よこに見ると… 同じ形が 1こ → 2こ → 3こ' : '⭕ 答えは「ウ」！ 四角が3こ', { size: 0.36, bg: '#000000aa', color: '#bff5d9' });
+          if (ok) g.pulse('iq-c2', t, 0.05);
         },
       },
       {
@@ -629,7 +677,7 @@
         title: 'まとめ',
         html:
           '<ol><li><b>sodatemon-magna.html</b> をダブルクリックして始める</li>' +
-          '<li><b>ラーニング</b> で学年と教科をえらんで、4択クイズに答える（正解でコイン+10・XP+2）</li>' +
+          '<li><b>ラーニング</b> で学年と教科をえらんで、4択クイズに答える（正解でコイン+10・XP+2）。<b>IQテスト</b> でも同じごほうび</li>' +
           '<li><b>ガチャ</b>（キャラ1回200コイン）でキャラを集める</li>' +
           '<li>「使用キャラを選択」で1人えらぶと、正解のたびに <b>Lv+1</b></li>' +
           '<li>同じキャラが2体そろったら <b>覚醒</b>（最大Lv+20）か <b>合成</b>（兵数+20000）。育てたキャラは <b>編成</b> へ</li>' +
