@@ -22,7 +22,7 @@
 <body>
 <script>
 (function () {
-  var FW = 832, FH = 612;
+  var FW = 832, FH = 632;
   var DUMMY = '※ 写っているファイルとページは、すべてデモ用に作ったダミーです。';
   var FIG = '※ ファイルの中身を並べて描いた図です。';
 
@@ -55,8 +55,8 @@
   var F = { words: 'textBox_DeleteString', dir: 'textBox_Directory', pat: 'textBox_File', sub: 'checkBox_SubDirectory', cs: 'checkBox_CaseSensitive', line: 'checkBox_DeleteLine', res: 'textBlock_Result' };
   var RUN = 'button_Execute', SRC = 'textBox_Source', DST = 'textBox_Dest';
   var T = { path: 'textBox_ReferencePath', common: 'textBox_SearchCommonWord', words: 'textBox_SearchWordList', res: 'textBox_SearchResultList', first: 'checkBox_FirstWordOnly', cs: 'checkBox_OrdinalCase', width: 'checkBox_IgnoreWidth' };
-  var H = { src: 'textBox_SourceList', dst: 'textBox_DestList', word: 'textBox_SearchWord', num: 'textBox_TrimLineNum', first: 'checkBox_FirstWordOnly', cs: 'checkBox_OrdinalCase', bar: 'progressBar_Fetch' };
-  var LIST = 'comboBox_LoadSetting', SAVE = 'button_SaveSetting', URL = 'http://127.0.0.1:18432/';
+  var H = { src: 'textBox_SourceList', dst: 'textBox_DestList', word: 'textBox_SearchWord', num: 'textBox_TrimLineNum', first: 'checkBox_FirstWordOnly', cs: 'checkBox_OrdinalCase' };
+  var OK = 'd:確定して書き換える', LIST = 'comboBox_LoadSetting', SAVE = 'button_SaveSetting', URL = 'http://127.0.0.1:18432/';
 
   // ================= 台本 =================
   var S = {};
@@ -71,13 +71,16 @@
     d.chapter('ファイル加工'); sc(d, 'f-ready');
     d.cap('「ファイル加工」は、フォルダの中のファイルから、決めた文字をまとめて消します。\n消したい文字と、対象のフォルダを入れて「実行」。');
     mark(d, F.words, '消したい文字', 3600); d.wait(3800); mark(d, [F.dir, F.sub], '対象のファイル', 3200); d.wait(2600);
-    tap(d, RUN); sc(d, 'f-done');
-    d.cap('4個のファイルを調べて、消す文字があった3個を書き換えました。\nファイルは上書きされるので、大事なものは先にコピーしておきます。');
+    tap(d, RUN); sc(d, 'f-confirm');
+    d.cap('書き換える前に、確認の画面が出ます。\nどのファイルの、どの行が、どう変わるかを見てから確定します。');
+    mark(d, ['d:#listBox_Files', 'd:#dataGrid_Lines'], '変わる内容', 4200); d.wait(6200); tap(d, OK); sc(d, 'f-done');
+    d.cap('4個のファイルを調べて、消す文字があった3個を書き換えました。\nバックアップは作らないので、大事なものは先にコピーしておきます。');
     mark(d, F.res, '結果', 4600); d.wait(7600);
 
     d.chapter('データ加工'); tap(d, 'tab:データ加工'); sc(d, 'd-dup-ready');
     d.cap('「データ加工」は、貼り付けた文字をその場で整えます。\n同じ行を1つにまとめるのが「重複を削除」です。');
     mark(d, SRC, '貼り付けた文字', 3400); d.wait(4600); tap(d, RUN); sc(d, 'd-dup-done'); mark(d, DST, '重複が消えた', 3600); d.wait(3800);
+    sc(d, 'd-chk-done'); d.cap('「重複を確認」なら、2回以上ある行と、その件数が分かります。'); mark(d, DST, '件数付き', 3600); d.wait(5000);
     sc(d, 'w-all-done'); d.cap('全角の数字・英字・スペースを、半角にそろえることもできます。'); mark(d, [SRC, DST], '', 3600); d.wait(5600);
 
     d.chapter('ファイル抽出'); tap(d, 'tab:ファイル抽出'); sc(d, 'r-words');
@@ -87,11 +90,11 @@
 
     d.chapter('HTML抽出'); tap(d, 'tab:HTML抽出'); sc(d, 'h-ready');
     d.cap('「HTML抽出」は、Web ページの HTML を取ってきて、決めた文字を含む行を抜き出します。\nURL は何件でも並べられます。');
-    mark(d, H.src, 'ページの URL', 3400); d.wait(5600); tap(d, RUN); sc(d, 'h-busy'); mark(d, H.bar, '進み具合', 1800); d.wait(2200);
+    mark(d, H.src, 'ページの URL', 3400); d.wait(5600); tap(d, RUN); sc(d, 'h-busy'); mark(d, RUN, '取得中', 1800); d.wait(2200);
     sc(d, 'h-done'); d.cap('URL ごとに、見つかった行が並びました。'); mark(d, H.dst, '抜き出した行', 3800); d.wait(5000);
 
-    d.chapter('設定の保存'); sc(d, 's-html');
-    d.cap('ファイル抽出と HTML抽出は、入れた条件を「設定保存」で取っておいて、あとで一覧から選んで戻せます。');
+    d.chapter('設定の保存'); sc(d, 's-list');
+    d.cap('4つのタブに入れた条件は、下の「設定保存」でまとめて取っておいて、あとで一覧から選んで戻せます。');
     mark(d, [LIST, SAVE], '設定の一覧と保存', 4600); d.wait(7200);
 
     d.chapter('おわり');
@@ -117,8 +120,14 @@
     to(d, F.sub, 700); mark(d, F.sub, '', 3600); d.wait(5600); out(d);
 
     d.chapter('実行');
-    d.cap('「実行」を押します。確認の画面は出ず、すぐに上書きします。\nバックアップは作らないので、大事なファイルは先にコピーしておきます。');
-    to(d, RUN, 1000); mark(d, RUN, '', 3600); d.wait(7000); d.click(); sc(d, 'f-done');
+    d.cap('「実行」を押します。この時点では、まだ何も書き換えません。');
+    to(d, RUN, 1000); mark(d, RUN, '', 2800); d.wait(4200); d.click(); sc(d, 'f-confirm');
+
+    d.chapter('確認して確定');
+    d.cap('確認の画面が出ます。左は、変わるファイルの一覧。\n右は、選んだファイルの「元データ」と「処理後データ」です。');
+    mark(d, 'd:#listBox_Files', '変わるファイル', 4200); mark(d, 'd:#dataGrid_Lines', '行ごとの前と後', 4200); d.wait(8200);
+    d.cap('問題なければ「確定して書き換える」。「キャンセル」なら、何も変わりません。\nバックアップは作らないので、ここでよく確認します。');
+    mark(d, [OK, 'd:キャンセル'], '', 4000); d.wait(6800); tap(d, OK); sc(d, 'f-done');
     d.cap('「4 個中 3 個のファイルを書き換えました」。\n対象になったのが4個、消す文字があって書き換えたのが3個です。');
     zoom(d, F.res); mark(d, F.res, '4個のうち3個', 4600); d.wait(7200); out(d);
 
@@ -136,8 +145,10 @@
     say(d, DUMMY + '\n今度は、ログのファイルから「debug」を含む行を消します。文字だけでなく、行ごとです。');
     d.cap('「行を削除」にチェックを入れます。');
     tap(d, F.line); sc(d, 'l-ready', 120); zoom(d, [F.cs, F.line]); mark(d, F.line, '行ごと消す', 3200); d.wait(4400); out(d);
-    d.cap('「実行」を押すと、フォルダの中の .log ファイル2個が書き換わりました。');
-    tap(d, RUN); sc(d, 'l-done'); mark(d, F.res, '', 3600); d.wait(5400);
+    d.cap('「実行」を押すと確認の画面が出ます。消える行は、「処理後データ」が空になります。');
+    tap(d, RUN); sc(d, 'l-confirm'); mark(d, 'd:#dataGrid_Lines', '', 4200); d.wait(6600);
+    d.cap('確定すると、フォルダの中の .log ファイル2個が書き換わりました。');
+    tap(d, OK); sc(d, 'l-done'); mark(d, F.res, '', 3600); d.wait(5400);
     sc(d, 'fig-log1', 400);
     d.cap(FIG + '\n「debug」を含む行が、空行になりました。行は詰めないので、ほかの行の位置は変わりません。');
     mark(d, ['q-2', 'q-4'], '', 4600); d.wait(9000);
@@ -151,8 +162,9 @@
     d.chapter('サブフォルダを外す');
     d.cap('「サブディレクトリも対象」を外すと、選んだフォルダの直下だけになります。');
     tap(d, F.sub); sc(d, 'l-case-nosub', 120); mark(d, F.sub, '直下だけ', 3200); d.wait(4800);
-    d.cap('実行すると「1 個中 1 個」。\n中のフォルダ(old)のログは、対象から外れました。');
-    tap(d, RUN); sc(d, 'l-case-done'); mark(d, F.res, '', 3600); d.wait(6200);
+    d.cap('実行すると、確認の画面に出るファイルは1個だけです。');
+    tap(d, RUN); sc(d, 'l-case-confirm'); mark(d, 'd:#listBox_Files', '', 3400); d.wait(4800); tap(d, OK); sc(d, 'l-case-done');
+    d.cap('確定すると「1 個中 1 個」。\n中のフォルダ(old)のログは、対象から外れました。'); mark(d, F.res, '', 3600); d.wait(6200);
     sc(d, 'fig-log2', 400);
     d.cap(FIG + '\n今度は、小文字の「debug」の行だけが空行になりました。「DEBUG」の行は残っています。');
     mark(d, 'q-4', '', 4200); mark(d, 'q-2', '', 4200); d.wait(8200);
@@ -166,20 +178,27 @@
   S.dup = function (d) {
     d.chapter('貼り付ける'); sc(d, 'd-empty'); begin(d);
     say(d, DUMMY + '\n「データ加工」は、ファイルではなく、貼り付けた文字を整えるタブです。');
-    d.cap('「変更前データ」に、整えたい文字を貼り付けます。1行を1件として扱います。');
+    d.cap('「元データ」に、整えたい文字を貼り付けます。1行を1件として扱います。');
     tap(d, SRC); d.key('Ctrl+V'); sc(d, 'd-src'); mark(d, SRC, '7行(空行を含む)', 4000); d.wait(6200);
 
     d.chapter('重複を削除');
     d.cap('「重複を削除」を選びます。');
     tap(d, 'radioButton_DeleteDuplicate'); sc(d, 'd-dup-ready', 120); mark(d, 'radioButton_DeleteDuplicate', '', 2600); d.wait(3200);
-    d.cap('「実行」を押すと、「変更後データ」に結果が出ます。');
+    d.cap('「実行」を押すと、「処理後データ」に結果が出ます。');
     tap(d, RUN); sc(d, 'd-dup-done'); mark(d, DST, '4行になった', 4000); d.wait(5200);
     say(d, '2回あった「りんご」と「みかん」は、最初の1行だけが残りました。並び順はそのままで、空行は取り除かれます。');
+
+    d.chapter('重複を確認');
+    d.cap('どの行が重複しているか知りたいときは、「重複を確認」を選びます。');
+    tap(d, 'radioButton_CheckDuplicate'); sc(d, 'd-chk-ready', 120); mark(d, 'radioButton_CheckDuplicate', '', 2600); d.wait(3400);
+    tap(d, RUN); sc(d, 'd-chk-done');
+    d.cap('2回以上ある行だけが、件数を付けて並びます。下には、重複している行の種類の数が出ます。');
+    mark(d, DST, '件数と行', 4200); mark(d, 'textBlock_Result', '', 4200); d.wait(7000);
 
     d.chapter('結果を使う');
     say(d, '結果はクリップボードにも入るので、そのまま Excel やメモ帳に貼り付けられます。', 1500);
     to(d, DST); d.wait(1500);
-    d.cap('「変更前データ」にファイルをドラッグ&ドロップすると、中身ではなく、ファイルのパスが1行ずつ入ります。\nファイルの一覧を作るときに使えます。');
+    d.cap('「元データ」にファイルをドラッグ&ドロップすると、中身ではなく、ファイルのパスが1行ずつ入ります。\nファイルの一覧を作るときに使えます。');
     mark(d, SRC, 'ドロップするとパスが入る', 4400); d.wait(8600);
   };
 
@@ -285,8 +304,8 @@
 
     d.chapter('取得する');
     tap(d, RUN); sc(d, 'h-busy');
-    d.cap('「実行」を押すと、上から順に取りに行きます。\nタイトルに何件目か、下のバーに進み具合が出ます。ボタンは「取得中...」になり、二重には押せません。');
-    mark(d, H.bar, '進み具合', 4400); mark(d, RUN, '', 4400); d.wait(9000);
+    d.cap('「実行」を押すと、上から順に取りに行きます。\nタイトルに何件目かが出ます。ボタンは「取得中...」になり、二重には押せません。');
+    mark(d, RUN, '二重に押せない', 4400); d.wait(8600);
     sc(d, 'h-done', 350);
     d.cap('終わると、URL ごとに「◆」の見出しが付いて、結果が並びます。クリップボードにもコピーされます。');
     mark(d, H.dst, '取得値', 3400); d.wait(4600); zoom(d, ['t:◆' + URL + 'fruits.html', 't:<td class="price">120円</td>'], 420);
@@ -311,33 +330,32 @@
   // ---------- 設定 ----------
   S.settings = function (d) {
     d.chapter('保存する'); sc(d, 's-ready'); begin(d);
-    say(d, DUMMY + '\nファイル抽出と HTML抽出のタブは、入れた条件をファイルに取っておけます。\nいまの条件を保存してみます。');
-    d.cap('「設定保存」を押します。');
+    say(d, DUMMY + '\n4つのタブに入れた条件は、まとめて1つのファイルに取っておけます。\nいまの条件を保存してみます。');
+    d.cap('どのタブにいても、下の「設定保存」を押します。');
     tap(d, SAVE); sc(d, 's-ask');
     d.cap('「現在の設定ファイルに保存しますか？」と出ます。\n「はい」なら、いまのファイルに上書き。「いいえ」なら、名前を付けて別に保存できます。');
     mark(d, 'dlg', '', 3800); d.wait(8200);
     tap(d, 'd:はい'); sc(d, 's-saved'); d.cap('「設定値を保存しました♪」と、保存した場所が出ます。'); mark(d, 'dlg', '', 3400); d.wait(5000);
     tap(d, 'd:OK'); sc(d, 's-restart');
-    say(d, '※ 名前を付けて保存する画面は、PC内のフォルダ名が写るので省略しています。\nここでは「USB機器」と「くだもの」を、別に用意しました。');
+    say(d, '※ 名前を付けて保存する画面は、PC内のフォルダ名が写るので省略しています。\nここでは「ログ調べ」と「下書き消し」を、別に用意しました。');
 
     d.chapter('選んで戻す');
     d.cap('一覧を開くと、保存した設定が並びます。');
     tap(d, LIST); sc(d, 's-list', 120); mark(d, 'dlg', '', 3000); d.wait(4200);
-    d.cap('「USB機器.json」を選びます。');
-    tap(d, 'd:USB機器.json'); sc(d, 's-usb');
-    d.cap('選んだだけで、共通ワード・検索ワード・チェックが、保存したときの内容に入れ替わりました。');
+    d.cap('「ログ調べ.json」を選びます。');
+    tap(d, 'd:ログ調べ.json'); sc(d, 's-picked');
+    d.cap('選んだだけで、共通ワードや検索ワードが、保存したときの内容に入れ替わりました。');
     mark(d, [T.common, T.width], '', 4000); mark(d, T.words, '', 4000); d.wait(7000);
-    say(d, 'ファイル抽出では、リファレンスファイルのパスと検索結果も、いっしょに保存されます。');
 
-    d.chapter('HTML抽出の設定'); tap(d, 'tab:HTML抽出'); sc(d, 's-html');
-    d.cap('HTML抽出の設定は、別に保存されています。\n保存するのは、検索文字・取得行数・大文字小文字の区別の3つです。');
-    mark(d, [H.word, H.num, H.cs], '保存する条件', 4400); d.wait(7600);
-    tap(d, LIST); sc(d, 's-html-list', 120); d.wait(900); tap(d, 'd:在庫を取る.json'); sc(d, 's-html-stock');
-    d.cap('「在庫を取る.json」を選ぶと、検索文字と行数が変わりました。\n取得元の URL は設定に入らないので、入れたまま残ります。');
-    mark(d, [H.word, H.num], '入れ替わった', 4200); mark(d, H.src, 'そのまま', 4200); d.wait(8400);
+    d.chapter('ほかのタブも'); tap(d, 'tab:ファイル加工'); sc(d, 's-picked-file');
+    d.cap('ファイル加工タブも、いっしょに入れ替わっています。\n消す文字・対象のフォルダ・チェックが保存されます。');
+    mark(d, [F.words, F.line], '', 4200); mark(d, [F.dir, F.sub], '', 4200); d.wait(7600);
+    tap(d, 'tab:HTML抽出'); sc(d, 's-picked-html');
+    d.cap('HTML抽出タブは、検索文字・取得行数・2つのチェックを保存します。\n取得元の URL と取得値は、毎回入れ替えるデータなので、保存しません。');
+    mark(d, [H.word, H.num, H.cs], '保存する条件', 4400); d.wait(8600);
 
     d.chapter('次に起動したとき'); sc(d, 's-restart');
-    say(d, '起動したときは、既定のファイル(TrimFileData.json・TrimHtmlData.json)の内容が入ります。いつも使う条件は、ここに保存しておくと便利です。');
+    say(d, '起動したときは、既定のファイル(FiddleAroundString.json)の内容が入ります。いつも使う条件は、ここに保存しておくと便利です。');
     say(d, '保存する場所は、タイトルバーの右クリックメニュー「データ保存先を変更」で変えられます。');
   };
 
@@ -348,14 +366,14 @@
     frame: { w: FW, h: FH, title: 'FiddleAroundString ― ダミーのファイルで動作' }, imgBase: 'demo-img/',
     features: [
       { id: 'overview', icon: '🎬', title: '全体紹介', desc: 'ファイル加工・データ加工・ファイル抽出・HTML抽出の4つのタブと、設定の保存を通しで見ます。', sec: 'まずは全体を見る', top: true, script: S.overview },
-      { id: 'file', icon: '🧹', title: 'ファイルから文字を消す', desc: '消したい文字とフォルダを決めて、たくさんのファイルをまとめて書き換えます。実行の前と後の中身も見られます。', sec: ONE, script: S.file },
+      { id: 'file', icon: '🧹', title: 'ファイルから文字を消す', desc: '消したい文字とフォルダを決めて、変わる内容を確認してから、たくさんのファイルをまとめて書き換えます。', sec: ONE, script: S.file },
       { id: 'line', icon: '✂️', title: '行ごと消す', desc: '「行を削除」「大文字小文字を区別」「サブディレクトリも対象」の違い。', sec: ONE, script: S.line },
-      { id: 'dup', icon: '🧾', title: '重複を削除', desc: '貼り付けた一覧の、同じ行を1つにまとめます。', sec: TWO, script: S.dup },
+      { id: 'dup', icon: '🧾', title: '重複を削除・確認', desc: '貼り付けた一覧の、同じ行を1つにまとめたり、件数を調べたりします。', sec: TWO, script: S.dup },
       { id: 'narrow', icon: '🔡', title: '全角を半角に変換', desc: '数字・英字・スペースのうち、選んだ種類だけを半角にします。', sec: TWO, script: S.narrow },
       { id: 'ref', icon: '🔎', title: 'ファイルから抜き出す', desc: '検索ワードを含む行だけを抜き出します。共通ワードでの絞り込みと、最初の1行だけの抽出も。', sec: THREE, script: S.ref },
       { id: 'width', icon: '🅰️', title: '表記のゆれに合わせて探す', desc: '全角と半角、大文字と小文字を区別するかどうかで、見つかる行がどう変わるか。', sec: THREE, script: S.width },
       { id: 'html', icon: '🌐', title: 'Web ページから抜き出す', desc: 'URL を並べて、HTML から目印の文字を含む行を取り出します。取れなかったときの動きも。', sec: THREE, script: S.html },
-      { id: 'settings', icon: '💾', title: '設定の保存と読み込み', desc: 'ファイル抽出と HTML抽出の条件を保存して、一覧から選んで戻します。', sec: FOUR, script: S.settings }
+      { id: 'settings', icon: '💾', title: '設定の保存と読み込み', desc: '4つのタブの条件をまとめて保存して、一覧から選んで戻します。', sec: FOUR, script: S.settings }
     ]
   });
 })();

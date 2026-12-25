@@ -18,13 +18,13 @@
   var C = GameGuide.colors;
   var GOLD = C.gold, GOOD = C.good, RED = C.enemy;
 
-  // 上の段(by=8)と下の段(by=0.3)に、実画面を6枚。番号は説明の順(タブの並びと同じ)
-  var TOP = 8, BOT = 0.3, X0 = 0, X1 = 10.6, X2 = 21.2;
-  var OVERVIEW = { pos: [10.6, 7.6, 30.5], target: [10.6, 7.3, 0] };
+  // 上の段(by=8)と下の段(by=0.3)に、実画面を4枚ずつ。番号は説明の順(タブの並びと同じ)
+  var TOP = 8, BOT = 0.3, X0 = 0, X1 = 10.6, X2 = 21.2, X3 = 31.8;
+  var OVERVIEW = { pos: [15.9, 7.8, 40], target: [15.9, 7.5, 0] };
   // パネルの置き場所(id, 画像, 中心x, 下端y)。ステップのカメラ計算が build より先なので、先に登録しておく
   var PLAN = [
-    ['p-file', 'file', X0, TOP], ['p-dup', 'data-dup', X1, TOP], ['p-w2n', 'data-w2n', X2, TOP],
-    ['p-ref', 'ref', X0, BOT], ['p-busy', 'html-busy', X1, BOT], ['p-html', 'html', X2, BOT],
+    ['p-file', 'file', X0, TOP], ['p-confirm', 'confirm', X1, TOP], ['p-dup', 'data-dup', X2, TOP], ['p-chk', 'data-chk', X3, TOP],
+    ['p-w2n', 'data-w2n', X0, BOT], ['p-ref', 'ref', X1, BOT], ['p-busy', 'html-busy', X2, BOT], ['p-html', 'html', X3, BOT],
   ];
   PLAN.forEach(function (p) { FAS.place(p[0], p[2], p[3]); });
 
@@ -43,12 +43,14 @@
       var topY = TOP + FAS.H + 0.6, botY = BOT + FAS.H + 0.55;
       var lab = { size: 0.42, color: '#fff' };
       g.label('① ファイル加工タブ', [X0, topY, 0.3], lab);
-      g.label('② データ加工タブ(重複を削除)', [X1, topY, 0.3], lab);
-      g.label('③ データ加工タブ(全角を半角に)', [X2, topY, 0.3], lab);
-      g.label('④ ファイル抽出タブ', [X0, botY, 0.3], lab);
-      g.label('⑤ HTML抽出タブ(取得中)', [X1, botY, 0.3], lab);
-      g.label('⑥ HTML抽出タブ(終わったところ)', [X2, botY, 0.3], lab);
-      g.arrow([X1 + 4.4, BOT + 3.2, 0.3], [X2 - 4.4, BOT + 3.2, 0.3], { color: GOLD, lift: 0.5, head: 0.22 });
+      g.label('② 書き換え内容の確認', [X1, topY, 0.3], lab);
+      g.label('③ データ加工タブ(重複を削除)', [X2, topY, 0.3], lab);
+      g.label('④ データ加工タブ(重複を確認)', [X3, topY, 0.3], lab);
+      g.label('⑤ データ加工タブ(全角を半角に)', [X0, botY, 0.3], lab);
+      g.label('⑥ ファイル抽出タブ', [X1, botY, 0.3], lab);
+      g.label('⑦ HTML抽出タブ(取得中)', [X2, botY, 0.3], lab);
+      g.label('⑧ HTML抽出タブ(終わったところ)', [X3, botY, 0.3], lab);
+      g.arrow([X2 + 4.4, BOT + 3.2, 0.3], [X3 - 4.4, BOT + 3.2, 0.3], { color: GOLD, lift: 0.5, head: 0.22 });
 
       // ファイル加工の実行前・実行後(ダミーのファイルの中身)。手順3でだけ見せる
       var MX = X0 - 8.4;
@@ -58,39 +60,46 @@
         [MX, TOP + 1.3, 0.3], { id: 'memo-after', size: 0.3, color: GOOD, bg: '#000000cc' });
       g.arrow([MX, TOP + 3.1, 0.3], [MX, TOP + 2.6, 0.3], { id: 'memo-arrow', color: GOLD, lift: 0, head: 0.2 });
 
-      // ステップごとに出す注目枠（ピクセルはスクショ上の座標）
-      FAS.hl(g, 'h-tabs', 'p-file', 6, 38, 276, 58);
-      FAS.hl(g, 'h-f-menu', 'p-file', 34, 90, 550, 448);
-      FAS.hl(g, 'h-f-opt', 'p-file', 46, 447, 194, 486, GOOD);
-      FAS.hl(g, 'h-f-target', 'p-file', 564, 88, 794, 158);
-      FAS.hl(g, 'h-f-run', 'p-file', 719, 495, 799, 523, RED);
-      FAS.hl(g, 'h-f-result', 'p-file', 16, 497, 300, 521, GOOD);
+      // ステップごとに出す注目枠（ピクセルはスクショ上の座標。撮影のときに実測した値）
+      FAS.hl(g, 'h-tabs', 'p-file', 4, 33, 279, 58);
+      FAS.hl(g, 'h-f-menu', 'p-file', 36, 90, 549, 429);
+      FAS.hl(g, 'h-f-opt', 'p-file', 46, 428, 196, 465, GOOD);
+      FAS.hl(g, 'h-f-target', 'p-file', 566, 89, 792, 157);
+      FAS.hl(g, 'h-f-run', 'p-file', 719, 477, 798, 504, RED);
+      FAS.hl(g, 'h-f-result', 'p-file', 20, 480, 300, 501, GOOD);
 
-      FAS.hl(g, 'h-d-radio', 'p-dup', 34, 94, 152, 117);
-      FAS.hl(g, 'h-d-src', 'p-dup', 265, 70, 510, 492);
-      FAS.hl(g, 'h-d-dst', 'p-dup', 541, 70, 797, 492, GOOD);
-      FAS.hl(g, 'h-d-run', 'p-dup', 709, 494, 797, 521, RED);
-      FAS.hl(g, 'h-w-opts', 'p-w2n', 34, 115, 167, 224);
-      FAS.hl(g, 'h-w-dst', 'p-w2n', 541, 70, 797, 492, GOOD);
+      FAS.hl(g, 'h-c-files', 'p-confirm', 46, 105, 270, 471);
+      FAS.hl(g, 'h-c-lines', 'p-confirm', 272, 105, 770, 471, GOOD);
+      FAS.hl(g, 'h-c-commit', 'p-confirm', 556, 477, 674, 500, RED);
+      FAS.hl(g, 'h-c-cancel', 'p-confirm', 686, 477, 768, 500);
 
-      FAS.hl(g, 'h-r-path', 'p-ref', 16, 68, 799, 94);
-      FAS.hl(g, 'h-r-common', 'p-ref', 26, 116, 604, 157, GOOD);
-      FAS.hl(g, 'h-r-checks', 'p-ref', 610, 112, 792, 177, GOOD);
-      FAS.hl(g, 'h-r-words', 'p-ref', 16, 188, 233, 451);
-      FAS.hl(g, 'h-r-result', 'p-ref', 250, 188, 799, 451, GOOD);
-      FAS.hl(g, 'h-r-run', 'p-ref', 718, 453, 799, 481, RED);
-      FAS.hl(g, 'h-r-prof', 'p-ref', 16, 486, 799, 516);
+      FAS.hl(g, 'h-d-radio', 'p-dup', 36, 97, 150, 116);
+      FAS.hl(g, 'h-d-src', 'p-dup', 264, 74, 509, 475);
+      FAS.hl(g, 'h-d-dst', 'p-dup', 540, 74, 798, 475, GOOD);
+      FAS.hl(g, 'h-d-run', 'p-dup', 719, 477, 798, 504, RED);
+      FAS.hl(g, 'h-k-radio', 'p-chk', 36, 118, 150, 137);
+      FAS.hl(g, 'h-k-dst', 'p-chk', 540, 74, 798, 475, GOOD);
+      FAS.hl(g, 'h-k-result', 'p-chk', 540, 480, 709, 501, GOOD);
+      FAS.hl(g, 'h-w-opts', 'p-w2n', 36, 139, 170, 242);
+      FAS.hl(g, 'h-w-dst', 'p-w2n', 540, 74, 798, 475, GOOD);
+
+      FAS.hl(g, 'h-r-path', 'p-ref', 16, 70, 799, 92);
+      FAS.hl(g, 'h-r-common', 'p-ref', 27, 118, 604, 156, GOOD);
+      FAS.hl(g, 'h-r-checks', 'p-ref', 609, 114, 790, 176, GOOD);
+      FAS.hl(g, 'h-r-words', 'p-ref', 17, 190, 233, 475);
+      FAS.hl(g, 'h-r-result', 'p-ref', 250, 190, 799, 475, GOOD);
+      FAS.hl(g, 'h-r-run', 'p-ref', 719, 477, 798, 504, RED);
+      FAS.hl(g, 'h-r-prof', 'p-ref', 17, 517, 799, 545);
 
       FAS.hl(g, 'h-b-title', 'p-busy', 0, 0, 300, 30, GOOD);
-      FAS.hl(g, 'h-b-btn', 'p-busy', 719, 393, 799, 442, RED);
-      FAS.hl(g, 'h-b-bar', 'p-busy', 16, 465, 799, 486, GOOD);
+      FAS.hl(g, 'h-b-btn', 'p-busy', 719, 477, 798, 504, RED);
 
-      FAS.hl(g, 'h-h-src', 'p-html', 16, 70, 329, 391);
-      FAS.hl(g, 'h-h-word', 'p-html', 16, 392, 329, 415);
-      FAS.hl(g, 'h-h-num', 'p-html', 356, 395, 526, 420);
-      FAS.hl(g, 'h-h-checks', 'p-html', 356, 424, 537, 465, GOOD);
-      FAS.hl(g, 'h-h-dst', 'p-html', 356, 70, 799, 391, GOOD);
-      FAS.hl(g, 'h-h-prof', 'p-html', 16, 486, 799, 516);
+      FAS.hl(g, 'h-h-src', 'p-html', 17, 72, 329, 438);
+      FAS.hl(g, 'h-h-word', 'p-html', 17, 440, 329, 463);
+      FAS.hl(g, 'h-h-num', 'p-html', 356, 441, 526, 463);
+      FAS.hl(g, 'h-h-checks', 'p-html', 356, 466, 560, 504, GOOD);
+      FAS.hl(g, 'h-h-dst', 'p-html', 356, 72, 799, 438, GOOD);
+      FAS.hl(g, 'h-h-prof', 'p-html', 17, 517, 799, 545);
     },
 
     steps: [
@@ -101,7 +110,7 @@
           '<p><b>FiddleAroundString</b> は、文字をいじる小さなツール4本を<b>1つのウィンドウのタブ</b>にまとめた Windows アプリ(WPF)です。タブの中身は、元のツールの画面をそのまま載せたものです。</p>' +
           '<table><tr><th>タブ</th><th>すること</th></tr>' +
           '<tr><td>ファイル加工</td><td>フォルダの中のファイルから、指定した文字(またはその文字を含む行)を消して上書きする</td></tr>' +
-          '<tr><td>データ加工</td><td>貼り付けた文字の重複行を消す / 全角の英数字・スペースを半角にする</td></tr>' +
+          '<tr><td>データ加工</td><td>貼り付けた文字の重複行を消す・調べる / 全角の英数字・スペースを半角にする</td></tr>' +
           '<tr><td>ファイル抽出</td><td>手元のテキストファイルから、検索ワードを含む行を抜き出す</td></tr>' +
           '<tr><td>HTML抽出</td><td>Web ページの HTML から、検索文字を含む行(とその後ろの行)を抜き出す</td></tr></table>' +
           '<p>写っているのは、このガイド用に作った<b>ダミーのフォルダ</b>(<code>P:\\memo</code> / <code>P:\\ref</code>)と、手元(<code>127.0.0.1</code>)で配った<b>ダミーのページ</b>だけです。ドラッグで回転、ホイールで拡大できます。</p>' +
@@ -141,28 +150,51 @@
           '<ul><li><b>ディレクトリ</b>: 対象のフォルダ(フォルダをドラッグ＆ドロップしても入る)</li>' +
           '<li><b>ファイル</b>: ファイル名のパターン。<code>*</code> や <code>?</code> が使える。空欄なら全部のファイル</li>' +
           '<li><b>サブディレクトリも対象</b>: 既定で ON。中のフォルダもたどる</li></ul>' +
-          '<p><b>実行</b>を押すと、対象のファイルごとに<b>文字コードを判定</b>して読み(BOM付き UTF-8 / UTF-16 はBOMで、BOMなしは「UTF-8として読めるか」で見て、読めなければ Shift_JIS)、消した結果を<b>同じ文字コード(BOMの有無も同じ)でそのまま上書き</b>します。左は、ダミーのファイルでの実行前と実行後です(<code>*.txt</code> ではない <code>readme.md</code> は触らない)。</p>' +
-          '<div class="gg-note">⚠ <b>バックアップは作りません</b>。大事なファイルは先にコピーしておいてください。消す文字が1つも無かったファイルは書き戻さないので、そのままです。</div>' +
-          '<p>終わると、実行ボタンの左に<b>「N 個中 M 個のファイルを書き換えました」</b>と出ます(N=対象になったファイル数、M=実際に書き換えた数。ダイアログは出ません)。画面は、ダミーの <code>*.txt</code> 3つのうち、消す文字があった2つを書き換えたところです。読み取り専用・他で使用中などで書けないファイルがあっても残りは続けて、「(K 個は書き込めませんでした)」を付け足します。</p>' +
+          '<p><b>実行</b>を押すと、対象のファイルごとに<b>文字コードを判定</b>して読み(BOM付き UTF-8 / UTF-16 はBOMで、BOMなしは「UTF-8として読めるか」で見て、読めなければ Shift_JIS)、消した結果を作ります。<b>この時点ではまだ書き換えません</b>(次の確認画面へ)。左は、ダミーのファイルでの実行前と実行後です(<code>*.txt</code> ではない <code>readme.md</code> は触らない)。</p>' +
           '<p>ディレクトリが空欄・見つからないときは、メッセージを出して何もしません。</p>' +
-          '<p class="gg-files">📄 <code>ToyingFileView.xaml.cs</code> の <code>Execute</code> / <code>DeleteStringFromFiles</code>、<code>ToyingFileLogic.cs</code> の <code>ValidateDirectory</code> / <code>GetTargetFiles</code> / <code>ReadAllTextDetect</code> / <code>WriteAllTextWith</code></p>',
+          '<p class="gg-files">📄 <code>ToyingFileView.xaml.cs</code> の <code>Execute</code> / <code>PlanChanges</code>、<code>ToyingFileLogic.cs</code> の <code>ValidateDirectory</code> / <code>GetTargetFiles</code> / <code>ReadAllTextDetect</code></p>',
       },
       {
-        title: '4. データ加工: 重複を削除',
+        title: '4. ファイル加工: 確認してから確定',
+        camera: FAS.cam('p-confirm', 408, 280, 10.4),
+        show: ['h-c-files', 'h-c-lines', 'h-c-commit', 'h-c-cancel'],
+        html:
+          '<p>変わるファイルがあると、<b>書き換え内容の確認</b>の画面が出ます。</p>' +
+          '<ul><li>左: 変わるファイルの一覧(カッコは変わる行の数)</li>' +
+          '<li>右: 選んだファイルの行番号と、<b>元データ</b>・<b>処理後データ</b></li></ul>' +
+          '<p><b>確定して書き換える</b>を押すと、<b>同じ文字コード(BOMの有無も同じ)で上書き</b>します。<b>キャンセル</b>なら何も変えません(Enter キーでは確定しません)。</p>' +
+          '<div class="gg-note">⚠ <b>バックアップは作りません</b>。ここで内容をよく確かめてください。確認している間に中身が変わったファイルは、書き換えずに飛ばします。</div>' +
+          '<p>終わると、実行ボタンの左に<b>「N 個中 M 個のファイルを書き換えました」</b>と出ます(N=対象になったファイル数、M=実際に書き換えた数)。読み書きできないファイルがあっても残りは続けて、その数を付け足します。消す文字が1つも無ければ、確認画面は出さずに「書き換えるファイルはありません」と出ます。</p>' +
+          '<p class="gg-files">📄 <code>DryRunWindow.xaml</code>、<code>FileChange.cs</code>、<code>ToyingFileView.xaml.cs</code> の <code>DeleteStringFromFiles</code></p>',
+      },
+      {
+        title: '5. データ加工: 重複を削除',
         camera: FAS.cam('p-dup', 408, 270, 10.2),
         show: ['h-d-radio', 'h-d-src', 'h-d-dst', 'h-d-run'],
         html:
-          '<p>「<b>変更前データ</b>」に文字を貼り付けて、「<b>重複を削除</b>」を選び、<b>実行</b>を押します。</p>' +
+          '<p>「<b>元データ</b>」に文字を貼り付けて、「<b>重複を削除</b>」を選び、<b>実行</b>を押します。</p>' +
           '<ul><li>1行を1件として、同じ行は<b>最初の1行だけ</b>残す(並び順はそのまま)</li>' +
           '<li><b>空行は取り除かれる</b></li>' +
-          '<li>結果は「<b>変更後データ</b>」に出て、<b>クリップボードにもコピー</b>される</li></ul>' +
+          '<li>結果は「<b>処理後データ</b>」に出て、<b>クリップボードにもコピー</b>される</li></ul>' +
           '<p>例(ダミー): <code>りんご / みかん / りんご / (空行) / ぶどう / みかん / バナナ</code> → <code>りんご / みかん / ぶどう / バナナ</code></p>' +
-          '<div class="gg-note">変更前データの欄にファイルをドラッグ＆ドロップすると、<b>ファイルのパス</b>が1行ずつ入ります(中身ではありません)。メニューをどちらも選ばずに実行すると、結果は空のままです。</div>' +
+          '<div class="gg-note">元データの欄にファイルをドラッグ＆ドロップすると、<b>ファイルのパス</b>が1行ずつ入ります(中身ではありません)。メニューをどれも選ばずに実行すると、結果は空のままです。</div>' +
           '<p class="gg-files">📄 <code>ToyingDataView.xaml.cs</code> の <code>Execute</code> / <code>SetDroppedFiles</code>、<code>_Common/StandardTemplateClass.cs</code> の <code>TrimDuplication</code></p>',
       },
       {
-        title: '5. データ加工: 全角を半角に変換',
-        camera: { pos: [X2, TOP + 3.3, 10.2], target: [X2, TOP + 3.2, 0] },
+        title: '6. データ加工: 重複を確認',
+        camera: FAS.cam('p-chk', 408, 290, 10.2),
+        show: ['h-k-radio', 'h-k-dst', 'h-k-result'],
+        html:
+          '<p>「<b>重複を確認</b>」を選んで実行すると、<b>2回以上出てくる行だけ</b>が、件数を付けて並びます(元データは変わりません)。</p>' +
+          '<ul><li>形は <code>2件</code> + タブ + 行。最初に出てきた順</li>' +
+          '<li>同じ行かどうかは「重複を削除」と同じで、<b>完全に一致</b>するかで見る(大文字小文字・全角半角も区別)</li>' +
+          '<li>下に「重複している行: N 種類」と出る。無ければ「重複はありません」(クリップボードは変えない)</li></ul>' +
+          '<p>例(ダミー): <code>りんご / みかん / りんご / (空行) / ぶどう / みかん / バナナ</code> → <code>2件 りんご</code> / <code>2件 みかん</code></p>' +
+          '<p class="gg-files">📄 <code>ToyingDataLogic.cs</code> の <code>FindDuplicates</code></p>',
+      },
+      {
+        title: '7. データ加工: 全角を半角に変換',
+        camera: FAS.cam('p-w2n', 408, 276, 10.2),
         show: ['h-w-opts', 'h-w-dst'],
         html:
           '<p>「<b>全角を半角に変換</b>」を選び、その下で<b>半角にしたい種類</b>にチェックを入れます。</p>' +
@@ -175,7 +207,7 @@
           '<p class="gg-files">📄 <code>ToyingDataLogic.cs</code> の <code>TryGetRegexPattern</code> / <code>ApplyWide2Narrow</code></p>',
       },
       {
-        title: '6. ファイル抽出: リファレンスと検索ワード',
+        title: '8. ファイル抽出: リファレンスと検索ワード',
         camera: FAS.cam('p-ref', 408, 240, 10.4),
         show: ['h-r-path', 'h-r-common', 'h-r-checks', 'h-r-words'],
         html:
@@ -189,7 +221,7 @@
           '<p class="gg-files">📄 <code>TrimFileDataView.xaml</code>、<code>TrimFileDataLogic.cs</code> の <code>ExtractSearchWord</code> / <code>ToNarrow</code></p>',
       },
       {
-        title: '7. ファイル抽出: 検索結果',
+        title: '9. ファイル抽出: 検索結果',
         camera: FAS.cam('p-ref', 520, 330, 8.4),
         show: ['h-r-result', 'h-r-run'],
         html:
@@ -201,8 +233,8 @@
           '<p class="gg-files">📄 <code>TrimFileDataView.xaml.cs</code> の <code>ExecuteSearch</code>、<code>TrimFileDataLogic.cs</code> の <code>GetSearchData</code> / <code>GetHitLines</code></p>',
       },
       {
-        title: '8. HTML抽出: 取得元と検索文字',
-        camera: { pos: [X2, BOT + 3.2, 10.4], target: [X2, BOT + 3.1, 0] },
+        title: '10. HTML抽出: 取得元と検索文字',
+        camera: FAS.cam('p-html', 408, 290, 10.4),
         show: ['h-h-src', 'h-h-word', 'h-h-num', 'h-h-checks'],
         html:
           '<ul><li><b>取得元</b>: HTML を取ってくるページの URL。1行に1つ(空行は無視)</li>' +
@@ -214,19 +246,19 @@
           '<p class="gg-files">📄 <code>TrimHtmlDataView.xaml</code>、<code>TrimHtmlDataLogic.cs</code> の <code>TryGetTrimLine</code></p>',
       },
       {
-        title: '9. HTML抽出: 取得中',
-        camera: { pos: [X1, BOT + 3.4, 11.2], target: [X1, BOT + 3.3, 0] },
-        show: ['h-b-title', 'h-b-btn', 'h-b-bar'],
+        title: '11. HTML抽出: 取得中',
+        camera: FAS.cam('p-busy', 408, 270, 11.2),
+        show: ['h-b-title', 'h-b-btn'],
         html:
           '<p><b>実行</b>を押すと、URL を上から1つずつ取りに行きます。取りに行く間も<b>ウィンドウは固まりません</b>。</p>' +
           '<ul><li>タイトルに <code>FiddleAroundString - HTML取得中 (2/3)</code> のように、何件目かが出る</li>' +
           '<li>実行ボタンは「<b>取得中...</b>」になって押せない(二重に押せない)</li>' +
-          '<li>下のバーが、取り終えた URL の数 / 全部の数 で進む</li></ul>' +
+          '</ul>' +
           '<div class="gg-note">取れなかった URL は「ソース取得に失敗しました。」と URL を出して、<b>残りの URL は続けて</b>取りに行きます。取得中にウィンドウを閉じたら、後から届いた結果は捨てます。</div>' +
           '<p class="gg-files">📄 <code>TrimHtmlDataView.xaml.cs</code> の <code>ExecuteTrimAsync</code> / <code>SetFetching</code>、<code>MainWindow.xaml.cs</code> の <code>ShowFetchStatus</code></p>',
       },
       {
-        title: '10. HTML抽出: 取得値',
+        title: '12. HTML抽出: 取得値',
         camera: FAS.cam('p-html', 520, 250, 9.4),
         show: ['h-h-dst'],
         html:
@@ -239,26 +271,28 @@
           '<p class="gg-files">📄 <code>TrimHtmlDataLogic.cs</code> の <code>GetSearchString</code>、<code>TrimHtmlDataView.xaml.cs</code> の <code>DownloadHtmlSource</code></p>',
       },
       {
-        title: '11. 設定の保存と読み込み',
-        camera: { pos: [X1, BOT + 1.2, 25], target: [X1, BOT + 1.2, 0] },
+        title: '13. 設定の保存と読み込み',
+        camera: { pos: [21.2, BOT + 1.2, 25], target: [21.2, BOT + 1.2, 0] },
         show: ['h-r-prof', 'h-h-prof'],
         html:
-          '<p><b>ファイル抽出</b>と <b>HTML抽出</b> のタブには、入力した値を名前を付けて取っておく欄が一番下にあります。</p>' +
+          '<p>ウィンドウの一番下の欄で、<b>4つのタブに入れた内容をまとめて</b>名前を付けて取っておけます(どのタブでも同じ欄です)。</p>' +
           '<ul><li><b>設定保存</b>: 「現在の設定ファイルに保存しますか？」→ はい=今のファイルに上書き、いいえ=名前を付けて保存。「設定値を保存しました♪」と出る</li>' +
-          '<li>左の一覧で選ぶと、そのファイルの値に置き換わる(一覧はタブの設定フォルダの中の <code>*.json</code>)</li>' +
-          '<li>起動したときは、既定のファイル(<code>TrimFileData.json</code> / <code>TrimHtmlData.json</code>)を読み込む</li></ul>' +
+          '<li>左の一覧で選ぶと、全タブの欄がそのファイルの値に置き換わる(一覧はデータ保存先の中の <code>*.json</code>)</li>' +
+          '<li>起動したときは、既定のファイル(<code>FiddleAroundString.json</code>)を読み込む</li></ul>' +
           '<table><tr><th>タブ</th><th>保存する値</th></tr>' +
+          '<tr><td>ファイル加工</td><td>消す文字・チェック2つ・ディレクトリ・ファイル名・サブディレクトリも対象</td></tr>' +
+          '<tr><td>データ加工</td><td>選んだメニューと、半角にする種類。<b>元データと処理後データは入れない</b></td></tr>' +
           '<tr><td>ファイル抽出</td><td>リファレンスファイルパス・共通ワード・チェック3つ・検索ワード・検索結果</td></tr>' +
-          '<tr><td>HTML抽出</td><td>検索文字・取得行数・大文字小文字の区別だけ。<b>取得元と取得値は入れない</b>(毎回入れ替えるデータなので)。「最初にヒット」も入れない</td></tr></table>' +
-          '<p class="gg-files">📄 <code>TrimFileDataView.xaml.cs</code> / <code>TrimHtmlDataView.xaml.cs</code> の <code>RegisterSettingItems</code>、<code>_Common/Wpf/WpfProfile.cs</code></p>',
+          '<tr><td>HTML抽出</td><td>検索文字・取得行数・チェック2つ。<b>取得元と取得値は入れない</b>(毎回入れ替えるデータなので)</td></tr></table>' +
+          '<p class="gg-files">📄 <code>MainWindow.xaml.cs</code>、各タブの <code>RegisterSettingItems</code>、<code>_Common/Wpf/WpfProfile.cs</code></p>',
       },
       {
         title: 'おまけ: 保存先・隠し機能・動かすのに要るもの',
         camera: OVERVIEW,
         html:
-          '<p>設定の保存先は既定で <code>%LOCALAPPDATA%\\FiddleAroundString\\</code>。その下に、タブごとに <code>TrimFileData\\</code> と <code>TrimHtmlData\\</code> のフォルダを分けて置きます。exe と同じフォルダの <code>DataFolder.txt</code>(1行目が保存先のパス)が指す場所を使い、タイトルバーを右クリック →「データ保存先を変更」で別の場所へ引っ越せます(再起動しなくても読み込み直します)。</p>' +
-          '<p>初めて起動したときだけ、元の TrimFileData / TrimHtmlData の既定の保存先(<code>%LOCALAPPDATA%\\TrimFileData\\</code> など)にある設定(<code>*.json</code>)を<b>コピー</b>して取り込みます(元のファイルはそのまま)。</p>' +
-          '<div class="gg-note">隠し機能: HTML抽出タブの<b>余白をダブルクリック</b>するとデバッグモードが切り替わり(<code>IsDebug=True</code> と出る)、取ってきた HTML と抜き出した結果を、<b>データ保存先の <code>TrimHtmlData\\debug</code> フォルダ</b>に連番のファイル(<code>01_1_source.txt</code>、<code>02_2_search.txt</code> など。連番は実行ごとに1から)で書き出します。</div>' +
+          '<p>設定の保存先は既定で <code>%LOCALAPPDATA%\\FiddleAroundString\\</code>。exe と同じフォルダの <code>DataFolder.txt</code>(1行目が保存先のパス)が指す場所を使い、タイトルバーを右クリック →「データ保存先を変更」で別の場所へ引っ越せます(再起動しなくても読み込み直します)。</p>' +
+          '<p>タブごとに分かれていた頃の設定や、元の TrimFileData / TrimHtmlData の設定は、まとめた形式の設定がまだ1つも無いときに取り込みます(元のファイルはそのまま)。</p>' +
+          '<div class="gg-note">隠し機能: HTML抽出タブの<b>余白をダブルクリック</b>するとデバッグモードが切り替わり(<code>IsDebug=True</code> と出る)、取ってきた HTML と抜き出した結果を、<b>データ保存先の <code>debug</code> フォルダ</b>に連番のファイル(<code>01_1_source.txt</code>、<code>02_2_search.txt</code> など。連番は実行ごとに1から)で書き出します。</div>' +
           '<p>動かすのに要るもの:</p>' +
           '<ul><li>.NET Framework 4.5 以上</li>' +
           '<li>exe と同じフォルダの dll(<code>Newtonsoft.Json.dll</code> / <code>Microsoft.WindowsAPICodePack.dll</code> / <code>Microsoft.WindowsAPICodePack.Shell.dll</code>)</li></ul>' +

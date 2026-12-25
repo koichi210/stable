@@ -21,9 +21,9 @@
   // ---- タブごとのレーン(z)と工程(x = SX * 番号) ----
   var LANES = {
     A: { z: -10.5, color: C.me,     name: 'ファイル加工',
-         st: ['画面の入力\n(消す文字・フォルダ)', 'GetTargetFiles\n(ファイルを集める)', 'ReadAllTextDetect\n(文字コードを判定して読む)', 'DeleteStringFromContent\n(行に分けて消す)', 'WriteAllTextWith\n(同じ文字コードで上書き)'] },
+         st: ['画面の入力\n(消す文字・フォルダ)', 'GetTargetFiles\n(ファイルを集める)', 'ReadAllTextDetect\n(文字コードを判定して読む)', 'DeleteStringFromContent\n(行に分けて消す)', 'WriteAllTextWith\n(確認して確定したら上書き)'] },
     B: { z: -3.5,  color: C.good,   name: 'データ加工',
-         st: ['変更前データ', 'ChangeStrLinear2Array\n(行に分ける・空行は捨てる)', 'TrimDuplication /\nApplyWide2Narrow', '変更後データ\n+ クリップボード'] },
+         st: ['元データ', 'SplitLines\n(行に分ける・空行は捨てる)', 'TrimDuplication /\nFindDuplicates /\nApplyWide2Narrow', '処理後データ\n+ クリップボード'] },
     C: { z: 3.5,   color: C.gold,   name: 'ファイル抽出',
          st: ['リファレンスファイル\n+ 検索ワード', 'SplitLines /\nExtractSearchWord', '共通ワードで絞る\n(最初に1回だけ)', 'GetHitLines\n(ワードごとに探す)', '◆見出し + 行\n→ 検索結果'] },
     D: { z: 10.5,  color: C.server, name: 'HTML抽出',
@@ -169,15 +169,15 @@
       g.label('タイトル: HTML取得中 (1/3) → (2/3) → (3/3)\n実行ボタン: 取得中...', [SX * 0.5, 2.6, LANES.D.z - 2.6], { id: 'busy-note', size: 0.28, color: C.server, bg: '#000000cc' });
       g.label('クリップボードへ', [SX * 3, 2.0, LANES.B.z], { id: 'clip-B', size: 0.26, color: C.good, bg: '#000000cc' });
 
-      // 設定(ファイル抽出・HTML抽出のタブだけ)
+      // 設定(4つのタブをまとめて1つのファイル)
       g.box({ id: 'json', size: [5.4, 1.4, 2.4], pos: [-13, 0.7, 7], color: '#2d2944', emissive: C.third, emissiveIntensity: 0.3, radius: 0.1, edgeColor: C.third,
-        label: '設定 JSON\n<保存先>\\TrimFileData\\*.json\n<保存先>\\TrimHtmlData\\*.json', labelSize: 0.26, labelOffset: [0, 1.7, 0], labelBg: '#000000cc' });
+        label: '設定 JSON\n<保存先>\\FiddleAroundString.json', labelSize: 0.26, labelOffset: [0, 1.7, 0], labelBg: '#000000cc' });
       g.box({ id: 'legacy', size: [5, 1.2, 2.2], pos: [-13, 0.6, 16], color: '#2d2944', emissive: C.neutral, emissiveIntensity: 0.2, radius: 0.1, edgeColor: C.neutral,
-        label: '元のツールの設定\n%LOCALAPPDATA%\\TrimFileData\\ など', labelSize: 0.26, labelOffset: [0, 1.5, 0], labelBg: '#000000cc' });
+        label: '以前の設定\n(タブ別・元のツール)', labelSize: 0.26, labelOffset: [0, 1.5, 0], labelBg: '#000000cc' });
       g.flow([-13, 0.8, 14.8], [-13, 0.8, 8.3], { id: 'fl-legacy', color: C.neutral, lift: 1.2, count: 5 });
       g.flow([-10.3, 0.8, 7], [-3.3, 0.6, LANES.C.z], { id: 'fl-jsonC', color: C.third, lift: 1.2, count: 5 });
       g.flow([-10.3, 0.8, 7], [-3.3, 0.6, LANES.D.z], { id: 'fl-jsonD', color: C.third, lift: 1.2, count: 5 });
-      g.label('初回だけコピー', [-15.6, 1.4, 11.8], { id: 'legacy-note', size: 0.26, color: '#c9c4e6', bg: '#000000cc' });
+      g.label('初回だけ取り込み', [-15.6, 1.4, 11.8], { id: 'legacy-note', size: 0.26, color: '#c9c4e6', bg: '#000000cc' });
 
       // 流れていく文字のかたまり
       Object.keys(TOKENS).forEach(function (s) {
@@ -200,8 +200,8 @@
         html:
           '<p>FiddleAroundString の4つのタブは、それぞれ別の処理です。手前から奥へ、レーン1本が1つのタブです。</p>' +
           '<table><tr><th>レーン</th><th>入る物 → 出る物</th></tr>' +
-          '<tr><td>ファイル加工</td><td>フォルダの中のファイル → 同じファイルに上書き</td></tr>' +
-          '<tr><td>データ加工</td><td>貼り付けた文字 → 変更後データ・クリップボード</td></tr>' +
+          '<tr><td>ファイル加工</td><td>フォルダの中のファイル → 確認画面 → 同じファイルに上書き</td></tr>' +
+          '<tr><td>データ加工</td><td>貼り付けた文字 → 処理後データ・クリップボード</td></tr>' +
           '<tr><td>ファイル抽出</td><td>リファレンスファイル・検索ワード → 検索結果・クリップボード</td></tr>' +
           '<tr><td>HTML抽出</td><td>URL → Web ページの HTML → 取得値・クリップボード</td></tr></table>' +
           '<p>どの処理も、<b>画面(View)が入力を読み取って、文字だけをロジック(Logic)に渡し、返ってきた文字を画面に出す</b>形です。ロジックは画面のことを知りません。</p>' +
@@ -224,20 +224,21 @@
         '<li>消す文字(<code>【下書き】</code> / <code>(仮)</code>)を含む行だけを書き換える</li>' +
         '<li>大文字小文字を区別するなら <code>String.Replace</code>、しないなら <code>Regex.Replace</code>(<code>RegexOptions.IgnoreCase</code>。最初に1回だけ作る)</li>' +
         '<li>「行を削除」なら、その行を空文字にする(行は詰めない)</li></ul>' +
-        '<p class="gg-files">📄 <code>ToyingFileLogic.cs</code> の <code>DeleteStringFromContent</code> / <code>ReadAllTextDetect</code>、<code>ToyingFileView.xaml.cs</code> の <code>DeleteStringFromFiles</code></p>',
+        '<p class="gg-files">📄 <code>ToyingFileLogic.cs</code> の <code>DeleteStringFromContent</code> / <code>ReadAllTextDetect</code>、<code>ToyingFileView.xaml.cs</code> の <code>PlanChanges</code></p>',
         laneCam('A', 2, 3), ['disk', 'fl-read', 'ln-read']),
-      step(3, '3. ファイル加工: 変わったファイルだけ上書き',
-        '<p>消した結果が<b>元の中身と同じなら書き戻しません</b>(<code>resultData == fileData</code> なら <code>continue</code>)。</p>' +
-        '<p>変わったファイルだけ、<code>WriteAllTextWith</code>(<code>File.WriteAllText</code>)で、読んだときと<b>同じ文字コード(BOMの有無も同じ)</b>で<b>同じファイルに上書き</b>します。バックアップは作りません。</p>' +
-        '<p>読み取り専用・他で使用中などで書けない(<code>IOException</code> / <code>UnauthorizedAccessException</code>)ファイルがあっても、数だけ数えて<b>残りのファイルを続けます</b>。最後に「N 個中 M 個のファイルを書き換えました(K 個は書き込めませんでした)」を、実行ボタンの左の欄(<code>textBlock_Result</code>)に出します。</p>' +
+      step(3, '3. ファイル加工: 確認してから、変わったファイルだけ上書き',
+        '<p>消した結果が<b>元の中身と同じファイルは対象から外します</b>。残ったファイルと行を<b>確認画面</b>(<code>DryRunWindow</code>)に出し、「確定して書き換える」を押すまで何も書きません。</p>' +
+        '<p>確定されたら、変わるファイルだけ、<code>WriteAllTextWith</code>(<code>File.WriteAllText</code>)で、読んだときと<b>同じ文字コード(BOMの有無も同じ)</b>で<b>同じファイルに上書き</b>します。バックアップは作りません。確認している間に中身が変わったファイルは、書き換えずに飛ばします。</p>' +
+        '<p>読み取り専用・他で使用中などで書けない(<code>IOException</code> / <code>UnauthorizedAccessException</code>)ファイルがあっても、数だけ数えて<b>残りのファイルを続けます</b>。最後に「N 個中 M 個のファイルを書き換えました(K 個は読み書きできませんでした)」を、実行ボタンの左の欄(<code>textBlock_Result</code>)に出します。</p>' +
         '<div class="gg-note">以前は対象の全ファイルを Shift_JIS で書き直していたため、一致しなかった UTF-8 のテキストや画像まで化けて壊れていました。今は「変わった物だけ」を「元の文字コードのまま」書き戻します。ただし、画像などのバイナリを対象にすると文字として読んで書くので壊れます。ファイル名のパターンで、テキストだけを対象にしてください。</div>' +
-        '<p class="gg-files">📄 <code>ToyingFileView.xaml.cs</code> の <code>DeleteStringFromFiles</code>、<code>ToyingFileLogic.cs</code> の <code>ReadAllTextDetect</code> / <code>WriteAllTextWith</code></p>',
+        '<p class="gg-files">📄 <code>ToyingFileView.xaml.cs</code> の <code>DeleteStringFromFiles</code>、<code>DryRunWindow.xaml</code>、<code>ToyingFileLogic.cs</code> の <code>GetChangedLines</code> / <code>WriteAllTextWith</code></p>',
         laneCam('A', 3, 4), ['disk', 'fl-write', 'ln-write']),
       step(4, '4. データ加工: 行に分けて、変えて、戻す',
-        '<ol><li><code>ChangeStrLinear2Array</code> が「変更前データ」を CRLF で行に分ける(<code>RemoveEmptyEntries</code> なので<b>空行は捨てる</b>)</li>' +
+        '<ol><li><code>SplitLines</code> が「元データ」を行に分ける(CRLF / LF / CR を問わず、<b>空行は捨てる</b>)</li>' +
+        '<li>「重複を確認」なら <code>FindDuplicates</code>: 2回以上ある行を「件数件 + タブ + 行」にする</li>' +
         '<li>「重複を削除」なら <code>TrimDuplication</code>: <code>HashSet</code> で、最初に出てきた行だけを順番どおりに残す</li>' +
         '<li>「全角を半角に変換」なら <code>TryGetRegexPattern</code> がチェックから <code>[０-９Ａ-Ｚ　]</code> のような文字クラスを組み立て、<code>ApplyWide2Narrow</code> が当てはまる文字だけを <code>Strings.StrConv(…, VbStrConv.Narrow)</code> で半角にする</li>' +
-        '<li><code>ChangeStrArray2Linear</code> で CRLF でつなぎ直して「変更後データ」へ。空でなければ <code>ClipboardWriter</code> でクリップボードへ</li></ol>' +
+        '<li><code>ChangeStrArray2Linear</code> で CRLF でつなぎ直して「処理後データ」へ。空でなければ <code>ClipboardWriter</code> でクリップボードへ</li></ol>' +
         '<p>ファイルは読み書きしません。画面の中だけで完結します。</p>' +
         '<p class="gg-files">📄 <code>ToyingDataView.xaml.cs</code> の <code>Execute</code> / <code>ChangeWide2Narrow</code>、<code>ToyingDataLogic.cs</code></p>',
         laneCam('B', 0, 3), ['clip-B']),
@@ -259,7 +260,7 @@
       step(7, '7. HTML抽出: URL を順に取りに行く',
         '<p><code>ExecuteTrimAsync</code> は、まず <code>TryGetTrimLine</code> で取得行数を読みます(読めなければメッセージを出して終わり)。取得中に画面の値が変わってもよいよう、検索文字・チェックは<b>最初にまとめて読み取って</b>おきます。</p>' +
         '<p>URL を <code>SplitLines</code> で分け、<b>1つずつ順番に</b>:</p>' +
-        '<ol><li>タイトル(<code>ShowStatus</code> → <code>MainWindow.ShowFetchStatus</code>)とプログレスバーを進める</li>' +
+        '<ol><li>タイトル(<code>ShowStatus</code> → <code>MainWindow.ShowFetchStatus</code>)に何件目かを出す</li>' +
         '<li><code>await Task.Run(() =&gt; FetchHtmlSource(url))</code>。取得だけを裏のスレッドで行うので、<b>画面は固まらない</b></li>' +
         '<li><code>DownloadHtmlSource</code> は <code>WebClient</code> で <b>UTF-8</b> として読む(TLS 1.2 を足してから)</li>' +
         '<li>失敗したら、画面のスレッドに戻ってから「ソース取得に失敗しました。」を出し、次の URL へ</li></ol>' +
@@ -272,7 +273,7 @@
         '<li>ヒットしたら、その行から<b>取得行数ぶん</b>を足す(この例は2 → <code>&lt;td class="price"&gt;</code> と <code>120円</code>)。最後の行を越えるときは、ある分だけ</li>' +
         '<li>「最初にヒット」なら、そこで打ち切る。そうでなければ空行を入れて次のヒットを探す</li></ul>' +
         '<p>URL ごとに <code>◆</code> + URL の見出しを付けて <code>StringBuilder</code> にため、<b>全部の URL が終わってから</b>1回だけ取得値欄に入れ、クリップボードへコピーします。</p>' +
-        '<div class="gg-note">デバッグモードのときは、ここで取ってきた HTML(<code>_1_source</code>)と抜き出した結果(<code>_2_search</code>)を、<code>WriteDebugFile</code> が データ保存先の <code>TrimHtmlData\\debug\\</code> に連番のファイル(<code>01_1_source.txt</code> …、Shift_JIS)で書き出します。</div>' +
+        '<div class="gg-note">デバッグモードのときは、ここで取ってきた HTML(<code>_1_source</code>)と抜き出した結果(<code>_2_search</code>)を、<code>WriteDebugFile</code> が データ保存先の <code>debug\\</code> に連番のファイル(<code>01_1_source.txt</code> …、Shift_JIS)で書き出します。</div>' +
         '<p class="gg-files">📄 <code>TrimHtmlDataLogic.cs</code> の <code>GetSearchString</code>、<code>TrimHtmlDataView.xaml.cs</code> の <code>ExecuteTrimAsync</code></p>',
         laneCam('D', 1, 3)),
       {
@@ -281,13 +282,13 @@
         show: ['json', 'legacy', 'fl-legacy', 'fl-jsonC', 'fl-jsonD', 'legacy-note'],
         focus: ['json', 'legacy', 'fl-legacy', 'fl-jsonC', 'fl-jsonD', 'legacy-note', 'st-C0', 'st-D0', 'lane-C', 'lane-D'],
         html:
-          '<p>入力値を保存するのは<b>ファイル抽出</b>と <b>HTML抽出</b> だけです。</p>' +
+          '<p><b>4つのタブ</b>の入力値は、まとめて1つの JSON に保存します。</p>' +
           '<ol><li>起動時: <code>MainWindow</code> が保存先(<code>UserDataLocation.GetUserDataFolder</code>。既定 <code>%LOCALAPPDATA%\\FiddleAroundString</code>)を決める</li>' +
-          '<li>初回だけ: <code>LegacySettingImporter.ImportIfFirstRun</code> が、元のツールの既定の保存先の <code>*.json</code> を、タブのフォルダがまだ無いときに<b>コピー</b>する</li>' +
-          '<li><code>ApplyDataFolderToViews</code> が各タブに <code>&lt;保存先&gt;\\TrimFileData</code> / <code>\\TrimHtmlData</code> を渡し、タブは <code>SetDataFolder</code> でフォルダを作って既定の JSON を <code>WpfSaveRestore.LoadOrDefault</code> で読み込む</li>' +
+          '<li>まとめた設定がまだ無いとき: <code>LegacySettingImporter.ImportIfNoSettings</code> が、タブ別だった頃の設定や元のツールの設定を<b>新しい形式にして取り込む</b>(元のファイルは変えない)</li>' +
+          '<li>各タブの <code>RegisterSettingItems</code> で項目を登録し、<code>ApplyDataFolder</code> が既定の <code>FiddleAroundString.json</code> を <code>WpfSaveRestore.LoadOrDefault</code> で読み込む</li>' +
           '<li>「設定保存」: <code>WpfProfile.SaveProfileWithDialog</code> → <code>WpfSaveRestore.Save</code> → <code>JsonFileStorage.Save</code>(一時ファイルに書いてから置き換える <code>AtomicFile</code>)</li></ol>' +
-          '<p>JSON のキー(<code>Common|textBox_SearchWord</code> など)は元のツールと同じなので、元のツールで保存した設定をそのまま読めます。</p>' +
-          '<p class="gg-files">📄 <code>MainWindow.xaml.cs</code> の <code>ImportLegacySettings</code> / <code>ApplyDataFolderToViews</code>、<code>LegacySettingImporter.cs</code>、<code>_Common/Wpf/WpfSaveRestore.cs</code></p>',
+          '<p>JSON のキーは <code>TrimHtmlData|textBox_SearchWord</code> のように、タブの名前で分けています。</p>' +
+          '<p class="gg-files">📄 <code>MainWindow.xaml.cs</code> の <code>ApplyDataFolder</code>、<code>LegacySettingImporter.cs</code>、<code>_Common/Wpf/WpfSaveRestore.cs</code></p>',
       },
     ],
   });
