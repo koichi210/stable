@@ -92,6 +92,7 @@
   var RX = -36, RZ = 33;    // 領土と政策
   var EX = 36, EZ = 33;     // ターンの終わり
   var LX = 0, LZ = 34;      // LAN対戦
+  var CX = 36, CZ = 50;     // カードと借金
   // ゲーム画面 1000×750 → 10×7.5 の板
   function HP(x0, z0, x, y, h) { return [x0 + (x - 500) / 100, h == null ? 0.1 : h, z0 + (y - 375) / 100]; }
 
@@ -312,6 +313,27 @@
       for (var cj = 0; cj < 2; cj++) g.cylinder({ id: 'ec-out' + cj, parent: 'e-coins', radius: 0.3, height: 0.1, pos: [EX, 1.1, EZ], color: '#ffd166', emissive: '#aa8800', emissiveIntensity: 0.4 });
       g.label('「おわる」→「つぎへ」で次の人の番', [EX, 0.3, EZ + 2.8], { id: 'e-flow', size: 0.4, bg: '#000000aa' });
 
+      // STEP14：目的地とイベントマス（場所は例）
+      g.group('x-flag', { pos: top(28, 0) });
+      g.cylinder({ parent: 'x-flag', radius: 0.05, height: 1.8, pos: [0, 0.9, 0], color: '#dddddd' });
+      g.box({ parent: 'x-flag', size: [0.8, 0.5, 0.04], pos: [0.42, 1.5, 0], color: '#ff4466', edges: false });
+      g.label('🚩 目的地\n一番のりで2000円', [P[28].x - 2.6, 3.0, P[28].z - 1.6], { id: 'x-goal', size: 0.55, color: C.gold, bg: '#000000cc' });
+      [['fes', 6, '#ff7a45', '🎪 お祭り\n1500円', 2.6], ['gift', 21, '#4caf50', '🎁 おみやげ市\n名産品を1つ', 0.6, 2.4], ['card', 9, '#7a5cff', '🃏 カード売り場\nカードを1まい', 3.4]].forEach(function (m) {
+        g.cylinder({ id: 'x-' + m[0], radius: 0.55, height: 0.34, pos: [P[m[1]].x, 0.17, P[m[1]].z], color: m[2], emissive: m[2], emissiveIntensity: 0.5 });
+        g.label(m[3], [P[m[1]].x + m[4], 1.4, P[m[1]].z + (m[5] || -0.6)], { id: 'x-' + m[0] + '-l', size: 0.5, bg: '#000000cc' });
+      });
+
+      // ======================= カードと借金 =======================
+      g.plate({ id: 'c-floor', size: [14, 8.5], pos: [CX, 0.02, CZ], color: '#231f33', opacity: 0.95 });
+      [['🎲🎲', 'サイコロ2こ', '#3f7fd1'], ['🙏', 'ひとつ\nちょうだい', '#d1713f'], ['🔄', 'とりかえっこ', '#4f9d69']].forEach(function (c, k) {
+        g.card({ id: 'cc' + k, pos: [CX - 4.6 + k * 2.3, 1.7, CZ - 0.6], lying: false, text: c[0], sub: c[1], color: c[2], w: 1.7 });
+      });
+      g.label('カードは3まいまで', [CX - 2.3, 4.1, CZ - 0.6], { id: 'c-cap', size: 0.42, color: C.gold, bg: '#000000cc' });
+      g.box({ id: 'c-wallet', size: [2.0, 0.9, 1.5], pos: [CX + 4.2, 0.45, CZ + 0.4], color: '#7a5c3a' });
+      g.label('−600円', [CX + 4.2, 2.0, CZ + 0.4], { id: 'c-debt', size: 0.5, color: '#ff7a7a', bg: '#000000cc' });
+      g.card({ id: 'c-sell', pos: [CX + 4.2, 0.6, CZ + 2.8], lying: false, text: '1500円', sub: '名産品', color: '#d9534f', w: 1.0 });
+      g.label('半額（750円）で売って返す', [CX + 3.6, 0.4, CZ + 3.8], { id: 'c-sell-l', size: 0.36, bg: '#000000cc' });
+
       // ======================= LAN対戦 =======================
       g.plate({ id: 'l-floor', size: [15, 8], pos: [LX, 0.02, LZ], color: '#1b2c4a', opacity: 0.95 });
       g.box({ id: 'l-host', size: [3, 1.5, 1.8], pos: [LX, 0.75, LZ - 2.2], color: C.server, label: 'ホスト役のPC\n黒い画面1つ（画面＋LAN通信）', labelSize: 0.32, labelBg: '#000000cc', labelOffset: [0, 1.5, 0] });
@@ -347,7 +369,7 @@
           '<tr><td>CPU対戦（1人プレイ）</td><td>CPUの人数（<b>1〜3人</b>）を入力して、すぐ始まる</td></tr>' +
           '<tr><td>LANで部屋をつくる</td><td>みんなで遊ぶとき、部屋を作る人が押す</td></tr>' +
           '<tr><td>LANの部屋に参加する</td><td>部屋番号を入力して参加する</td></tr></table>' +
-          '<div class="gg-note">ひとりで遊ぶのも、みんなで遊ぶ（LAN対戦）のも、起動するのは黒い画面1つだけでOK。LAN対戦のやり方は STEP 14 で説明するね。</div>',
+          '<div class="gg-note">ひとりで遊ぶのも、みんなで遊ぶ（LAN対戦）のも、起動するのは黒い画面1つだけでOK。LAN対戦のやり方は STEP 16 で説明するね。</div>',
         camera: { pos: [TX, 9.5, TZ + 7.5], target: [TX, 0, TZ + 0.2] },
         focus: ['t-scr', 't-title', 't-sub', 't-b0', 't-b1', 't-b2', 't-bl0', 't-bl1', 't-bl2', 't-prompt', 't-cursor', 't-cap'],
         show: ['t-prompt', 't-cursor'],
@@ -365,7 +387,7 @@
           '<p>ゲームが始まると、こんな画面になるよ。</p>' +
           '<table><tr><th>場所</th><th>なにがある？</th></tr>' +
           '<tr><td>左</td><td>日本地図。丸が県、色つきの小さい電車がみんなのコマ（<span style="color:#ff5555">赤</span>・<span style="color:#5599ff">青</span>・<span style="color:#55dd55">緑</span>・<span style="color:#ffcc33">黄</span>）</td></tr>' +
-          '<tr><td>右上</td><td>ターン数と、みんなのもちがね・資産・名産品の数・兵隊・武器・防具・領土</td></tr>' +
+          '<tr><td>右上</td><td>ターン数と <b>🚩目的地</b>、みんなのもちがね・資産・名産品の数・兵隊・武器・防具・領土</td></tr>' +
           '<tr><td>右のまん中</td><td>行き先えらびや、お店のボタン</td></tr>' +
           '<tr><td>左上</td><td><b>＋</b>／<b>－</b>／<b>全体</b> ボタン。地図は、マウスホイールで拡大、ドラッグで移動できるよ。その右の <b>音楽</b>／<b>効果音</b> は、押すたびに音量が 大→中→小→切 と変わる</td></tr>' +
           '<tr><td>左下</td><td><b>サイコロをふる</b>／<b>つぎへ</b> ボタンと、お知らせ</td></tr></table>' +
@@ -644,7 +666,7 @@
           '<ul><li><b>収入</b>：1000円 ＋ 領土の収入ボーナス</li>' +
           '<li><b>維持費</b>：兵隊 <b>1000人につき30円</b>（20000人なら600円）。領土の政策で変わる（帝国主義は1.5倍、平和主義は半分、商業主義は0円）</li></ul>' +
           '<p>この例：2200円 ＋ 1000円 − 600円 ＝ <b>2600円</b>。</p>' +
-          '<div class="gg-note">兵隊が多すぎると維持費で毎ターンお金が減っていくよ。お金が足りないと、もちがねがマイナス（借金）になることもある。1番手の人も、最初の番のはじめに同じ収入と維持費が入るよ（ゲームを始めた直後は 3000円＋1000円−300円）。</div>',
+          '<div class="gg-note">兵隊が多すぎると維持費で毎ターンお金が減っていくよ。もちがねがマイナス（借金）になると、次の自分の番に返すことになる（STEP 15）。1番手の人も、最初の番のはじめに同じ収入と維持費が入るよ（ゲームを始めた直後は 3000円＋1000円−300円）。</div>',
         camera: { pos: [EX, 8.5, EZ + 13.5], target: [EX, 1.0, EZ] },
         focus: ['e-floor', 'e-wallet', 'e-money', 'e-bank', 'e-army', 'e-coins', 'e-flow'],
         enter: function (g) { g._m = null; },
@@ -660,6 +682,56 @@
           }
           var m = tt < 1.5 ? '2200円' : tt < 3.4 ? '3200円' : '2600円';
           if (m !== g._m) { g._m = m; g.setLabel('e-money', m, { size: 0.55, color: C.gold, bg: '#000000cc' }); }
+        },
+      },
+      {
+        title: '🚩目的地とイベントマス',
+        html:
+          '<p>地図には、うれしいマスがあるよ。ねらって進もう！</p>' +
+          '<table><tr><th>マス</th><th>なにが起きる？</th></tr>' +
+          '<tr><td>🚩 <b>目的地</b></td><td><b>一番に着いた人が2000円</b> もらえる。通っただけでもOK。だれかが着くと、次の目的地に変わる</td></tr>' +
+          '<tr><td>🎪 <b>お祭り</b></td><td>1500円もらえる</td></tr>' +
+          '<tr><td>🎁 <b>おみやげ市</b></td><td>その県の名産品を1つもらえる（全部持っていたら800円）</td></tr>' +
+          '<tr><td>🃏 <b>カード売り場</b></td><td>カードを1まいもらえる（STEP 15）</td></tr></table>' +
+          '<ul><li>目的地の県名は、画面の <b>右上</b> にいつも出ている</li>' +
+          '<li>🎪🎁🃏 は4つずつ。こっちは <b>ぴったり止まったときだけ</b></li>' +
+          '<li>場所は、ゲームのたびに変わる</li></ul>' +
+          '<div class="gg-note">この図の場所は例だよ。目的地が遠いときは、ほかの人がいる県をさけて、イベントマスに寄りながら行くのも作戦。</div>',
+        camera: { pos: [-0.5, 25, 17.5], target: [-0.5, 0, 2.2] },
+        focus: ['tr0', 'rails', 'x-goal', 'x-flag', 'n28', 'x-fes', 'x-gift', 'x-card', 'x-fes-l', 'x-gift-l', 'x-card-l'],
+        show: ['x-goal', 'x-flag', 'x-fes', 'x-gift', 'x-card', 'x-fes-l', 'x-gift-l', 'x-card-l'],
+        update: function (g, t) {
+          ['tr1', 'tr2', 'tr3'].forEach(function (id) { g.get(id).visible = false; });
+          var path = [13, 19, 22, 23, 24, 29, 27, 28], f = Math.min(path.length - 1, (t % 8) * 1.2), i = Math.min(path.length - 2, Math.floor(f));
+          g.arcPos('tr0', top(path[i]), top(path[i + 1]), f - i, 0.5);
+          if (f >= path.length - 1) g.pulse('x-goal', t, 0.08);
+          g.pulse('x-fes', t, 0.1); g.pulse('x-gift', t, 0.1); g.pulse('x-card', t, 0.1);
+        },
+      },
+      {
+        title: '🃏カードと、借金の返しかた',
+        html:
+          '<p>もらったカードは <b>3まいまで</b> 持てる（いっぱいのときは500円もらえる）。<b>サイコロをふる前</b> に、右のパネルから1まい使えるよ。</p>' +
+          '<table><tr><th>カード</th><th>ききめ</th></tr>' +
+          '<tr><td><b>サイコロ2こ</b></td><td>この番だけ、サイコロを2こふって、合計の数だけ進む</td></tr>' +
+          '<tr><td><b>ひとつちょうだい</b></td><td>ほかの人の名産品を1つもらう</td></tr>' +
+          '<tr><td><b>とりかえっこ</b></td><td>自分の名産品と、ほかの人の名産品を1つずつ取りかえる</td></tr></table>' +
+          '<ul><li>相手は、もらえる物を持っている人のうち <b>資産がいちばん多い人</b></li></ul>' +
+          '<p><b>💸 借金</b>：番のはじめに、もちがねがマイナスだったら……</p>' +
+          '<ol><li>名産品を <b>安い順に半額</b> で売って返す</li>' +
+          '<li>足りなければ、領土も半額で売る</li>' +
+          '<li>それでも足りなければ、借金は帳消し。そのかわり <b>兵隊の半分が帰ってしまう</b></li></ol>' +
+          '<div class="gg-note">兵隊がふえると維持費も高くなるよ。借金になる前に、お金を少し残しておこう。</div>',
+        camera: { pos: [CX, 7.5, CZ + 13], target: [CX, 1.4, CZ] },
+        focus: ['c-floor', 'cc0', 'cc1', 'cc2', 'c-cap', 'c-wallet', 'c-debt', 'c-sell', 'c-sell-l'],
+        enter: function (g) { g._d = null; },
+        update: function (g, t) {
+          g.pulse('cc' + (Math.floor(t / 1.5) % 3), t, 0.06);
+          var tt = t % 5;
+          g.arcPos('c-sell', [CX + 4.2, 0.6, CZ + 2.8], [CX + 4.2, 1.2, CZ + 0.6], g.phase(tt, 1.2, 1), 0.8);
+          g.get('c-sell').visible = tt < 2.3;
+          var d = tt < 2.3 ? '−600円' : '150円';
+          if (d !== g._d) { g._d = d; g.setLabel('c-debt', d, { size: 0.5, color: tt < 2.3 ? '#ff7a7a' : C.good, bg: '#000000cc' }); }
         },
       },
       {
@@ -686,6 +758,7 @@
         html:
           '<ol><li><b>サイコロをふる</b> で、出た目の数だけ隣の県へ進む</li>' +
           '<li>分かれ道では、右のパネルで <b>行き先をえらぶ</b></li>' +
+          '<li>🚩 <b>目的地</b> に一番のりすると2000円。🎪🎁🃏 のマスもねらおう</li>' +
           '<li>着いた県で <b>くじ</b>（兵隊・できごと）が自動で引かれる</li>' +
           '<li><b>名産品</b> を買う。大都市なら <b>武器・防具</b>、5000円あれば <b>領土</b> も</li>' +
           '<li>ほかの人がいる県に入ると <b>バトル</b>。兵隊＋武器＋防具が大きいほうの勝ち</li>' +

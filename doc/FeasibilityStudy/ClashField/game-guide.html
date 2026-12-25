@@ -30,7 +30,7 @@
       ['game', 6, -12, '🎬 1試合の進行役\nGameScene', C.server],
       ['data', 18, -12, '📊 数字の表\nsrc/data/*.json', C.gold],
       ['input', -6, -4, '⌨️ 人の操作\nInputController', C.good],
-      ['player', 6, -4, '🥊 キャラ本体（2体）\nPlayer', C.good],
+      ['player', 6, -4, '🥊 キャラ本体（2〜6体）\nPlayer', C.good],
       ['pool', 18, -4, '🔵 弾の使い回し\nProjectilePool', C.good],
       ['ai', -6, 4, '🤖 ボットの考え\nAIController', '#ff8fb1'],
       ['arena', 6, 4, '🧱 壁と茂み\nArena', C.neutral],
@@ -64,7 +64,7 @@
       {
         title: '全体像：進行役と、担当ごとの部品',
         html:
-          '<p>人とボットが1対1で戦うゲームです。<b>進行役</b>は組み立てと呼ぶ順番だけを持ち、中身の仕事は担当の部品に任せます。</p>' +
+          '<p>人とボットが1対1か3対3で戦うゲームです。<b>進行役</b>は組み立てと呼ぶ順番だけを持ち、中身の仕事は担当の部品に任せます。</p>' +
           '<table><tr><th>部品</th><th>受け持ち</th></tr>' +
           '<tr><td>🎬 進行役</td><td>試合の準備・時間・勝ち負け</td></tr>' +
           '<tr><td>🥊 キャラ本体</td><td>HP・弾・ゲージ・復活</td></tr>' +
@@ -75,9 +75,9 @@
           '<p>TypeScript ＋ <b>Phaser 3.90</b>(Arcade 物理)。<code>main.ts</code> が画面の大きさを <code>maps.json</code>(1280×768)に合わせて <code>Phaser.Game</code> を作り、3つのシーンを登録します。</p>' +
           '<table><tr><th>シーン</th><th>役目</th></tr>' +
           '<tr><td><code>BootScene</code></td><td>素通り。画像を読む場所として空けてある(今は画像を使わず、図形だけで描く)</td></tr>' +
-          '<tr><td><code>SelectScene</code></td><td>キャラ選択・Lvアップ・解放(計算と保存は <code>ProgressionStore</code>)</td></tr>' +
+          '<tr><td><code>SelectScene</code></td><td>キャラ選択・Lvアップ・解放(計算と保存は <code>ProgressionStore</code>)と、ルール・マップ・見た目えらび(<code>MatchSettings</code>)</td></tr>' +
           '<tr><td><code>GameScene</code></td><td>1試合ぶんの組み立てと、毎フレームの呼び出し順</td></tr></table>' +
-          '<p>設計書(<code>docs/DESIGN.md</code>)の目標は3対3のチーム戦ですが、今のコードは<b>1人 対 ボット1体</b>です。ダッシュとマップ開放もまだありません(マップは1つ)。</p>' +
+          '<p>人数は <code>teams.player</code> と <code>teams.enemy</code> の2つの配列で持ち、1対1は「1人ずつのチーム戦」として同じコードが動きます。通信で人どうしが戦うしくみはまだありません。</p>' +
           '<p class="gg-note">ドラッグで回転・ホイールで拡大。ステップごとに注目する箱が明るくなります。</p>',
       },
       {
@@ -85,15 +85,16 @@
         run: ['load', 'pick', 'start', 'nums'],
         html:
           '<ol><li>選択画面を開くたびに、セーブを読み直す</li>' +
-          '<li>丸をクリックすると、<b>キャラの id</b> だけが進行役に渡る</li>' +
-          '<li>進行役が、性能の表にキャラLv の倍率をかけて、マップ・弾・2体のキャラ・表示を作る</li></ol>' +
-          '<div class="gg-note">ボットは<b>解放ずみのキャラ</b>から、選ばなかった1体をランダムに。育成の倍率はかかりません。</div>',
+          '<li>丸をクリックすると、<b>キャラの id と、えらんだ人数・マップ・見た目</b>が進行役に渡る</li>' +
+          '<li>進行役が、性能の表にキャラLv の倍率をかけて、マップ・弾・両チームのキャラ・表示を作る</li></ol>' +
+          '<div class="gg-note">ボットは<b>解放ずみのキャラ</b>からランダムに。育成の倍率はかかりません。</div>',
         detail:
-          '<p><code>this.scene.start("GameScene", { characterId })</code> → <code>GameScene.create(data)</code>。作る順は <code>ProgressionStore</code> → <code>MatchClock</code> → <code>Arena</code> → <code>ProjectilePool</code> → <code>Effects</code> → <code>Hud</code> → <code>spawnFighters()</code> → <code>setupCollisions()</code>。</p>' +
+          '<p><code>this.scene.start("GameScene", { characterId, teamSize, mapId, skinId })</code> → <code>GameScene.create(data)</code>。作る順は <code>ProgressionStore</code> → <code>MatchClock</code> → <code>Arena</code> → <code>ProjectilePool</code> → <code>Effects</code> → <code>Hud</code> → <code>spawnFighters()</code> → <code>setupCollisions()</code>。</p>' +
           '<ul><li>Phaser はシーンを再スタートしても<b>同じインスタンスを使い回す</b>ので、試合の状態はフィールドの初期値に頼らず、必ず <code>create()</code> で作り直す</li>' +
           '<li>強さの計算は <code>applyLevelToCharacter(base, level)</code>。JSON は変えず、<b>写し</b>を返す: HP・通常攻撃 × <code>statMultiplierPerLevel</code>、必殺技はさらに × <code>(1 + 0.15 × 進化段階)</code></li>' +
-          '<li>ボットの候補は <code>isUnlocked(id)</code> で絞り、<code>Phaser.Utils.Array.GetRandom</code> で1体。色は <code>overrideColor()</code> で赤にする</li>' +
-          '<li>2体とも同じ <code>Player</code> クラス。違うのは渡す <code>controller</code>・<code>team</code>・出現地点だけ</li></ul>' +
+          '<li>ボットの候補は <code>isUnlocked(id)</code> で絞り、<code>pickCharacterIds()</code> で必要な数だけ選ぶ(同じチームに同じキャラは出ない)。色は <code>overrideColor()</code> で敵を赤、味方を青にする</li>' +
+          '<li>見た目(スキン)は <code>getCharacter(id, skinId)</code> が名前・技名・色・絵文字だけを上書きした写しを返す。強さは元の表のまま</li>' +
+          '<li>全員が同じ <code>Player</code> クラス。違うのは渡す <code>controller</code>・<code>team</code>・出現地点だけ</li></ul>' +
           '<p class="gg-files">📄 <code>src/scenes/SelectScene.ts</code>、<code>src/scenes/GameScene.ts</code></p>',
       },
       {
@@ -102,14 +103,15 @@
         nodes: ['ai'],
         links: ['cmdA'],
         html:
-          '<p>キャラ本体は毎フレーム、操作係に<b>4つの質問</b>をします。人用もボット用も、同じ質問に答える部品です。</p>' +
-          '<ul><li>どっちへ動く？</li><li>どこをねらう？</li><li>撃つ？</li><li>必殺技を出す？</li></ul>' +
+          '<p>キャラ本体は毎フレーム、操作係に<b>5つの質問</b>をします。人用もボット用も、同じ質問に答える部品です。</p>' +
+          '<ul><li>どっちへ動く？</li><li>どこをねらう？</li><li>撃つ？</li><li>必殺技を出す？</li><li>ダッシュする？</li></ul>' +
           '<div class="gg-note">操作係を差し替えるだけで、人もボットも同じキャラが動きます。ボット専用のキャラはありません。</div>',
         detail:
-          '<p>窓口は <code>interface IController</code>: <code>getMoveVector</code> / <code>getAimTarget</code> / <code>isFiring</code> / <code>isUltimateTriggered</code>。返す <code>Vector2</code> は毎回作らず使い回すので、受け取った側はその場で使います。</p>' +
-          '<ul><li><b>1フレームの順番</b>(<code>GameScene.update</code>): あなた → ボット → 弾 → ボットの透け具合 → 時計 → 演出 → 表示</li>' +
+          '<p>窓口は <code>interface IController</code>: <code>getMoveVector</code> / <code>getAimTarget</code> / <code>isFiring</code> / <code>isUltimateTriggered</code> / <code>isDashTriggered</code>。返す <code>Vector2</code> は毎回作らず使い回すので、受け取った側はその場で使います。</p>' +
+          '<ul><li><b>1フレームの順番</b>(<code>GameScene.update</code>): 自分のチーム → 敵チーム → 弾 → 敵の透け具合 → 時計 → 演出 → 表示</li>' +
           '<li><b>キャラの中の順番</b>(<code>Player.update</code>): 無敵 → やけど・スロウ → バー類 → 移動 → 照準 → 弾の補充 → 必殺技 → 通常攻撃</li>' +
           '<li>移動は <code>moveSpeed × slowFactor</code> を物理ボディの速度に入れるだけ。ななめは <code>normalize()</code> で同じ速さ</li>' +
+          '<li>ダッシュは <code>startDash()</code> が向きを決め、0.18秒だけ速度を入れかえる(150すすむ。3秒に1回)。動かすのは物理ボディの速度だけなので、壁はいつもどおり止めてくれる</li>' +
           '<li>Shift は <code>JustDown</code>(押した瞬間)を<b>毎フレーム必ず読む</b>。ためる前に押した Shift が残り、満タンの瞬間に勝手に出るのを防ぐ</li>' +
           '<li>画面から離れた(Alt+Tab など)ときは <code>BLUR</code> で押しっぱなしを解除する</li></ul>' +
           '<p class="gg-files">📄 <code>src/systems/IController.ts</code>、<code>InputController.ts</code>、<code>src/entities/Player.ts</code></p>',
@@ -159,14 +161,16 @@
           '<tr><td>見えて、近くて、壁が無い</td><td>止まって撃つ</td></tr>' +
           '<tr><td>遠い・壁がある</td><td>壁の角をまわって近づく</td></tr>' +
           '<tr><td>見失った</td><td>最後に見た場所へ。いなければマップの中央へ</td></tr></table>' +
-          '<div class="gg-note">見えない相手の本当の位置は使いません。</div>',
+          '<div class="gg-note">見えない相手の本当の位置は使いません。3対3では、見えている中でいちばん近い相手をねらいます。</div>',
         detail:
           '<ul><li><b>止まる距離</b>: 350。射程がそれより短いキャラは「射程 × 0.8」(<code>rules.json</code> の <code>ai</code>)</li>' +
           '<li><b>見えるか</b>: <code>Arena.isHiddenFrom()</code>。茂みの中で、相手から110より遠いと隠れる。攻撃した直後の1秒は茂みの中でも見つかる(<code>isRevealed</code>)</li>' +
           '<li><b>壁ごしか</b>: <code>Arena.isLineBlocked(x1, y1, x2, y2, margin)</code>。弾の太さの分だけ壁を太らせて、線が入るかを調べる</li>' +
           '<li><b>まわり道</b>: <code>Arena.nextWaypoint()</code>。まっすぐ行けなければ、壁4つの角(30px 離した所)を目印にして<b>ダイクストラ法</b>で最短の道を探し、次の目印を返す。目印どうしが見えるかは1回だけ計算して取っておく</li>' +
-          '<li><b>必殺技</b>: 見えていて、届いて、壁が無いときだけ押す。満タンかどうかはキャラ側が見る</li></ul>' +
-          '<p>同じ <code>isHiddenFrom()</code> を画面にも使い、茂みのボットは透明度 0.2 で描きます。</p>' +
+          '<li><b>必殺技</b>: 見えていて、届いて、壁が無いときだけ押す。満タンかどうかはキャラ側が見る</li>' +
+          '<li><b>ダッシュ</b>: 止まる距離より150以上遠く、まっすぐ行けるときだけ押す</li>' +
+          '<li><b>3対3</b>: 相手は <code>chooseTarget()</code> で決める。今の相手の距離は 0.75倍に見なし、少しの差でふらふら切りかえない。60より近い味方からは、はなれる向きを足す(重なって1人に見えないように)</li></ul>' +
+          '<p>同じ <code>isHiddenFrom()</code> を画面にも使い、茂みの敵は透明度 0.2 で描きます。味方のだれか1人にでも見えていれば、はっきり描きます。</p>' +
           '<p class="gg-files">📄 <code>src/systems/AIController.ts</code>、<code>src/world/Arena.ts</code></p>',
       },
       {
@@ -180,6 +184,7 @@
         detail:
           '<ul><li><code>MatchClock.update(秒, キル数)</code> は、決着した1回だけ勝ったチームを返す。Phaser を使わない普通のクラスなので、単体で試せる</li>' +
           '<li>倒れたら <code>die()</code> → 3秒後に <code>respawn()</code> → 1.5秒無敵。復活は <code>body.reset(x, y)</code>。<code>setPosition()</code> だけだと、物理ボディの座標に上書きされて倒れた場所へ戻される</li>' +
+          '<li>3対3は <code>countKills()</code> でチームの合計を出してから渡す。時計は人数を知らない</li>' +
           '<li>魔力石 = 勝ち80／負け30 ＋ キル × 8、XP = 40／15(<code>applyMatchResult</code>)</li></ul>' +
           '<pre><code>clashfield_save_v1 = {\n  magicStones, playerXp, playerLevel,\n  unlockedCharacterIds: [id…],\n  characterLevels: { id: Lv }\n}</code></pre>' +
           '<ul><li><code>sanitizeSave()</code>: 数字は範囲に収め、知らない id は捨て、最初の3体は必ず入れる。前の名前のキーと id も、今の名前に読み替える</li>' +
@@ -198,9 +203,10 @@
         detail:
           '<table><tr><th>JSON</th><th>中身</th></tr>' +
           '<tr><td><code>characters.json</code></td><td>13体の性能(<code>attack.type</code> 遠近、<code>ultimate.type</code> 3種)</td></tr>' +
-          '<tr><td><code>rules.json</code></td><td>制限時間・復活・ゲージ・茂み・ボット</td></tr>' +
-          '<tr><td><code>maps.json</code></td><td>大きさ・出現地点・壁4つ・茂み4つ(中心と幅・高さ)</td></tr>' +
-          '<tr><td><code>progression.json</code></td><td>成長・解放・ごほうび</td></tr></table>' +
+          '<tr><td><code>rules.json</code></td><td>制限時間・復活・ゲージ・ダッシュ・茂み・ボット</td></tr>' +
+          '<tr><td><code>maps.json</code></td><td>3枚ぶんの大きさ・出現地点・壁・茂み(中心と幅・高さ)・色。どれも点対称</td></tr>' +
+          '<tr><td><code>progression.json</code></td><td>成長・解放・ごほうび</td></tr>' +
+          '<tr><td><code>skins/*.json</code></td><td>着せ替え(名前・技名・色・絵文字)。1つ足して <code>SKINS</code> に1行書けば増える</td></tr></table>' +
           '<p>型と読み込みは <code>gameData.ts</code> にまとめてあります。<code>archetype</code>(アサルト/タンク/スナイパー)が決めるのは<b>体の半径だけ</b>(20／26／16px)。戦い方は <code>attack.type</code> と <code>ultimate.type</code> で決まるので、遠距離のタンクも作れます。</p>' +
           '<p><b>1ファイル版の作り方</b>(<code>scripts/build-play-html.mjs</code>): <code>main.ts</code> から import をたどり、使われる側が先になる順に並べ、型と import/export を取り除いて1つの <code>&lt;script&gt;</code> にする。JSON は <code>const</code> として書き込む。名前がぶつかったら止まる。<code>play.html</code> と <code>index.html</code> は同じ中身です。</p>',
       },
@@ -220,6 +226,7 @@
           '<tr><td><code>progression-clock</code></td><td>成長・セーブ・時計</td></tr>' +
           '<tr><td><code>game-scene</code></td><td>1試合の組み立てと、ボットどうしの対戦シミュレーション(乱数の種つき)</td></tr>' +
           '<tr><td><code>data</code></td><td>JSON の形、<code>play.html</code> が最新か</td></tr>' +
+          '<tr><td><code>dash-team</code></td><td>ダッシュ・3対3・着せ替え、どのマップでも試合が止まらないか</td></tr>' +
           '<tr><td><code>visibility</code></td><td>数字・演出・状態表示</td></tr>' +
           '<tr><td><code>stub</code></td><td>にせの Phaser の計算が、本物と同じ答えか</td></tr>' +
           '<tr><td><code>browser</code></td><td>Chrome での通し確認(無い PC では飛ばす)</td></tr></table>' +

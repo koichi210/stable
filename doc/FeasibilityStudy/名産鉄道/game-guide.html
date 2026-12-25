@@ -71,7 +71,7 @@
           '<table><tr><th>部品</th><th>受け持ち</th></tr>' +
           '<tr><td>🗺️ 画面</td><td>地図・コマ・ボタンを描く</td></tr>' +
           '<tr><td>🎬 進行係</td><td>誰の操作を受けるか、CPU と通信</td></tr>' +
-          '<tr><td>⚖️ ルール</td><td>移動・くじ・買い物・バトル</td></tr>' +
+          '<tr><td>⚖️ ルール</td><td>移動・くじ・目的地・カード・買い物・バトル</td></tr>' +
           '<tr><td>🖥️ サーバー</td><td>画面を配り、LAN の仲立ちをする</td></tr></table>' +
           '<p>次のステップから、<b>白い荷物</b>が処理の順に運ばれます。</p>',
         detail:
@@ -105,7 +105,7 @@
           '<ol><li>画面は「サイコロをふりたい」と<b>お願いを渡すだけ</b></li>' +
           '<li>進行係が「今その人の番？」を確かめる</li>' +
           '<li>ルールが目を決め、1マスずつ進める。行き先が2つ以上なら、そこで止まる</li>' +
-          '<li>新しい状態が返り、画面が<b>サイコロとコマの動きを見せてから</b>描き直す</li></ol>' +
+          '<li>新しい状態が返り、画面が<b>サイコロとコマの動きを見せてから</b>描き直す。目的地やカードのお知らせも、ここで大きく出す</li></ol>' +
           '<div class="gg-note">人がいる県に入るたびに、バトルもこの中で片づきます。</div>',
         detail:
           '<p>操作は <code>GameAction</code>（<code>{ type: \'roll\' }</code>・<code>{ type: \'choose\', nextId }</code> など）という小さなデータです。</p>' +
@@ -124,7 +124,7 @@
         html:
           '<p>今どこまで進んだかを<b>1つの値</b>で持ち、その段階でできる操作だけを受け付けます。</p>' +
           '<table><tr><th>段階</th><th>待っていること</th></tr>' +
-          '<tr><td>rolling</td><td>サイコロ</td></tr>' +
+          '<tr><td>rolling</td><td>サイコロ（その前にカードを1まい使える）</td></tr>' +
           '<tr><td>choosing</td><td>行き先えらび</td></tr>' +
           '<tr><td>shop</td><td>買い物・領土・政策</td></tr>' +
           '<tr><td>turn-end</td><td>「つぎへ」</td></tr>' +
@@ -132,7 +132,10 @@
           '<p>合わないボタンは、押しても何も起きません。</p>',
         detail:
           '<p><code>rolling → moving → choosing（くり返し）→ shop → turn-end → 次の人の rolling</code>。型は <code>GamePhase</code>。<code>moving</code> は進めている途中の値で、画面に返るときは <code>choosing</code> か <code>shop</code> になっています。</p>' +
-          '<ul><li>到着すると <code>rollSoldierEvent()</code>（野武士くじ）→ <code>rollGameEvent()</code>（できごとくじ）→ <code>shop</code></li>' +
+          '<ul><li>到着すると <code>rollSoldierEvent()</code>（野武士くじ）→ <code>rollGameEvent()</code>（できごとくじ）→ <code>visitSpecial()</code>（イベントマス）→ <code>shop</code></li>' +
+          '<li>1マス進むたびに <code>checkDestination()</code>。一番のりなら賞金を足し、<code>board.ts</code> の <code>pickDestination()</code> が「6駅以上はなれた、だれもいない駅」から次を選ぶ。駅と駅の遠さは <code>distancesTo()</code> が線をたどって数える（幅優先探索）</li>' +
+          '<li>カードは <code>useCard()</code>。使えるかは <code>canUseCard()</code> が答え、画面のボタン・CPU・ルールの3か所で同じものを使う</li>' +
+          '<li>番のはじめにお金がマイナスなら <code>payDebt()</code>: 名産品 → 領土の順に半額で売り、足りなければ帳消しにして兵隊を半分にする</li>' +
           '<li>できごとは <code>data.ts</code> の <code>EVENTS</code> に「名前・お知らせ・効き目の関数」で並ぶ。1行足せば増やせる</li>' +
           '<li>武器屋と防具屋は同じ <code>buyGear()</code>。「今いる県で買ったしるし」は <code>skipShop()</code> で消す</li>' +
           '<li><code>endTurn()</code> が次の人へ回し、<code>startTurn()</code> で収入と維持費を動かす。1番手の最初の番も、<code>createInitialState()</code> が同じ関数を通す（通さないと1番手だけ収入が1回少ない）</li>' +
@@ -145,13 +148,14 @@
         run: ['ask', 'act', 'apply', 'state', 'draw'],
         html:
           '<p>CPU は状態を見て<b>次の1手だけ</b>答えます。実行は人と同じ道を通るので、ずるはできません。</p>' +
-          '<ul><li>行き先はランダム</li>' +
+          '<ul><li>使えるカードがあれば、サイコロの前に使う</li>' +
+          '<li>行き先は、目的地にいちばん近くなる県</li>' +
           '<li>買い物は、安い名産品 → 余裕があれば領土 → 自分より強い相手がいれば装備</li>' +
           '<li>1手動くと、また 0.65 秒後に次の1手を予約する</li></ul>' +
           '<div class="gg-note">答えた手が使えなければ「おわる」「つぎへ」で進める保険があります。</div>',
         detail:
           '<ul><li><code>GameSession.maybeAutoCPU()</code> が <code>CPU_ACTION_DELAY_MS = 650</code> で予約。予約はいつも1つだけで、前の分は取り消す</li>' +
-          '<li><code>cpuDecideAction()</code>: rolling → サイコロ、choosing → <code>cpuChooseNext()</code>、shop → <code>cpuShopDecision()</code>、turn-end → つぎへ</li>' +
+          '<li><code>cpuDecideAction()</code>: rolling → <code>cpuChooseCard()</code> かサイコロ、choosing → <code>cpuChooseNext()</code>、shop → <code>cpuShopDecision()</code>、turn-end → つぎへ</li>' +
           '<li>名産品は買える中で<b>いちばん安い物</b>から。領土は 6000 円以上（領土代 5000 ＋ 残しておく <code>CPU_MONEY_RESERVE</code> 1000）あるとき</li>' +
           '<li>政策は <code>cpuChoosePolicy()</code>: 兵隊がいちばん多い相手より少なければ帝国主義、そうでなければ商業主義</li>' +
           '<li>装備は 1000 円を残して買える、今より強い物の中で最強。武器 → 防具の順</li>' +
@@ -243,7 +247,8 @@
         detail:
           '<table><tr><th>ファイル</th><th>役割</th></tr>' +
           '<tr><td><code>game/types.ts</code></td><td><code>GameState</code>・<code>PlayerState</code>・<code>GameAction</code> の型</td></tr>' +
-          '<tr><td><code>game/data.ts</code></td><td>値段・確率・政策・武器と防具・できごと</td></tr>' +
+          '<tr><td><code>game/data.ts</code></td><td>値段・確率・政策・武器と防具・できごと・カード・イベントマス</td></tr>' +
+          '<tr><td><code>game/board.ts</code></td><td>駅と駅の遠さ、目的地とイベントマスの場所決め</td></tr>' +
           '<tr><td><code>scenes/boardLayout.ts</code></td><td>画面の大きさと配置の数字</td></tr>' +
           '<tr><td><code>shared/random.ts</code></td><td><code>pickRandom()</code></td></tr>' +
           '<tr><td><code>ui/button.ts</code></td><td>共通のボタンと見出し</td></tr></table>' +
