@@ -59,7 +59,7 @@
       ['snap', 'ctrl', 'net', '最初の盤面', C.good],
       ['op', 'ctrl', 'net', '操作だけ', C.good],
       ['up', 'net', 'server', '送る', C.server],
-      ['join', 'rival', 'server', 'コード', C.me, 3.4],
+      ['join', 'rival', 'server', '部屋を選ぶ', C.me, 3.4],
       ['full', 'server', 'net', '開始の合図', C.server, 3.4],
       ['down', 'server', 'rival', 'そのまま渡す', C.server],
       ['pack', 'ctrl', 'bundle', 'Vite でまとめる', C.neutral],
@@ -168,16 +168,17 @@
         title: '⑤ LAN：部屋を作って、盤をそろえる',
         run: ['enter', 'up', 'join', 'full', 'ready', 'begin', 'snap', 'up', 'down'],
         html:
-          '<ol><li>ホストが部屋を作ると、<b>4文字のコード</b>が出る</li>' +
-          '<li>相手がコードを入れて席につく</li>' +
+          '<ol><li>ホストが部屋を作ると、相手の画面の<b>部屋の一覧</b>に出る（4文字の合言葉でも入れる）</li>' +
+          '<li>相手が部屋を選んで席につく</li>' +
           '<li>2人そろうと、サーバーが開始を知らせる</li>' +
           '<li>ホストが<b>最初の盤面</b>を送り、相手はそれに合わせる</li></ol>' +
           '<div class="gg-note">手札は乱数で配るので、はじめに1回そろえておく必要があります。</div>',
         detail:
           '<ul><li>部屋作りは <code>POST /api/room/create</code>。そのあと <code>/ws</code> につなぎ、<code>{type:"host"|"join", code, name}</code> で席0・席1に座る。席0がプレイヤー1</li>' +
-          '<li>コードには、見まちがえやすい I・L・O・0・1 を使わない</li>' +
+          '<li>一覧は <code>GET /api/room/list</code> を2秒ごとに見る。出るのは、ホストが待っていて、まだ始まっていない部屋だけ</li>' +
+          '<li>合言葉には、見まちがえやすい I・L・O・0・1 を使わない</li>' +
           '<li>2人そろうと <code>playerJoined</code>。ホストは <code>boardState</code>（盤・手札・山札・手番・ターン数の <code>GameSnapshot</code>）を送る</li>' +
-          '<li>5分たっても始まらない部屋は消す。どちらかが切れたら <code>opponentDisconnected</code> を送って部屋を消し、最初の画面へ戻る</li>' +
+          '<li>だれも座らないまま5分たった部屋は消す。どちらかが切れたら <code>opponentDisconnected</code> を送って部屋を消し、最初の画面へ戻る</li>' +
           '<li>名前は20文字、メッセージは1つ256KBまで</li></ul>' +
           '<p class="gg-files">📄 <code>server.js</code> の <code>Room</code> と <code>takeSeat()</code>、<code>src/app.ts</code> の <code>connectLan()</code>、<code>src/net/lanClient.ts</code></p>',
       },
@@ -193,7 +194,7 @@
           '<ul><li>受け取りは <code>GameController.handleRemote()</code>。相手の番でないときの操作は無視する</li>' +
           '<li>動かせないはずの手が届いたら無視して、ログに「相手との盤面がずれた可能性があります」と出す</li>' +
           '<li>中継する種類は、<code>server.js</code> の <code>RELAYED_MESSAGE_TYPES</code> と <code>protocol.ts</code> の <code>GAME_MESSAGE_TYPES</code> を同じにしておく決まり</li>' +
-          '<li>LAN 対戦中はリセットできない</li></ul>' +
+          '<li>勝負がついたあと、2人とも <code>rematch</code> を送ると、同じ部屋で新しい対戦が始まる</li></ul>' +
           '<p class="gg-files">📄 <code>src/net/protocol.ts</code>、<code>src/game/controller.ts</code></p>',
       },
       {
@@ -225,7 +226,7 @@
           '<table><tr><th>ファイル</th><th>見ていること</th></tr>' +
           '<tr><td><code>data</code> / <code>movement</code> / <code>combat</code> / <code>abilities</code></td><td>データ、動ける場所と向き、戦闘と相性、5つの能力</td></tr>' +
           '<tr><td><code>turn</code> / <code>ai</code> / <code>simulation</code></td><td>番・カード・成り・勝ち負け、CPU の好み、通しの試合</td></tr>' +
-          '<tr><td><code>controller</code> / <code>lan-server</code></td><td>クリックから CPU まで、LAN の送受信</td></tr>' +
+          '<tr><td><code>controller</code> / <code>lan-server</code> / <code>lan-browser</code></td><td>クリックから CPU まで、LAN の送受信、ブラウザ2つでの対戦</td></tr>' +
           '<tr><td><code>browser</code></td><td><code>index.html</code> を開いて遊ぶ</td></tr></table>' +
           '<ul><li><code>npm test</code> で全部動く（Node.js 24）</li>' +
           '<li><code>GameState</code> と <code>chooseCpuMove()</code> は乱数の関数を引数で受け取るので、テストで差しかえられる</li></ul>' +

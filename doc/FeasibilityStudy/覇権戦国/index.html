@@ -63,7 +63,7 @@ ToolPage.start({
     { by: 'ai', title: 'CPU の番', flow: [['ctrl', 'ai'], ['ai', 'ctrl'], ['ctrl', 'state']], shot: 'img/play.png',
       text: '手番を終えると、controller が少し待ってから ai.ts に手を聞く。初級はランダム、中級は王様に近づく、上級は敵を倒すのを優先、鬼級は軍師や成りも狙う。どちらも倒せない攻撃はさける。決まった手は人と同じ道すじで state に入る。' },
     { by: 'server', title: 'LAN：部屋を作って2人をつなぐ', flow: [['ctrl', 'server'], ['server', 'ctrl']], focus: ['server', 'ctrl', 'p1', 'p2'],
-      text: 'ホストが部屋を作ると4文字の部屋コードが出る。相手がコードを入れて入ると server.js が2人をつなぎ、ホストが最初の盤面（boardState）を送る。' },
+      text: 'ホストが部屋を作ると、相手の「部屋に入る」の一覧に出る。相手が選んで入ると server.js が2人をつなぎ、ホストが最初の盤面（boardState）を送る。' },
     { by: 'ctrl', title: '操作だけを送り、両方で同じ計算', flow: [['ctrl', 'server'], ['server', 'ctrl'], ['ctrl', 'state']],
       text: '動かした・能力を使った・カードを使った・柵を置いた・ターン終了の5つを相手に送る（move / ability / card / fence / endTurn）。server.js は中身を見ずに中継し、受け取った側も自分の state で同じ計算をする。',
       note: '正しくない移動が届いたら無視して「盤面がずれた可能性」と出す' },

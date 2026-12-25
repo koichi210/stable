@@ -157,8 +157,7 @@
           label: text, labelSize: 0.3, labelBg: '#000000bb', labelOffset: [0, 0.32, 0] });
       }
       btn('st-cpu', PX[0], -1.1, 2.6, 'CPU対戦', GOLD);
-      btn('st-host', PX[0], 0.2, 2.6, 'ホストになる');
-      btn('st-guest', PX[0], 1.5, 2.6, 'ゲストで参加');
+      btn('st-lan', PX[0], 0.6, 2.9, 'ネットワーク対戦');
       btn('st-d0', PX[1] - 1.1, -0.9, 1.7, '初級');
       btn('st-d1', PX[1] + 1.1, -0.9, 1.7, '中級');
       btn('st-d2', PX[1] - 1.1, 0.7, 1.7, '上級');
@@ -316,12 +315,12 @@
       g.group('lan', {});
       g.plate({ parent: 'lan', size: [14, 8.4], pos: [LNX, 0.02, RZ + 0.4], color: '#1b2c4a', opacity: 0.95 });
       g.box({ id: 'l-srv', parent: 'lan', size: [3.2, 1.4, 1.6], pos: [LNX, 0.7, RZ - 2.2], color: C.server, label: 'ホスト役のPC\n「みんなで遊ぶ（LAN対戦）」', labelSize: 0.3, labelBg: '#000000cc', labelOffset: [0, 1.35, 0] });
-      g.box({ id: 'l-host', parent: 'lan', size: [2.6, 1.1, 1.4], pos: [LNX - 4.1, 0.55, RZ + 1.8], color: P1C, label: 'ホスト（プレイヤー1・赤）\nlocalhost:3000\n「部屋を作成」', labelSize: 0.26, labelBg: '#000000cc', labelOffset: [0, 1.4, 0] });
-      g.box({ id: 'l-guest', parent: 'lan', size: [2.6, 1.1, 1.4], pos: [LNX + 4.1, 0.55, RZ + 1.8], color: P2C, label: 'ゲスト（プレイヤー2・青緑）\n192.168.x.x:3000\n「ゲストで参加」', labelSize: 0.26, labelBg: '#000000cc', labelOffset: [0, 1.4, 0] });
+      g.box({ id: 'l-host', parent: 'lan', size: [2.6, 1.1, 1.4], pos: [LNX - 4.1, 0.55, RZ + 1.8], color: P1C, label: 'ホスト（プレイヤー1・赤）\nlocalhost:3000\n「部屋を作る」', labelSize: 0.26, labelBg: '#000000cc', labelOffset: [0, 1.4, 0] });
+      g.box({ id: 'l-guest', parent: 'lan', size: [2.6, 1.1, 1.4], pos: [LNX + 4.1, 0.55, RZ + 1.8], color: P2C, label: 'ゲスト（プレイヤー2・青緑）\n192.168.x.x:3000\n「部屋に入る」', labelSize: 0.26, labelBg: '#000000cc', labelOffset: [0, 1.4, 0] });
       g.flow([LNX - 1.4, 0.9, RZ - 1.6], [LNX - 3.4, 0.9, RZ + 1.2], { id: 'l-f1', parent: 'lan', color: C.data, lift: 0.8, count: 5 });
       g.flow([LNX + 1.4, 0.9, RZ - 1.6], [LNX + 3.4, 0.9, RZ + 1.2], { id: 'l-f2', parent: 'lan', color: C.data, lift: 0.8, count: 5 });
       g.arrow([LNX - 2.6, 0.4, RZ + 2.6], [LNX + 2.6, 0.4, RZ + 2.6], { id: 'l-code-a', parent: 'lan', color: GOLD, lift: 0.4, radius: 0.05 });
-      g.label('部屋コード（4文字）\n例：K7QX を教える', [LNX, 1.25, RZ + 2.5], { id: 'l-code', parent: 'lan', size: 0.28, color: GOLD, bg: '#000000cc' });
+      g.label('部屋の合言葉（4文字）\n一覧から選んでもOK', [LNX, 1.25, RZ + 2.5], { id: 'l-code', parent: 'lan', size: 0.28, color: GOLD, bg: '#000000cc' });
       g.label('同じ Wi-Fi（LAN）につないでね', [LNX, 0.3, RZ + 4.1], { parent: 'lan', size: 0.3, color: C.data, bg: LB });
     },
 
@@ -616,11 +615,11 @@
         html:
           '<p>同じ Wi-Fi（LAN）につながっているPC同士で、2人で対戦できるよ。</p>' +
           '<ol><li><b>ホスト役のPC</b>で、ゲームのフォルダの <b>みんなで遊ぶ（LAN対戦）</b> をダブルクリック（Node.js が必要）。ブラウザが自動で開く</li>' +
-          '<li>ホスト役は <b>ホストになる</b> → 名前を入れて <b>部屋を作成</b></li>' +
-          '<li>画面に出た <b>4文字のコード</b> を相手に教える</li>' +
-          '<li>相手は <code>http://192.168.x.x:3000</code>（黒い画面に出るアドレス）を開いて <b>ゲストで参加</b> → 名前とコードを入れて <b>参加</b></li>' +
+          '<li>ホスト役は <b>ネットワーク対戦</b> → 名前を入れて <b>部屋を作る</b></li>' +
+          '<li>相手は <code>http://192.168.x.x:3000</code>（待っている画面に出るアドレス）を開いて <b>ネットワーク対戦</b> → 名前を入れて <b>部屋に入る</b></li>' +
+          '<li><b>開いている部屋の一覧</b>から、ホスト役の部屋を選ぶ（4文字の合言葉を入れてもOK）</li>' +
           '<li>2人そろったら対戦スタート！ ホストが <b>プレイヤー1（赤・先手）</b>、ゲストが <b>プレイヤー2（青緑）</b></li></ol>' +
-          '<div class="gg-note">index.html をダブルクリックで開いたときは、LAN対戦はできないよ（サーバーが必要）。黒い画面は、遊んでいるあいだ閉じないでね。部屋はゲストが5分来ないと消える。どちらかが切断すると対戦は終わって、最初の画面にもどる。LAN対戦中はゲームリセットできない。</div>',
+          '<div class="gg-note">index.html をダブルクリックで開いたときは、LAN対戦はできないよ（サーバーが必要）。黒い画面は、遊んでいるあいだ閉じないでね。勝負がついたら、2人とも <b>もう一度あそぶ</b> を押すと続けて遊べる。どちらかが切断するか <b>対戦をやめる</b> を押すと、2人とも最初の画面にもどる。</div>',
         camera: { pos: [LNX, 11, RZ + 14], target: [LNX, 0.8, RZ + 0.6] },
         focus: ['lan'],
         update: function (g, t) { g.pulse('l-code', t, 0.06); },
