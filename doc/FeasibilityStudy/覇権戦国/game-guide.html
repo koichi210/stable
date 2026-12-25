@@ -84,7 +84,7 @@
           '<tr><td><code>state.ts</code></td><td>画面・通信・CPU</td></tr>' +
           '<tr><td><code>ai.ts</code></td><td>画面・通信。盤は読むだけで変えない</td></tr>' +
           '<tr><td><code>gameView.ts</code></td><td>手番の決まり。渡された <code>ViewModel</code> を描くだけ</td></tr></table>' +
-          '<p>マスは <code>Cell { x, y, piece }</code> が81個の1列の配列で、番号は <code>y × 9 + x</code>。駒は <code>Piece { type, troop, name, units, player, promoted, … }</code> で、駒の種類（王・飛・角・兵）と兵種（槍・弓・馬・歩）を別に持ちます。</p>' +
+          '<p>マスは <code>Cell { x, y, piece, fence }</code> が81個の1列の配列で、番号は <code>y × 9 + x</code>。駒は <code>Piece { type, name, units, player, promoted, … }</code> で、動き方・相性・能力はどれも駒の種類（<code>type</code>：王様・軍師・弓兵・騎兵・歩兵）で決まります。柵は駒ではなく、マスの印（<code>fence</code>）です。</p>' +
           '<p>開発メモにある「日本地図の陣取り」は計画だけです。前にあった試作のコードは、使っていなかったので消してあります。</p>' +
           '<p class="gg-note">ドラッグで回転・ホイールで拡大。ステップごとに注目する箱が明るくなります。</p>',
       },
@@ -99,9 +99,9 @@
         detail:
           '<ul><li><code>GameView</code> はイベントを盤全体に1つずつだけ付け、<code>closest(\'.cell\')</code> でどのマスかを調べる。ドラッグでも同じ道すじ</li>' +
           '<li><code>GameController.onCellClick()</code> → <code>selectOrUseAbility()</code> → <code>GameState.movableCells()</code> → <code>getMovableCells()</code></li>' +
-          '<li>王と兵はまわり8マス。飛と角は、ぶつかるまで1マスずつ伸ばす。敵のマスは入れて、その先は行けない</li>' +
+          '<li>王様・弓兵・歩兵はまわり8マス。騎兵と軍師は、ぶつかるまで1マスずつ伸ばす。敵のマスは入れて、その先は行けない。柵のマスには入れない</li>' +
           '<li>能力の反動（<code>lock</code>）があると、<code>noAction</code> は行き先なし、<code>noAttack</code> は敵のマスを除く</li>' +
-          '<li>画面が受け取るのは <code>{ board, currentPlayer, selected, movable, abilityMode, hand }</code> だけ</li></ul>' +
+          '<li>画面が受け取るのは 盤・手番・選んだ駒・光らせるマス・手札など、描くのに要るものをまとめた <code>ViewModel</code> だけ</li></ul>' +
           '<p class="gg-files">📄 <code>src/ui/gameView.ts</code>、<code>src/game/controller.ts</code>、<code>src/game/rules.ts</code></p>',
       },
       {
@@ -114,30 +114,32 @@
           '<li>終わったら番を渡し、次の人がカードを1枚引く</li></ul>',
         detail:
           '<pre><code>向き  … 前に進んだ=front ／ 同じ行=side ／ ほか=back\n倍率  … 攻める側の相性 ÷ 守る側の相性 × 突撃\nback  … 守り=0、攻め −250÷倍率\nfront・side …\n  兵の少ない側 −max(差, 250)、多い側 −250\n  （攻めの被害は ÷倍率、守りの被害は ×倍率）\n王を攻めた … その場で勝ち</code></pre>' +
-          '<ul><li>相性の表は <code>ADVANTAGE</code>（1.3倍）。攻める側・守る側どちらの有利も入る。小数は切り捨て</li>' +
+          '<ul><li>相性の表は <code>ADVANTAGE</code>（騎兵＞弓兵＞歩兵＞騎兵、1.3倍。王様と軍師は無し）。攻める側・守る側どちらの有利も入る。小数は切り捨て</li>' +
           '<li><code>resolveBattle()</code> は兵を減らして <code>{ kingDown, defenderDefeated, attackerDefeated }</code> を返すだけ。盤から取り除くのは <code>applyMove()</code></li>' +
           '<li>成り：<code>canPromote()</code>（王は成れない・1回だけ）と <code>isInPromotionZone()</code>（相手側の3段）。成るかどうかは<b>関数で受け取る</b>ので、人は確認の窓、CPU は「いつも成る」、LAN は届いた答え、と差しかえられる</li>' +
           '<li><code>endTurn()</code>：プレイヤー1の番が来るたびにターン数 ＋1。カードの「1ターン1枚」を戻し、山札から1枚引く</li></ul>' +
           '<p class="gg-files">📄 <code>src/game/state.ts</code> の <code>applyMove()</code>、<code>src/game/rules.ts</code> の <code>resolveBattle()</code></p>',
       },
       {
-        title: '③ 能力とカード：データから決まる',
+        title: '③ 能力・カード・柵：データから決まる',
         run: ['abil', 'use', 'setup', 'back', 'draw'],
         html:
           '<p>能力の名前・効き目・数字は、<b>データの表</b>に書いてあります。対局の係は、表の「効き目の種類」を見て処理を選びます。</p>' +
-          '<ul><li>王・飛・角は駒の種類、ふつうの兵は兵種で決まる</li>' +
+          '<ul><li>どの能力が使えるかは、駒の種類で決まる</li>' +
           '<li>使ったら、その人は3ターンに1回だけ</li>' +
-          '<li>カードも同じで、表の「効果の種類」を見て処理を選ぶ</li></ul>',
+          '<li>カードも同じで、表の「効果の種類」を見て処理を選ぶ</li>' +
+          '<li>柵は自陣のあいたマスに3個まで。置くと番が終わる</li></ul>',
         detail:
           '<table><tr><th>effect</th><th>すること</th></tr>' +
           '<tr><td><code>attack_boost</code></td><td>駒に <code>attackBoost</code> を付け、次の戦いで使って消す</td></tr>' +
           '<tr><td><code>area_damage</code></td><td><code>applyAreaDamage()</code>。ななめも1マスと数える（<code>ringDistance()</code>）</td></tr>' +
-          '<tr><td><code>unit_boost</code> / <code>rook_charge</code></td><td>兵を増やし、次の自分の番に <code>lock</code></td></tr>' +
-          '<tr><td><code>heal</code></td><td>兵を増やす</td></tr>' +
+          '<tr><td><code>area_heal</code></td><td><code>applyAreaHeal()</code>。まわりの味方の兵を増やす</td></tr>' +
+          '<tr><td><code>charge</code></td><td>兵を増やし、次の自分の番に <code>lock</code></td></tr>' +
           '<tr><td><code>global_boost</code></td><td>味方ぜんぶの兵を増やす（<code>maxUses</code> 3回）</td></tr></table>' +
           '<ul><li>待ちターンと勝負がついたかは <code>useAbility()</code> の中で確かめる。LAN で届いた操作も、同じ確認を通る</li>' +
           '<li>範囲攻撃で王が倒れることもあるので、最後に <code>checkGameOver()</code></li>' +
-          '<li>カードは10種類40枚（<code>cards.ts</code>）。偏りのない切り方（Fisher–Yates）でまぜ、5枚ずつ配って残りが山札。<code>useCard()</code> が <code>effect</code> と <code>param</code> を読み、兵をその場で増やすか、続く効果を <code>CardStatus</code>（プレイヤーごと）に残す。攻撃の倍率は攻撃や番の終わりで、守りの倍率は次の自分の番で消える</li></ul>' +
+          '<li>カードは10種類40枚（<code>cards.ts</code>）。偏りのない切り方（Fisher–Yates）でまぜ、5枚ずつ配って残りが山札。<code>useCard()</code> が <code>effect</code> と <code>param</code> を読み、兵をその場で増やすか、続く効果を <code>CardStatus</code>（プレイヤーごと）に残す。攻撃の倍率は攻撃や番の終わりで、守りの倍率は次の自分の番で消える</li>' +
+          '<li>柵は <code>canPlaceFence()</code> が場所と残りの数（<code>FENCE_LIMIT</code>）を確かめ、<code>placeFence()</code> がマスに印を付ける。動ける所の計算では、駒と同じように道をふさぐ</li></ul>' +
           '<p class="gg-files">📄 <code>src/game/data/abilities.ts</code>、<code>src/game/data/cards.ts</code></p>',
       },
       {
@@ -153,12 +155,12 @@
           '<table><tr><th>点数（<code>CPU_SCORES</code>）</th><th>上級</th><th>鬼級</th></tr>' +
           '<tr><td>敵を倒せる</td><td>＋1000</td><td>＋1000</td></tr>' +
           '<tr><td>王を取る</td><td>＋10000</td><td>＋50000</td></tr>' +
-          '<tr><td>飛・角を取る</td><td>—</td><td>＋500</td></tr>' +
+          '<tr><td>軍師を取る</td><td>—</td><td>＋500</td></tr>' +
           '<tr><td>成れる</td><td>—</td><td>＋200</td></tr>' +
           '<tr><td>王までの距離1マス</td><td>−10</td><td>−5</td></tr>' +
           '<tr><td>倒せない攻撃</td><td colspan="2">−1000</td></tr></table>' +
           '<ul><li>倒せるかは <code>attackWins()</code> が、駒の<b>写し</b>で本物の戦闘の計算を試して調べる</li>' +
-          '<li>同じ点なら、先に見つけた手。成れるときは必ず成る。能力は使わない。カードは中級から、<code>chooseCpuCard()</code> が1枚選ぶ</li>' +
+          '<li>同じ点なら、先に見つけた手。成れるときは必ず成る。能力と柵は使わない。カードは中級から、<code>chooseCpuCard()</code> が1枚選ぶ</li>' +
           '<li><code>scheduleCpuTurnIfNeeded()</code> が約1.1秒待ってから考え、動いた0.5秒後に番を戻す。タイマーは <code>timers</code> にまとめて持ち、リセットで全部止める</li></ul>' +
           '<p class="gg-files">📄 <code>src/game/ai.ts</code> の <code>chooseCpuMove()</code>、<code>controller.ts</code> の <code>runCpuTurn()</code></p>',
       },
@@ -187,7 +189,7 @@
           '<ul><li>戦いに乱数が無いので、2台の答えは同じになる</li>' +
           '<li>サーバーは<b>ルールを知らず</b>、決まった種類だけを相手へ渡す</li></ul>',
         detail:
-          '<pre><code>move     { from, to, promote }  … 成ったかも送る\nability  { index }\ncard     { cardIndex }\nendTurn</code></pre>' +
+          '<pre><code>move     { from, to, promote }  … 成ったかも送る\nability  { index }\ncard     { cardIndex, target }\nfence    { index }        … 置いたら番も終わる\nendTurn</code></pre>' +
           '<ul><li>受け取りは <code>GameController.handleRemote()</code>。相手の番でないときの操作は無視する</li>' +
           '<li>動かせないはずの手が届いたら無視して、ログに「相手との盤面がずれた可能性があります」と出す</li>' +
           '<li>中継する種類は、<code>server.js</code> の <code>RELAYED_MESSAGE_TYPES</code> と <code>protocol.ts</code> の <code>GAME_MESSAGE_TYPES</code> を同じにしておく決まり</li>' +
@@ -201,10 +203,10 @@
         html:
           '<p><code>src/</code> の全部を <b>1本の js</b> にまとめておくので、<code>index.html</code> を<b>ダブルクリックするだけ</b>で CPU 対戦ができます。</p>' +
           '<ul><li>最低ダメージや CPU の点数などの数字は <code>config.ts</code> に集める</li>' +
-          '<li>駒の並びは、9文字の列で書く</li></ul>' +
+          '<li>駒の並びは、9文字の列で書く（<code>.</code> は空き）</li></ul>' +
           '<div class="gg-note"><code>src/</code> を直したら、まとめ直さないと画面に出ません。</div>',
         detail:
-          '<pre><code>プレイヤー1  y=1  KbciRicbs\n             y=2  iiiiBiiii\nプレイヤー2  y=6  iiiiBiiii\n             y=7  sbciRicbK\nK=王 R=飛 B=角 s=槍 b=弓 c=馬 i=歩</code></pre>' +
+          '<pre><code>プレイヤー1  y=0  CYCAKCYCY\n             y=1  .CY...YCY\n             y=2  IIII.IIII\nプレイヤー2  y=6  IIII.IIII\n             y=7  YCY...YC.\n             y=8  YCYCKACYC\nK=王様 A=軍師 Y=弓兵 C=騎兵 I=歩兵 .=空き</code></pre>' +
           '<ul><li>2人は同じ駒の並びで、盤のまん中を中心に180度まわした形（<code>INITIAL_LAYOUT</code>）</li>' +
           '<li>まとめ方は Vite の <code>iife</code> 形式（<code>vite.config.ts</code>）。ふつうの <code>&lt;script&gt;</code> で読めるので、サーバー無しの <code>file://</code> でも動く</li>' +
           '<li><code>js/game.js</code> が読めないと、「読み込み中…」の文が消えずに残り、作り直し方が分かるようにしてある</li>' +
@@ -221,7 +223,7 @@
           '<li>画面なしの Chrome で遊び、エラーが無いかを見る</li></ul>',
         detail:
           '<table><tr><th>ファイル</th><th>見ていること</th></tr>' +
-          '<tr><td><code>data</code> / <code>movement</code> / <code>combat</code> / <code>abilities</code></td><td>データ、動ける場所と向き、戦闘と相性、7つの能力</td></tr>' +
+          '<tr><td><code>data</code> / <code>movement</code> / <code>combat</code> / <code>abilities</code></td><td>データ、動ける場所と向き、戦闘と相性、5つの能力</td></tr>' +
           '<tr><td><code>turn</code> / <code>ai</code> / <code>simulation</code></td><td>番・カード・成り・勝ち負け、CPU の好み、通しの試合</td></tr>' +
           '<tr><td><code>controller</code> / <code>lan-server</code></td><td>クリックから CPU まで、LAN の送受信</td></tr>' +
           '<tr><td><code>browser</code></td><td><code>index.html</code> を開いて遊ぶ</td></tr></table>' +
