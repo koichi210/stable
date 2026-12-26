@@ -153,7 +153,7 @@
         run: ['click', 'toBattle', 'qB', 'power', 'win', 'draw'],
         html:
           '<p>1ターンは <b>敵が置く → 1問答える → 兵を置く → 次ターンでぶつかる</b> の順です。</p>' +
-          '<pre><code>正解1回の兵 = 100 ＋ 編成の力 ＋ 装備の力</code></pre>' +
+          '<pre><code>正解1回の兵 = 100 ＋ 編成の力 ＋ 装備の力 ＋ 相棒の力</code></pre>' +
           '<ul><li>同じマスの兵は、同じ数だけ打ち消し合う</li>' +
           '<li>残った兵が、相手の兵糧を減らす</li>' +
           '<li>攻められるのは「となり」の表にある領土だけ</li></ul>',
@@ -162,6 +162,7 @@
           '<table><tr><th>数字(<code>BATTLE_RULES</code>)</th><th>式</th></tr>' +
           '<tr><td>キャラの力</td><td>★ × 10 ＋ Lv ＋ floor(兵数 ÷ 200)</td></tr>' +
           '<tr><td>装備の力</td><td>★の多い5つまで、★ × 5</td></tr>' +
+          '<tr><td>相棒の力</td><td>段階ごとに 0 / 10 / 30 / 60 / 100。正解1問で けいけんち+5（15・40・80・140で進化）</td></tr>' +
           '<tr><td>敵の兵糧</td><td>300 ＋ 50 × 取った領土の数</td></tr>' +
           '<tr><td>敵が毎ターン置く兵</td><td>20 ＋ 5 × 取った領土の数</td></tr>' +
           '<tr><td>味方の兵糧</td><td>出陣のたびに1000。毎ターン −50、不正解 −50〜99</td></tr></table>' +
@@ -174,15 +175,17 @@
         title: '⑥ セーブとロード：足りない物は補う',
         run: ['save', 'restore', 'draw'],
         html:
-          '<p>箱をまるごと文字(JSON)にして、ブラウザに保存します。<b>保存はボタンを押したときだけ</b>、読むのはページを開いたとき自動です。</p>' +
+          '<p>箱をまるごと文字(JSON)にして、ブラウザに保存します。<b>保存はクリックするたびに自動</b>、読むのはページを開いたときです。</p>' +
           '<ul><li>古いセーブに無い項目は、最初の値で埋める</li>' +
           '<li>前の名前のキャラは、今の名前に置き換える</li>' +
-          '<li>バトルの途中で保存しても、バトルの外から再開する</li></ul>',
+          '<li>バトルの途中でやめても、バトルの外から再開する</li>' +
+          '<li>セーブはファイルに書き出せる。同じブラウザでは、今より古いファイルは読みこめない</li></ul>',
         detail:
           '<pre><code>localStorage.setItem("sodatemon_magna_save",\n  JSON.stringify(window.gameState))</code></pre>' +
-          '<ul><li><code>loadGame(silent)</code>: <code>MAGNA_DEFAULT_STATE</code>(最初の状態の写し)に <code>Object.assign</code> で重ねる。配列でないものは空の配列に、キャラの欠けた数字は初期値に</li>' +
+          '<ul><li><code>loadGame()</code>: <code>MAGNA_DEFAULT_STATE</code>(最初の状態の写し)に <code>Object.assign</code> で重ねる。配列でないものは空の配列に、キャラの欠けた数字は初期値に</li>' +
           '<li><code>renameOldCharacter()</code> と <code>js/legacy-names.js</code> が、名前の置き換えを受け持つ</li>' +
           '<li>今は無い学年が選ばれていたら「小6」に戻す</li>' +
+          '<li><code>importSave()</code> は <code>saveSeq</code>（何回目のセーブか）を見て、古いファイルを断る</li>' +
           '<li><code>resetGame()</code> は確認のあと、キーを消して全部の画面を描き直す</li>' +
           '<li>保存の名前は版ごとに違うので、同じブラウザでも版をまたいで共有されない</li></ul>',
       },
