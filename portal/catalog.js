@@ -121,7 +121,7 @@
 
     // ---- 試作ゲーム ----
     { id: 'FeasibilityStudy', name: 'FeasibilityStudy', emoji: '🔭', group: 'fs', href: 'doc/FeasibilityStudy/', center: true,
-      tech: '試作ゲーム10本 / Three.js 遊び方・内部設計',
+      tech: '試作ゲーム11本 / Three.js 遊び方・内部設計',
       summary: '試作ゲームの置き場。ゲームごとの遊び方チュートリアルと内部設計。' },
 
     // ---- オセロ ----
@@ -147,8 +147,11 @@
       tech: 'カードバトル / Python + Flask + HTML/JS',
       summary: 'トランプ52枚がキャラクターとアイテムに化けるカードバトル。遊び方と内部設計がある。' },
     { id: 'TrumpTriBattle', name: 'トランプ三戦場バトル', emoji: '♠️', genre: 'card', href: FS + 'トランプ三戦場バトル/',
-      tech: 'トランプ対戦 / Python・Flask（CPU戦・LAN対戦）',
-      summary: '3つの戦場に同時に1枚ずつ出して、取った枚数で競うトランプ対戦。' },
+      tech: '合戦ゲーム / Python・Flask（CPU戦・LAN対戦）',
+      summary: '駒を3つの戦場に配り、陣形と戦術で戦う合戦ゲーム。' },
+    { id: 'sekai', name: '世界戦国', emoji: '🌏', genre: 'board', href: FS + '世界戦国/',
+      tech: '戦略ゲーム / TypeScript + React + Vite（対戦は Node + ws）',
+      summary: '15の帝国・王朝から国をえらび、世界地図の統一をめざす遠征ゲーム。' },
     { id: 'haken', name: '覇権戦国', emoji: '⚔️', genre: 'board', href: FS + '覇権戦国/',
       tech: '駒の戦国バトル / TypeScript + Vite + Node(Express/ws)',
       summary: '兵数を持った駒で戦う「将棋版」の戦国バトル（開発初期）。' },

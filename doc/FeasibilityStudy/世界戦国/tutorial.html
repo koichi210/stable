@@ -1,0 +1,400 @@
+<!doctype html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>世界戦国 | 遊び方チュートリアル</title>
+<link rel="stylesheet" href="./guide.css">
+<script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/controls/OrbitControls.js"></script>
+<script src="./guide.js"></script>
+</head>
+<body>
+<script>
+(function () {
+  var C = GameGuide.colors;
+
+  // ---------- 15ヶ国（src/game/nationData.ts を写したもの） ----------
+  // [id, 名前, 色, regionX, regionY]
+  var NATIONS = [
+    ['qin', '秦', '#2c3e50', 2, 0],
+    ['sui', '隋', '#8e44ad', 2, 1],
+    ['qing', '清', '#f1c40f', 3, 0],
+    ['ming', '明', '#e74c3c', 4, 1],
+    ['song', '宋', '#3498db', 3, 1],
+    ['rome', 'ローマ帝国', '#d35400', 1, 0],
+    ['britain', '大英帝国', '#16a085', 0, 0],
+    ['ottoman', 'オスマン帝国', '#6b8e23', 1, 1],
+    ['japan', '大日本帝国', '#9b1b30', 4, 0],
+    ['soviet', 'ソビエト連邦', '#b71c1c', 0, 1],
+    ['mongol', 'モンゴル帝国', '#a0522d', 0, 2],
+    ['mughal', 'ムガル帝国', '#27ae60', 1, 2],
+    ['joseon', '朝鮮王朝', '#2980b9', 2, 2],
+    ['ayutthaya', 'アユタヤ王朝', '#e67e22', 3, 2],
+    ['ryukyu', '琉球王国', '#1abc9c', 4, 2],
+  ];
+  var NB = {}; // id -> {gx,gz,color,name}
+  var GAP = 2.3;
+  NATIONS.forEach(function (n) {
+    NB[n[0]] = { id: n[0], name: n[1], color: n[2], gx: (n[3] - 2) * GAP, gz: (n[4] - 1) * GAP };
+  });
+  // このチュートリアルの例：自国＝宋。隣国＝隋・清・明・アユタヤ王朝。遠征先の例＝明。三国同盟の相手＝隋・清
+  var SELF = 'song', TARGET = 'ming', ALLY1 = 'sui', ALLY2 = 'qing';
+
+  // ---------- 舞台の置き場所 ----------
+  var MAPX = 0, MAPZ = 0;      // 世界地図
+  var MODEX = -15, MODEZ = -14; // 遊び方をえらぶ
+  var ALX = 15, ALZ = -14;      // 兵力配分
+  var FORMX = -15, FORMZ = 14;  // 配置合戦
+  var SIEGEX = 15, SIEGEZ = 14; // 攻略の3段階
+  var DOMX = -15, DOMZ = -32;   // 内政タブ
+  var DIPX = 15, DIPZ = -32;    // 外交タブ（三国同盟）
+  var AIX = 0, AIZ = 30;        // 世界のうごき（AI）
+  var SCENX = -15, SCENZ = 30;  // IFシナリオ
+  var LANX = 15, LANZ = 30;     // 対戦（ホスト・ゲスト）
+
+  var CFG = {
+    title: '世界戦国 遊び方',
+    back: '../index.html',
+    subtitle: '15の帝国・王朝から自国をえらび、世界地図の統一をめざす遠征ゲーム。はじめての人向けのチュートリアル',
+    camera: { pos: [0, 16, 13], target: [0, 0, 0] },
+
+    build: function (g) {
+      // ======================= 世界地図 =======================
+      NATIONS.forEach(function (n) {
+        var b = NB[n[0]];
+        g.plate({ id: 'nat-' + n[0], size: [2, 2], pos: [MAPX + b.gx, 0.02, MAPZ + b.gz], color: n[2], opacity: 0.95, radius: 0.2 });
+        g.cylinder({ id: 'cap-' + n[0], radius: 0.32, height: 0.14, segments: 6, pos: [MAPX + b.gx, 0.1, MAPZ + b.gz], color: '#ffe066', emissive: '#ffcc00', emissiveIntensity: 0.5 });
+      });
+      [SELF, ALLY1, ALLY2, TARGET].forEach(function (id) {
+        g.label(NB[id].name, [MAPX + NB[id].gx, 0.9, MAPZ + NB[id].gz], { id: 'nm-' + id, size: 0.42, bg: '#000000cc' });
+      });
+      g.label('自国（宋）', [MAPX + NB[SELF].gx, 1.6, MAPZ + NB[SELF].gz], { id: 'self-lbl', size: 0.46, color: C.good, bg: '#000000cc' });
+      g.cylinder({ id: 'self-ring', radius: 1.15, height: 0.1, segments: 24, pos: [MAPX + NB[SELF].gx, 0.03, MAPZ + NB[SELF].gz], color: '#ffffff', emissive: '#ffffff', emissiveIntensity: 0.3, opacity: 0.6 });
+      g.group('frontier-rings', {});
+      [ALLY1, ALLY2, TARGET, 'ayutthaya'].forEach(function (id) {
+        g.cylinder({ id: 'fr-' + id, parent: 'frontier-rings', radius: 1.15, height: 0.1, segments: 24, pos: [MAPX + NB[id].gx, 0.03, MAPZ + NB[id].gz], color: '#ff5f6d', emissive: '#ff5f6d', emissiveIntensity: 0.4 });
+      });
+      g.label('赤い枠＝遠征できる国\n（自国の領土にとなり合う、まだ征服していない国）', [MAPX, 0.4, MAPZ - 7.6], { id: 'frontier-lbl', size: 0.4, color: '#ff8f98', bg: '#000000aa' });
+
+      // ======================= 遊び方をえらぶ =======================
+      g.plate({ id: 'mode-floor', size: [11, 8], pos: [MODEX, 0.02, MODEZ], color: '#1a1a2e', opacity: 0.95 });
+      [
+        ['一人で遊ぶ', '#4fa3ff'],
+        ['対戦する（ホスト）', '#ff9f43'],
+        ['対戦に参加する（ゲスト）', '#5ee6a8'],
+        ['IFシナリオで遊ぶ', '#c77dff'],
+      ].forEach(function (b, i) {
+        g.box({ id: 'mode' + i, size: [4.6, 0.7, 1.3], pos: [MODEX, 0.35, MODEZ - 2.6 + i * 1.7], color: b[1], label: b[0], labelSize: 0.36, labelBg: '#000000cc', labelOffset: [0, 0.75, 0] });
+      });
+
+      // ======================= 兵力配分 =======================
+      g.plate({ id: 'al-floor', size: [11, 8], pos: [ALX, 0.02, ALZ], color: '#1a1a2e', opacity: 0.95 });
+      var AL = [['王都', 0.5, '#ff6b6b'], ['前哨基地', 0.3, '#ffa94d'], ['国境', 0.2, '#4ecdc4'], ['遠征軍', 0, '#b8b2d6']];
+      AL.forEach(function (a, i) {
+        var h = Math.max(0.3, a[1] * 6);
+        g.box({ id: 'al' + i, size: [1.6, h, 1.6], pos: [ALX - 4.8 + i * 3.2, h / 2 + 0.05, ALZ], color: a[2], label: a[0] + (a[1] ? '\n' + Math.round(a[1] * 100) + '%' : '\n（残り）'), labelSize: 0.32, labelBg: '#000000cc' });
+      });
+      g.label('総兵力を4つに分ける\n（初期値：5割・3割・2割・残りぜんぶ）', [ALX, 0.3, ALZ + 3.6], { id: 'al-title', size: 0.38, bg: '#000000aa' });
+
+      // ======================= 配置合戦（左翼・中央・右翼） =======================
+      g.plate({ id: 'form-floor', size: [12, 8], pos: [FORMX, 0.02, FORMZ], color: '#1a1a2e', opacity: 0.95 });
+      var WING = { left: [FORMX - 3.4, FORMZ - 1.8], center: [FORMX, FORMZ - 1.8], right: [FORMX + 3.4, FORMZ - 1.8] };
+      var WLABEL = { left: '左翼', center: '中央', right: '右翼' };
+      Object.keys(WING).forEach(function (w) {
+        g.box({ id: 'atk-' + w, size: [1.4, 0.6, 1.1], pos: [WING[w][0], 0.3, WING[w][1] - 1.1], color: NB[SELF].color, label: '自軍\n' + WLABEL[w], labelSize: 0.3, labelBg: '#000000cc', labelOffset: [0, 0.8, 0] });
+        g.box({ id: 'def-' + w, size: [1.4, 0.6, 1.1], pos: [WING[w][0], 0.3, WING[w][1] + 1.1], color: NB[TARGET].color, label: '敵軍\n' + WLABEL[w], labelSize: 0.3, labelBg: '#000000cc', labelOffset: [0, 0.8, 0] });
+      });
+      g.group('clash', {});
+      Object.keys(WING).forEach(function (w) {
+        g.arrow([WING[w][0], 0.6, WING[w][1] - 0.6], [WING[w][0], 0.6, WING[w][1] + 0.6], { id: 'clash-' + w, parent: 'clash', color: C.gold, lift: 0.5, radius: 0.06 });
+      });
+      // 攻撃方法のカード4枚
+      var FORMS = [['正面突破', '⚔️', '3方向すべてで\n正面からぶつかる'], ['包囲', '🔄', '両翼で中央を\n挟みうちにする'], ['横撃', '⚡', '兵が多い翼に\n集中攻撃する'], ['伏兵', '🥷', '損害をおさえて\n様子見する']];
+      FORMS.forEach(function (f, i) {
+        g.card({ id: 'fcard' + i, pos: [FORMX - 4.8 + i * 3.2, 0.5, FORMZ + 4.2], lying: false, text: f[1], sub: f[0], color: '#2e7d32', w: 1.3 });
+        g.label(f[2], [FORMX - 4.8 + i * 3.2, 2.3, FORMZ + 4.3], { id: 'fcard-desc' + i, size: 0.26, bg: '#000000cc' });
+      });
+
+      // ======================= 攻略の3段階 =======================
+      g.plate({ id: 'siege-floor', size: [12, 7], pos: [SIEGEX, 0.02, SIEGEZ], color: '#231f33', opacity: 0.95 });
+      var STAGES = [['国境', '2割', '#4ecdc4'], ['前哨基地', '3〜5割', '#ffa94d'], ['王都', '5割固定', '#ff6b6b']];
+      STAGES.forEach(function (s, i) {
+        g.box({ id: 'stage' + i, size: [2.6, 0.6, 1.6], pos: [SIEGEX - 4 + i * 4, 0.3, SIEGEZ], color: s[2], label: s[0] + '\n守備兵力：' + s[1], labelSize: 0.32, labelBg: '#000000cc', labelOffset: [0, 0.95, 0] });
+      });
+      [0, 1].forEach(function (i) {
+        g.arrow([SIEGEX - 4 + i * 4 + 1.3, 0.4, SIEGEZ], [SIEGEX - 4 + (i + 1) * 4 - 1.3, 0.4, SIEGEZ], { id: 'sarrow' + i, color: C.gold, lift: 0.6, radius: 0.06 });
+      });
+      g.label('征服した国が1つでもあると「遠征軍」の段階が\n前哨基地と王都のあいだに増える（自国だけ）', [SIEGEX, 0.3, SIEGEZ - 2.8], { id: 'reserve-stage-lbl', size: 0.32, bg: '#000000aa' });
+
+      // ======================= 内政タブ =======================
+      g.plate({ id: 'dom-floor', size: [12, 8], pos: [DOMX, 0.02, DOMZ], color: '#1a1a2e', opacity: 0.95 });
+      [['訓練する', '兵力を回復\n（ターン経過）', '#4ecdc4'], ['様子を見る', 'ターンだけ\n進める', '#888899'], ['陸軍/海軍/空軍\n開発する', '国家資産で\n戦力+5（上限+30）', '#ffa94d'], ['徴兵する', '兵力+5万\n反乱の危険あり', '#ff6b6b']].forEach(function (b, i) {
+        g.box({ id: 'dom' + i, size: [2.4, 0.6, 1.5], pos: [DOMX - 3.6 + i * 2.4, 0.3, DOMZ - 1.4], color: b[2], label: b[0] + '\n' + b[1], labelSize: 0.26, labelBg: '#000000cc', labelOffset: [0, 0.95, 0] });
+      });
+      g.group('risk', {});
+      for (var rk = 1; rk <= 6; rk++) {
+        g.box({ id: 'risk' + rk, parent: 'risk', size: [0.5, 0.3, 0.5], pos: [DOMX - 3.6 + 3 * 2.4 + (rk - 3.5) * 0.6, 0.2, DOMZ + 1.6], color: rk <= 3 ? '#3a3555' : '#c0392b' });
+      }
+      g.label('反乱の危険度：徴兵するほど上がる\n（半分を超えたあたりから・上限ちょうどで必ず反乱）', [DOMX - 3.6 + 3 * 2.4, 1.1, DOMZ + 1.6], { id: 'risk-lbl', size: 0.28, color: '#ff8f98', bg: '#000000cc' });
+
+      // ======================= 外交タブ（三国同盟） =======================
+      g.plate({ id: 'dip-floor', size: [10, 7], pos: [DIPX, 0.02, DIPZ], color: '#1a1a2e', opacity: 0.95 });
+      var DIP = { self: [DIPX, DIPZ - 2], a1: [DIPX - 3, DIPZ + 1.4], a2: [DIPX + 3, DIPZ + 1.4] };
+      [['self', SELF], ['a1', ALLY1], ['a2', ALLY2]].forEach(function (p) {
+        g.cylinder({ id: 'dip-' + p[0], radius: 0.9, height: 0.6, pos: [DIP[p[0]][0], 0.3, DIP[p[0]][1]], color: NB[p[1]].color, label: NB[p[1]].name, labelSize: 0.4, labelBg: '#000000cc', labelOffset: [0, 0.9, 0] });
+      });
+      g.line([DIP.self, DIP.a1].map(function (p) { return [p[0], 0.65, p[1]]; }), { id: 'dip-link1', color: C.gold, opacity: 0.8 });
+      g.line([DIP.self, DIP.a2].map(function (p) { return [p[0], 0.65, p[1]]; }), { id: 'dip-link2', color: C.gold, opacity: 0.8 });
+      g.flow([DIP.self[0], 0.7, DIP.self[1]], [DIP.a1[0], 0.7, DIP.a1[1]], { id: 'dip-flow', color: C.good, lift: 0.5, count: 4 });
+      g.label('三国同盟（宋・隋・清だけ）\n援軍を送ると、相手が侵略に成功したとき\n自分の最大兵力が恒久的に増える', [DIPX, 2.2, DIPZ - 2], { id: 'dip-lbl', size: 0.34, bg: '#000000cc' });
+
+      // ======================= 世界のうごき（AI） =======================
+      g.plate({ id: 'ai-floor', size: [13, 8], pos: [AIX, 0.02, AIZ], color: '#231f33', opacity: 0.95 });
+      g.cylinder({ id: 'ai-a', radius: 0.8, height: 0.5, pos: [AIX - 4, 0.3, AIZ - 1.6], color: NB['mongol'].color, label: 'モンゴル帝国', labelSize: 0.32, labelBg: '#000000cc', labelOffset: [0, 0.8, 0] });
+      g.cylinder({ id: 'ai-b', radius: 0.8, height: 0.5, pos: [AIX, 0.3, AIZ - 1.6], color: NB['joseon'].color, label: '朝鮮王朝', labelSize: 0.32, labelBg: '#000000cc', labelOffset: [0, 0.8, 0] });
+      g.arrow([AIX - 3.2, 0.5, AIZ - 1.6], [AIX - 0.8, 0.5, AIZ - 1.6], { id: 'ai-arrow', color: C.gold, lift: 0.6, radius: 0.06, label: 'プレイヤーに関係ない国どうしの戦いは自動で解決', labelSize: 0.28, labelBg: '#000000cc' });
+      g.cylinder({ id: 'ai-home', radius: 0.9, height: 0.6, pos: [AIX, 0.3, AIZ + 2.2], color: NB[SELF].color, label: '自国（宋）の王都', labelSize: 0.36, labelBg: '#000000cc', labelOffset: [0, 0.9, 0] });
+      g.cylinder({ id: 'ai-invader', radius: 0.8, height: 0.5, pos: [AIX + 4.4, 0.3, AIZ + 2.2], color: '#ff5f6d', label: 'よその国', labelSize: 0.32, labelBg: '#000000cc', labelOffset: [0, 0.8, 0] });
+      g.arrow([AIX + 3.6, 0.5, AIZ + 2.2], [AIX + 1, 0.5, AIZ + 2.2], { id: 'ai-invade-arrow', color: '#ff5f6d', lift: 0.6, radius: 0.07, label: '自国がねらわれたら\nプレイヤーが実際に迎撃する', labelSize: 0.3, labelColor: '#ff8f98', labelBg: '#000000cc' });
+
+      // ======================= IFシナリオ =======================
+      g.plate({ id: 'scen-floor', size: [11, 7], pos: [SCENX, 0.02, SCENZ], color: '#1a1a2e', opacity: 0.95 });
+      [['太平洋の覇者', '大日本帝国', '#9b1b30'], ['永遠の帝国', 'ローマ帝国', '#d35400'], ['近代化オスマン', 'オスマン帝国', '#6b8e23'], ['七つの海の支配者', '大英帝国', '#16a085']].forEach(function (s, i) {
+        g.card({ id: 'scen' + i, pos: [SCENX - 3.6 + i * 2.4, 0.5, SCENZ - 1], lying: false, text: s[1].slice(0, 2), sub: s[0], color: s[2], w: 1.15 });
+      });
+      g.label('最初から隣国を1つ征服ずみ・兵力+25%でスタート\n舞台になる地域だけ、ほかの国も独立国として登場', [SCENX, 2.3, SCENZ - 1], { id: 'scen-lbl', size: 0.3, bg: '#000000cc' });
+
+      // ======================= 対戦（ホスト・ゲスト） =======================
+      g.plate({ id: 'lan-floor', size: [13, 8], pos: [LANX, 0.02, LANZ], color: '#1b2c4a', opacity: 0.95 });
+      g.box({ id: 'lan-host', size: [2.8, 1.4, 1.7], pos: [LANX, 0.7, LANZ - 2], color: C.server, label: 'ホスト役のPC\n「みんなで遊ぶ（LAN対戦）」', labelSize: 0.3, labelBg: '#000000cc', labelOffset: [0, 1.4, 0] });
+      g.box({ id: 'lan-p1', size: [2.2, 1.1, 1.4], pos: [LANX - 4.2, 0.55, LANZ + 2], color: '#4fa3ff', label: '対戦する\n（さきに国を選ぶ）', labelSize: 0.28, labelBg: '#000000cc', labelOffset: [0, 1.1, 0] });
+      g.box({ id: 'lan-p2', size: [2.2, 1.1, 1.4], pos: [LANX + 4.2, 0.55, LANZ + 2], color: '#5ee6a8', label: '対戦に参加する\n（あとから国を選ぶ）', labelSize: 0.28, labelBg: '#000000cc', labelOffset: [0, 1.1, 0] });
+      g.flow([LANX - 1.4, 1.0, LANZ - 1.4], [LANX - 3.6, 1.0, LANZ + 1.4], { id: 'lan-f1', color: C.data, lift: 0.8, count: 5 });
+      g.flow([LANX + 1.4, 1.0, LANZ - 1.4], [LANX + 3.6, 1.0, LANZ + 1.4], { id: 'lan-f2', color: C.data, lift: 0.8, count: 5 });
+      g.label('同じ Wi-Fi で\nブラウザから http://192.168.x.x/', [LANX, 0.5, LANZ + 3.4], { id: 'lan-url', size: 0.34, color: C.data, bg: '#000000aa' });
+    },
+
+    steps: [
+      {
+        title: '世界戦国へようこそ！',
+        html:
+          '<p>世界地図の上で、<b>15の帝国・王朝</b>から自分の国をえらび、遠征をくり返して世界の統一をめざすゲームだよ。</p>' +
+          '<ul><li>自国は<b>ランダム</b>で決まる。秦・隋・清・明・宋・ローマ帝国・大英帝国・オスマン帝国・大日本帝国・ソビエト連邦・モンゴル帝国・ムガル帝国・朝鮮王朝・アユタヤ王朝・琉球王国の15ヶ国</li>' +
+          '<li>隣の国に<b>遠征（宣戦布告）</b>して、王都を落とせば領土が自分のものになる</li>' +
+          '<li><b>勝ち負け</b>：15ヶ国すべてを征服すれば「天下統一」。自分の王都が落とされたら負け</li></ul>' +
+          '<p>このチュートリアルでは、<b>宋</b>を自国にした例で説明するよ。</p>' +
+          '<div class="gg-note">このページは、ドラッグで回転・ホイールで拡大縮小できるよ。←→キーでもステップを進められる。</div>',
+        camera: { pos: [0, 16, 13], target: [0, 0, 0] },
+        show: ['self-lbl'],
+        update: function (g, t) { g.pulse('cap-' + SELF, t, 0.15); },
+      },
+      {
+        title: '遊び方をえらぶ',
+        html:
+          '<p>ゲームを開くと、まず遊び方をえらぶ画面が出るよ。</p>' +
+          '<table><tr><th>ボタン</th><th>内容</th></tr>' +
+          '<tr><td>一人で遊ぶ</td><td>CPU相手に1人でプレイ</td></tr>' +
+          '<tr><td>対戦する</td><td><b>さきに国を選ぶ</b>側。ホスト役のPCで遊ぶ</td></tr>' +
+          '<tr><td>対戦に参加する</td><td><b>あとから国を選ぶ</b>側。ホストのURLから参加</td></tr>' +
+          '<tr><td>IFシナリオで遊ぶ</td><td>「もし歴史がこうだったら」という特別な設定で始める（一人用）</td></tr></table>' +
+          '<div class="gg-note">対戦・IFシナリオは、あとのステップでくわしく説明するね。</div>',
+        camera: { pos: [MODEX, 9, MODEZ + 9], target: [MODEX, 0.4, MODEZ] },
+        focus: ['mode-floor', 'mode0', 'mode1', 'mode2', 'mode3'],
+        update: function (g, t) { var k = Math.floor(t / 1.2) % 4; for (var i = 0; i < 4; i++) if (i === k) g.pulse('mode' + i, t, 0.1); },
+      },
+      {
+        title: '自国はランダムに決まる',
+        html:
+          '<p>国を選ぶ画面では、<b>「ランダムで自国を決める」</b>ボタンを押すだけ。自分では選べないよ。</p>' +
+          '<ul><li>画面には15ヶ国の<b>軍事力ランキング</b>が参考として出る（陸軍×0.5＋海軍×0.2＋技術×0.3）</li>' +
+          '<li>いちばん強いのはモンゴル帝国（陸軍96）、いちばん弱いのは琉球王国あたり</li>' +
+          '<li>対戦（ゲスト側）のときは、ホストがすでに選んだ国をのぞいてランダムに決まる</li></ul>' +
+          '<div class="gg-note">弱い国に当たっても、あとで出てくる「開発」や「三国同盟」である程度おぎなえるよ。</div>',
+        camera: { pos: [0, 16, 13], target: [0, 0, 0] },
+      },
+      {
+        title: '兵力配分：王都・前哨基地・国境・遠征軍',
+        html:
+          '<p>国が決まったら、まず<b>総兵力をどう配るか</b>をスライダーで決める画面が出るよ。</p>' +
+          '<table><tr><th>配分先</th><th>役目</th></tr>' +
+          '<tr><td>王都</td><td>最後の砦。ここが落ちたら敗北</td></tr>' +
+          '<tr><td>前哨基地</td><td>王都の手前の守り</td></tr>' +
+          '<tr><td>国境</td><td>いちばん最初にぶつかる守り</td></tr>' +
+          '<tr><td>遠征軍</td><td>配分しなかった残り全部。<b>遠征に連れていけるのはここだけ</b></td></tr></table>' +
+          '<p>初期値は 王都5割・前哨基地3割・国境2割（遠征軍0）。国境や前哨基地を減らせば、そのぶん遠征軍が増えて遠征に多く連れていける。</p>' +
+          '<div class="gg-note">世界地図に出てからも、派遣スライダーでいつでも配分をやり直せるよ。</div>',
+        camera: { pos: [ALX, 9, ALZ + 9], target: [ALX, 1, ALZ] },
+        focus: ['al-floor', 'al0', 'al1', 'al2', 'al3', 'al-title'],
+      },
+      {
+        title: '世界地図の見方',
+        html:
+          '<p>世界地図には15ヶ国の領土が並んでいる。光る六角形が各国の<b>王都</b>だよ。</p>' +
+          '<ul><li>画面上部に<b>内政・外交・戦争</b>の3つのタブがある（くわしくは後のステップで）</li>' +
+          '<li><b>赤い枠</b>の国＝「自国の領土にとなり合う、まだ征服していない国」。遠征できる</li>' +
+          '<li>征服するほど、赤い枠（遠征できる国）が外側に広がっていく</li></ul>' +
+          '<p>この例では、自国は<b>宋</b>。となりの<b>隋・清・明・アユタヤ王朝</b>が遠征候補だよ。</p>',
+        camera: { pos: [0, 15, 12], target: [0, 0, 0] },
+        show: ['self-lbl', 'nm-sui', 'nm-qing', 'nm-ming', 'nm-ayutthaya'],
+        update: function (g, t) { g.pulse('self-ring', t, 0.12); ['sui', 'qing', 'ming', 'ayutthaya'].forEach(function (id, i) { g.pulse('fr-' + id, t + i * 0.3, 0.1); }); },
+      },
+      {
+        title: '戦争タブ：遠征の準備',
+        html:
+          '<p><b>戦争タブ</b>（または地図の赤枠の国を直接クリック）で、遠征の準備画面に進む。</p>' +
+          '<ul><li>連れていく兵力をスライダーで選ぶ（単位は1万人、<b>上限は遠征軍の人数</b>まで）</li>' +
+          '<li>征服した国に駐留兵がいれば、<b>そこを出撃元</b>にすることもできる（本国より近い場合がある）</li>' +
+          '<li>兵力を決めたら「遠征に出発する」＝宣戦布告</li></ul>' +
+          '<p>この例では、宋から<b>明</b>へ遠征するよ。</p>' +
+          '<div class="gg-note">遠征に出した兵は、戦って減ったら<b>もとにはもどらない</b>（永久に減る）。無理しすぎないように。</div>',
+        camera: { pos: [MAPX + NB[TARGET].gx + 3, 7, MAPZ + 3], target: [MAPX + NB[TARGET].gx, 0.3, MAPZ] },
+        focus: ['nat-' + SELF, 'nat-' + TARGET, 'self-ring', 'fr-' + TARGET, 'nm-' + SELF, 'nm-' + TARGET],
+        show: ['nm-' + TARGET],
+      },
+      {
+        title: '配置合戦：左翼・中央・右翼',
+        html:
+          '<p>兵力を決めると、こんどは<b>左翼・中央・右翼</b>にどう振り分けるかを決める画面になるよ。</p>' +
+          '<ul><li>王都の守備兵も、同じように左翼・中央・右翼に自動で配置される（中央が一番あつい）</li>' +
+          '<li>どの翼に兵を集めるかで、次に選べる<b>攻撃方法</b>が変わってくる</li></ul>' +
+          '<p>たとえば両翼に兵を集めれば「包囲」が、片方の翼に集めれば「横撃」が使える。</p>',
+        camera: { pos: [FORMX, 9, FORMZ - 7], target: [FORMX, 0.5, FORMZ] },
+        focus: ['form-floor', 'atk-left', 'atk-center', 'atk-right', 'def-left', 'def-center', 'def-right'],
+      },
+      {
+        title: '攻撃方法を選ぶ',
+        html:
+          '<p>配置が決まったら、進軍するたびに<b>4つの攻撃方法</b>から1つ選ぶ。</p>' +
+          '<table><tr><th>攻撃方法</th><th>内容</th></tr>' +
+          '<tr><td>⚔️ 正面突破</td><td>3方向すべてで正面からぶつかる。標準的な戦い方</td></tr>' +
+          '<tr><td>🔄 包囲</td><td>両翼の兵で敵の中央を挟みうち。<b>両翼に兵がいないと失敗</b></td></tr>' +
+          '<tr><td>⚡ 横撃</td><td>いちばん兵が多い翼に集中攻撃。自軍の被害をおさえられる</td></tr>' +
+          '<tr><td>🥷 伏兵</td><td>損害をおさえて様子見。攻撃力も下がる</td></tr></table>' +
+          '<div class="gg-note">どの攻撃方法を選んでも、ぶつかる翼が1つも無い「にらみ合い」になったときは、兵力が多いほうの勝ちになるよ。</div>',
+        camera: { pos: [FORMX, 5, FORMZ + 10], target: [FORMX, 1, FORMZ + 4] },
+        focus: ['fcard0', 'fcard1', 'fcard2', 'fcard3', 'fcard-desc0', 'fcard-desc1', 'fcard-desc2', 'fcard-desc3'],
+        update: function (g, t) {
+          var k = Math.floor(t / 1.4) % 4;
+          for (var i = 0; i < 4; i++) { var base = -4.8 + i * 3.2; g.get('fcard' + i).position.z = FORMZ + 4.2 + (i === k ? 0.4 : 0); }
+        },
+      },
+      {
+        title: '攻略は3段階：国境→前哨基地→王都',
+        html:
+          '<ol><li><b>国境</b>（相手の最大兵力の2割）をまず突破する</li>' +
+          '<li>次に<b>前哨基地</b>（最大兵力の3割が常駐＋追加派遣ぶん）</li>' +
+          '<li>最後に<b>王都</b>（相手の最大兵力の5割固定）を攻略すれば勝利！</li></ol>' +
+          '<p>どこかの段階で自軍が全滅すると敗北。生き残った兵は、そのまま次の段階に引き継がれるよ。</p>' +
+          '<p>一度攻略した国境・前哨基地は<b>記録が残る</b>ので、同じ国にもう一度遠征するときはそこを飛ばせる（王都を完全に落とせば、相手の守りはまるごと消える）。</p>' +
+          '<div class="gg-note">自国がどこか一国でも征服していると、自分だけ「前哨基地と王都のあいだ」に<b>遠征軍</b>の防衛段階が1つ増えるよ。</div>',
+        camera: { pos: [SIEGEX, 7, SIEGEZ + 8], target: [SIEGEX, 0.6, SIEGEZ - 1] },
+        focus: ['siege-floor', 'stage0', 'stage1', 'stage2', 'sarrow0', 'sarrow1', 'reserve-stage-lbl'],
+        update: function (g, t) { var k = Math.floor(t / 1.2) % 3; g.pulse('stage' + k, t, 0.12); },
+      },
+      {
+        title: '勝ったら：領土の併合と天下統一',
+        html:
+          '<p>王都を落とすと、<b>その国の領土が自国の色になる</b>（地図で「（征服済み）」と表示）。</p>' +
+          '<ul><li>征服した国には兵を駐留させておける。その兵力でよそへ遠征することも、相手にされることもある</li>' +
+          '<li>征服するほど、遠征できる国（赤枠）が外側に広がっていく</li>' +
+          '<li><b>15ヶ国すべてを征服</b>したら「天下統一」の勝利画面！</li></ul>' +
+          '<p>負けたときは、自国の王都が落とされたら即ゲームオーバー。征服したよその国を奪われても、本国さえ守れていればゲームは続くよ。</p>',
+        camera: { pos: [0, 15, 12], target: [0, 0, 0] },
+        show: ['self-lbl'],
+      },
+      {
+        title: '内政タブ：訓練・開発',
+        html:
+          '<p><b>内政タブ</b>では、戦う以外のことができるよ。</p>' +
+          '<table><tr><th>できること</th><th>内容</th></tr>' +
+          '<tr><td>訓練する</td><td>総兵力の1割ぶん回復（上限は自国の最大兵力まで）。ターンが1進む</td></tr>' +
+          '<tr><td>様子を見る</td><td>何もせずターンだけ進める</td></tr>' +
+          '<tr><td>陸軍/海軍/空軍 開発する</td><td><b>国家資産</b>（技術力×10が毎ターン自動でたまる）を使って、それぞれコスト3,000で戦力+5（上限+30まで）。配置合戦の強さにそのまま足される</td></tr></table>' +
+          '<div class="gg-note">開発ボーナスは、自分の遠征・防衛のときだけ効く（CPU同士の戦いには関係ないよ）。</div>',
+        camera: { pos: [DOMX, 7, DOMZ + 8], target: [DOMX, 0.4, DOMZ - 0.5] },
+        focus: ['dom-floor', 'dom0', 'dom1', 'dom2'],
+      },
+      {
+        title: '内政タブ：徴兵と反乱の危険',
+        html:
+          '<p><b>徴兵</b>（本国・占領地どちらでも）を押すと、兵力が一気に増える（本国は+5万人、占領地は+3万人）。</p>' +
+          '<ul><li>ただし押すたびに、その土地の<b>反乱の危険度</b>が上がっていく</li>' +
+          '<li>危険度は上限回数の半分を超えたあたりから上がりはじめ、<b>上限ちょうどの回では必ず反乱</b>が起きる</li>' +
+          '<li>国力が弱い清・宋・隋だけ、上限が多め（15回。ほかの国は10回）</li></ul>' +
+          '<div class="gg-note">反乱が起きると、その土地を失ってしまう。ボタンを押す前に、今の危険度（%）を確認してからにしよう。</div>',
+        camera: { pos: [DOMX, 5, DOMZ + 6], target: [DOMX + 1.6, 0.6, DOMZ] },
+        focus: ['dom3', 'risk', 'risk-lbl'],
+        update: function (g, t) { var n = 1 + Math.floor(t / 0.6) % 6; for (var i = 1; i <= 6; i++) g.setColor('risk' + i, i <= n ? '#c0392b' : '#3a3555'); },
+      },
+      {
+        title: '外交タブ：三国同盟',
+        html:
+          '<p>自国が<b>宋・隋・清</b>のどれかのときだけ、外交タブに<b>三国同盟</b>のパネルが出るよ。</p>' +
+          '<ul><li>残りの2ヶ国それぞれに同盟を申し込める（相手の兵力が、自分の20%未満だと断られる）</li>' +
+          '<li>同盟を結んだ相手には<b>援軍</b>（自分の現在の兵力の最大5割まで）を送れる</li>' +
+          '<li>援軍を送った相手がどこかに侵略成功すると、送った側の<b>最大兵力</b>がその国の総兵力の2割ぶん、<b>恒久的に</b>増える</li></ul>' +
+          '<p>この例（自国＝宋）では、隋・清に同盟を申し込めるよ。</p>',
+        camera: { pos: [DIPX, 7, DIPZ + 8], target: [DIPX, 0.6, DIPZ] },
+        focus: ['dip-floor', 'dip-self', 'dip-a1', 'dip-a2', 'dip-link1', 'dip-link2', 'dip-flow', 'dip-lbl'],
+      },
+      {
+        title: '世界のうごき：他国も勝手に戦う',
+        html:
+          '<p>内政タブで「訓練する」「様子を見る」のどちらを押しても<b>世界ターン</b>が1つ進み、プレイヤー以外の国どうしも自動で遠征し合うよ。</p>' +
+          '<ul><li>プレイヤーに関係ない国どうしの戦いは<b>自動で解決</b>し、「世界のうごき」欄にログが出るだけ</li>' +
+          '<li>もし<b>自国の王都がねらわれた</b>ら、そのときだけプレイヤーが実際に迎撃する画面（侵攻通知→配置→合戦）が出る（1ターンに1件まで）</li>' +
+          '<li>迎撃に<b>負けると本国が陥落</b>してゲームオーバー。勝てば撃退成功</li></ul>' +
+          '<div class="gg-note">征服したよその国がAIに奪い返されるのは自動解決のみで、今のところプレイヤーは介入できないよ。</div>',
+        camera: { pos: [AIX, 8, AIZ + 8], target: [AIX, 0.6, AIZ] },
+        focus: ['ai-floor', 'ai-a', 'ai-b', 'ai-arrow', 'ai-home', 'ai-invader', 'ai-invade-arrow'],
+        update: function (g, t) { g.pulse('ai-invade-arrow', t, 0.1); },
+      },
+      {
+        title: 'もうひとつの遊び方：IFシナリオ',
+        html:
+          '<p>タイトル画面の<b>「IFシナリオで遊ぶ」</b>は、「もし歴史がこうだったら」という設定で始められる一人用モード。4種類あるよ。</p>' +
+          '<table><tr><th>シナリオ</th><th>自国</th></tr>' +
+          '<tr><td>太平洋の覇者</td><td>大日本帝国（清を征服ずみで開始）</td></tr>' +
+          '<tr><td>永遠の帝国</td><td>ローマ帝国（オスマン帝国を征服ずみ）</td></tr>' +
+          '<tr><td>近代化に成功したオスマン帝国</td><td>オスマン帝国（隋を征服ずみ）</td></tr>' +
+          '<tr><td>七つの海の支配者</td><td>大英帝国（ソビエト連邦を征服ずみ）</td></tr></table>' +
+          '<p>自国が固定され、となりの国を1つすでに征服した状態・<b>兵力+25%</b>でスタートする。舞台になる地域（東アジア圏／ヨーロッパ・ユーラシア圏）だけ他の国も登場するよ。</p>',
+        camera: { pos: [SCENX, 6, SCENZ + 7], target: [SCENX, 0.6, SCENZ] },
+        focus: ['scen-floor', 'scen0', 'scen1', 'scen2', 'scen3', 'scen-lbl'],
+      },
+      {
+        title: '対戦（ホスト・ゲスト）の始め方',
+        html:
+          '<p>同じ Wi-Fi につながっていれば、2人で対戦できるよ。</p>' +
+          '<ol><li><b>ホスト役のPC（1台だけ）</b>で、<code>世界戦国</code> フォルダの <b>みんなで遊ぶ（LAN対戦）</b> をダブルクリック</li>' +
+          '<li>黒い画面に出る <code>http://192.168.x.x/</code> を、相手のPC・スマホのブラウザで開く</li>' +
+          '<li>さきに国を選びたい人が<b>「対戦する」</b>、もう一方が<b>「対戦に参加する」</b>を押す</li>' +
+          '<li>ホストが国を選ぶと、ゲストは<b>同じ国を選べない</b>ようになっている。あとは2人同時に遊べる</li></ol>' +
+          '<div class="gg-note">ホストのブラウザを閉じると対戦自体が終わる（ゲームの状態はホストの中にしか無い）。2人専用（3人以上は未対応）だよ。</div>',
+        camera: { pos: [LANX, 9.5, LANZ + 10.5], target: [LANX, 0.8, LANZ] },
+        focus: ['lan-floor', 'lan-host', 'lan-p1', 'lan-p2', 'lan-f1', 'lan-f2', 'lan-url'],
+      },
+      {
+        title: 'まとめ',
+        html:
+          '<ol><li>自国は<b>ランダム</b>で決まる。まず<b>兵力配分</b>（王都・前哨基地・国境）を決める</li>' +
+          '<li><b>世界地図</b>の赤枠の国に遠征準備 → 兵力を選ぶ（上限は遠征軍）</li>' +
+          '<li><b>左翼・中央・右翼</b>に配置して、<b>攻撃方法</b>を選びながら国境→前哨基地→王都を攻略</li>' +
+          '<li><b>内政</b>で訓練・開発・徴兵、<b>外交</b>で三国同盟（宋・隋・清）</li>' +
+          '<li>ほかの国も勝手に戦っている。自国がねらわれたら<b>迎撃</b>！</li>' +
+          '<li>15ヶ国すべてを征服すれば<b>天下統一</b>！</li></ol>' +
+          '<p>それじゃあ、世界統一をめざしてがんばってね！🌍</p>',
+        camera: { pos: [0, 16, 13], target: [0, 0, 0] },
+        show: ['self-lbl'],
+        update: function (g, t) { g.pulse('cap-' + SELF, t, 0.15); },
+      },
+    ],
+  };
+
+  GameGuide.start(CFG);
+  document.addEventListener('DOMContentLoaded', function () { document.title = '世界戦国 | 遊び方チュートリアル'; });
+})();
+</script>
+</body>
+</html>

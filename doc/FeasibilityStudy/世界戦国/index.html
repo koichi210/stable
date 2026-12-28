@@ -1,0 +1,72 @@
+<!doctype html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>世界戦国 — stable</title>
+<meta name="theme-color" content="#07040f">
+<link rel="stylesheet" href="../../../portal/portal.css">
+<script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/controls/OrbitControls.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/shaders/CopyShader.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/shaders/LuminosityHighPassShader.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/postprocessing/EffectComposer.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/postprocessing/RenderPass.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/postprocessing/ShaderPass.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/postprocessing/UnrealBloomPass.js"></script>
+<script src="../../../portal/catalog.js"></script>
+<script src="../../../portal/magic.js"></script>
+<script src="../../../portal/toolpage.js"></script>
+</head>
+<body>
+<script>
+ToolPage.start({
+  root: '../../../',
+  id: 'sekai',
+  caption: '15の帝国・王朝から国をえらび、世界地図の統一をめざす遠征ゲーム',
+  lead: '自国はランダムで決まり、<b>兵力を王都・前哨基地・国境・遠征軍に分けて</b>、となりの国へ遠征します。内政（訓練・開発・徴兵）と三国同盟があり、他の国もプレイヤーに関係なく戦います。' +
+        'ルールは TypeScript の <code>src/game/</code>、画面は React の <code>src/components/</code> で、Vite で1本にした <code>js/game.js</code> を <code>index.html</code> が読みます。' +
+        '2人対戦では <code>serve.mjs</code> の WebSocket が操作と画面を中継します。',
+  say: ['世界地図の取り合いをしたい', '内政と戦争の両方をやりたい', '同じ Wi-Fi の相手と対戦したい'],
+  sayTitle: 'こんなときに',
+  shot: { src: 'img/play.png', title: '世界地図', cap: '実際の画面（戦争タブ）' },
+  nodes: [
+    { id: 'p1', type: 'person', label: 'プレイヤー1', sub: 'ホスト', at: [-8.5, 2.6], desc: 'ひとりで遊ぶ人、または対戦でさきに国を選ぶ人。' },
+    { id: 'p2', type: 'person', label: 'プレイヤー2', sub: 'ゲスト', at: [-8.5, -2.6], desc: '対戦にあとから参加する人。ホストのアドレスを開いて、別の国を選ぶ。' },
+    { id: 'view', type: 'screen', label: 'ブラウザの画面', sub: 'components/', at: [-4.6, 0], img: 'img/play.png',
+      desc: '国えらび・兵力配分・世界地図・遠征の準備・合戦などの画面（React の部品）。' },
+    { id: 'build', type: 'file', label: 'js/game.js', sub: 'vite build', at: [-3.2, 4.4],
+      desc: '<code>src/</code> を Vite で1本にまとめたもの。<code>index.html</code> はこれを読む。' },
+    { id: 'app', type: 'main', label: 'App.tsx', sub: '画面の流れ', at: [0, 0],
+      desc: 'どの画面を出すかを決め、クリックを受けてゲームの状態を進める。' },
+    { id: 'server', type: 'service', label: 'serve.mjs', sub: 'Node＋ws', at: [2.2, -4.2],
+      desc: 'ゲーム一式を配り、<code>/ws</code> で2人のメッセージを中継する。ルールは持っていない。' },
+    { id: 'rules', type: 'code', label: 'src/game/', sub: '戦闘・遠征・内政', at: [4.4, 0],
+      desc: '陣形の合戦（<code>formationCombat.ts</code>）、遠征と拠点、同盟・徴兵・国家資産など。画面がなくても動くきまり。' },
+    { id: 'world', type: 'code', label: 'worldAI.ts', sub: '他国の行動', at: [7.2, -3.6],
+      desc: 'プレイヤー以外の国どうしの戦いと、自国への侵攻を決める。' },
+    { id: 'data', type: 'data', label: 'nationData.ts', sub: '15の国と地図', at: [8.4, 2],
+      desc: '15の帝国・王朝の兵力などの数字。世界地図は <code>worldMapData.ts</code>、IF シナリオは <code>scenarioData.ts</code>。' },
+  ],
+  links: [['p1', 'view'], ['p2', 'view'], ['view', 'app', true], ['build', 'view'], ['app', 'build'], ['app', 'rules', true], ['app', 'world'], ['app', 'server'], ['rules', 'data']],
+  steps: [
+    { by: 'p1', title: '遊び方をえらぶ', flow: [['p1', 'view'], ['view', 'app']], shot: 'img/title.png',
+      text: '「一人で遊ぶ」「対戦する」「対戦に参加する」「IFシナリオで遊ぶ」の4つから選ぶ。自国はランダムで決まる（IFシナリオは固定）。' },
+    { by: 'app', title: '兵力を4つに分ける', flow: [['view', 'app'], ['app', 'rules'], ['rules', 'data']],
+      text: '総兵力を王都・前哨基地・国境・遠征軍に配分する。遠征に連れていけるのは遠征軍の分だけ。' },
+    { by: 'view', title: '世界地図から遠征する', flow: [['view', 'app']], shot: 'img/play.png',
+      text: '赤い枠は、自国の領土にとなり合う国。選んで兵を決め、左翼・中央・右翼に配置して攻撃方法を選ぶ。国境→前哨基地→王都の順に攻略する。' },
+    { by: 'world', title: '他の国も動く', flow: [['app', 'world'], ['world', 'app']],
+      text: '内政でターンを進めると、他の国どうしも自動で戦う。自国の王都がねらわれたら、自分で迎え撃つ。' },
+    { by: 'server', title: '2人対戦：ホストがルールを持つ', flow: [['app', 'server'], ['server', 'app']], focus: ['server', 'app', 'p1', 'p2'],
+      text: 'ゲームの状態を持つのはホストのブラウザだけ。ゲストは届いた画面を表示して、操作を送り返す。ホストがブラウザを閉じると対戦は終わる。',
+      note: 'LAN 対戦は「みんなで遊ぶ（LAN対戦）.bat」で始める' },
+  ],
+  pages: [
+    { href: 'tutorial.html', icon: '🎓', title: '遊び方チュートリアル', desc: '国えらび・兵力配分・世界地図・配置合戦・3段階の攻略・内政・三国同盟・IFシナリオ・対戦の始め方まで（全17ステップ）' },
+  ],
+  note: 'ソースは非公開の <code>FeasibilityStudy/世界戦国</code>。',
+});
+</script>
+</body>
+</html>
