@@ -136,7 +136,7 @@
       for (var rk = 1; rk <= 6; rk++) {
         g.box({ id: 'risk' + rk, parent: 'risk', size: [0.5, 0.3, 0.5], pos: [DOMX - 3.6 + 3 * 2.4 + (rk - 3.5) * 0.6, 0.2, DOMZ + 1.6], color: rk <= 3 ? '#3a3555' : '#c0392b' });
       }
-      g.label('反乱の危険度：徴兵するほど上がる\n（半分を超えたあたりから・上限ちょうどで必ず反乱）', [DOMX - 3.6 + 3 * 2.4, 1.1, DOMZ + 1.6], { id: 'risk-lbl', size: 0.28, color: '#ff8f98', bg: '#000000cc' });
+      g.label('反乱の危険度\n徴兵するほど上がる\n（上限ちょうどで必ず反乱）', [DOMX + 3.0, 0.4, DOMZ + 3.3], { id: 'risk-lbl', size: 0.28, color: '#ff8f98', bg: '#000000cc' });
 
       // ======================= 外交タブ（三国同盟） =======================
       g.plate({ id: 'dip-floor', size: [10, 7], pos: [DIPX, 0.02, DIPZ], color: '#1a1a2e', opacity: 0.95 });
@@ -323,7 +323,7 @@
           '<li>危険度は上限回数の半分を超えたあたりから上がりはじめ、<b>上限ちょうどの回では必ず反乱</b>が起きる</li>' +
           '<li>国力が弱い清・宋・隋だけ、上限が多め（15回。ほかの国は10回）</li></ul>' +
           '<div class="gg-note">反乱が起きると、その土地を失ってしまう。ボタンを押す前に、今の危険度（%）を確認してからにしよう。</div>',
-        camera: { pos: [DOMX, 5, DOMZ + 6], target: [DOMX + 1.6, 0.6, DOMZ] },
+        camera: { pos: [DOMX + 1.4, 6.5, DOMZ + 8], target: [DOMX + 2.8, 0.2, DOMZ + 0.6] },
         focus: ['dom3', 'risk', 'risk-lbl'],
         update: function (g, t) { var n = 1 + Math.floor(t / 0.6) % 6; for (var i = 1; i <= 6; i++) g.setColor('risk' + i, i <= n ? '#c0392b' : '#3a3555'); },
       },
