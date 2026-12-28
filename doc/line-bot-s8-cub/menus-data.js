@@ -328,24 +328,24 @@ window.CUB_MENUS = {
   "layout": [
    [
     {
-     "label": "活動編集",
-     "color": "#DCEDC8",
-     "kind": "switch",
-     "target": "events-edit"
-    },
-    {
      "label": "予定一覧",
      "color": "#C8E6C9",
      "kind": "message",
      "text": "予定一覧"
-    }
-   ],
-   [
+    },
     {
      "label": "予定表",
      "color": "#A5D6A7",
      "kind": "liff",
      "view": "events-table"
+    }
+   ],
+   [
+    {
+     "label": "活動編集",
+     "color": "#DCEDC8",
+     "kind": "switch",
+     "target": "events-edit"
     },
     {
      "label": "◀ 戻る",
