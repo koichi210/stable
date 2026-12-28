@@ -24,7 +24,7 @@ ToolPage.start({
   root: '../../../',
   id: 'sekai',
   caption: '15の帝国・王朝から国をえらび、世界地図の統一をめざす遠征ゲーム',
-  lead: '自国はランダムで決まり、<b>兵力を王都・前哨基地・国境・遠征軍に分けて</b>、となりの国へ遠征します。内政（訓練・開発・徴兵）と三国同盟があり、他の国もプレイヤーに関係なく戦います。' +
+  lead: '自国はランダムで決まり、<b>兵力を王都・前哨基地・国境・遠征軍に分けて</b>、となりの国へ遠征します。内政（訓練・開発・徴兵）と同盟（三国同盟・四カ国同盟）があり、他の国もプレイヤーに関係なく戦います。' +
         'ルールは TypeScript の <code>src/game/</code>、画面は React の <code>src/components/</code> で、Vite で1本にした <code>js/game.js</code> を <code>index.html</code> が読みます。' +
         '2人対戦では <code>serve.mjs</code> の WebSocket が操作と画面を中継します。',
   say: ['世界地図の取り合いをしたい', '内政と戦争の両方をやりたい', '同じ Wi-Fi の相手と対戦したい'],
@@ -55,7 +55,7 @@ ToolPage.start({
     { by: 'app', title: '兵力を4つに分ける', flow: [['view', 'app'], ['app', 'rules'], ['rules', 'data']],
       text: '総兵力を王都・前哨基地・国境・遠征軍に配分する。遠征に連れていけるのは遠征軍の分だけ。' },
     { by: 'view', title: '世界地図から遠征する', flow: [['view', 'app']], shot: 'img/play.png',
-      text: '赤い枠は、自国の領土にとなり合う国。選んで兵を決め、左翼・中央・右翼に配置して攻撃方法を選ぶ。国境→前哨基地→王都の順に攻略する。' },
+      text: '赤い枠は、自国の領土にとなり合う国。選んで兵を決め、左翼・中央・右翼に配置し、攻撃と敵の反撃を交互にくり返す。国境→前哨基地→王都の順に攻略する。' },
     { by: 'world', title: '他の国も動く', flow: [['app', 'world'], ['world', 'app']],
       text: '内政でターンを進めると、他の国どうしも自動で戦う。自国の王都がねらわれたら、自分で迎え撃つ。' },
     { by: 'server', title: '2人対戦：ホストがルールを持つ', flow: [['app', 'server'], ['server', 'app']], focus: ['server', 'app', 'p1', 'p2'],
@@ -63,7 +63,7 @@ ToolPage.start({
       note: 'LAN 対戦は「みんなで遊ぶ（LAN対戦）.bat」で始める' },
   ],
   pages: [
-    { href: 'tutorial.html', icon: '🎓', title: '遊び方チュートリアル', desc: '国えらび・兵力配分・世界地図・配置合戦・3段階の攻略・内政・三国同盟・IFシナリオ・対戦の始め方まで（全17ステップ）' },
+    { href: 'tutorial.html', icon: '🎓', title: '遊び方チュートリアル', desc: '国えらび・兵力配分・世界地図・配置合戦・3段階の攻略・内政・同盟・IFシナリオ・対戦の始め方まで（全17ステップ）' },
   ],
   note: 'ソースは非公開の <code>FeasibilityStudy/世界戦国</code>。',
 });
