@@ -60,7 +60,7 @@
       { title: '③ 戦術を選ぶ', camera: near('app', 'game'), show: show('web-app', 'app-game'),
         html: '<p><code>POST /api/room/&lt;code&gt;/tactic</code> で戦術を1つ送る。地形に合わない戦術は断る。先に選んだ側は、相手を待つ。</p>' },
       { title: '④ 1ラウンドの解決', camera: near('game', 'war'), show: show('game-war', 'war-game'),
-        html: '<p>2人分そろったら <code>warfare.resolve_round</code> が、戦術の成否を先に決めてから、戦場ごとに損害を計算する。</p><p>損害＝攻め側の戦力（兵力×兵種×地形×陣形）×戦術の倍率×ばらつき（0.85〜1.15）を、守り側の戦力で割り引いた値。護衛がいる戦場では本陣に当たらない。</p>' },
+        html: '<p>2人分そろったら <code>warfare.resolve_round</code> が、戦術の成否を先に決めてから、戦場ごとに損害を計算する。</p><p>損害＝攻め側の戦力（兵力×兵種×地形×陣形）×戦術の倍率×ばらつき（0.85〜1.15）を、守り側の戦力で割り引いた値。さらに守り側の陣形の <code>take_mult</code> と、戦術の <code>take</code>（見破られたときは <code>fail_penalty</code>）を掛ける。護衛がいる戦場では本陣に当たらない。</p>' },
       { title: '⑤ 内乱と決着', camera: near('game', 'war'), show: show('game-war', 'war-game'),
         html: '<p>ラウンドの後、<code>game.py</code> が<b>内乱ゲージ</b>（失った兵・連敗・離間の計）を計算し、100 以上なら内乱が起きることがある。</p><p>本陣か全軍がなくなるか、12ラウンドで決着。背水の陣で負けた側は、兵がさらに減る。</p>' },
       { title: '⑥ CPU の番', camera: near('game', 'ai'), show: show('game-ai', 'ai-game'),
