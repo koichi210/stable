@@ -292,9 +292,9 @@
   STEPS.push(mk('rename', 'RenameDir: 「変更後」の名前を組み立てる',
     '<p>行を選ぶたびに、<code>UpdateRenameDestNames</code> が選択行の「変更後」を作り直します(プレビュー)。</p><ol>' +
     '<li><code>Logic.ChangeWide2Narrow</code>: 全角の数字・英字・空白を半角へ</li>' +
-    '<li>番号を取り出す。ふつう(自動)は <code>Logic.ExtractRearNumberString</code> が、名前の中でいちばんうしろの数字のかたまりを桁のまま取ります(数字が無ければ <code>01</code>)。「番号を手動検索」ON のときは <code>GetNumberFromRear</code> が、後方・検索長の指定どおりに取ります</li>' +
+    '<li>番号を取り出す。ふつう(自動)は <code>Logic.ExtractRearNumberString</code> が、名前の中でいちばんうしろの数字のかたまりを桁のまま取ります(数字が無ければ空)。「番号を手動検索」ON のときは <code>GetNumberFromRear</code> が、後方・検索長の指定どおりに取ります</li>' +
     '<li><code>Logic.ToPaddedNumberString</code>: 1桁なら2桁にゼロ埋め(自動の取り出しは中で済ませています)</li>' +
-    '<li>結合文字 + プレフィックス + 番号 + サフィックス をつなぐ</li></ol>' +
+    '<li><code>Logic.BuildRenameDestName</code>: 結合文字 + プレフィックス + 番号 + サフィックス をつなぐ。番号が見つからなければ<b>結合文字だけ</b>にする(「変更後」が空の行はリネームしない)</li></ol>' +
     '<p>結合文字のプルダウンの絞り込みは、スペース区切りの<b>OR検索</b>です(<code>UpdateRenameComboBox</code> → <code>Logic.MatchesAnyWord</code>。どれか1語でも含む候補を残す)。候補の名前は「区切り」より前の部分です。</p>' +
     '<p>「リネーム実行」までは、実際のフォルダには何も起きません。</p>'));
   STEPS.push(mk('partition', 'PartitionFile: 振り分け先の名前を決める',
