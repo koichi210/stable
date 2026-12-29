@@ -162,7 +162,7 @@
           '<p>画面の入力欄の多くは、共通の <code>TextBoxEx</code> / <code>ComboBoxEx</code>(<code>WpfPathDropControls.cs</code>)です。</p>' +
           '<ul><li><b>ドラッグ＆ドロップでパスを入れる</b>(<code>FolderPathOnly</code> が既定の true なら、ファイルを落とすと親フォルダのパスになる。DistOrient の「対象ファイル」や Sample の「ファイル名」は <code>FolderPathOnly="False"</code>)</li>' +
           '<li>空欄のとき薄く出る<b>入力例</b>(<code>WpfPlaceholder</code>。「例: C:\\Capture」など)</li>' +
-          '<li>↑↓キーとマウスホイールで数値を増減する(<code>EnableUpDownIncrement</code>。繰り返し数と、Rotation の原点・角度。下限は <code>UpDownMinimum</code>)</li>' +
+          '<li>↑↓キーとマウスホイールで数値を増減する(共通の添付プロパティ <code>NumberStep</code>。数値欄すべて。<code>WpfNumberStep.cs</code>)</li>' +
           '<li><code>WpfControlUtils</code>: 一覧の選択名の取得(<code>GetSelectedNames</code>)など</li>' +
           '<li><code>StcWpfExceptionGuard</code>: 予期しない例外を握って、ダイアログで知らせる(<code>App.OnStartup</code> から1回 <code>Install</code>)</li></ul>' +
           '<p>これらは WPF 版の他ツール(EventRecorder など)と<b>同じソースをリンクして</b>共有しています。Cheetos の <code>.csproj</code> が、必要なファイルだけを <code>_Common</code> から取り込みます。</p>' +
@@ -210,20 +210,20 @@
         title: 'テスト：画面を撮らずに確かめる',
         nodes: ['runner', 'edit', 'save', 'main', 'json'],
         html:
-          '<p>計算や加工の部品は<b>画面を知らない</b>ので、テストから直接呼べます。テストは全部で<b>98件</b>です。</p>' +
+          '<p>計算や加工の部品は<b>画面を知らない</b>ので、テストから直接呼べます。テストは全部で<b>102件</b>です。</p>' +
           '<ul><li>止まった行の次から正しく続くか</li>' +
           '<li>小さな画像を作り、切り取り・回転・結合の結果を見る</li>' +
           '<li>保存した設定が、全部の欄に戻るか</li></ul>' +
           '<p>保存先は一時フォルダなので、本物の設定には触れません。</p>',
         detail:
-          '<p>テストは MSTest(2.2.10、.NET Framework 4.7.2)で、<b>合計98件</b>。アプリ本体の <code>internal</code> を <code>InternalsVisibleTo("Cheetos.Tests")</code> で見せています。</p>' +
+          '<p>テストは MSTest(2.2.10、.NET Framework 4.7.2)で、<b>合計102件</b>。アプリ本体の <code>internal</code> を <code>InternalsVisibleTo("Cheetos.Tests")</code> で見せています。</p>' +
           '<table><tr><th>ファイル</th><th>確かめていること</th></tr>' +
           '<tr><td><code>LogicTests</code>(14)</td><td><code>BuildFilePathPrefix</code>(名前の組み立て)、<code>CalcExpectEndTime</code>、<code>TryParseInt</code>、<code>GetNonConflictFilePath</code>(連番)、<code>ClearIfNotInteger</code>、<code>IsPortrait</code> / <code>GetTrimmedPngByteLength</code></td></tr>' +
           '<tr><td><code>LogicExTests</code>(11)</td><td>バックアップ先の名前(同じ名前は連番)、キャプチャ画像の名前、待ち終わりの時刻と遅れの判定、表の貼り付けの読み取り</td></tr>' +
           '<tr><td><code>CaptureRunnerTests</code>(8)</td><td>止まった行の次から続ける位置(<code>GetResumePosition</code>)、<code>CheckWatchdog</code>、行が無いときの終了</td></tr>' +
           '<tr><td><code>TrimHeightPatternTests</code>(10)</td><td>「開始位置」「等間隔」から範囲の行を作る、結合後の名前と控え</td></tr>' +
           '<tr><td><code>PicEditTests</code>(12)</td><td>キャンバスの大きさ、<code>TrimExec</code> / <code>MergeExec</code> のコピー位置、<code>SaveCanvas</code> の結果、<code>Dispose</code>(2回呼んでも安全・ファイルのロックが外れる)</td></tr>' +
-          '<tr><td><code>NumberStepTests</code>(2)</td><td>原点・角度・繰り返し数の、↑↓キーとマウスホイールでの増減</td></tr>' +
+          '<tr><td><code>NumberStepTests</code>(6)</td><td>数値欄(と、共通部品 <code>NumberStep</code> が扱うスライダー・プルダウン)の、↑↓キーとマウスホイールでの増減</td></tr>' +
           '<tr><td><code>RotationTests</code>(5)</td><td><code>SetTargetFileName</code> / <code>BackUpTargetFile</code> / <code>RotateExecute</code>(角度0でも指定角度でも保存できる)</td></tr>' +
           '<tr><td><code>PictMergeTests</code>(19)</td><td>範囲指定の書式チェック・画像ごとの範囲外判定・結合の結果</td></tr>' +
           '<tr><td><code>SaveRestoreTests</code>(17)</td><td>実物の <code>MainWindow</code> を作り(<b>一時フォルダを保存先に指定</b>)、保存 → 読み直しで各タブの値と表が戻ること。WinForms版で保存した JSON を読めること、起動時の自動読み込み、PictTrim の終点指定の換算</td></tr></table>' +
