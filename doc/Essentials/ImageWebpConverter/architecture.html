@@ -30,7 +30,7 @@
       ['zip', 19, 3, '🗜️ zip の詰め直し\nConvertZipFile', '#ff8fb1'],
       ['images', 32, -12, '📁 元の画像', C.data],
       ['out', 32, -5, '🖼️ 変換した画像', C.data],
-      ['zipin', 32, 2, '🗜️ 元の zip\n→ 名前_org.zip', C.data],
+      ['zipin', 32, 2, '🗜️ 元の zip\n(残すなら _org)', C.data],
       ['zipout', 32, 9, '🗜️ 新しい zip\n(元と同じ名前)', C.data],
     ],
     links: [
@@ -82,14 +82,16 @@
           '<li>画像を<b>何枚か同時に</b>変換する</li>' +
           '<li>元の画像の隣に書き出す</li></ol>' +
           '<ul><li>撮影場所（GPS）などの<b>撮影情報は残さない</b>。色の情報だけ残す</li>' +
-          '<li>書きかけは別の名前にして、<b>書き終わってから</b>本当の名前にする</li></ul>',
+          '<li>書きかけは別の名前にして、<b>書き終わってから</b>本当の名前にする</li>' +
+          '<li>バックアップありのフォルダは <code>名前_org</code> に残し、なしなら変換できた元の画像を削除</li></ul>',
         detail:
           '<p><code>ConvertImageFile(sourcePath, outputPath, options, …)</code> の中身:</p>' +
           '<ol><li>出力先に変換後の画像があって上書きしないなら <code>JobOutcome.SkippedExists</code></li>' +
           '<li><code>File.ReadAllBytes</code> で読み、<code>ConvertImageBytes(bytes, quality, lossless, mode)</code> へ(zip の中の画像と共通の関数)</li>' +
           '<li><code>ConvertImageBytes</code>(<code>ToWebp</code>): 16383px 超なら <code>ConvertFailedException</code> → <code>AutoOrient</code> → <code>RemoveMetadataExceptColor</code>(<code>ProfileNames</code> から <code>icc</code> 以外を <code>RemoveProfile</code>、<code>AttributeNames</code> を全部 <code>RemoveAttribute</code>) → ロスレスなら <code>lossless=true</code>、でなければ <code>Quality</code> → <code>ToByteArray(MagickFormat.WebP)</code></li>' +
           '<li><code>ConvertImageBytes</code>(<code>ToPng</code>): 撮影情報を消して <code>compression-level=1</code> で <code>MagickFormat.Png</code>(こちらの向きでは <code>AutoOrient</code> はしない)</li>' +
-          '<li><code>AtomicFile.Write</code> の一時ファイルへバイト列を書いて置き換え、必要なら <code>File.SetCreationTimeUtc</code> / <code>SetLastWriteTimeUtc</code> で日時を写す</li></ol>' +
+          '<li><code>AtomicFile.Write</code> の一時ファイルへバイト列を書いて置き換え、必要なら <code>File.SetCreationTimeUtc</code> / <code>SetLastWriteTimeUtc</code> で日時を写す。<code>KeepBackup</code> が false なら最後に元を <code>File.Delete</code></li></ol>' +
+          '<p><code>Run</code> は、<code>KeepBackup</code> が true でフォルダが指定されていると <code>ConvertFolderWithBackup</code> を使います。作業用フォルダへ丸ごとコピー → その中を <code>KeepBackup=false</code> で変換(<code>RunInPlace</code>) → <code>Directory.Move</code> で 元 → <code>名前_org</code>、作業用 → 元の名前。中止・失敗・変換0件のときは作業用フォルダを消すだけで、元は変わりません。</p>' +
           '<p>出力名は <code>GetOutputPath</code>(<code>Path.ChangeExtension</code>。zip は元と同じ名前)。拡張子の判定は <code>IsImage(path, mode)</code>(<code>ToWebp</code> は <code>.png</code> / <code>.jpg</code> / <code>.jpeg</code>、<code>ToPng</code> は <code>.webp</code>)と <code>IsZip</code>、どちらも大文字小文字を問いません。</p>' +
           '<p class="gg-files">📄 <code>ImageConverter.cs</code>、<code>_Common/AtomicFile.cs</code></p>',
       },
@@ -98,7 +100,7 @@
         run: ['toZip', 'readZ', 'pics', 'back', 'pack'],
         html:
           '<p>中の画像だけを変換した<b>新しい zip</b> を作り、最後に名前を入れ替えます。</p>' +
-          '<ul><li>元の zip は <code>名前_org.zip</code> として<b>残る</b></li>' +
+          '<ul><li>バックアップありなら、元の zip は <code>名前_org.zip</code> として<b>残る</b></li>' +
           '<li>画像以外のファイルと<b>並び順はそのまま</b></li>' +
           '<li>変換できない画像は、元のまま入れて知らせる</li></ul>' +
           '<div class="gg-note"><code>名前_org.zip</code> がもうあるときは、触らずに飛ばします（元の zip を上書きしないため）。</div>',
@@ -108,7 +110,7 @@
           '<li><code>FileStream</code> を先に自分で開いて <code>ZipArchive</code>(読み取り・Shift_JIS 指定)に渡す(zip でないファイルで例外が出てもストリームが開きっぱなしにならない)</li>' +
           '<li><code>PlanEntries</code>: 変換する画像のエントリと出力名を決める。画像以外のエントリ名を先に「使用済み」にしておき、変換後の名前が重なるものは変換せず元のまま入れて警告にする</li>' +
           '<li><code>名前.zip.tmp</code> へ <code>ZipArchive</code>(作成)で書く。画像を「並列数×2」枚ためて <code>FlushImages</code>(<code>Parallel.ForEach</code>)で変換し、<b>元の順番のまま</b>書き出す。画像以外は <code>CopyEntry</code> で日時ごと写す。変換に失敗した画像は元のバイト列で入れる</li>' +
-          '<li>元を閉じてから <code>File.Move</code> で 元 → <code>名前_org.zip</code>、新 → 元の名前。2つ目に失敗したら元の名前に戻す。途中の例外・中止では <code>.tmp</code> を消す</li></ol>' +
+          '<li>元を閉じてから <code>File.Move</code> で 元 → <code>名前_org.zip</code>、新 → 元の名前(<code>KeepBackup</code> が false なら <code>File.Replace</code> で上書き)。2つ目に失敗したら元の名前に戻す。途中の例外・中止では <code>.tmp</code> を消す</li></ol>' +
           '<div class="gg-note">.NET Framework の <code>ZipArchive</code> の罠が2つ。書き込み側に <code>Encoding.UTF8</code> を指定すると UTF-8 の印が付かず日本語名が文字化けするので、書くときは文字コードを指定しません(日本語を含む名前だけ UTF-8 の印付きで書かれる)。読み側は Shift_JIS(932)を指定します(UTF-8 の印があればそちらが優先)。</div>' +
           '<p class="gg-files">📄 <code>ImageConverter.cs</code> の <code>ConvertZipFile</code> / <code>PlanEntries</code> / <code>FlushImages</code> / <code>CopyEntry</code></p>',
       },
@@ -190,7 +192,7 @@
         title: '⑦ 設定：前回の続きから',
         run: ['load'],
         html:
-          '<p>変換元・向き・画質・並列数などは、<b>閉じるときに保存</b>され、次に開いたときに戻ります。ファイルが無い・壊れているときは、既定の設定で動きます。</p>',
+          '<p>変換元・向き・画質・並列数・バックアップの有無などは、<b>閉じるときに保存</b>され、次に開いたときに戻ります。ファイルが無い・壊れているときは、既定の設定で動きます。</p>',
         detail:
           '<p><code>AppSettings</code> は、変換元のリスト・サブフォルダ・上書き・日時・並列数・向き(<code>ConvertMode</code>)・画質・ロスレスを持つクラスです。起動時に <code>Load</code>(画面の組み立てと並行して読む)、閉じるときに <code>Save</code>(Newtonsoft.Json)。壊れていたら既定値で起動します。</p>' +
           '<p>置き場所は Essentials の他のツールと同じ仕組み:</p>' +
@@ -203,14 +205,14 @@
         title: 'テスト：画面なしで本体を確かめる',
         nodes: ['run', 'one', 'zip', 'images', 'out', 'zipin', 'zipout'],
         html:
-          '<p>本体は画面から切り離してあるので、テストから直接呼べます（<b>39件</b>）。</p>' +
+          '<p>本体は画面から切り離してあるので、テストから直接呼べます（<b>47件</b>）。</p>' +
           '<p>その場で作った画像と zip を<b>本当に変換</b>して、色・並び順・撮影情報が消えたことなどを確かめます。</p>',
         detail:
-          '<p><code>Tests/ImageWebpConverter.Tests</code>(MSTest)が、<code>InternalsVisibleTo</code> で <code>ImageConverter</code> などを直接呼びます(<code>ImageConverterTests</code> 30件・<code>ContextMenuTests</code> 9件、計39件)。</p>' +
+          '<p><code>Tests/ImageWebpConverter.Tests</code>(MSTest)が、<code>InternalsVisibleTo</code> で <code>ImageConverter</code> などを直接呼びます(<code>ImageConverterTests</code> と <code>ContextMenuTests</code>、計47件)。</p>' +
           '<ul><li>拡張子・出力名、zip 内の名前(フォルダ名の「.」は拡張子と見なさない)、サブフォルダのON/OFF、同じファイルの重複、出力名のぶつかり</li>' +
           '<li>実際に変換: サイズ・色・透明度が保たれる、<b>ロスレスは画素が完全に一致</b>、画質で大きさが変わる、<b>EXIF の向きを反映して GPS は残さない</b>、壊れた画像・大きすぎる画像は例外、WebP → PNG の往復</li>' +
           '<li>zip: 画像だけ差し替えて他と順番が同じ、たくさんの画像を並列バッチで流しても順番が崩れない、壊れた画像は元のまま入る、名前の衝突、Shift_JIS の名前が UTF-8 で読める、画像なしは何も作らない、中止で何も残らない、zip でないものは <code>InvalidDataException</code>、<code>名前_org.zip</code> があれば触らない</li>' +
-          '<li>まとめて <code>Run</code>: フォルダ＋zip を変換して再実行するとスキップ、中止、壊れた zip でも続行、WebP → PNG の往復</li>' +
+          '<li>まとめて <code>Run</code>: バックアップありは元が <code>名前_org</code> に残る・再実行は飛ばす、なしは変換できた元だけ削除、中止や使用中のフォルダは元のまま、壊れた zip でも続行、WebP → PNG の往復</li>' +
           '<li>右クリック: <code>ShellMenu.json</code> の exe・引数がアプリの解釈と合う、clsid が GUID で他の全ツールと重ならない、フォルダ・zip には「開く」「webp」「png」、画像には変換できる向きだけ、<code>LaunchArguments</code> の引数解釈と向きの決め方</li></ul>' +
           '<p class="gg-files">📄 <code>Tests/ImageWebpConverter.Tests/ImageConverterTests.cs</code> / <code>ContextMenuTests.cs</code></p>',
       },
