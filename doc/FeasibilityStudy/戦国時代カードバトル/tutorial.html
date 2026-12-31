@@ -1,0 +1,186 @@
+<!doctype html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>戦国時代カードバトル | 遊び方チュートリアル</title>
+<link rel="stylesheet" href="./guide.css">
+<script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/controls/OrbitControls.js"></script>
+<script src="./guide.js"></script>
+</head>
+<body>
+<script>
+(function () {
+  var C = GameGuide.colors;
+  var BLUE = '#3b82f6', RED = '#ef4444', GOLD = '#fbbf24', GREEN = '#22c55e', PURPLE = '#a855f7', FLOOR = '#1d4d3a';
+
+  // 兵科：[記号, 名前, 色, 補正の説明]
+  var SUITS = [['♠', '騎馬隊', '#64748b', '攻+30／防-30'], ['♥', '歩兵隊', '#e11d48', '攻-20／防+20'], ['♦', '鉄砲隊', '#f97316', '攻+20／防-20'], ['♣', '弓隊', '#16a34a', '補正なし']];
+
+  // 舞台の置き場所（離して置いて、カメラを移す）
+  function at(col, row) { return [col * 34, row * 26]; }
+  var MB = at(0, 0), ST = at(1, 0), GO = at(-1, 0), SU = at(0, 1), MU = at(1, 1), TN = at(-1, 1),
+      FT = at(0, -1), HQ = at(1, -1), IT = at(-1, -1), TF = at(0, 2), WE = at(1, 2), CP = at(-1, 2), LAN = at(0, -2);
+  function cam(p, h, d) { return { pos: [p[0], h || 13, p[1] + (d || 13)], target: [p[0], 0, p[1]] }; }
+
+  var CFG = {
+    title: '戦国時代カードバトル 遊び方',
+    back: '../index.html',
+    subtitle: 'トランプを武将や兵に見立てて、相手の本陣をねらうカードバトル。はじめての人向けのチュートリアル',
+    camera: cam(MB, 14, 13),
+
+    build: function (g) {
+      function floor(id, p, w, d, col) { g.plate({ id: id, size: [w, d], pos: [p[0], 0.01, p[1]], color: col || FLOOR, opacity: 0.95 }); }
+      function text(id, t, p, y, z, o) { o = o || {}; g.label(t, [p[0] + (o.x || 0), y, p[1] + z], { id: id, size: o.size || 0.42, color: o.color, bg: o.bg || '#000000cc' }); }
+      function box(id, p, x, z, w, h, d, col, label, size) {
+        g.box({ id: id, size: [w, h, d], pos: [p[0] + x, h / 2, p[1] + z], color: col, label: label, labelSize: size || 0.4, labelBg: '#000000cc', labelOffset: [0, h / 2 + 0.9, 0] });
+      }
+      function card(id, p, x, z, t, sub, col) { g.card({ id: id, pos: [p[0] + x, 1.3, p[1] + z], w: 1.6, lying: false, text: t, sub: sub, color: col }); }
+
+      // ===== メインの盤 =====
+      floor('mb', MB, 17, 13);
+      [[-1, '相手'], [1, 'あなた']].forEach(function (s) {
+        var side = s[0], k = side < 0 ? 'e' : 'm', col = side < 0 ? '#b91c1c' : BLUE;
+        box(k + 'hq', MB, -6, side * 3.6, 2, 1.4, 1.6, col, s[1] + 'の本陣\nHP 200');
+        card(k + 'bt', MB, -1.6, side * 1.9, side < 0 ? '♥5' : '♦Q', 'バトル場', col);
+        [0, 1, 2].forEach(function (i) { card(k + 'bn' + i, MB, 1.6 + i * 2.1, side * 3.4, side < 0 ? '？' : ['♠9', '♣6', '♥Q'][i], 'ベンチ', col); });
+      });
+      text('mb-vs', 'VS', MB, 0.3, 0, { x: -4 });
+
+      // ===== 起動 =====
+      floor('st', ST, 14, 9, '#1a1a2e');
+      box('st-one', ST, -3.6, 0, 3, 1.2, 2, BLUE, 'ひとりで遊ぶ.bat\nこのPCだけ');
+      box('st-lan', ST, 3.6, 0, 3, 1.2, 2, C.server, 'みんなで遊ぶ\n（スマホもOK）.bat', 0.38);
+      text('st-note', 'どちらもダブルクリックするだけ', ST, 0.3, 3.6);
+
+      // ===== 勝ち負け =====
+      floor('go', GO, 14, 9);
+      g.box({ id: 'go-frame', size: [2.4, 0.2, 2.4], pos: [GO[0], 0.1, GO[1]], color: '#334155' });
+      g.box({ id: 'go-hp', size: [1.8, 4, 1.8], pos: [GO[0], 2.2, GO[1]], color: GOLD });
+      text('go-l', '相手の本陣HP 200 を 0 にしたら勝ち', GO, 5.4, 0);
+
+      // ===== 兵科 =====
+      floor('su', SU, 15, 9);
+      SUITS.forEach(function (s, i) { box('su' + i, SU, -5.1 + i * 3.4, 0, 2.6, 1, 2, s[2], s[0] + ' ' + s[1] + '\n' + s[3]); });
+      text('su-n', '攻撃・防御は「数字×10」＋兵科の補正（J=11・Q=12・K=13）', SU, 0.3, 3.4);
+
+      // ===== 相性 =====
+      floor('mu', MU, 15, 11);
+      var P = [[0, -3], [3.4, 2], [-3.4, 2]];
+      [0, 1, 3].forEach(function (s, i) { box('mu' + i, MU, P[i][0], P[i][1], 2.4, 0.8, 1.8, SUITS[s][2], SUITS[s][0] + ' ' + SUITS[s][1]); });
+      [0, 1, 2].forEach(function (i) {
+        var a = P[i], b = P[(i + 1) % 3];
+        function mid(t) { return [MU[0] + a[0] + (b[0] - a[0]) * t, 1, MU[1] + a[1] + (b[1] - a[1]) * t]; }
+        g.arrow(mid(0.28), mid(0.72), { id: 'mu-a' + i, color: GOLD, lift: 0.8, radius: 0.09 });
+      });
+      text('mu-n', '矢印の向きに攻撃すると、攻撃+30', MU, 0.3, 4.6);
+
+      // ===== 手番 =====
+      floor('tn', TN, 15, 8);
+      [['攻撃', '1回', RED], ['交代', '1回', BLUE], ['アイテム', '1枚', PURPLE], ['配置', '何回でも', GREEN]].forEach(function (a, i) {
+        box('tn' + i, TN, -5.1 + i * 3.4, 0, 2.6, 0.8, 2, a[2], a[0] + '\n' + a[1]);
+      });
+      text('tn-n', '順番は自由。終わったら「ターン終了」', TN, 0.3, 3);
+
+      // ===== 疲労と退場 =====
+      floor('ft', FT, 16, 8);
+      ['1ターン目\n攻撃できる', '2ターン目\n疲れて休み', '3ターン目\n攻撃できる', '4ターン目\n退場'].forEach(function (t, i) {
+        box('ft' + i, FT, -5.4 + i * 3.6, 0, 2.8, 0.6, 2.2, [GREEN, '#64748b', GREEN, RED][i], t);
+      });
+      text('ft-n', 'バトル場にいられるのは、自分の番で3回まで', FT, 0.3, 3);
+
+      // ===== 本陣へのダメージ =====
+      floor('hq', HQ, 15, 9);
+      box('hq-h', HQ, 4, 0, 2.4, 1.8, 2, GOLD, '本陣');
+      box('hq-a', HQ, -4, 0, 2.4, 1, 2, BLUE, '倒される：-30\n場が空：攻撃力ぶん', 0.38);
+      g.flow([HQ[0] - 2.6, 1, HQ[1]], [HQ[0] + 2.6, 1.4, HQ[1]], { id: 'hq-f', color: RED, lift: 1.4, count: 6 });
+
+      // ===== アイテム =====
+      floor('it', IT, 16, 8);
+      [['回復', '♥ が中心'], ['武器', '攻撃を上げる'], ['鉄砲・火薬', '直接ダメージ'], ['足止め', '相手を動けなく'], ['伝令', '交代・疲労回復']].forEach(function (a, i) {
+        card('it' + i, IT, -5.6 + i * 2.8, 0, a[0], a[1], [GREEN, '#f97316', RED, PURPLE, BLUE][i]);
+      });
+
+      // ===== 第三勢力 =====
+      floor('tf', TF, 15, 10, '#2b1a3a');
+      box('tf-b', TF, -4.5, 2, 2.6, 0.8, 1.8, BLUE, 'あなた');
+      box('tf-r', TF, 4.5, 2, 2.6, 0.8, 1.8, '#b91c1c', '相手');
+      box('tf-3', TF, 0, -2, 2.6, 2, 2, PURPLE, '第三勢力');
+      g.flow([TF[0] - 0.8, 1.6, TF[1] - 1], [TF[0] - 3.8, 1, TF[1] + 1.2], { id: 'tf-f1', color: PURPLE, lift: 1, count: 5 });
+      g.flow([TF[0] + 0.8, 1.6, TF[1] - 1], [TF[0] + 3.8, 1, TF[1] + 1.2], { id: 'tf-f2', color: PURPLE, lift: 1, count: 5 });
+
+      // ===== 天候 =====
+      floor('we', WE, 17, 8);
+      [['晴れ', 'かわりなし', '#eab308'], ['雨', '鉄砲 攻-20', BLUE], ['霧', '弓 攻-10', '#94a3b8'], ['雪', '全員 攻-10\n防+10', '#7dd3fc'], ['強風', '弓 攻-20', GREEN]].forEach(function (a, i) {
+        box('we' + i, WE, -6.4 + i * 3.2, 0, 2.4, 0.6, 2, a[2], a[0] + '\n' + a[1], 0.38);
+      });
+
+      // ===== CPU =====
+      floor('cp', CP, 13, 8, '#1a1a2e');
+      [['初級', 'のんびり', GREEN], ['中級', '標準', BLUE], ['上級', '手加減なし', RED]].forEach(function (l, i) {
+        box('cp' + i, CP, -4 + i * 4, 0, 2.8, 0.6 + i * 0.8, 2, l[2], l[0] + '\n' + l[1]);
+      });
+
+      // ===== ネットワーク対戦 =====
+      floor('lan', LAN, 15, 9, '#1a1a2e');
+      box('lan-s', LAN, 0, -2, 3, 1.6, 1.8, C.server, 'ゲームを起動したPC');
+      box('lan-1', LAN, -4.6, 2, 2.4, 1, 1.5, BLUE, '「部屋を作る」', 0.38);
+      box('lan-2', LAN, 4.6, 2, 2.4, 1, 1.5, RED, '「部屋に入る」', 0.38);
+      g.flow([LAN[0] - 1.6, 1, LAN[1] - 1.4], [LAN[0] - 4, 1, LAN[1] + 1.4], { id: 'lan-f1', color: C.data, lift: 0.8, count: 5 });
+      g.flow([LAN[0] + 1.6, 1, LAN[1] - 1.4], [LAN[0] + 4, 1, LAN[1] + 1.4], { id: 'lan-f2', color: C.data, lift: 0.8, count: 5 });
+    },
+
+    steps: [
+      { title: 'ようこそ！', camera: cam(MB, 14, 13),
+        html: '<p>トランプを<b>武将や兵のカード</b>に見立てて戦う、1対1のカードバトルだよ。</p>' +
+          '<ul><li>場に出せるのは<b>バトル場に1枚</b>と<b>ベンチに3枚</b></li><li>戦うのはバトル場の1枚。ベンチは控えと手助け役</li><li>相手のベンチは<b>伏せ札</b>で、中身は見えない</li></ul>' +
+          '<p class="gg-note">ドラッグで回転・ホイールで拡大縮小。←→キーでも進められるよ。</p>' },
+      { title: '起動のしかた', camera: cam(ST, 10, 11),
+        html: '<p><b>ひとりで遊ぶ.bat</b> をダブルクリックすると、ブラウザが開く。</p><p>スマホやほかのPCからもつなぐときは <b>みんなで遊ぶ（スマホもOK）.bat</b>。</p>' +
+          '<p>メニューで<b>スキン</b>（カードの見た目）と<b>ルール</b>（技・覚醒大将・アイテムを使うか）を選んでから、遊びかたのボタンを押すよ。</p>' },
+      { title: '勝ち負け', camera: cam(GO, 9, 12),
+        html: '<p>相手の<b>本陣HP（200）を0にしたら勝ち</b>。</p><p class="gg-note">両者あわせて200手番を超えたら、残りHPが多いほうの勝ち。</p>',
+        update: function (g, t) { g.pulse('go-hp', t, 0.06); } },
+      { title: '4つの兵科', camera: cam(SU, 10, 12),
+        html: '<p>トランプの<b>マーク＝兵科</b>、<b>数字＝強さ</b>。キャラクターのHPはみんな100だよ。</p>' +
+          '<p>例：♦10 は攻撃120・防御80、♥5 は攻撃30・防御70。</p>' +
+          '<p><b>号令</b>：自分の場に同じマークの絵札（J・Q・K・A）がいると、そのマークの数字札は<b>攻+20・防+10</b>。</p>' },
+      { title: '兵科の相性', camera: cam(MU, 14, 11),
+        html: '<p><b>♠騎馬は♥歩兵に強い → ♥歩兵は♣弓に強い → ♣弓は♠騎馬に強い</b>。</p><p>有利な相手を攻撃すると、攻撃力が<b>+30</b>。♦鉄砲隊には、有利も不利もないよ。</p>' },
+      { title: '自分の番にできること', camera: cam(TN, 9, 12),
+        html: '<p>番が来ると、キャラクターとアイテムが<b>1枚ずつ</b>手札に入る（どちらも7枚まで）。</p>' +
+          '<ul><li><b>攻撃</b> 1回：相手のカードをクリック</li><li><b>交代</b> 1回：自分のベンチをクリック</li><li><b>アイテム</b> 1枚：手札をクリック</li><li><b>配置</b>：キャラクター手札をクリック（何回でも）</li></ul>' +
+          '<p>ダメージは<b>攻撃力 − 相手の防御力</b>（どんなに固くても最低10）。</p>' },
+      { title: '疲れと退場（大事！）', camera: cam(FT, 9, 13),
+        html: '<p>攻撃したキャラクターは<b>次の自分の番は休み</b>。</p><p>さらに、バトル場にいられるのは<b>自分の番3回まで</b>。3回攻撃しても退場する。</p>' +
+          '<p>だから、<b>控えを次々と出して回す</b>のがコツだよ。退場しただけなら、本陣は傷つかない。</p>' },
+      { title: '本陣が削れるとき', camera: cam(HQ, 10, 11),
+        html: '<ul><li>自分のキャラクターが<b>相手に倒された</b>（毒も含む）：本陣 <b>-30</b></li><li>バトル場が<b>空のときに直接攻撃</b>された：<b>攻撃力そのまま</b></li><li>一部の技やアイテム</li></ul><p>バトル場は空にしないように！</p>' },
+      { title: '絵札の技', camera: cam(MB, 14, 13),
+        html: '<p>J・Q・K・A には<b>特別な技</b>があるよ。たとえば…</p>' +
+          '<ul><li>♠K：攻撃しても<b>疲れない</b>（そのかわり自分もダメージ）</li><li>♥K：場に出したとき<b>本陣を回復</b></li><li>♦Q：相手の<b>防御を半分</b>にして攻撃</li><li>♣Q：場に出したとき<b>アイテムを2枚</b>引く</li></ul>' +
+          '<p><b>♠A は覚醒大将</b>に変身（HP250・攻150・防150）。相手のベンチまで攻撃が届くよ。</p>' +
+          '<p><b>2と3</b>は「構える」を使うと、1回だけ攻撃を防いで跳ね返せる。</p>' },
+      { title: 'アイテム', camera: cam(IT, 8, 12),
+        html: '<p>アイテムの山は<b>2人で共有</b>。1ターンに1枚使える。</p><ul><li>回復、武器（装備）、直接ダメージ、足止め、交代や疲労回復など</li><li>マウスを乗せると大きく表示されて、効果が読めるよ</li></ul>' +
+          '<p>ピンチ用の切り札もある。♠A は本陣HPを50払って、♣K は本陣HPが40以下のときに10払って、強い兵団を呼び出せる。</p>' },
+      { title: '第三勢力の乱入', camera: cam(TF, 12, 12),
+        html: '<p><b>合計3ターン目</b>から、どちらの味方でもない<b>第三勢力</b>が現れる。</p><ul><li>ターンが終わるたびに、どちらかを襲う</li><li>攻撃の相手を「第三勢力」にして倒すと、<b>仲間にできる</b></li><li>倒しても、少したつと次が出てくる</li></ul>' +
+          '<p class="gg-note">初級のCPU戦では、第三勢力はCPUだけを襲うよ。</p>',
+        update: function (g, t) { g.pulse('tf-3', t, 0.06); } },
+      { title: '天候', camera: cam(WE, 9, 13),
+        html: '<p><b>5ターンごと</b>に天候が変わる（画面のログに出るよ）。</p><table><tr><th>天候</th><th>影響</th></tr><tr><td>晴れ</td><td>なし</td></tr><tr><td>雨</td><td>♦鉄砲の攻-20</td></tr><tr><td>霧</td><td>♣弓の攻-10</td></tr><tr><td>雪</td><td>全員 攻-10・防+10</td></tr><tr><td>強風</td><td>♣弓の攻-20</td></tr></table>' },
+      { title: 'CPU の強さ', camera: cam(CP, 9, 11),
+        html: '<ul><li><b>初級</b>：はじめての人向け。CPUがときどき間違えるし、CPUのキャラクターはすごく打たれ弱い</li><li><b>中級</b>：標準の強さ</li><li><b>上級</b>：手加減なし。倒せるときは逃さない</li></ul>' },
+      { title: 'ネットワーク対戦', camera: cam(LAN, 11, 12),
+        html: '<ol><li>1台で <b>みんなで遊ぶ（スマホもOK）.bat</b> を開く</li><li>2人とも、黒い画面に出た URL をブラウザで開く</li><li>1人目が「ネットワーク対戦」→「<b>部屋を作る</b>」</li><li>2人目が「<b>部屋に入る</b>」で、一覧から選ぶか合言葉を入れる</li></ol><p>相手の手札は見えないよ。</p>' },
+      { title: 'まとめ', camera: cam(MB, 16, 15),
+        html: '<ol><li>バトル場を空にしない</li><li>疲れと3ターンの退場を考えて、控えを回す</li><li>兵科の相性と号令で、攻撃力を上げる</li><li>相手の本陣HPを0にしたら勝ち！</li></ol><p>それじゃあ、いざ出陣！🏯</p>' },
+    ],
+  };
+  GameGuide.start(CFG);
+})();
+</script>
+</body>
+</html>
