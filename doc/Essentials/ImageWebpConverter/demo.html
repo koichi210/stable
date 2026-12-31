@@ -7,9 +7,10 @@
 <!--
   ImageWebpConverter の機能ごとのデモ(1機能=1本の短い動画風ページ)。demo.html?f=convert のように機能を指定します。
   ・実際のアプリ(Release の ImageWebpConverter.exe)を動かして撮ったスクショに、カーソル・ズーム・字幕を重ねています。
-    アプリ本体は無改変です(設定ファイルでダミーのフォルダを指し、UI Automation でボタンを押して PrintWindow で撮影)。
+    撮影専用のコピー(場面を自動で進める処理と、途中を撮るための待ち時間を足したもの。画面のつくりは同じ)を、
+    画面に出ないデスクトップで動かして PrintWindow で撮っています。
   ・変換している画像はすべて、デモ用に作った架空のグラデーションの絵です(実際の写真・撮影場所・個人名は使っていません)。
-    フォルダ名(春の遠足など)もダミーで、ドライブ文字は仮想ドライブ(J:)に見立てています。
+    フォルダ名(春の遠足など)もダミーで、置き場は撮影用の仮想ドライブ(B:)です。
   ・「フォルダを追加…」「ファイルを追加…」で開くWindows標準の選択画面と、エクスプローラーの右クリックメニューは、
     PC内の名前が写るため撮っていません(字幕で説明)。ドラッグ&ドロップも、操作の実演はせず字幕で説明しています(ソースの Window_PreviewDrop が実装)。
   ・結果・失敗・見つからないときの知らせ(メッセージボックス)は、実物を撮って画面に重ねています。
@@ -22,12 +23,13 @@
 <body>
 <script>
 (function () {
-  var FW = window.IW_FRAME.w, FH = window.IW_FRAME.h; // 926 x 542 (ウィンドウの中身を等倍で撮った画素)
+  var FW = window.IW_FRAME.w, FH = window.IW_FRAME.h; // 1080 x 542 (ウィンドウの中身を等倍で撮った画素)
   var DUMMY = '※ 変換している画像とフォルダ名は、すべてデモ用に作ったダミー(架空)です。';
 
   // ---- 台本の小道具(座標は demo-pts.js から。推測の座標は使わない) ----
   function R(k) {
     var r = window.IW_PTS[k]; if (!r) throw new Error('座標なし: ' + k);
+    if (k === 'StatusText') r = { x: r.x, y: r.y, w: Math.max(r.w, 690), h: r.h }; // 結果の文は、測ったときの案内文より長い
     return { x: r.x, y: r.y, w: r.w, h: r.h, cx: r.x + r.w / 2, cy: r.y + r.h / 2 };
   }
   function U() { // 複数の要素を囲む枠
@@ -94,7 +96,7 @@
     d.chapter('向きと設定の場所'); d.scene('opt.png'); start(d, 'SubfolderCheck', 120, 160);
     d.cap(DUMMY + '\n変換元の下に、変換の向きと、いくつかの設定があります。\n変換のしかたは、ここで決めます。');
     markR(d, U('ToWebpRadio', 'ToPngRadio'), '変換の向き', 3000); d.wait(3200);
-    markR(d, U('SubfolderCheck', 'LosslessCheck'), '設定', 3800); d.wait(5000);
+    markR(d, U('SubfolderCheck', 'LosslessCheck', 'JpegLossyCheck'), '設定', 3800); d.wait(5000);
     d.chapter('変換の向き');
     d.cap('「変換の向き」は2つから選びます。\n・PNG/JPEG → WebP(初期値)\n・WebP → PNG(JPEGには戻しません)\n向きを替えると、下の説明文も替わります。');
     zoomR(d, U('SourceList', 'LosslessCheck'), { minW: 900, pad: 20 }); mark(d, 'ToWebpRadio', 'WebPにする', 2600);
@@ -103,6 +105,9 @@
     d.cap('WebP → PNG にすると、画質とロスレスは灰色になって使えなくなります(PNGにするときは使わないため)。');
     markR(d, U('QualityCombo', 'LosslessCheck'), '使えない', 4200); d.wait(5800);
     d.scene('opt.png', { fade: 200 });
+    d.chapter('元を残す');
+    d.cap('「元を残して別に作る」(初期値はオン)\nオンのときは、元のフォルダ・zip・画像は変えずに、名前に _webp(PNGへは _png)を付けて新しく作ります。\nオフにすると、変換できた元の画像は削除され、zipは上書きされます。');
+    mark(d, 'BackupCheck', '元はそのまま', 4200); d.wait(7600);
     d.chapter('サブフォルダ');
     d.cap('「サブフォルダも含める」(初期値はオン)\nオンのときは、追加したフォルダの中のフォルダも、順にたどって画像を探します。\nオフにすると、フォルダ直下の画像だけが対象です。');
     to(d, 'SubfolderCheck', { dur: 900 }); d.wait(300); d.click();
@@ -128,9 +133,9 @@
     d.cap('「画質」(初期値は85)は、WebPの画質です。50〜100から選び、大きいほどきれいですがサイズも大きくなります。\n普通の用途なら85で十分です。');
     to(d, 'QualityCombo', { dur: 900 }); d.wait(300); d.click(); d.scene('opt-q60.png', { fade: 150 });
     mark(d, 'QualityCombo', '60にした例', 3200); d.wait(6200);
-    d.cap('「ロスレス(劣化なし)」にチェックを入れると、画質を落とさずに変換します(画質の指定は使わなくなります)。\nPNGにはよく効きますが、JPEGだと元よりかなり大きくなることがあります。');
+    d.cap('「ロスレス(劣化なし)」にチェックを入れると、画質を落とさずに変換します。\nPNGにはよく効きますが、JPEGだと元よりかなり大きくなることがあるので、「JPEGは常に画質指定で変換」(初期値はオン)のときは、JPEGだけ画質の指定で変換します。');
     to(d, 'LosslessCheck', { dur: 900 }); d.wait(300); d.click(); d.scene('opt-lossless.png', { fade: 150 });
-    mark(d, 'LosslessCheck', 'ロスレス', 3200); markR(d, R('QualityCombo'), '画質は灰色に', 3200); d.wait(7200);
+    mark(d, 'LosslessCheck', 'ロスレス', 3200); markR(d, R('JpegLossyCheck'), 'JPEGは画質指定', 3200); d.wait(7200);
     d.chapter('設定は覚えられる');
     d.scene('opt.png', { fade: 200 }); d.cam(null, { dur: 700 });
     d.cap('変換元の一覧・向き・各設定は、アプリを閉じるときに保存され、次に開いたときにそのまま復元されます。\n毎回入れ直す必要はありません。');
@@ -143,9 +148,9 @@
     d.cap(DUMMY + '\n変換元を追加して設定を決めたら、「変換開始」を押すだけです。\nここでは、2つのフォルダと、zipと、画像1枚を変換します。');
     zoom(d, 'SourceList', 'ConvertButton'); mark(d, 'ConvertButton', '変換開始', 4200); to(d, 'ConvertButton', { dur: 1000 }); d.wait(5600);
     d.chapter('変換中');
-    d.cap('押すと、まず画像とzipを探します。\n画面下の表示が「画像とzipを探しています…」になります。');
+    d.cap('押すと、まず画像とzipを探します。\n画面下の表示が「画像とzipを探しています…」になります。\n元を残すフォルダは、新しいフォルダへコピーしてから変換します。');
     d.click(); d.cam(null, { dur: 500 }); d.scene('conv-find.png', { fade: 150 }); mark(d, 'StatusText', '探している', 3800); d.wait(5000);
-    d.cap('見つかったら、変換が始まります。\n下の進行バーが伸びて、「変換中… 3 / 17」のように、何件目かと、いま変換中のファイルが出ます。\n(ここではロスレス・並列数1にして、ゆっくり進む例です)');
+    d.cap('見つかったら、変換が始まります。\n下の進行バーが伸びて、「変換中… 3 / 11」のように、何件目かと、いま変換中のファイルが出ます(元を残すフォルダは、フォルダごとに数えます)。\n(ここではロスレス・並列数1にして、ゆっくり進む例です)');
     d.scene('conv-p1.png', { fade: 150 }); zoomR(d, { x: 0, y: 515, w: FW, h: 27, cx: FW / 2, cy: 528 }, { pad: 40, minW: 560 });
     markR(d, U('StatusText', 'WorkProgressBar'), '何件目か', 4200); d.wait(5600);
     d.cam(null, { dur: 700 }); d.scene('conv-p2.png', { fade: 250 });
@@ -154,7 +159,7 @@
     d.scene('conv-p3.png', { fade: 250 }); d.wait(2200);
     d.chapter('完了');
     d.scene('conv-done.png', { fade: 350 });
-    d.cap('全部終わると、進行バーが満タンになり、結果が出ます。\n「対象 19 件 / 変換 19 件(画像 24 枚) / スキップ 0 件 / 失敗・注意 0 件 / 画像サイズ 133.6MB → 28.9MB(22%)」\n対象のファイル数・変換できた数(zipの中の枚数も含む)・飛ばした数・失敗した数と、画像サイズの変化です。');
+    d.cap('全部終わると、進行バーが満タンになり、結果が出ます。\n「対象 19 件 / 変換 19 件(画像 24 枚) / スキップ 0 件 / 失敗・注意 0 件 / 画像サイズ 111.3MB → 10.6MB(9%)」\n対象のファイル数・変換できた数(zipの中の枚数も含む)・飛ばした数・失敗した数と、画像サイズの変化です。');
     zoomR(d, R('StatusText'), { pad: 40, minW: 760 }); markR(d, R('StatusText'), '結果', 5000); d.wait(8600);
     d.cam(null, { dur: 700 });
     d.cap('「元を残して別に作る」がオン(初期値)なら、元は変えずに、フォルダは「名前_webp」、画像ファイルは「名前_webp.webp」で作られます。');
@@ -177,7 +182,7 @@
     d.cap(DUMMY + '\nWebPの画像をPNGに戻したいときは、「変換の向き」を「WebP → PNG」にします。');
     zoom(d, 'ToWebpRadio', 'LosslessCheck'); to(d, 'ToPngRadio', { dur: 1000 }); d.wait(300); d.click(); d.scene('topng.png', { fade: 150 });
     mark(d, 'ToPngRadio', 'WebP → PNG', 3600); d.wait(4200);
-    d.cap('下の説明文が替わり、「WebPは元と同じフォルダに同名の .png を作ります。…」と出ます。\nファイルやzipの選択画面も、WebPとzipが選べるものになります。');
+    d.cap('下の説明文が替わり、「元は変えずに、名前に _png を付けて新しく作ります…」と出ます。\nファイルやzipの選択画面も、WebPとzipが選べるものになります。');
     markR(d, R('NoteText'), '説明文', 4600); d.wait(6600);
     d.chapter('変換');
     d.cap('変換元には、WebPの入ったフォルダ「素材」と、WebPの入ったzip「素材集.zip」を入れてあります。\n「変換開始」を押します。');
@@ -185,7 +190,7 @@
     d.cap('「対象 7 件 / 変換 7 件(画像 9 枚)」\nWebPはPNGになります。元を残すなら、フォルダは「素材_png」ができて、元はそのままです。\nzipは、中のWebPをPNGに差し替えた「素材集_png.zip」ができます。');
     zoomR(d, R('StatusText'), { pad: 40, minW: 760 }); markR(d, R('StatusText'), '結果', 4200); d.wait(9000);
     d.cam(null, { dur: 600 });
-    d.cap('PNGは、元のWebPよりファイルサイズが大きくなります(ここでは約5倍)。\nPNGにするときも、撮影情報(GPSなど)は書き出さず、色のプロファイルだけを引き継ぎます。\nJPEGには戻しません。');
+    d.cap('PNGは、元のWebPよりファイルサイズが大きくなります(ここでは約4倍)。\nPNGにするときも、撮影情報(GPSなど)は書き出さず、色のプロファイルだけを引き継ぎます。\nJPEGには戻しません。');
     d.wait(9000);
   };
 
@@ -196,8 +201,8 @@
     zoom(d, 'OverwriteCheck', 'ConvertButton'); mark(d, 'OverwriteCheck', '上書き: オフ', 4200); d.wait(5000);
     tap(d, 'ConvertButton', { dur: 1100 }); d.wait(300); d.cam(null, { dur: 500 }); d.scene('skip-done.png', { fade: 300 });
     d.chapter('スキップ');
-    d.cap('「変換 0 件 / スキップ(変換済み・画像なし) 19 件」\n変換後の画像(.webp)がすでにあるファイルは、変換せずに飛ばします。\n元を残すフォルダは、「名前_webp」があれば丸ごと飛ばして「注意」を出します。\nログには、1回目と2回目の結果が並びます。');
-    zoomR(d, R('LogList'), { pad: 20, minW: 780 }); markR(d, logLines(4), '', 5400); d.wait(9600);
+    d.cap('「対象 2 件 / 変換 0 件 / スキップ(変換済み・画像なし) 2 件」\n出来上がりがすでにあるzipと画像は、変換せずに飛ばします。\n元を残すフォルダは、「名前_webp」があれば丸ごと飛ばします(件数には入りません)。\n飛ばした理由は、ログの「注意」の行に出ます。');
+    zoomR(d, R('LogList'), { pad: 20, minW: 780 }); markR(d, logLines(7), '', 5400); d.wait(9600);
     d.cap('画像ファイルの指定や元を残さない変換なら、途中で中止したあとの続きは、残りの分だけが変換されます。');
     d.wait(6400);
     d.chapter('上書き');
@@ -236,7 +241,7 @@
     d.cam(null, { dur: 600 });
     d.chapter('途中で中止');
     d.scene('cancel-run.png', { fade: 250 });
-    d.cap('変換の途中でやめたいときは、「中止」を押します。\n(ここでは、17件のうち数件まで進んだところで押します)');
+    d.cap('変換の途中でやめたいときは、「中止」を押します。\n(ここでは「元を残して別に作る」をオフにして、17件のうち数件まで進んだところで押します)');
     start(d, 'CancelButton', 250, 260); tap(d, 'CancelButton', { dur: 1200 }); d.wait(200);
     d.scene('cancel-ing.png', { fade: 150 });
     d.cap('「中止しています…(変換中のファイルが終わるまでお待ちください)」\n変換中の1つが終わるのを待って止まります。書きかけの画像やzipは残りません。元を残すフォルダは、作りかけを消して、元は変わりません。');
@@ -248,7 +253,7 @@
     d.cap('画像ファイルの指定や元を残さない変換なら、もう一度「変換開始」で続きから変換できます。\n元を残すフォルダは、最初からやり直しです。');
     tap(d, 'ConvertButton', { dur: 1000 }); d.wait(300); d.scene('resume-done.png', { fade: 300 });
     zoomR(d, R('StatusText'), { pad: 40, minW: 760 }); markR(d, R('StatusText'), '', 5000); d.wait(5600);
-    d.cap('「変換 13 件 / スキップ 4 件」\nこの例では、中止したときの4件はそのままで、残りの13件だけを変換しました。');
+    d.cap('「対象 13 件 / 変換 13 件」\nこの例では、中止までに変換した4件は元の画像が削除されているので、残りの13件だけが対象になりました。');
     d.wait(6400);
   };
 
@@ -306,13 +311,13 @@
     d.scene('conv-p2.png', { fade: 250 }); zoomR(d, R('StatusText'), { pad: 40, minW: 760 }); markR(d, U('StatusText', 'WorkProgressBar'), '何件目か', 4200); d.wait(5200);
     d.cam(null, { dur: 600 }); d.scene('conv-p3.png', { fade: 250 }); d.wait(1800);
     d.scene('conv-done.png', { fade: 350 });
-    d.cap('終わると、「対象 19 件 / 変換 19 件(画像 24 枚) / … / 画像サイズ 133.6MB → 28.9MB」と出ます。\n「元を残して別に作る」がオン(初期値)なら、元は変えずに「名前_webp」を作ります。\nオフにすると、変換できた元の画像は削除されます。');
+    d.cap('終わると、「対象 19 件 / 変換 19 件(画像 24 枚) / … / 画像サイズ 111.3MB → 10.6MB」と出ます。\n「元を残して別に作る」がオン(初期値)なら、元は変えずに「名前_webp」を作ります。\nオフにすると、変換できた元の画像は削除されます。');
     zoomR(d, R('StatusText'), { pad: 40, minW: 760 }); markR(d, R('StatusText'), '結果', 4200); d.wait(10200);
     d.cam(null, { dur: 600 });
     d.chapter('2回目以降');
     d.cap('同じものをもう一度変換すると、出来上がりがすでにあるものは飛ばします(スキップ)。\n元を残すフォルダは、「名前_webp」があれば丸ごと飛ばします。');
     tap(d, 'ConvertButton', { dur: 1000 }); d.wait(300); d.scene('skip-done.png', { fade: 300 });
-    zoomR(d, R('StatusText'), { pad: 40, minW: 760 }); markR(d, R('StatusText'), 'スキップ 19 件', 4200); d.wait(9500);
+    zoomR(d, R('StatusText'), { pad: 40, minW: 760 }); markR(d, R('StatusText'), 'スキップ 2 件', 4200); d.wait(9500);
     d.cam(null, { dur: 600 });
     d.chapter('撮影場所は残さない');
     d.cap('変換した画像には、色のプロファイルだけを引き継ぎ、EXIFの撮影位置(GPS)などは書き出しません。\n画像を人に渡しても、撮影場所までは伝わりません。');
@@ -335,7 +340,7 @@
 
   DesktopDemo.start({
     title: 'ImageWebpConverter 機能デモ', icon: '🗜️', back: 'index.html', backLabel: '← ImageWebpConverter の図解にもどる',
-    lead: '最初に全体紹介(約2分半)を見ると、ImageWebpConverter でできることがひととおり分かります。そのあと、気になる機能を1本ずつの短いデモで見られます。実際のアプリの画面を動かして撮ったスクショに、カーソルと字幕を重ねています。変換している画像は、すべてデモ用に作った架空の絵です。※画面写真は少し前の版のもので、「JPEGは常に画質指定で変換」の欄がなく、説明文と結果の件数が今の版と違うところがあります。',
+    lead: '最初に全体紹介(約2分半)を見ると、ImageWebpConverter でできることがひととおり分かります。そのあと、気になる機能を1本ずつの短いデモで見られます。実際のアプリの画面を動かして撮ったスクショに、カーソルと字幕を重ねています。変換している画像は、すべてデモ用に作った架空の絵です。',
     frame: { w: FW, h: FH, title: '画像 ⇄ WebP 一括変換 (ImageWebpConverter) ― ダミーの画像で動作' }, imgBase: 'demo-img/',
     features: [
       { id: 'overview', icon: '🎬', title: '全体紹介', desc: '変換元を追加 → 向きと設定 → 変換 → 2回目のスキップ → WebP→PNG・右クリック・中止・失敗まで、主な使い方をひととおり。', sec: 'まずは全体を見る', script: SCRIPTS.overview },

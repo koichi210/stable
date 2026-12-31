@@ -48,20 +48,20 @@
       g.arrow([MENU.x + 3.5, MENU.y - 0.5, 0.3], [X1 - 4.1, 2.6, 0.3], { id: 'menu-ar', color: C.gold, lift: 0.8, head: 0.22, label: '画面が開いて\nすぐ変換', labelSize: 0.28 });
 
       // ステップごとに出す注目枠（ピクセルはスクショ上の座標）
-      IW.hl(g, 'h-src', X0, 47, 36, 814, 162);
-      IW.hl(g, 'h-btns', X0, 814, 36, 920, 142, C.good);
-      IW.hl(g, 'h-mode', X0, 48, 165, 350, 187, C.good);
-      IW.hl(g, 'h-opts', X0, 48, 191, 868, 216);
-      IW.hl(g, 'h-run', X0, 48, 219, 202, 247, C.good);
-      IW.hl(g, 'h-note', X0, 48, 250, 920, 284);
-      IW.hl(g, 'h-ctx', X0, 48, 289, 330, 308, C.good);
-      IW.hl(g, 'h-log', X1, 10, 330, 916, 540);
-      IW.hl(g, 'h-sum', X1, 16, 360, 750, 374, C.good);
-      IW.hl(g, 'h-status', X1, 2, 550, 926, 571, C.good);
-      IW.hl(g, 'h-topng', X2, 48, 165, 350, 187, C.good);
-      IW.hl(g, 'h-grey', X2, 690, 191, 868, 216, C.enemy);
-      IW.hl(g, 'h-opts2', X2, 48, 191, 690, 216);
-      IW.hl(g, 'h-zipsrc', X0, 47, 76, 814, 96, C.good);
+      IW.hl(g, 'h-src', X0, 46, 36, 970, 163);
+      IW.hl(g, 'h-btns', X0, 969, 36, 1075, 142, C.good);
+      IW.hl(g, 'h-mode', X0, 47, 165, 347, 186, C.good);
+      IW.hl(g, 'h-opts', X0, 47, 189, 995, 231);
+      IW.hl(g, 'h-run', X0, 47, 233, 202, 263, C.good);
+      IW.hl(g, 'h-note', X0, 47, 264, 1075, 285);
+      IW.hl(g, 'h-ctx', X0, 47, 287, 276, 308, C.good);
+      IW.hl(g, 'h-log', X1, 9, 320, 1071, 540);
+      IW.hl(g, 'h-sum', X1, 16, 352, 760, 371, C.good);
+      IW.hl(g, 'h-status', X1, 2, 551, 1078, 572, C.good);
+      IW.hl(g, 'h-topng', X2, 47, 165, 347, 186, C.good);
+      IW.hl(g, 'h-grey', X2, 796, 189, 995, 216, C.enemy);
+      IW.hl(g, 'h-opts2', X2, 47, 189, 793, 231);
+      IW.hl(g, 'h-zipsrc', X0, 49, 80, 966, 102, C.good);
     },
 
     steps: [
@@ -77,7 +77,7 @@
       },
       {
         title: '1. 変換元を入れる',
-        camera: IW.cam(X0, 430, 100, 8.8),
+        camera: IW.cam(X0, 500, 100, 8.8),
         show: ['h-src', 'h-btns'],
         html:
           '<p>上の「変換元」に、変換したい<b>フォルダ</b>・<b>画像ファイル</b>・<b>zip</b> を登録します。混ぜて何件でも入れられます。</p>' +
@@ -89,7 +89,7 @@
       },
       {
         title: '2. 向きとオプションを決める',
-        camera: IW.cam(X2, 470, 190, 11.5),
+        camera: IW.cam(X2, 540, 195, 11.5),
         show: ['h-topng', 'h-opts2', 'h-grey'],
         html:
           '<p><b>変換の向き</b>(ラジオ): <b>PNG/JPEG → WebP</b>(既定)と <b>WebP → PNG</b>。WebP → PNG は PNG にだけ戻します(JPEG には戻しません)。向きを変えると、すぐ下の説明文も変わります。</p>' +
@@ -107,7 +107,7 @@
       },
       {
         title: '3. 変換開始(中止もできる)',
-        camera: IW.cam(X0, 400, 262, 9.8),
+        camera: IW.cam(X0, 470, 265, 9.8),
         show: ['h-run', 'h-note'],
         html:
           '<p><b>変換開始</b> を押すと、別スレッド(<code>Task.Run</code>)で変換が走るので、画面は固まりません。まず画像と zip を探して件数を数え、それから変換します。進み具合は下のステータスバー(<code>変換中… 12 / 37</code>、zip のときは <code>(中の画像 5 / 24)</code> も)とプログレスバーに出ます。</p>' +
@@ -121,7 +121,7 @@
         show: ['h-log', 'h-sum', 'h-status'],
         html:
           '<p>終わると<b>ログ</b>とステータスバーに結果が出ます。例(ダミー):</p>' +
-          '<p><code>完了: 対象 19 件 / 変換 19 件(画像 24 枚) / スキップ(変換済み・画像なし) 0 件 / 失敗・注意 0 件 / 画像サイズ 133.6MB → 28.9MB(22%)</code></p>' +
+          '<p><code>完了: 対象 19 件 / 変換 19 件(画像 24 枚) / スキップ(変換済み・画像なし) 0 件 / 失敗・注意 0 件 / 画像サイズ 111.3MB → 10.6MB(9%)</code></p>' +
           '<ul><li><b>対象</b> = 画像ファイルと zip の数。<b>変換</b>の括弧は、zip の中の分も含めた画像の枚数</li>' +
           '<li><b>スキップ</b> = 出来上がりがもうあった・zip に変換できる画像が1枚もなかった、もの(<code>名前_webp</code> があって飛ばしたフォルダは、件数に入れず「注意:」で知らせます)</li>' +
           '<li><b>失敗・注意</b> = 読めなかったもの(ログに1件ずつ、パスと理由。例: <code>画像として読めません(…)</code>)と、zip の中で変換できず元のまま入れた画像の数</li>' +
@@ -132,7 +132,7 @@
       },
       {
         title: '5. 元はどうなる？',
-        camera: IW.cam(X0, 430, 120, 8.8),
+        camera: IW.cam(X0, 500, 120, 8.8),
         show: ['h-src'],
         html:
           '<table><tr><th>変換元</th><th>元を残して別に作る ON(既定)</th><th>OFF</th></tr>' +
@@ -143,21 +143,21 @@
           '<li><code>名前_webp</code> がすでにあるフォルダは飛ばします。変換できるものがないフォルダは、何も作りません。途中で失敗したときは作りかけが残るので、消してからやり直してください</li>' +
           '<li>ドライブ全体(<code>D:</code> など)と、中にリンク(ジャンクション等)があるフォルダは、元を残す指定では変換できません</li></ul>' +
           '<div class="gg-note">OFF で削除した画像は<b>戻せません</b>。削除するのは変換に成功したものだけで、失敗や飛ばした画像は残ります。</div>' +
-          '<p class="gg-files">📄 <code>ImageConverter.cs</code> の <code>ConvertFolderWithBackup</code> / <code>ConvertImageFile</code></p>',
+          '<p class="gg-files">📄 <code>ImageConverter.cs</code> の <code>ConvertFolderToNewFolder</code> / <code>ConvertImageFile</code></p>',
       },
       {
         title: '6. zip はどうなる？',
-        camera: IW.cam(X0, 430, 120, 8.8),
+        camera: IW.cam(X0, 500, 120, 8.8),
         show: ['h-zipsrc'],
         html:
           '<p>変換元に <b>zip</b>(<code>.zip</code>)を入れると、<b>解凍せずに</b>、中の画像だけを変換します。</p>' +
           '<table><tr><th>元の zip</th><td>元を残すなら<b>そのまま</b>で、<b><code>スケッチ集_webp.zip</code></b> ができる(OFFは上書き)</td></tr>' +
-          '<tr><th>新しい zip</th><td>中の PNG/JPEG だけ WebP に差し替えたものが、<b>元の名前 <code>スケッチ集.zip</code></b> で作られる</td></tr>' +
+          '<tr><th>新しい zip</th><td>中の PNG/JPEG だけ WebP に差し替えたものが、<b><code>スケッチ集_webp.zip</code></b> という名前で作られる</td></tr>' +
           '<tr><th>それ以外</th><td>画像以外のファイル(<code>.txt</code> など)・フォルダ・並び順・更新日時は<b>そのまま</b>。日本語名の zip も読める</td></tr>' +
           '<tr><th>変換できない画像</th><td>壊れた画像や、名前が重なる画像(<code>a.png</code> と <code>a.jpg</code> など)は<b>元のまま</b>新しい zip に入れて、理由をログに出す</td></tr>' +
           '<tr><th>途中で止めたとき</th><td>元の zip は変わらない(一時ファイル <code>名前.zip.tmp</code> は消す)</td></tr></table>' +
           '<div class="gg-note"><code>名前_webp.zip</code> が<b>すでにある</b> zip は、「上書き」がOFFなら飛ばして「注意」を出します。</div>' +
-          '<p class="gg-files">📄 <code>ImageConverter.cs</code> の <code>ConvertZipFile</code> / <code>PlanEntries</code> / <code>GetBackupPath</code></p>',
+          '<p class="gg-files">📄 <code>ImageConverter.cs</code> の <code>ConvertZipFile</code> / <code>PlanEntries</code> / <code>GetOutputPath</code></p>',
       },
       {
         title: '7. 右クリックから使う',

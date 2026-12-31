@@ -4,12 +4,12 @@
  */
 (function () {
   var T = window.THREE;
-  var SIZE = { start: [926, 573], done: [926, 573], topng: [926, 573], dialog: [410, 172] };   // スクショの元のピクセル数
+  var SIZE = { start: [1080, 573], done: [1080, 573], topng: [1080, 573], dialog: [408, 171] };   // スクショの元のピクセル数
 
   window.IW = {
     W: 9.6,                          // メイン画面パネルの幅(ワールド単位)
     BOTTOM: 0.5,                     // パネル下端の高さ
-    H: 9.6 * 573 / 926,              // メイン画面パネルの高さ
+    H: 9.6 * 573 / 1080,              // メイン画面パネルの高さ
 
     // スクショを1枚のパネルとして置く。cx = パネル中心のx、w = 幅(省略時はメイン画面の幅)、y0 = 下端の高さ
     panel: function (g, id, key, cx, w, y0, z) {
@@ -33,7 +33,7 @@
 
     // メイン画面のスクショ上のピクセル座標 → ワールド座標
     pt: function (cx, x, y, z) {
-      return [cx - IW.W / 2 + x / 926 * IW.W, IW.BOTTOM + IW.H - y / 573 * IW.H, z == null ? 0.06 : z];
+      return [cx - IW.W / 2 + x / 1080 * IW.W, IW.BOTTOM + IW.H - y / 573 * IW.H, z == null ? 0.06 : z];
     },
 
     // スクショ上の長方形(ピクセル)を、パネルの手前に光る枠で示す
