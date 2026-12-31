@@ -101,7 +101,8 @@
           '<tr><td>並列数</td><td>1/2/4/8/16。同時に変換する画像の数。<b>4</b> が既定</td></tr>' +
           '<tr><td>画質</td><td>WebP の画質 50〜100(既定 85)。WebP にするときだけ</td></tr>' +
           '<tr><td>ロスレス(劣化なし)</td><td>オンにすると画質の指定は使わない。WebP にするときだけ。PNG にはよく効くが、JPEG だと元よりかなり大きくなることがある</td></tr>' +
-          '<tr><td>JPEGは常に画質指定で変換</td><td>既定でON。ロスレスがオンでも、JPEG だけは画質の指定で変換する(PNG はロスレスのまま)。このとき画質の欄も使える</td></tr></table>' +
+          '<tr><td>JPEGは常に画質指定で変換</td><td>既定でON。ロスレスがオンでも、JPEG だけは画質の指定で変換する(PNG はロスレスのまま)。このとき画質の欄も使える</td></tr>' +
+          '<tr><td>小さくならない画像は元のまま</td><td>既定でOFF。WebP にしても元より小さくならない画像は、PNG/JPEG のまま残す(zip の中では元の画像がそのまま入る)。元のまま残した画像は、撮影位置などの情報も消えない</td></tr></table>' +
           '<p>右(③)の画面は向きを「WebP → PNG」にした例です。画質とロスレスが灰色(使えない)になっています。</p>' +
           '<p class="gg-files">📄 <code>MainWindow.xaml.cs</code> の <code>ModeRadio_Changed</code> / <code>UpdateControlState</code> / <code>CollectSettings</code>、<code>ImageConverter.cs</code> の <code>ConvertOptions</code></p>',
       },

@@ -231,7 +231,7 @@
         '<p class="gg-files">📄 <code>ImageConverter.cs</code> の <code>RemoveMetadataExceptColor</code></p>'),
       step(5, '⑤ WebPに書く',
         '<p>画質(1〜100、既定85)を <code>image.Quality</code> に、ロスレスなら <code>lossless=true</code> を設定して、<code>ToByteArray(MagickFormat.WebP)</code> でメモリ上に WebP を作ります。そのバイト列を <b><code>IMG_xxxx.webp.tmp</code> に書き切ってから、本物の名前に置き換え</b>ます(<code>AtomicFile.Write</code>)。中止やエラーで止まっても、<b>書きかけの画像が残りません</b>。</p>' +
-        '<p>「日時を元ファイルに合わせる」がONなら、最後に作成日時・更新日時を元の画像と同じにします。「元を残して別に作る」がOFFなら、書き終えてから元の画像を削除します。「JPEGは常に画質指定」がONなら、JPEG はロスレス指定でも画質指定で書きます。</p>' +
+        '<p>「日時を元ファイルに合わせる」がONなら、最後に作成日時・更新日時を元の画像と同じにします。「元を残して別に作る」がOFFなら、書き終えてから元の画像を削除します。「JPEGは常に画質指定」がONなら、JPEG はロスレス指定でも画質指定で書きます。「小さくならない画像は元のまま」がONなら、WebP が元より小さくないときは書かずに元の画像を残します。</p>' +
         '<p>向きが WebP → PNG のときは、同じ流れで PNG を書きます(圧縮レベル1。元が JPEG でも PNG にだけ戻す)。画質・ロスレス・AutoOrient は使いません。</p>' +
         '<p class="gg-files">📄 <code>ImageConverter.cs</code> の <code>ConvertImageFile</code> / <code>CopyTimestamps</code>、<code>_Common/AtomicFile.cs</code></p>'),
       step(6, '⑥ 集計して画面へ',
