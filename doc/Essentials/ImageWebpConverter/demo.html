@@ -96,13 +96,13 @@
     d.chapter('向きと設定の場所'); d.scene('opt.png'); start(d, 'SubfolderCheck', 120, 160);
     d.cap(DUMMY + '\n変換元の下に、変換の向きと、いくつかの設定があります。\n変換のしかたは、ここで決めます。');
     markR(d, U('ToWebpRadio', 'ToPngRadio'), '変換の向き', 3000); d.wait(3200);
-    markR(d, U('SubfolderCheck', 'LosslessCheck', 'JpegLossyCheck'), '設定', 3800); d.wait(5000);
+    markR(d, U('SubfolderCheck', 'LosslessCheck', 'JpegLossyCheck', 'KeepSmallerCheck'), '設定', 3800); d.wait(5000);
     d.chapter('変換の向き');
     d.cap('「変換の向き」は2つから選びます。\n・PNG/JPEG → WebP(初期値)\n・WebP → PNG(JPEGには戻しません)\n向きを替えると、下の説明文も替わります。');
     zoomR(d, U('SourceList', 'LosslessCheck'), { minW: 900, pad: 20 }); mark(d, 'ToWebpRadio', 'WebPにする', 2600);
     d.wait(2400); to(d, 'ToPngRadio', { dur: 900 }); d.wait(300); d.click(); d.scene('topng.png', { fade: 150 });
     mark(d, 'ToPngRadio', 'PNGに戻す', 3200); d.wait(5600);
-    d.cap('WebP → PNG にすると、画質とロスレスは灰色になって使えなくなります(PNGにするときは使わないため)。');
+    d.cap('WebP → PNG にすると、画質・ロスレス・「小さくならない画像は元のまま」は灰色になって使えなくなります(PNGにするときは使わないため)。');
     markR(d, U('QualityCombo', 'LosslessCheck'), '使えない', 4200); d.wait(5800);
     d.scene('opt.png', { fade: 200 });
     d.chapter('元を残す');
@@ -136,6 +136,13 @@
     d.cap('「ロスレス(劣化なし)」にチェックを入れると、画質を落とさずに変換します。\nPNGにはよく効きますが、JPEGだと元よりかなり大きくなることがあるので、「JPEGは常に画質指定で変換」(初期値はオン)のときは、JPEGだけ画質の指定で変換します。');
     to(d, 'LosslessCheck', { dur: 900 }); d.wait(300); d.click(); d.scene('opt-lossless.png', { fade: 150 });
     mark(d, 'LosslessCheck', 'ロスレス', 3200); markR(d, R('JpegLossyCheck'), 'JPEGは画質指定', 3200); d.wait(7200);
+    d.chapter('小さくならない画像');
+    d.scene('opt.png', { fade: 200 });
+    d.cap('「小さくならない画像は元のまま」(初期値はオフ)\n画質の低いJPEGは、WebPにすると元より大きくなることがあります。\nオンにすると、小さくならない画像は変換せず、PNG/JPEGのまま残します。zipの中では元の画像がそのまま入ります。');
+    to(d, 'KeepSmallerCheck', { dur: 900 }); d.wait(300); d.click(); d.scene('opt-keep.png', { fade: 150 });
+    mark(d, 'KeepSmallerCheck', 'オン', 3600); d.wait(7600);
+    d.cap('元のまま残した画像の枚数は、終わったときの結果に出ます。\n元のまま残した画像は、撮影位置などの情報(EXIF)も消えません。');
+    d.wait(6600);
     d.chapter('設定は覚えられる');
     d.scene('opt.png', { fade: 200 }); d.cam(null, { dur: 700 });
     d.cap('変換元の一覧・向き・各設定は、アプリを閉じるときに保存され、次に開いたときにそのまま復元されます。\n毎回入れ直す必要はありません。');
@@ -159,7 +166,7 @@
     d.scene('conv-p3.png', { fade: 250 }); d.wait(2200);
     d.chapter('完了');
     d.scene('conv-done.png', { fade: 350 });
-    d.cap('全部終わると、進行バーが満タンになり、結果が出ます。\n「対象 19 件 / 変換 19 件(画像 24 枚) / スキップ 0 件 / 失敗・注意 0 件 / 画像サイズ 111.3MB → 10.6MB(9%)」\n対象のファイル数・変換できた数(zipの中の枚数も含む)・飛ばした数・失敗した数と、画像サイズの変化です。');
+    d.cap('全部終わると、進行バーが満タンになり、結果が出ます。\n「対象 19 件 / 変換 19 件(画像 24 枚) / スキップ 0 件 / 失敗・注意 0 件 / 画像サイズ 111.3MB → 10.6MB(10%)」\n対象のファイル数・変換できた数(zipの中の枚数も含む)・飛ばした数・失敗した数と、画像サイズの変化です。');
     zoomR(d, R('StatusText'), { pad: 40, minW: 760 }); markR(d, R('StatusText'), '結果', 5000); d.wait(8600);
     d.cam(null, { dur: 700 });
     d.cap('「元を残して別に作る」がオン(初期値)なら、元は変えずに、フォルダは「名前_webp」、画像ファイルは「名前_webp.webp」で作られます。');
