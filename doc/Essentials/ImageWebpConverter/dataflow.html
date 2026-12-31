@@ -182,12 +182,12 @@
       }
       zb('z-src', -9, 0, 5.4, '元の zip\nスケッチ集.zip\n説明.txt / 01.png / 02.png', '#b8b2d6');
       zb('z-tmp', -0.5, 0, 6.2, '一時ファイル スケッチ集.zip.tmp\n説明.txt / 01.webp / 02.webp', C.data);
-      zb('z-org', 8.5, -3.2, 6.0, '元 → スケッチ集_org.zip\n(残る)', '#b8a46a');
-      zb('z-new', 8.5, 3.2, 6.0, '新 → スケッチ集.zip\n(元の名前になる)', C.good);
+      zb('z-org', 8.5, -3.2, 6.0, '元の zip はそのまま\nスケッチ集.zip', '#b8a46a');
+      zb('z-new', 8.5, 3.2, 6.0, '新 → スケッチ集_webp.zip\n(別の名前で作る)', C.good);
       g.arrow([-6, 0.8, 0], [-3.6, 0.8, 0], { parent: 'chart', color: C.gold, lift: 0.5, head: 0.3, label: '解凍せず\n1枚ずつ', labelSize: 0.28 });
       g.arrow([2.8, 0.8, -0.4], [5.4, 0.8, -3.0], { parent: 'chart', color: C.gold, lift: 0.5, head: 0.3 });
       g.arrow([2.8, 0.8, 0.4], [5.4, 0.8, 3.0], { parent: 'chart', color: C.gold, lift: 0.5, head: 0.3 });
-      g.label('zip の変換(最後に名前を入れ替える)', [0, 5.4, 0], { id: 'chart-title', parent: 'chart', size: 0.4, color: '#ffffff' });
+      g.label('zip の変換(元の zip はそのまま)', [0, 5.4, 0], { id: 'chart-title', parent: 'chart', size: 0.4, color: '#ffffff' });
     },
 
     steps: [
@@ -201,20 +201,20 @@
         { camera: { pos: [30, 40, 44], target: [30, 0, 1] } }),
       step(0, '⓪ 変換元',
         '<p>画面の「変換元」に入れた<b>フォルダ・画像・zip</b> が出発点です。ここではフォルダ2つ(<code>春の遠足</code> / <code>夏のキャンプ</code>)と、ファイル1つ(<code>ロゴ.png</code>)。</p>' +
-        '<p>変換開始を押すと、リストの中身・オプション(向き・画質・ロスレス・バックアップを含む)を <code>ConvertOptions</code> にまとめて、<code>Task.Run</code> で別スレッドの <code>ImageConverter.Run</code> に渡します。画面のスレッドは待つだけなので固まりません。右クリックの「webpへ変換」「pngへ変換」から開いたときは、画面が開いたあとここまでが自動で進みます。</p>' +
+        '<p>変換開始を押すと、リストの中身・オプション(向き・画質・ロスレス・元を残すかを含む)を <code>ConvertOptions</code> にまとめて、<code>Task.Run</code> で別スレッドの <code>ImageConverter.Run</code> に渡します。画面のスレッドは待つだけなので固まりません。右クリックの「webpへ変換」「pngへ変換」から開いたときは、画面が開いたあとここまでが自動で進みます。</p>' +
         '<p class="gg-files">📄 <code>MainWindow.xaml.cs</code> の <code>ConvertButton_Click</code>、<code>ImageConverter.cs</code> の <code>ConvertOptions</code></p>'),
       step(1, '① 画像と zip を集める(PlanJobs)',
         '<p><code>PlanJobs</code> が変換元を順に見て、<b>変換予定(ConvertJob)の一覧</b>を作ります。</p>' +
         '<ul><li>フォルダは<b>自前でたどる</b>(読めないフォルダが1つあっても全体を止めず、ログに出して続ける)</li>' +
-        '<li>向きに合う拡張子(<code>.png</code> / <code>.jpg</code> / <code>.jpeg</code>。WebP → PNG のときは <code>.webp</code>)と <code>.zip</code> 以外は外す → <code>メモ.txt</code> は<b>対象外</b>。<code>名前_org.zip</code> もフォルダからは拾わない</li>' +
+        '<li>向きに合う拡張子(<code>.png</code> / <code>.jpg</code> / <code>.jpeg</code>。WebP → PNG のときは <code>.webp</code>)と <code>.zip</code> 以外は外す → <code>メモ.txt</code> は<b>対象外</b>。前に作った <code>名前_webp.zip</code> もフォルダからは拾わない</li>' +
         '<li>同じファイルが2回出てきたら1回だけ</li>' +
         '<li>できあがりの名前がぶつかる(<code>x.png</code> と <code>x.jpg</code>)ときは、後の方に「重なる」印を付けておく</li></ul>' +
         '<p>この間、件数をステータスバーに出します(<code>画像とzipを探しています… 37 件</code>)。</p>' +
         '<p class="gg-files">📄 <code>ImageConverter.cs</code> の <code>PlanJobs</code> / <code>EnumerateTargetFiles</code> / <code>IsImage</code> / <code>IsZip</code></p>'),
       step(2, '② 作業員に配る(Parallel.ForEach)',
         '<p>集めた画像ファイルを <code>Parallel.ForEach</code> で<b>並列数(既定4)の作業員</b>に配ります。作業員はそれぞれ1枚ずつ、読み込み→書き出しまでを受け持ちます(zip は画像のあとで1つずつ)。</p>' +
-        '<p>作業員は最初に<b>出力先に変換後の画像(.webp)があるか</b>を見て、あって「上書き」がOFFなら<b>何もしないでスキップ</b>(<code>IMG_0030</code>)。バックアップなしや画像ファイルの指定で中止して再開したとき、終わった分を飛ばせるのはこのためです。</p>' +
-        '<p><b>バックアップありのフォルダ</b>は、まずフォルダを丸ごと作業用フォルダ(<code>名前.tmp-xxxxxxxx</code>)へコピーし、その中を「元を残さない」やり方で変換してから、<code>元 → 名前_org</code>、<code>作業用 → 名前</code> と入れ替えます(<code>ConvertFolderWithBackup</code>)。</p>' +
+        '<p>作業員は最初に<b>出力先に変換後の画像があるか</b>を見て、あって「上書き」がOFFなら<b>何もしないでスキップ</b>(<code>IMG_0030</code>)。画像ファイルの指定で中止して再開したとき、終わった分を飛ばせるのはこのためです。</p>' +
+        '<p><b>元を残すフォルダ</b>は、まずフォルダを丸ごと <code>名前_webp</code> へコピーし、その中を「元を残さない」やり方で変換します(<code>ConvertFolderToNewFolder</code>)。元のフォルダの名前は変えません。</p>' +
         '<p>中止ボタンは <code>CancellationToken</code> で伝わり、<b>まだ配っていない分</b>を配らなくなります(作業中の1枚は最後まで終わらせる)。</p>' +
         '<p class="gg-files">📄 <code>ImageConverter.cs</code> の <code>Run</code> / <code>ConvertImageFile</code>(冒頭のスキップ判定)</p>'),
       step(3, '③ 画像を読み込む',
@@ -231,7 +231,7 @@
         '<p class="gg-files">📄 <code>ImageConverter.cs</code> の <code>RemoveMetadataExceptColor</code></p>'),
       step(5, '⑤ WebPに書く',
         '<p>画質(1〜100、既定85)を <code>image.Quality</code> に、ロスレスなら <code>lossless=true</code> を設定して、<code>ToByteArray(MagickFormat.WebP)</code> でメモリ上に WebP を作ります。そのバイト列を <b><code>IMG_xxxx.webp.tmp</code> に書き切ってから、本物の名前に置き換え</b>ます(<code>AtomicFile.Write</code>)。中止やエラーで止まっても、<b>書きかけの画像が残りません</b>。</p>' +
-        '<p>「日時を元ファイルに合わせる」がONなら、最後に作成日時・更新日時を元の画像と同じにします。バックアップOFFなら、書き終えてから元の画像を削除します。「JPEGは常に画質指定」がONなら、JPEG はロスレス指定でも画質指定で書きます。</p>' +
+        '<p>「日時を元ファイルに合わせる」がONなら、最後に作成日時・更新日時を元の画像と同じにします。「元を残して別に作る」がOFFなら、書き終えてから元の画像を削除します。「JPEGは常に画質指定」がONなら、JPEG はロスレス指定でも画質指定で書きます。</p>' +
         '<p>向きが WebP → PNG のときは、同じ流れで PNG を書きます(圧縮レベル1。元が JPEG でも PNG にだけ戻す)。画質・ロスレス・AutoOrient は使いません。</p>' +
         '<p class="gg-files">📄 <code>ImageConverter.cs</code> の <code>ConvertImageFile</code> / <code>CopyTimestamps</code>、<code>_Common/AtomicFile.cs</code></p>'),
       step(6, '⑥ 集計して画面へ',
@@ -240,14 +240,14 @@
         '<p>この例では <code>完了: 対象 7 件 / 変換 5 / スキップ 1 / 失敗 1</code>(<code>メモ.txt</code> は最初から数えない)。</p>' +
         '<p class="gg-files">📄 <code>ImageConverter.cs</code> の <code>Run</code> / <code>ConvertResult</code>、<code>MainWindow.xaml.cs</code> の <code>ShowProgress</code> / <code>ShowResult</code></p>',
         { show: ['tally'] }),
-      step(6, 'おまけ: zip は解凍せず、名前を入れ替える',
+      step(6, 'おまけ: zip は解凍せず、詰め直す',
         '<p>zip は画像ファイルとは別の道を通ります(<code>ConvertZipFile</code>)。</p>' +
-        '<ol><li>バックアップありで <code>名前_org.zip</code> がすでにあれば、<b>何もせずスキップ</b>して「注意」を出す(前回の元の zip を消さないため)</li>' +
+        '<ol><li>元を残す指定で <code>名前_webp.zip</code> がすでにあり「上書き」がOFFなら、<b>何もせずスキップ</b>して「注意」を出す</li>' +
         '<li>元の zip を開き(名前は Shift_JIS も読める)、変換する画像のエントリと出力名(<code>01.png</code> → <code>01.webp</code>)を決める。画像が1枚も無ければ何も作らずスキップ</li>' +
-        '<li>解凍せず、<b>メモリ上で「並列数×2」枚ずつ</b>読んで並列に変換し、<b>元の順番のまま</b> <code>名前.zip.tmp</code> に書く。画像以外のエントリ(<code>説明.txt</code> やフォルダ)は日時ごとそのまま写す</li>' +
-        '<li>最後に、元を閉じてから、バックアップありなら<b>元 → <code>名前_org.zip</code>、新 → 元の名前</b>と入れ替え、なしなら新しい zip で上書きする。途中で止まったときは <code>.tmp</code> を消すだけで、元の zip は無傷</li></ol>' +
+        '<li>解凍せず、<b>メモリ上で「並列数×2」枚ずつ</b>読んで並列に変換し、<b>元の順番のまま</b> <code>.zip.tmp</code> に書く。画像以外のエントリ(<code>説明.txt</code> やフォルダ)は日時ごとそのまま写す</li>' +
+        '<li>最後に、元を閉じてから、元を残すなら <code>.tmp</code> を <code>名前_webp.zip</code> にし、残さないなら元の zip を上書きする。途中で止まったときは <code>.tmp</code> を消すだけで、元の zip は無傷</li></ol>' +
         '<p>変換できなかった画像と、名前が重なる画像は、<b>元のまま</b>新しい zip に入れて、ログに理由を出します。WebP・PNG はもう圧縮されているので、zip の圧縮はかけません。zip を並列にしないのは、巨大な zip を同時に開いてメモリを使い切らないためです。</p>' +
-        '<p class="gg-files">📄 <code>ImageConverter.cs</code> の <code>ConvertZipFile</code> / <code>PlanEntries</code> / <code>FlushImages</code> / <code>GetBackupPath</code></p>',
+        '<p class="gg-files">📄 <code>ImageConverter.cs</code> の <code>ConvertZipFile</code> / <code>PlanEntries</code> / <code>FlushImages</code> / <code>GetOutputPath</code></p>',
         { show: ['chart'], camera: { pos: [SX * 2.5 + 3, 15, 55], target: [SX * 2.5 + 3, 1.5, 30] } }),
     ],
   });

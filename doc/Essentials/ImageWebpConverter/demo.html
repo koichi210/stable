@@ -157,12 +157,12 @@
     d.cap('全部終わると、進行バーが満タンになり、結果が出ます。\n「対象 19 件 / 変換 19 件(画像 24 枚) / スキップ 0 件 / 失敗・注意 0 件 / 画像サイズ 133.6MB → 28.9MB(22%)」\n対象のファイル数・変換できた数(zipの中の枚数も含む)・飛ばした数・失敗した数と、画像サイズの変化です。');
     zoomR(d, R('StatusText'), { pad: 40, minW: 760 }); markR(d, R('StatusText'), '結果', 5000); d.wait(8600);
     d.cam(null, { dur: 700 });
-    d.cap('WebPは、同じ名前(拡張子だけ .webp)で作られます。\n「バックアップを作成する」がオン(初期値)なら、フォルダの元は「名前_org」に残ります。画像ファイルは元がそのまま残ります。');
+    d.cap('「元を残して別に作る」がオン(初期値)なら、元は変えずに、フォルダは「名前_webp」、画像ファイルは「名前_webp.webp」で作られます。');
     markR(d, logLines(2), 'ログ', 3600); d.wait(5600);
     d.chapter('zipの場合');
-    d.cap('zipは解凍せずに、中のPNG/JPEGだけをWebPに差し替えた新しいzipを、元と同じ名前で作ります。\nバックアップがオンなら、直接指定した元のzipは「スケッチ集_org.zip」のように名前を変えて残ります。\n画像以外のファイルや順番は、そのままです。');
+    d.cap('zipは解凍せずに、中のPNG/JPEGだけをWebPに差し替えた新しいzipを、作ります。\n元を残すなら、元のzipはそのままで「スケッチ集_webp.zip」ができます。\n画像以外のファイルや順番は、そのままです。');
     markR(d, R('row2'), 'zip', 3600); d.wait(9200);
-    d.cap('「スケッチ集_org.zip」がすでにあるzipは、前回の元のzipを消さないよう、上書きの設定に関係なく飛ばします。(ログに「注意」が出ます)');
+    d.cap('「スケッチ集_webp.zip」がすでにあるzipは、上書きがオフなら飛ばします。(ログに「注意」が出ます)');
     d.wait(7400);
     d.cap('ログは、右クリックで「選んだ行をコピー」「ログを消去」ができます(Ctrl+Cでもコピーできます)。');
     markR(d, R('LogList'), 'ログ', 4000); d.wait(5600);
@@ -182,7 +182,7 @@
     d.chapter('変換');
     d.cap('変換元には、WebPの入ったフォルダ「素材」と、WebPの入ったzip「素材集.zip」を入れてあります。\n「変換開始」を押します。');
     d.cam(null, { dur: 500 }); tap(d, 'ConvertButton', { dur: 1100 }); d.wait(300); d.scene('topng-done.png', { fade: 300 });
-    d.cap('「対象 7 件 / 変換 7 件(画像 9 枚)」\nWebPはPNGになります。バックアップがオンなら、フォルダの元は「名前_org」に残ります。\nzipの中のWebPはPNGに差し替わり、直接指定した元のzipは「素材集_org.zip」として残ります。');
+    d.cap('「対象 7 件 / 変換 7 件(画像 9 枚)」\nWebPはPNGになります。元を残すなら、フォルダは「素材_png」ができて、元はそのままです。\nzipは、中のWebPをPNGに差し替えた「素材集_png.zip」ができます。');
     zoomR(d, R('StatusText'), { pad: 40, minW: 760 }); markR(d, R('StatusText'), '結果', 4200); d.wait(9000);
     d.cam(null, { dur: 600 });
     d.cap('PNGは、元のWebPよりファイルサイズが大きくなります(ここでは約5倍)。\nPNGにするときも、撮影情報(GPSなど)は書き出さず、色のプロファイルだけを引き継ぎます。\nJPEGには戻しません。');
@@ -196,17 +196,17 @@
     zoom(d, 'OverwriteCheck', 'ConvertButton'); mark(d, 'OverwriteCheck', '上書き: オフ', 4200); d.wait(5000);
     tap(d, 'ConvertButton', { dur: 1100 }); d.wait(300); d.cam(null, { dur: 500 }); d.scene('skip-done.png', { fade: 300 });
     d.chapter('スキップ');
-    d.cap('「変換 0 件 / スキップ(変換済み・画像なし) 19 件」\n変換後の画像(.webp)がすでにあるファイルは、変換せずに飛ばします。\nバックアップがオンのフォルダは、「名前_org」があれば丸ごと飛ばして「注意」を出します。\nログには、1回目と2回目の結果が並びます。');
+    d.cap('「変換 0 件 / スキップ(変換済み・画像なし) 19 件」\n変換後の画像(.webp)がすでにあるファイルは、変換せずに飛ばします。\n元を残すフォルダは、「名前_webp」があれば丸ごと飛ばして「注意」を出します。\nログには、1回目と2回目の結果が並びます。');
     zoomR(d, R('LogList'), { pad: 20, minW: 780 }); markR(d, logLines(4), '', 5400); d.wait(9600);
-    d.cap('バックアップがオフや画像ファイルの指定なら、途中で中止したあとの続きは、残りの分だけが変換されます。');
+    d.cap('画像ファイルの指定や元を残さない変換なら、途中で中止したあとの続きは、残りの分だけが変換されます。');
     d.wait(6400);
     d.chapter('上書き');
     d.cam(null, { dur: 500 }); d.scene('conv-done.png', { fade: 200 });
-    d.cap('変換し直したいとき(元の画像を差し替えたときなど)は、「同じ名前の画像があれば上書きする」をオンにします。\n(「名前_org」「名前_org.zip」があるフォルダ・zipは、オンでも変換しません。)');
+    d.cap('変換し直したいとき(元の画像を差し替えたときなど)は、「同じ名前の画像があれば上書きする」をオンにします。\n(「名前_webp」フォルダがすでにあるときは、オンでも変換しません。)');
     toR(d, R('OverwriteCheck'), { dur: 1000 }); d.wait(300); d.click(); d.scene('opt-over.png', { fade: 150 });
     mark(d, 'OverwriteCheck', 'オン', 3400); d.wait(5200);
     d.scene('conv-done.png', { fade: 200 });
-    d.cap('上書きをオンにすると、すでにあるWebPも作り直します。(バックアップがオンのフォルダは、先に「名前_org」を片付けてから)');
+    d.cap('上書きをオンにすると、すでにあるWebPも作り直します。(元を残すフォルダは、先に「名前_webp」を片付けてから)');
     d.scene('over-done.png', { fade: 300 });
     zoomR(d, R('StatusText'), { pad: 40, minW: 760 }); markR(d, R('StatusText'), '作り直し', 4200); d.wait(7200);
   };
@@ -239,13 +239,13 @@
     d.cap('変換の途中でやめたいときは、「中止」を押します。\n(ここでは、17件のうち数件まで進んだところで押します)');
     start(d, 'CancelButton', 250, 260); tap(d, 'CancelButton', { dur: 1200 }); d.wait(200);
     d.scene('cancel-ing.png', { fade: 150 });
-    d.cap('「中止しています…(変換中のファイルが終わるまでお待ちください)」\n変換中の1つが終わるのを待って止まります。書きかけの画像やzipは残りません。バックアップがオンのフォルダは、元のまま変わりません。');
+    d.cap('「中止しています…(変換中のファイルが終わるまでお待ちください)」\n変換中の1つが終わるのを待って止まります。書きかけの画像やzipは残りません。元を残すフォルダは、作りかけを消して、元は変わりません。');
     zoomR(d, R('StatusText'), { pad: 40, minW: 760 }); markR(d, R('StatusText'), '中止しています', 4200); d.wait(7000);
     d.cam(null, { dur: 600 }); d.scene('cancel-done.png', { fade: 300 });
-    d.cap('「中止: 対象 17 件 / 変換 4 件」\nバックアップがオフや画像ファイルの指定なら、止まるまでに作ったWebPは残ります。');
+    d.cap('「中止: 対象 17 件 / 変換 4 件」\n画像ファイルの指定や元を残さない変換なら、止まるまでに作ったWebPは残ります。');
     markR(d, R('StatusText'), '', 3600); d.wait(5800);
     d.chapter('続きから');
-    d.cap('バックアップがオフや画像ファイルの指定なら、もう一度「変換開始」で続きから変換できます。\nバックアップがオンのフォルダは、最初からやり直しです。');
+    d.cap('画像ファイルの指定や元を残さない変換なら、もう一度「変換開始」で続きから変換できます。\n元を残すフォルダは、最初からやり直しです。');
     tap(d, 'ConvertButton', { dur: 1000 }); d.wait(300); d.scene('resume-done.png', { fade: 300 });
     zoomR(d, R('StatusText'), { pad: 40, minW: 760 }); markR(d, R('StatusText'), '', 5000); d.wait(5600);
     d.cap('「変換 13 件 / スキップ 4 件」\nこの例では、中止したときの4件はそのままで、残りの13件だけを変換しました。');
@@ -306,11 +306,11 @@
     d.scene('conv-p2.png', { fade: 250 }); zoomR(d, R('StatusText'), { pad: 40, minW: 760 }); markR(d, U('StatusText', 'WorkProgressBar'), '何件目か', 4200); d.wait(5200);
     d.cam(null, { dur: 600 }); d.scene('conv-p3.png', { fade: 250 }); d.wait(1800);
     d.scene('conv-done.png', { fade: 350 });
-    d.cap('終わると、「対象 19 件 / 変換 19 件(画像 24 枚) / … / 画像サイズ 133.6MB → 28.9MB」と出ます。\nWebPは、同じ名前で作られます。\nバックアップがオン(初期値)なら、フォルダの元は「名前_org」、zipの元は「名前_org.zip」に残ります。\nオフにすると、変換できた元の画像は削除されます。');
+    d.cap('終わると、「対象 19 件 / 変換 19 件(画像 24 枚) / … / 画像サイズ 133.6MB → 28.9MB」と出ます。\n「元を残して別に作る」がオン(初期値)なら、元は変えずに「名前_webp」を作ります。\nオフにすると、変換できた元の画像は削除されます。');
     zoomR(d, R('StatusText'), { pad: 40, minW: 760 }); markR(d, R('StatusText'), '結果', 4200); d.wait(10200);
     d.cam(null, { dur: 600 });
     d.chapter('2回目以降');
-    d.cap('同じものをもう一度変換すると、変換後の画像がすでにあるものは飛ばします(スキップ)。\nバックアップがオンのフォルダは、「名前_org」があれば丸ごと飛ばします。');
+    d.cap('同じものをもう一度変換すると、出来上がりがすでにあるものは飛ばします(スキップ)。\n元を残すフォルダは、「名前_webp」があれば丸ごと飛ばします。');
     tap(d, 'ConvertButton', { dur: 1000 }); d.wait(300); d.scene('skip-done.png', { fade: 300 });
     zoomR(d, R('StatusText'), { pad: 40, minW: 760 }); markR(d, R('StatusText'), 'スキップ 19 件', 4200); d.wait(9500);
     d.cam(null, { dur: 600 });
@@ -323,7 +323,7 @@
     d.cap('「右クリックメニューに追加する」にチェックを入れると、エクスプローラーの右クリックから、すぐ変換できます。');
     markR(d, R('ContextMenuCheck'), '右クリックに追加', 4200); d.wait(6200);
     d.chapter('途中で中止・失敗');
-    d.cap('途中でやめたいときは「中止」を押します。バックアップがオンのフォルダは、元のまま変わりません。');
+    d.cap('途中でやめたいときは「中止」を押します。元を残すフォルダは、元のまま変わりません。');
     d.scene('cancel-done.png', { fade: 300 }); markR(d, R('StatusText'), '中止', 3400); d.wait(6200);
     d.cap('壊れたファイルが混ざっていても、ほかの変換は続けます。失敗したものは、ログに理由が出ます。');
     d.scene('fail.png', { fade: 300 }); markR(d, { x: R('LogList').x + 6, y: R('LogList').y + 28, w: 800, h: 22 }, '失敗の理由', 4000); d.wait(6600);
@@ -341,7 +341,7 @@
       { id: 'overview', icon: '🎬', title: '全体紹介', desc: '変換元を追加 → 向きと設定 → 変換 → 2回目のスキップ → WebP→PNG・右クリック・中止・失敗まで、主な使い方をひととおり。', sec: 'まずは全体を見る', script: SCRIPTS.overview },
       { id: 'add', icon: '📂', title: '変換元を追加する', desc: 'フォルダ・ファイル(画像・zip)の追加、ドラッグ&ドロップ、一覧から外す。', sec: '機能ごとのデモ', script: SCRIPTS.add },
       { id: 'options', icon: '⚙️', title: '向きと変換の設定', desc: '変換の向き、サブフォルダ・上書き・日時・並列数・画質・ロスレス。設定は閉じるときに保存される。', sec: '機能ごとのデモ', script: SCRIPTS.options },
-      { id: 'convert', icon: '▶️', title: '一括変換と進行表示', desc: '「変換開始」から、進行バー・ログ・結果まで。元の残し方(名前_org)。撮影場所(GPS)は残さない。', sec: '機能ごとのデモ', script: SCRIPTS.convert },
+      { id: 'convert', icon: '▶️', title: '一括変換と進行表示', desc: '「変換開始」から、進行バー・ログ・結果まで。元の残し方(名前_webp)。撮影場所(GPS)は残さない。', sec: '機能ごとのデモ', script: SCRIPTS.convert },
       { id: 'topng', icon: '🔙', title: 'WebP → PNG に戻す', desc: '向きを切り替えて、WebPの画像・zipをPNGに変換する。', sec: '機能ごとのデモ', script: SCRIPTS.topng },
       { id: 'skip', icon: '⏭️', title: '変換済みのスキップと上書き', desc: '変換後の画像があれば飛ばす。変換し直したいときは上書きをオンに。', sec: '機能ごとのデモ', script: SCRIPTS.skip },
       { id: 'trouble', icon: '🛟', title: '中止・失敗・うまくいかないとき', desc: '変換元がない・画像がない・壊れたファイル。途中で中止して、続きから変換する。', sec: '機能ごとのデモ', script: SCRIPTS.trouble },

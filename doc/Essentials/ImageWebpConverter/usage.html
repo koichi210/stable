@@ -71,7 +71,7 @@
         html:
           '<p><b>ImageWebpConverter</b> は、<b>PNG / JPEG ⇄ WebP</b> を、フォルダ・zip ごとまとめて変換する Windows アプリ(WPF)です。</p>' +
           '<ol><li>変換したいフォルダ・画像・zip を入れる</li><li>「変換の向き」とオプションを決める</li><li>「変換開始」</li><li>ログで結果を確かめる</li></ol>' +
-          '<p>画像ファイルは<b>元と同じフォルダに、同じ名前(拡張子だけ変わる)</b>で作ります。zip は<b>解凍せず</b>、中の画像だけ差し替えた新しい zip を元の名前で作ります。元を残すかどうかは<b>「バックアップを作成する」</b>(既定ON)で決まります。</p>' +
+          '<p>zip は<b>解凍せず</b>、中の画像だけ差し替えた新しい zip を作ります。<b>「元を残して別に作る」</b>(既定ON)なら、元は一切変えずに、名前に <b>_webp</b>(PNG へは _png)を付けたフォルダ・zip・画像を作ります。OFF なら元と同じ名前で作り、元の画像は削除、zip は上書きします。</p>' +
           '<p>写っているのは、このガイド用に作った<b>ダミーの画像フォルダ</b>(グラデーションの絵だけ)です。ドラッグで回転、ホイールで拡大できます。</p>' +
           '<p class="gg-files">📄 <code>MainWindow.xaml</code> / <code>MainWindow.xaml.cs</code></p>',
       },
@@ -84,7 +84,7 @@
           '<ul><li><b>フォルダを追加…</b> / <b>ファイルを追加…</b>(ファイルは複数選べます。選べる種類は向きによって変わります)</li>' +
           '<li>エクスプローラーから<b>ウィンドウへドラッグ＆ドロップ</b>(フォルダもファイルも、複数可)</li>' +
           '<li><b>外す</b> / <code>Delete</code> キー / <b>すべて外す</b> でリストから外す(<b>ファイル自体は消えません</b>)</li></ul>' +
-          '<div class="gg-note">向きに合わないファイル(<code>.txt</code> など)を入れても、変換のときに飛ばすだけなので大丈夫です。同じファイルを2回入れても(フォルダとその中のファイル、など)1回だけ変換します。フォルダの中の <code>名前_org.zip</code> は、前回の元の zip なので対象にしません。指定したフォルダの中にあるファイルやフォルダを別にも入れた場合は、フォルダとまとめて扱います。</div>' +
+          '<div class="gg-note">向きに合わないファイル(<code>.txt</code> など)を入れても、変換のときに飛ばすだけなので大丈夫です。同じファイルを2回入れても(フォルダとその中のファイル、など)1回だけ変換します。フォルダの中の <code>名前_webp.zip</code>(前に作った zip)は対象にしません。指定したフォルダの中にあるファイルやフォルダを別にも入れた場合は、フォルダとまとめて扱います。</div>' +
           '<p class="gg-files">📄 <code>MainWindow.xaml.cs</code> の <code>AddSources</code> / <code>Window_PreviewDrop</code> / <code>RemoveSelectedSources</code></p>',
       },
       {
@@ -94,9 +94,9 @@
         html:
           '<p><b>変換の向き</b>(ラジオ): <b>PNG/JPEG → WebP</b>(既定)と <b>WebP → PNG</b>。WebP → PNG は PNG にだけ戻します(JPEG には戻しません)。向きを変えると、すぐ下の説明文も変わります。</p>' +
           '<table><tr><th>項目</th><th>意味</th></tr>' +
-          '<tr><td>バックアップを作成する</td><td>既定でON。<b>ON</b>: フォルダは元を <code>名前_org</code> に改名して残し、zip は <code>名前_org.zip</code>、画像ファイルは元を消さない。<b>OFF</b>: 変換できた元の画像を<b>削除</b>し(ごみ箱には入らないので戻せない)、zip は上書きする</td></tr>' +
+          '<tr><td>元を残して別に作る</td><td>既定でON。<b>ON</b>: 元は変えず、<code>名前_webp</code> のフォルダ・<code>名前_webp.zip</code>・<code>名前_webp.webp</code> を作る。<b>OFF</b>: 変換できた元の画像を<b>削除</b>し(ごみ箱には入らないので戻せない)、zip は上書きする</td></tr>' +
           '<tr><td>サブフォルダも含める</td><td>既定でON。フォルダの中のフォルダも全部たどる</td></tr>' +
-          '<tr><td>同じ名前の画像があれば上書きする</td><td>既定でOFF＝<b>変換後の画像(.webp / .png)がもうあるファイルは飛ばす</b>。バックアップOFFや画像ファイルの指定なら、中止しても、もう一度押せば残りから再開できる。<code>名前_org</code> / <code>名前_org.zip</code> がすでにあるフォルダ・zip は、この設定に関係なく飛ばす(前回の元を消さないため)</td></tr>' +
+          '<tr><td>同じ名前の画像があれば上書きする</td><td>既定でOFF＝<b>出来上がりの画像・zip がもうあれば飛ばす</b>。画像ファイルの指定や元を残さない変換は、中止しても、もう一度押せば残りから再開できる。<code>名前_webp</code> <b>フォルダ</b>がすでにあるときは、この設定に関係なく飛ばす</td></tr>' +
           '<tr><td>日時を元ファイルに合わせる</td><td>既定でON。変換結果の作成日時・更新日時を元と同じにする(zip の中の画像は、いつでも元の日時のまま)</td></tr>' +
           '<tr><td>並列数</td><td>1/2/4/8/16。同時に変換する画像の数。<b>4</b> が既定</td></tr>' +
           '<tr><td>画質</td><td>WebP の画質 50〜100(既定 85)。WebP にするときだけ</td></tr>' +
@@ -111,7 +111,7 @@
         show: ['h-run', 'h-note'],
         html:
           '<p><b>変換開始</b> を押すと、別スレッド(<code>Task.Run</code>)で変換が走るので、画面は固まりません。まず画像と zip を探して件数を数え、それから変換します。進み具合は下のステータスバー(<code>変換中… 12 / 37</code>、zip のときは <code>(中の画像 5 / 24)</code> も)とプログレスバーに出ます。</p>' +
-          '<p><b>中止</b>を押すと、<b>いま変換中のファイルが終わったところで</b>止まります。書きかけの画像・zip は残しません(一時ファイル <code>.tmp</code> に書いてから置き換えるため)。<b>バックアップONのフォルダ</b>は、別の場所で作ってから最後に入れ替えるので、中止すると<b>元のフォルダはそのまま</b>で、途中の結果は残りません。</p>' +
+          '<p><b>中止</b>を押すと、<b>いま変換中のファイルが終わったところで</b>止まります。書きかけの画像・zip は残しません(一時ファイル <code>.tmp</code> に書いてから置き換えるため)。<b>元を残すフォルダ</b>は、中止すると作りかけの <code>名前_webp</code> を消します。元のフォルダは変わりません。</p>' +
           '<div class="gg-note">変換中にウィンドウを閉じようとすると「中止して閉じますか？」と聞きます。「はい」なら中止を待ってから閉じます。</div>' +
           '<p class="gg-files">📄 <code>MainWindow.xaml.cs</code> の <code>ConvertButton_Click</code> / <code>CancelButton_Click</code> / <code>Window_Closing</code></p>',
       },
@@ -123,24 +123,25 @@
           '<p>終わると<b>ログ</b>とステータスバーに結果が出ます。例(ダミー):</p>' +
           '<p><code>完了: 対象 19 件 / 変換 19 件(画像 24 枚) / スキップ(変換済み・画像なし) 0 件 / 失敗・注意 0 件 / 画像サイズ 133.6MB → 28.9MB(22%)</code></p>' +
           '<ul><li><b>対象</b> = 画像ファイルと zip の数。<b>変換</b>の括弧は、zip の中の分も含めた画像の枚数</li>' +
-          '<li><b>スキップ</b> = 変換後の画像がもうあった・zip に変換できる画像が1枚もなかった・<code>名前_org.zip</code> があった、もの(<code>名前_org</code> があって飛ばしたフォルダは、件数に入れず「注意:」で知らせます)</li>' +
+          '<li><b>スキップ</b> = 出来上がりがもうあった・zip に変換できる画像が1枚もなかった、もの(<code>名前_webp</code> があって飛ばしたフォルダは、件数に入れず「注意:」で知らせます)</li>' +
           '<li><b>失敗・注意</b> = 読めなかったもの(ログに1件ずつ、パスと理由。例: <code>画像として読めません(…)</code>)と、zip の中で変換できず元のまま入れた画像の数</li>' +
-          '<li><code>名前_org.zip</code> があって飛ばした zip は「スキップ」に数え、理由はログの「注意:」の行に出ます</li></ul>' +
+          '<li><code>名前_webp.zip</code> があって飛ばした zip は「スキップ」に数え、理由はログの「注意:」の行に出ます</li>' +
+          '<li>ログの「注意:」の行は<b>オレンジ</b>、「失敗:」の行は<b>赤</b>で表示します</li></ul>' +
           '<p>失敗があったときだけ、右の<b>知らせ</b>が出ます。ログは選んで <code>Ctrl+C</code>、または右クリック →「選んだ行をコピー」でコピーできます。「ログを消去」で空にもできます。</p>' +
           '<p class="gg-files">📄 <code>MainWindow.xaml.cs</code> の <code>ShowResult</code> / <code>CopySelectedLog</code></p>',
       },
       {
-        title: '5. 元はどこに残る？(バックアップ)',
+        title: '5. 元はどうなる？',
         camera: IW.cam(X0, 430, 120, 8.8),
         show: ['h-src'],
         html:
-          '<table><tr><th>変換元</th><th>バックアップON(既定)</th><th>OFF</th></tr>' +
-          '<tr><td>フォルダ</td><td>元は <code>名前_org</code>、変換後のフォルダが <code>名前</code></td><td>その場で変換し、元の画像は削除</td></tr>' +
-          '<tr><td>画像ファイル</td><td>元を残し、隣に変換後を作る</td><td>変換後を作って、元を削除</td></tr>' +
-          '<tr><td>zip</td><td>元は <code>名前_org.zip</code></td><td>上書き</td></tr></table>' +
-          '<ul><li>バックアップONのフォルダ変換では、<b>画像以外のファイルも</b>新しいフォルダへコピーします。中の zip は <code>_org.zip</code> を作りません(元が <code>名前_org</code> に丸ごと残るため)</li>' +
-          '<li><code>名前_org</code> がすでにあるフォルダは飛ばします。変換できるものがないフォルダは、名前を変えません</li>' +
-          '<li>ドライブ全体(<code>D:</code> など)と、中にリンク(ジャンクション等)があるフォルダは、バックアップONでは変換できません</li></ul>' +
+          '<table><tr><th>変換元</th><th>元を残して別に作る ON(既定)</th><th>OFF</th></tr>' +
+          '<tr><td>フォルダ</td><td>元はそのまま、<code>名前_webp</code> ができる</td><td>その場で変換し、元の画像は削除</td></tr>' +
+          '<tr><td>画像ファイル</td><td>元はそのまま、<code>名前_webp.webp</code> ができる</td><td><code>名前.webp</code> を作り、元を削除</td></tr>' +
+          '<tr><td>zip</td><td>元はそのまま、<code>名前_webp.zip</code> ができる</td><td>上書き</td></tr></table>' +
+          '<ul><li>フォルダは、<b>画像以外のファイルも</b>新しいフォルダへコピーします。中の画像の名前は変わりません(拡張子だけ)</li>' +
+          '<li><code>名前_webp</code> がすでにあるフォルダは飛ばします。変換できるものがないフォルダは、何も作りません。途中で失敗したときは作りかけが残るので、消してからやり直してください</li>' +
+          '<li>ドライブ全体(<code>D:</code> など)と、中にリンク(ジャンクション等)があるフォルダは、元を残す指定では変換できません</li></ul>' +
           '<div class="gg-note">OFF で削除した画像は<b>戻せません</b>。削除するのは変換に成功したものだけで、失敗や飛ばした画像は残ります。</div>' +
           '<p class="gg-files">📄 <code>ImageConverter.cs</code> の <code>ConvertFolderWithBackup</code> / <code>ConvertImageFile</code></p>',
       },
@@ -150,12 +151,12 @@
         show: ['h-zipsrc'],
         html:
           '<p>変換元に <b>zip</b>(<code>.zip</code>)を入れると、<b>解凍せずに</b>、中の画像だけを変換します。</p>' +
-          '<table><tr><th>元の zip</th><td>zip を直接指定してバックアップONなら、<code>スケッチ集.zip</code> → <b><code>スケッチ集_org.zip</code></b> に名前が変わって残る(OFFは上書き)</td></tr>' +
+          '<table><tr><th>元の zip</th><td>元を残すなら<b>そのまま</b>で、<b><code>スケッチ集_webp.zip</code></b> ができる(OFFは上書き)</td></tr>' +
           '<tr><th>新しい zip</th><td>中の PNG/JPEG だけ WebP に差し替えたものが、<b>元の名前 <code>スケッチ集.zip</code></b> で作られる</td></tr>' +
           '<tr><th>それ以外</th><td>画像以外のファイル(<code>.txt</code> など)・フォルダ・並び順・更新日時は<b>そのまま</b>。日本語名の zip も読める</td></tr>' +
           '<tr><th>変換できない画像</th><td>壊れた画像や、名前が重なる画像(<code>a.png</code> と <code>a.jpg</code> など)は<b>元のまま</b>新しい zip に入れて、理由をログに出す</td></tr>' +
           '<tr><th>途中で止めたとき</th><td>元の zip は変わらない(一時ファイル <code>名前.zip.tmp</code> は消す)</td></tr></table>' +
-          '<div class="gg-note"><code>名前_org.zip</code> が<b>すでにある</b> zip は、上書きの設定に関係なく飛ばして「注意」を出します(前回の元の zip を消さないため)。要らなければ名前を変えるか消してから、もう一度押してください。</div>' +
+          '<div class="gg-note"><code>名前_webp.zip</code> が<b>すでにある</b> zip は、「上書き」がOFFなら飛ばして「注意」を出します。</div>' +
           '<p class="gg-files">📄 <code>ImageConverter.cs</code> の <code>ConvertZipFile</code> / <code>PlanEntries</code> / <code>GetBackupPath</code></p>',
       },
       {
@@ -168,7 +169,7 @@
           '<tr><td><b>ImageWebpConverter を開く</b></td><td>フォルダ・zip・png/jpg/jpeg/webp</td><td>画面を開いて、選んだものを変換元に並べるだけ(向きは渡した画像から決める)</td></tr>' +
           '<tr><td><b>webpへ変換</b></td><td>フォルダ・zip・png/jpg/jpeg</td><td>画面を開いて、<b>確認なしですぐ</b>変換を始める</td></tr>' +
           '<tr><td><b>pngへ変換</b></td><td>フォルダ・zip・webp</td><td>同上(WebP → PNG)</td></tr></table>' +
-          '<p>画像を右クリックしたときは、変換できる向きの項目だけが出ます。右クリックから開いたときの変換元は、選んだものだけになり、<b>前回のリストは閉じるときに元へ戻します</b>。「バックアップを作成する」などの設定は、画面で最後に保存したものを使います。たくさん選んでも(16個以上でも)メニューが消えず、画面は1つにまとまります。</p>' +
+          '<p>画像を右クリックしたときは、変換できる向きの項目だけが出ます。右クリックから開いたときの変換元は、選んだものだけになり、<b>前回のリストは閉じるときに元へ戻します</b>。「元を残して別に作る」などの設定は、画面で最後に保存したものを使います。たくさん選んでも(16個以上でも)メニューが消えず、画面は1つにまとまります。</p>' +
           '<p class="gg-files">📄 <code>ShellMenu.json</code> / <code>ContextMenuRegistrar.cs</code> / <code>LaunchArguments.cs</code> / <code>SingleInstance.cs</code></p>',
       },
       {
