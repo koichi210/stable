@@ -72,9 +72,8 @@
     markR(d, P('common-pf', 'pf_textBox_ReferenceFile'), 'ここにも自動で入る', 3200);
     d.cap('リファレンスフォルダは、「ファイル格納先」にも自動で入ります。');
     d.wait(3800);
-    d.cap('「フォルダ格納先」のプルダウンを開くと、候補が並びます。\n新規追加リストの名前には、Suffix が付いています。');
-    tap(d, P('common-pf', 'pf_comboBox_MoveDestDirName'), { dur: 900 }); d.wait(200); d.scene('common-pf-dd.png', { fade: 120 });
-    markR(d, window.FA_PTS['common-pf-dd'].popup, '候補', 4200); d.wait(5600);
+    d.cap('候補は画面には並びません。ファイルを選ぶと、合う候補が自動で探されて、移したあとの名前が「フォルダ格納先」に入ります。\n新規追加リストの名前は、Suffix が付いた候補になります。');
+    markR(d, P('common-pf', 'pf_textBox_MoveDestDirName'), 'ここに名前が入る', 4200); d.wait(6800);
   };
 
   // =================================================================
@@ -256,11 +255,13 @@
     markR(d, RW('pf-2', 'pf_listView_Target', 4), '行き先なし', 3400); d.wait(1500);
     tap(d, P('pf-2', 'pf_checkBox_CreateNewDir'), { dur: 1000 }); d.scene('pf-3.png', { fade: 150 }); d.wait(500);
     markR(d, RW('pf-3', 'pf_listView_Target', 4), '新作X_01', 4000); d.wait(5800);
-    d.cap('数字が自動で拾えないときは、「番号を手動検索」にチェックを入れて、「後方」と「検索長」を指定します。\nまた「フォルダ名を変更しない」にチェックを入れると、見本のフォルダ名の数字を増やさず、そのまま使います。');
+    d.cap('数字が自動で拾えないときは、「番号を手動検索」にチェックを入れて、「後方」と「検索長」を指定します。\nまた「既存フォルダの番号を自動で増やさない」にチェックを入れると、見本のフォルダ名の数字を増やさず、そのまま使います。');
     d.scene('pf-manual.png', { fade: 160 }); d.wait(500);
     markR(d, U(P('pf-manual', 'pf_checkBox_ManualSearchNumber'), P('pf-manual', 'pf_textBox_SearchTitleLength')), '手動検索', 4000);
-    markR(d, P('pf-manual', 'pf_checkBox_KeepFolderName'), '名前を変えない', 4000); d.wait(7000);
+    markR(d, P('pf-manual', 'pf_checkBox_KeepFolderName'), '番号を増やさない', 4000); d.wait(7000);
     d.scene('pf-3.png', { fade: 160 }); d.wait(400);
+    d.cap('「フォルダ格納先」に名前を手で入力すると、選んでいる行すべての「移動後名称」が、その名前になります。\n手で入力した名前は、上のチェックに関係なく、そのまま使われます。');
+    markR(d, P('pf-3', 'pf_textBox_MoveDestDirName'), '手でも入力できる', 4200); d.wait(6800);
 
     d.chapter('移動する');
     d.cap('「ファイル移動」を押すと、行き先のフォルダを作る(または名前を直す)ところから、ファイルの移動までを行います。');
