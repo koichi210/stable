@@ -262,6 +262,12 @@
     d.scene('pf-3.png', { fade: 160 }); d.wait(400);
     d.cap('「フォルダ格納先」に名前を手で入力すると、選んでいる行すべての「移動後名称」が、その名前になります。\n手で入力した名前は、上のチェックに関係なく、そのまま使われます。');
     markR(d, P('pf-3', 'pf_textBox_MoveDestDirName'), '手でも入力できる', 4200); d.wait(6800);
+    d.cap('「指定文字以降を削除」にチェックを入れて「指定文字」を入れると、自動で入る名前の、最後の指定文字から後ろを全部消します。\n「_」を入れると、作品A_03 は 作品A になります。');
+    tap(d, P('pf-3', 'pf_checkBox_TrimDestName'), { dur: 900 }); d.wait(200); d.scene('pf-trim.png', { fade: 160 }); d.wait(500);
+    markR(d, U(P('pf-trim', 'pf_checkBox_TrimDestName'), P('pf-trim', 'pf_textBox_TrimDestWord')), '「_」から後ろを消す', 4600);
+    markR(d, U(RW('pf-trim', 'pf_listView_Target', 0), RW('pf-trim', 'pf_listView_Target', 4)), '', 4600); d.wait(7000);
+    d.cap('今回は数字を残したいので、チェックを外して元に戻します。');
+    tap(d, P('pf-trim', 'pf_checkBox_TrimDestName'), { dur: 900 }); d.scene('pf-3.png', { fade: 160 }); d.wait(3200);
 
     d.chapter('移動する');
     d.cap('「ファイル移動」を押すと、行き先のフォルダを作る(または名前を直す)ところから、ファイルの移動までを行います。');
