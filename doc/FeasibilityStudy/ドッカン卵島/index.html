@@ -1,0 +1,79 @@
+<!doctype html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>ドッカン卵島 — stable</title>
+<meta name="theme-color" content="#07040f">
+<link rel="stylesheet" href="../../../portal/portal.css">
+<script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/controls/OrbitControls.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/shaders/CopyShader.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/shaders/LuminosityHighPassShader.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/postprocessing/EffectComposer.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/postprocessing/RenderPass.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/postprocessing/ShaderPass.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/postprocessing/UnrealBloomPass.js"></script>
+<script src="../../../portal/catalog.js"></script>
+<script src="../../../portal/magic.js"></script>
+<script src="../../../portal/toolpage.js"></script>
+</head>
+<body>
+<script>
+ToolPage.start({
+  root: '../../../',
+  id: 'dokkan',
+  caption: '爆弾で箱をこわし、卵の恐竜を相棒にして、さいごまで生きのこるアクション',
+  lead: '<b>5人</b>で戦う、爆弾のアクションゲームです。箱をこわしてアイテムを集め、卵から出てくる<b>恐竜を相棒</b>にして、最後の1人になれば勝ち。先に3回勝った人が優勝です。' +
+        'ひとりで CPU と戦うことも、<b>ネットワーク対戦</b>（人は4人まで）もできます。' +
+        'ルールは画面にもキーボードにも頼らない <code>Game</code> クラスにまとめてあり、ひとり用の画面と対戦サーバーが、同じルールをそのまま動かします。',
+  say: ['ひとりでサクッと対戦したい', '離れた人と、ブラウザだけで対戦したい', '画面とサーバーで同じルールを動かす作りを見たい'],
+  sayTitle: 'こんなときに',
+  shot: { src: 'img/play.png', title: '試合中の画面（ぐるぐる工場）', cap: '実際の画面' },
+  nodes: [
+    { id: 'you', type: 'person', label: 'プレイヤー（あなた）', at: [-8.5, 0], desc: '矢印キーか WASD で移動、スペースか Z で爆弾、X か Shift で恐竜の技。アイテムを取ると、C でパンチ、V で持ち上げて投げる。' },
+    { id: 'web', type: 'screen', label: 'ブラウザの画面', sub: 'タイトル・対戦・結果', at: [-5, 0], img: 'img/play.png',
+      desc: 'タイトル・対戦・結果・ネットワーク対戦の画面（<code>js/screens/</code>）。盤の絵は <code>js/view/renderer.js</code>、下の5人の表示は <code>js/view/hud.js</code> が描く。' },
+    { id: 'battle', type: 'code', label: 'battle.js', sub: 'ひとり用の進行役', at: [-2.2, -4],
+      desc: '1秒に60回、キーボードと CPU の操作を集めて <code>Game.step()</code> に渡す。そのあと盤を描き、音を鳴らす。' },
+    { id: 'game', type: 'main', label: 'game.js', sub: '試合のルール', at: [0.6, 0],
+      desc: '爆弾・爆風・やられた・勝ち負けを1コマずつ進める <code>Game</code> クラス。画面にもキーボードにも頼らないので、ブラウザでもサーバーでも動く。' },
+    { id: 'rules', type: 'code', label: 'js/core/', sub: 'アイテム・恐竜・おばけ…', at: [4.6, -3.6],
+      desc: '担当ごとに分けたルール。<code>items.js</code>（アイテム12種類）、<code>dino.js</code>（恐竜の技）、<code>ghost.js</code>（おばけ）、<code>shrink.js</code>（サドンデス）、<code>movement.js</code>（歩く・すべる・運ばれる）など。' },
+    { id: 'data', type: 'data', label: 'config.js / stages.js', sub: '数字とステージ', at: [8.4, -1],
+      desc: '爆弾の秒数や足の速さなどの数字は <code>config.js</code>、5つのステージは <code>stages.js</code>。ステージは1つ書き足すだけで増やせる。' },
+    { id: 'cpu', type: 'code', label: 'js/ai/cpu.js', sub: 'CPU の考え', at: [4.4, 1.2],
+      desc: '「どこが、あと何秒で燃えるか」を調べてから、行き先を決める。強さ3段階と、性格4種類。人と同じ形の操作を返すので、ルールは人と CPU を区別しない。' },
+    { id: 'net', type: 'code', label: 'js/net/client.js', sub: '画面側の通信', at: [-3.4, 4.2],
+      desc: '操作を送り（POST）、盤面を受け取る（Server-Sent Events）。画面はこのクラスだけを通して通信する。' },
+    { id: 'room', type: 'main', label: 'server/room.mjs', sub: '部屋1つ分の進行役', at: [1.4, 4.4],
+      desc: 'ネットワーク対戦の試合を、サーバーの中で進める。ルールは <code>js/core/</code> をそのまま使い、盤面を1秒に約30回、全員に送る。' },
+  ],
+  links: [['you', 'web'], ['web', 'battle', true], ['battle', 'game', true], ['battle', 'cpu'], ['game', 'rules', true], ['rules', 'data'],
+    ['cpu', 'game', false], ['web', 'net', false], ['net', 'room', false], ['room', 'game', false]],
+  steps: [
+    { by: 'you', title: 'ステージをえらぶと、すぐ始まる', shot: 'img/title.png', flow: [['you', 'web'], ['web', 'battle']],
+      text: '公開版（<a href="https://fs-games.onrender.com/" target="_blank" rel="noopener">そたのゲーム工房</a>）か、PC の「ゲームをえらぶ.bat」から開く。キャラ（8人）と CPU の強さ（3段階）をえらび、5つのステージのどれかを押すと、CPU 4人との試合が始まる。',
+      note: 'キャラのちがいは見た目だけ。index.html をダブルクリックしても動かない（サーバーから開く必要がある）' },
+    { by: 'battle', title: '1秒に60回、操作を集めて進める', flow: [['web', 'battle'], ['battle', 'cpu'], ['battle', 'game']],
+      text: '<code>battle.js</code> が、あなたのキー操作と CPU の考えを同じ形にそろえ、<code>Game.step()</code> に渡す。1コマの長さはいつも 1/60 秒なので、画面の速さがちがう PC でも、ゲームの速さは同じ。' },
+    { by: 'game', title: '爆弾が爆発して、箱がこわれる', shot: 'img/play.png', flow: [['game', 'rules'], ['rules', 'data']],
+      text: '爆弾は置いて 2.2秒で爆発し、爆風が十字にのびる。箱に当たるとそこで止まり、箱がこわれて、ときどきアイテムや恐竜の卵が出る。箱をこわしたり、アイテムを取ったりしてゲージが 8 たまると、次の爆弾は 5×5 マスが燃える「花火爆弾」になる。' },
+    { by: 'rules', title: '恐竜・おばけ・サドンデス', flow: [['rules', 'game']], focus: ['rules', 'game', 'data'],
+      text: '恐竜に乗っていると、技が使えて、爆風を1回身がわりになってくれる。やられてもおばけになり、外側から投げた爆弾で相手をたおせば復活できる。試合は2分。残り1分からはサドンデスで、おばけは消え、かべが落ちてきて戦う場所がせまくなる。' },
+    { by: 'cpu', title: 'CPU は、燃える場所を先に読む', flow: [['game', 'cpu'], ['cpu', 'battle']], focus: ['cpu', 'game', 'battle'],
+      text: '<code>danger.js</code> が、爆弾・落ちてくる岩・かべから「どのマスが、あと何秒で危ないか」の地図を作る。CPU は安全に行けるマスをくらべ、性格（せめる・集める・こわす・きまぐれ）に合った目標へ向かう。' },
+    { by: 'room', title: 'ネットワーク対戦は、サーバーが進行役', flow: [['web', 'net'], ['net', 'room'], ['room', 'game']],
+      text: '1人が部屋を作り、ほかの人は一覧から入る。試合はサーバーの中で進み、画面は操作を送って、届いた盤面を描くだけ。だから、全員が同じ試合を見られる。人が足りない席と、途中で抜けた人の席には CPU が入る。',
+      note: '人は4人まで。5人目（真ん中）はいつも CPU' },
+  ],
+  pages: [
+    { href: 'tutorial.html', icon: '🎓', title: '遊び方チュートリアル', desc: '始め方・画面の見方・操作・爆弾と爆風・アイテム12種類・けり／パンチ／投げ・花火爆弾・恐竜・5つのステージ・おばけ・サドンデス・ネットワーク対戦まで（全17ステップ）' },
+    { href: 'demo.html', icon: '📱', title: '機能デモ', desc: '全体紹介と、ひとりで遊ぶ・恐竜を相棒にする・アイテムを使う・おばけとサドンデス・ネット対戦。本物のゲーム画面に、カーソルと字幕を重ねた短いデモ（全6本・自動再生）' },
+    { href: 'game-guide.html', icon: '🧱', title: '内部設計', desc: '1コマの進み方・爆発の計算・恐竜とアイテム・おばけとサドンデス・CPU の考え・ネットワーク対戦の通信まで、部品のつながりを動く立体図で' },
+  ],
+  note: 'ソースは非公開の <code>FeasibilityStudy/ドッカン卵島</code>。外部のライブラリは使わず、画面は素の JavaScript、サーバーは Node だけで動きます。',
+});
+</script>
+</body>
+</html>

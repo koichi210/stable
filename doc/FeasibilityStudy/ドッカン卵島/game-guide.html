@@ -1,0 +1,291 @@
+<!doctype html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>ドッカン卵島 内部設計</title>
+<link rel="stylesheet" href="../../Essentials/lib/guide.css">
+<script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/controls/OrbitControls.js"></script>
+<script src="../../Essentials/lib/guide.js"></script>
+<script src="../../Essentials/lib/arch-scene.js"></script>
+</head>
+<body>
+<script>
+(function () {
+  var C = GameGuide.colors;
+  var PINK = '#ff8fb1';
+
+  ArchScene.start({
+    title: 'ドッカン卵島 内部設計',
+    subtitle: 'キーを押してから爆弾が爆発し、勝負がつくまで。ひとり用とネットワーク対戦で、同じルールがどう動くか',
+    back: './index.html',
+    zones: [
+      { id: 'out', label: '🌏 外', x: -19, z: 0, w: 8, d: 30 },
+      { id: 'web', label: '🖥️ ブラウザの中', x: -5, z: 0, w: 17, d: 30 },
+      { id: 'core', label: '💣 ルール（js/core・js/ai）', x: 12, z: -5, w: 15, d: 20 },
+      { id: 'srv', label: '🛰️ サーバー（Node）', x: 12, z: 11, w: 15, d: 8 },
+    ],
+    nodes: [
+      ['user', -19, -4, '🧑 遊ぶ人', C.me],
+      ['others', -19, 11, '👫 ほかの人の画面', C.me],
+      ['title', -9, -12, '🏠 タイトル・結果\ntitle.js / result.js', C.third],
+      ['series', 0, -12, '🏆 大会\nSeries', C.gold],
+      ['key', -9, -4, '⌨️ キー操作\nKeyboard', C.good],
+      ['battle', 0, -4, '🎬 ひとり用の進行役\nBattleScreen', C.server],
+      ['view', -9, 4, '🎨 絵と音\nRenderer / Hud / Sound', C.third],
+      ['net', -5, 11, '📡 通信係\nConnection', C.data],
+      ['cpu', 8, -12, '🤖 CPU の考え\nCpu', PINK],
+      ['danger', 16, -12, '🔥 危険の地図\ndangerMap', PINK],
+      ['game', 8, -4, '💣 試合のルール\nGame', C.server],
+      ['board', 16, -4, '🧱 盤\nBoard', C.neutral],
+      ['rules', 16, 3, '🥚 アイテム・恐竜・おばけ\nitems / dino / ghost ほか', C.good],
+      ['data', 8, 3, '📊 数字とステージ\nconfig / stages', C.gold],
+      ['room', 16, 11, '🚪 部屋の進行役\nRoom', C.server],
+      ['api', 8, 11, '📮 受付\napi.mjs', C.data],
+    ],
+    links: [
+      ['press', 'user', 'key', 'キー', C.me],
+      ['choose', 'user', 'title', 'ステージをえらぶ', C.me],
+      ['begin', 'title', 'series', 'キャラ', C.third],
+      ['five', 'series', 'battle', '5人の顔ぶれ', C.gold],
+      ['read', 'key', 'battle', '向き・爆弾', C.good],
+      ['think', 'battle', 'cpu', '次どうする？', C.server],
+      ['answer', 'cpu', 'battle', '向き・爆弾', PINK, 3.6],
+      ['step', 'battle', 'game', '5人分の操作', C.server],
+      ['draw', 'battle', 'view', '盤面と音', C.server],
+      ['see', 'view', 'user', '画面に出す', C.third],
+      ['blast', 'game', 'board', '爆風はどこまで？', C.server],
+      ['tiles', 'board', 'game', '燃えるマス', C.neutral, 3.4],
+      ['use', 'game', 'rules', '技・効果', C.server],
+      ['change', 'rules', 'game', '強さ・復活', C.good, 3.4],
+      ['nums', 'data', 'game', '秒数・確率', C.gold],
+      ['predict', 'danger', 'cpu', 'あと何秒で燃える', PINK],
+      ['scan', 'board', 'danger', '爆風の計算', C.neutral],
+      ['win', 'battle', 'series', '勝った人', C.server, 3.4],
+      ['send', 'net', 'api', '操作（POST）', C.data],
+      ['pass', 'api', 'room', '部屋へ', C.data],
+      ['run', 'room', 'game', '5人分の操作', C.server, 4.6],
+      ['state', 'room', 'net', '盤面（毎秒30回）', C.server, 4.4],
+      ['stateB', 'room', 'others', '同じ盤面', C.server, 6.4],
+      ['show', 'net', 'view', '届いた盤面', C.data],
+    ],
+
+    steps: [
+      {
+        title: '全体像：ルールは1つ、進行役は2つ',
+        html:
+          '<p>5人で戦う爆弾のゲームです。<b>試合のルール</b>は画面もキーボードも知りません。だから、ひとり用はブラウザが、ネットワーク対戦はサーバーが、<b>同じルール</b>を動かせます。</p>' +
+          '<table><tr><th>部品</th><th>受け持ち</th></tr>' +
+          '<tr><td>💣 ルール</td><td>爆弾・爆風・勝ち負け</td></tr>' +
+          '<tr><td>🎬 ひとり用の進行役</td><td>操作を集めて、ルールを1コマずつ進める</td></tr>' +
+          '<tr><td>🚪 部屋の進行役</td><td>同じことを、サーバーの中でする</td></tr>' +
+          '<tr><td>🎨 絵と音</td><td>盤面を見て、描くだけ</td></tr></table>' +
+          '<p>次のステップから、<b>白い荷物</b>が処理の順に運ばれます。</p>',
+        detail:
+          '<p>素の JavaScript（ES Modules）だけで、外部のライブラリもビルドも使いません。</p>' +
+          '<table><tr><th>場所</th><th>決まり</th></tr>' +
+          '<tr><td><code>js/core/</code></td><td><code>document</code> や <code>window</code> を使わない。サーバーとテストからもそのまま読みこむ</td></tr>' +
+          '<tr><td><code>js/ai/</code></td><td>人と同じ形の操作を返す</td></tr>' +
+          '<tr><td><code>js/screens/</code></td><td>タイトル・対戦・結果・待合室。つなぐのは <code>main.js</code></td></tr>' +
+          '<tr><td><code>server/</code></td><td>部屋と試合の進行（<code>api.mjs</code>・<code>room.mjs</code>）</td></tr></table>' +
+          '<p class="gg-note">ドラッグで回転・ホイールで拡大。ステップごとに注目する箱が明るくなります。</p>',
+      },
+      {
+        title: '① 試合の準備：だれが、どこから始めるか',
+        run: ['choose', 'begin', 'five'],
+        nodes: ['game', 'data', 'board'],
+        links: ['nums'],
+        html:
+          '<ol><li>ステージを押すと、<b>大会</b>を1つ作る。あなたのキャラのほかに、CPU 4人のキャラをくじ引きで決める</li>' +
+          '<li>試合ごとに、始まる場所もくじ引き。人は<b>四すみ</b>のどこか、真ん中は<b>いつも CPU</b></li>' +
+          '<li>盤を作る。かべは決まった場所、箱は <b>72%</b> の確率で置く</li></ol>' +
+          '<div class="gg-note">始まる場所のまわり2マスは、かならず空けておきます。最初の爆弾から逃げられるように。</div>',
+        detail:
+          '<ul><li><code>new Series(hero)</code> が5人（<code>entrants</code>）と勝ち数（<code>wins</code>）を持ち、大会の間は同じ5人で戦う</li>' +
+          '<li><code>makeRoster(entrants, humans)</code> が、始まる場所の番号（<code>SPAWNS</code>）とキャラを組み合わせる</li>' +
+          '<li><code>new Game({ stage, heroes, seed })</code>。乱数は <code>makeRandom(seed)</code> で作るので、同じ種なら同じ盤になる（テストで使う）</li>' +
+          '<li><code>Board.initialCell(x, y)</code>: ふち と「x も y も偶数」のマスがかべ。ベルトとワープのマスには箱を置かない</li>' +
+          '<li>キャラ（<code>HEROES</code>）が持つのは名前と色だけ。強さのちがいは無い</li></ul>' +
+          '<p class="gg-files">📄 <code>js/core/series.js</code>、<code>roster.js</code>、<code>board.js</code></p>',
+      },
+      {
+        title: '② 1コマ進める：1秒に60回、同じ順番で',
+        run: ['press', 'read', 'think', 'answer', 'step', 'draw', 'see'],
+        html:
+          '<ol><li>キーボードと CPU から、<b>同じ形の操作</b>を集める</li>' +
+          '<li>5人分まとめてルールに渡し、<b>1/60秒</b>だけ進める</li>' +
+          '<li>進んだあとの盤を描き、起きたことの音を鳴らす</li></ol>' +
+          '<div class="gg-note">画面の速い PC でも、ゲームの速さは変わりません。たまった時間の分だけ、1/60秒ずつ進めるからです。</div>',
+        detail:
+          '<pre><code>step(inputs)\n  inputs[id] = { dir, bomb, skill, punch, grab }</code></pre>' +
+          '<ul><li><b>1コマの順番</b>（<code>Game.step</code>）: サドンデスの開始 → 5人の動き（歩く・爆弾・技・パンチ・持つ・拾う）→ 落ちるかべ → 爆弾 → 岩 → 火 → 当たったか → 勝ち負け</li>' +
+          '<li><code>BattleScreen.loop()</code> は、たまった時間を最大 0.1秒 に切る。ほかの窓を見ていて戻ったときに、いっきに進まないように</li>' +
+          '<li>音は <code>game.events</code>（<code>boom</code>・<code>place</code>・<code>item</code> など）を受け取って鳴らす。ルールの側は、音のことを知らない</li>' +
+          '<li>音は <code>AudioContext</code> でその場で作る。音のファイルは無い</li>' +
+          '<li>歩くのはマスからマスへ。半分（<code>t ≧ 0.5</code>）をこえたら、次のマスにいるとみなす（<code>Player.tile()</code>）</li></ul>' +
+          '<p class="gg-files">📄 <code>js/core/game.js</code>、<code>js/screens/battle.js</code>、<code>js/input/keyboard.js</code></p>',
+      },
+      {
+        title: '③ 爆発：爆風の計算は1か所だけ',
+        run: ['step', 'blast', 'tiles', 'use'],
+        html:
+          '<p>爆弾は <b>2.2秒</b> で爆発。盤が「燃えるマス」を答えます。</p>' +
+          '<table><tr><th>当たったもの</th><th>どうなる</th></tr>' +
+          '<tr><td>かべ</td><td>そこで止まる</td></tr>' +
+          '<tr><td>箱</td><td>こわして、そこで止まる</td></tr>' +
+          '<tr><td>ほかの爆弾</td><td>つづけて爆発（誘爆）</td></tr>' +
+          '<tr><td>アイテム</td><td>燃えて消える</td></tr></table>' +
+          '<p>花火爆弾だけは、かべ以外の <b>5×5マス</b> が全部燃えます。</p>',
+        detail:
+          '<ul><li><code>Board.blastTiles(bomb)</code> が燃えるマスの一覧を返す。<b>CPU の危険予測も同じ関数</b>を使うので、ルールと読みがずれない</li>' +
+          '<li>誘爆は <code>updateBombs()</code> のくり返し: 巻きこまれた爆弾の <code>timer</code> を0にして、0以下の爆弾が無くなるまで <code>explode()</code></li>' +
+          '<li>箱がこわれた跡の火は、危ない火（<code>flames</code>）とは別の <code>debris</code> に入れる。入っても平気で、あとから届いた爆風も受け流す</li>' +
+          '<li>火の上に爆弾を置くと、すぐ爆発する。次に火の上へ置けるのは1秒後（<code>FIRE_PLACE_REST</code>）。火が消えないままになるのを防ぐ</li>' +
+          '<li>ゲージは、ふつうの爆弾でこわした箱と、拾ったアイテムで +1。花火爆弾でこわした箱ではたまらない</li></ul>' +
+          '<p class="gg-files">📄 <code>js/core/game.js</code>、<code>js/core/board.js</code></p>',
+      },
+      {
+        title: '④ アイテムと恐竜：表に1つ足せば増える',
+        run: ['nums', 'use', 'change'],
+        nodes: ['board'],
+        html:
+          '<p>アイテムは<b>1つの表</b>です。名前・絵の文字と色・出る確率・取ったときの効果が、1行にまとまっています。</p>' +
+          '<ul><li>箱がこわれると、<b>69%</b> の確率で何かが出る</li>' +
+          '<li>恐竜の技は3つ。休み時間の長さは数字の表に書く</li>' +
+          '<li>爆風に当たると、<b>バリア → 恐竜</b> の順に身がわりになる</li></ul>',
+        detail:
+          '<table><tr><th>技（<code>dino.js</code>）</th><th>中身</th><th>休み</th></tr>' +
+          '<tr><td><code>dosu</code></td><td>となりの箱をこわす</td><td>3秒</td></tr>' +
+          '<tr><td><code>biri</code></td><td>3マス先まで電気。当たった相手は1秒 <code>stun</code></td><td>8秒</td></tr>' +
+          '<tr><td><code>paku</code></td><td>目の前の爆弾を食べる（花火爆弾は不可）</td><td>12秒</td></tr></table>' +
+          '<ul><li>技の関数は、うまくいったかどうかを返す。<b>不発なら休み時間は始まらない</b></li>' +
+          '<li><code>ITEMS[type].use(game, player, item)</code> が効果。確率は <code>rate</code>、CPU が避けるものには <code>bad</code> の印（ドクロ）</li>' +
+          '<li>X キーは2役: 自分がけった爆弾がすべっていれば止め、無ければ恐竜の技（<code>stopKicked()</code>）</li>' +
+          '<li>パンチと投げの「ふさがっていたら、こえて次の空きマス」は、<code>flight.js</code> の <code>landing()</code> を2つで共有する。違うのは、さがし始める距離だけ（2マス／1マス）</li>' +
+          '<li>持ち上げた爆弾は <code>game.bombs</code> から外して <code>player.holding</code> に入れる。だから、持っている間は時間が進まない</li></ul>' +
+          '<p class="gg-files">📄 <code>js/core/items.js</code>、<code>dino.js</code>、<code>flight.js</code>、<code>punch.js</code>、<code>grab.js</code></p>',
+      },
+      {
+        title: '⑤ やられたあと：おばけ、そしてサドンデス',
+        run: ['step', 'use', 'change'],
+        nodes: ['rules', 'board'],
+        html:
+          '<p>やられた人は<b>おばけ</b>になり、盤のふちを動いて爆弾を投げます。</p>' +
+          '<ul><li>火には「どのおばけの爆弾か」の印を付けておく。その火で誰かがやられたら、投げたおばけが<b>その場所で復活</b></li>' +
+          '<li>残り1分で<b>サドンデス</b>。おばけは消えて、もう復活できない</li>' +
+          '<li>3秒後からかべが落ち始め、<b>50秒</b>で全部のマスがうまる</li></ul>' +
+          '<div class="gg-note">全部うまるので、試合は時間内にかならず終わります。</div>',
+        detail:
+          '<ul><li>印は <code>ghostFlames</code>（マス → おばけの id）。復活は <code>hitPlayers()</code> の最後にまとめて行う</li>' +
+          '<li>おばけの爆弾は1個で、爆発すると手元にもどる。爆発のあと1秒（<code>GHOST_REST_TIME</code>）は投げられない</li>' +
+          '<li>やられた人の持ち物は <code>scatterItems()</code> が空いた床にばらまき、強さは最初にもどす。バリアと恐竜はばらまかない</li>' +
+          '<li><code>Shrink</code> は、落ちる順番の一覧を先に作る。<code>spiral</code>（うずまき）・<code>updown</code>・<code>sides</code> の3つから、試合ごとに1つ。<code>PATTERNS</code> に足せば増える</li>' +
+          '<li>赤い印は、落ちる1秒前から。CPU は3秒前から危ないマスとして避ける（<code>upcoming(3)</code>）</li>' +
+          '<li>つぶされたときは、バリアも恐竜も効かない</li></ul>' +
+          '<p class="gg-files">📄 <code>js/core/ghost.js</code>、<code>shrink.js</code>、<code>scatter.js</code></p>',
+      },
+      {
+        title: '⑥ CPU の考え：燃える場所を先に読む',
+        run: ['scan', 'predict', 'answer', 'step'],
+        html:
+          '<p>まず「<b>どのマスが、あと何秒で燃えるか</b>」の地図を作ります。</p>' +
+          '<ol><li>いま危ないマスにいれば、安全なマスへ逃げる</li>' +
+          '<li>置いても<b>自分が逃げられる</b>ときだけ、爆弾を置く</li>' +
+          '<li>それ以外は、行けるマスに点をつけて、行き先を決める</li></ol>' +
+          '<p>点のつけ方が<b>性格</b>です。同じ頭脳でも、数字の重みで動きが変わります。</p>',
+        detail:
+          '<table><tr><th>性格</th><th>相手</th><th>アイテム</th><th>箱</th><th>歩き回る</th></tr>' +
+          '<tr><td>せめる</td><td>3</td><td>0.8</td><td>0.8</td><td>0.5</td></tr>' +
+          '<tr><td>集める</td><td>0.6</td><td>3</td><td>1.2</td><td>0.6</td></tr>' +
+          '<tr><td>こわす</td><td>0.8</td><td>1.2</td><td>2.6</td><td>0.5</td></tr>' +
+          '<tr><td>きまぐれ</td><td>1.4</td><td>1.2</td><td>1</td><td>2.5</td></tr></table>' +
+          '<table><tr><th>強さ</th><th>考える間</th><th>置くチャンスで置く確率</th><th>相手をねらう</th></tr>' +
+          '<tr><td>よわい</td><td>0.3秒</td><td>35%</td><td>しない</td></tr>' +
+          '<tr><td>ふつう</td><td>0.12秒</td><td>80%</td><td>する</td></tr>' +
+          '<tr><td>つよい</td><td>0秒</td><td>100%</td><td>する</td></tr></table>' +
+          '<ul><li><code>dangerMap(game, extraBomb)</code> は誘爆も計算に入れる。「もしここに置いたら」は <code>extraBomb</code> で試す</li>' +
+          '<li><code>reachable()</code> は近い順に広げていく探し方（幅優先）。氷ですべる先とワープ先は <code>destination()</code> が答える</li>' +
+          '<li>同じ所を行ったり来たりしないように、最近いた10マスは点を下げる。決めた目標は、着くか4秒たつまで変えない（相手を追うときは1.5秒）</li></ul>' +
+          '<p class="gg-files">📄 <code>js/ai/cpu.js</code>、<code>danger.js</code>、<code>personality.js</code>、<code>ghost-cpu.js</code></p>',
+      },
+      {
+        title: '⑦ 勝ち負けと大会：先に3勝',
+        run: ['win', 'five', 'step'],
+        nodes: ['title'],
+        html:
+          '<p>生きている人が<b>1人</b>になったら、その人の勝ち。同時にやられて0人になったら引き分けで、だれの勝ちにも数えません。</p>' +
+          '<ul><li>大会が勝ち数を数え、<b>先に3勝</b>した人が優勝</li>' +
+          '<li>優勝が決まるまで、同じ5人・同じステージで次の試合へ</li>' +
+          '<li>結果画面は、4秒たつと自動で次へ進む（ネットワーク対戦では、部屋を作った人の画面が合図を出す）</li></ul>',
+        detail:
+          '<ul><li><code>Game.judge()</code>: 生きている人が2人以上で、2分たっていなければ続ける。おばけが残っていても、1人になれば決着</li>' +
+          '<li><code>Series.record(hero)</code>: 引き分けは <code>null</code>。<code>WINS_TO_CHAMPION</code>（3）に届いたら <code>champion</code> に入る</li>' +
+          '<li>決着してから 1.2秒 は盤を見せたままにして、結果を出す（<code>endDelay</code>）</li>' +
+          '<li>勝ち数は覚えておくだけで、保存はしない。タイトルにもどると最初から</li></ul>' +
+          '<p class="gg-files">📄 <code>js/core/series.js</code>、<code>js/screens/result.js</code></p>',
+      },
+      {
+        title: '⑧ ネットワーク対戦：サーバーが試合を進める',
+        run: ['press', 'send', 'pass', 'run', 'state', 'show', 'see'],
+        links: ['stateB'],
+        nodes: ['others'],
+        html:
+          '<ol><li>画面は、操作が変わったときだけ<b>サーバーへ送る</b></li>' +
+          '<li>サーバーの部屋が、同じルールで試合を進める</li>' +
+          '<li>盤面を<b>1秒に約30回</b>、全員に送る</li>' +
+          '<li>画面は、届いた盤面を<b>描くだけ</b></li></ol>' +
+          '<div class="gg-note">勝ち負けを決めるのはサーバーだけ。だから、画面ごとに結果がちがうことはありません。</div>',
+        detail:
+          '<table><tr><th>送り先</th><th>すること</th></tr>' +
+          '<tr><td><code>/api/rooms</code></td><td>入れる部屋の一覧（2秒ごとに見直す）</td></tr>' +
+          '<tr><td><code>/api/create</code>・<code>join</code></td><td>部屋を作る・入る。合い言葉（<code>token</code>）をもらう</td></tr>' +
+          '<tr><td><code>/api/events</code></td><td>知らせを受け取る（Server-Sent Events）: <code>lobby</code>・<code>round</code>・<code>state</code>・<code>result</code></td></tr>' +
+          '<tr><td><code>/api/input</code>・<code>start</code>・<code>leave</code></td><td>操作・始める（部屋を作った人だけ）・出る</td></tr></table>' +
+          '<ul><li><code>snapshot.js</code> の <code>encode()</code> が盤面を送れる形にし、<code>decode()</code> が <code>Game</code> と同じ名前の持ちものにもどす。だから <code>Renderer</code> と <code>Hud</code> は、ひとり用と同じものを使える</li>' +
+          '<li>爆弾や技のボタンは、次のコマで使うまで <code>||=</code> で覚えておく。短く押しても取りこぼさない</li>' +
+          '<li>途中で抜けた人の席には、その場で <code>new Cpu()</code> が入る。部屋を作った人が抜けると、次の人が持ち主になる</li>' +
+          '<li>部屋は20まで。入ったのに15秒つながらない人は外す</li></ul>' +
+          '<p class="gg-files">📄 <code>server/room.mjs</code>、<code>server/api.mjs</code>、<code>js/net/client.js</code>、<code>js/net/snapshot.js</code></p>',
+      },
+      {
+        title: 'テスト：画面なしで、試合をまるごと動かす',
+        nodes: ['game', 'board', 'rules', 'cpu', 'danger', 'series', 'data'],
+        html:
+          '<p>ルールが画面を使わないので、<b>ブラウザなし</b>で確かめられます。テストは <b>29個</b>。</p>' +
+          '<ul><li>爆弾・誘爆・恐竜・おばけ・サドンデスの決まり</li>' +
+          '<li>場所決めと、3勝で優勝</li>' +
+          '<li><b>CPU どうしで、5つのステージの試合が最後まで進む</b>こと</li></ul>',
+        detail:
+          '<p>動かし方は <code>node --test "tests/*.test.mjs"</code>（Node の標準テスト。数秒で終わる）。</p>' +
+          '<ul><li>盤を手で作り、<code>step()</code> を必要な秒数だけ回して、結果を見る</li>' +
+          '<li>乱数の種を決めているので、毎回同じ結果になる</li>' +
+          '<li><code>?stage=volcano</code> のように開くと、タイトルをとばして、そのステージがすぐ始まる（画面の確認用）</li></ul>' +
+          '<p class="gg-files">📄 <code>tests/core.test.mjs</code>・<code>tests/online.test.mjs</code></p>',
+      },
+      {
+        title: 'ファイル一覧と動かし方',
+        html:
+          '<table><tr><th>場所</th><th>中身</th></tr>' +
+          '<tr><td><code>js/core/</code></td><td>試合のルール</td></tr>' +
+          '<tr><td><code>js/ai/</code></td><td>CPU の考え</td></tr>' +
+          '<tr><td><code>js/view/</code>・<code>input/</code></td><td>絵と音・キーボード</td></tr>' +
+          '<tr><td><code>js/screens/</code></td><td>画面ごとの流れ</td></tr>' +
+          '<tr><td><code>js/net/</code>・<code>server/</code></td><td>通信・部屋と試合の進行</td></tr></table>' +
+          '<p>遊ぶだけなら、1つ上のフォルダの <b>ゲームをえらぶ.bat</b>。公開版は <a href="https://fs-games.onrender.com/" target="_blank" rel="noopener">そたのゲーム工房</a>。</p>',
+        detail:
+          '<table><tr><th>コマンド</th><th>すること</th></tr>' +
+          '<tr><td><code>node serve.mjs</code></td><td>この PC だけで開く（<code>localhost:5100</code>）</td></tr>' +
+          '<tr><td><code>node serve.mjs --lan</code></td><td>同じ Wi-Fi の PC からも開ける（ポート80。使用中なら5100）。ゲームをえらぶ.bat はこちら</td></tr>' +
+          '<tr><td><code>node --test "tests/*.test.mjs"</code></td><td>テスト</td></tr></table>' +
+          '<ul><li><code>serve.mjs</code> は、画面を配る係と <code>/api/</code> の受付を兼ねた小さなサーバー。外部パッケージは使わない</li>' +
+          '<li>ES Modules なので、<code>index.html</code> をダブルクリックしても動かない</li>' +
+          '<li>公開版は、トップページのサーバーが <code>serve.mjs</code> を内側で動かし、<code>/api/</code> を中継する</li>' +
+          '<li>増やし方: ステージは <code>stages.js</code>、アイテムは <code>items.js</code>、恐竜は <code>config.js</code> の <code>DINOS</code> と <code>dino.js</code>（絵は <code>sprites.js</code>）</li></ul>',
+      },
+    ],
+  });
+})();
+</script>
+</body>
+</html>

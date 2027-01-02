@@ -121,7 +121,7 @@
 
     // ---- 試作ゲーム ----
     { id: 'FeasibilityStudy', name: 'FeasibilityStudy', emoji: '🔭', group: 'fs', href: 'doc/FeasibilityStudy/', center: true,
-      tech: '試作ゲーム12本 / Three.js 遊び方・内部設計',
+      tech: '試作ゲーム13本 / Three.js 遊び方・内部設計',
       summary: '試作ゲームの置き場。ゲームごとの遊び方チュートリアルと内部設計。' },
 
     // ---- オセロ ----
@@ -173,6 +173,9 @@
     { id: 'BrawlArena', name: 'ClashField', emoji: '💥', genre: 'action', href: FS + 'ClashField/',
       tech: 'アリーナバトル / TypeScript + Phaser 3 + Vite',
       summary: '見下ろし視点で撃ち合う、1対1と3対3のアリーナバトル。' },
+    { id: 'dokkan', name: 'ドッカン卵島', emoji: '💣', genre: 'action', href: FS + 'ドッカン卵島/',
+      tech: '爆弾アクション / JavaScript（CPU戦・ネット対戦）',
+      summary: '爆弾で箱をこわし、卵の恐竜を相棒にして、さいごまで生きのこる5人対戦アクション。遊び方と内部設計がある。' },
     { id: 'meisan', name: '名産鉄道', emoji: '🚃', genre: 'travel', href: FS + '名産鉄道/',
       tech: 'すごろく / TypeScript + Phaser 3 + Vite（LAN は Node + ws）',
       summary: '47都道府県をサイコロで旅して名産品を集めるすごろく。目的地・イベントマス・カード・兵隊バトル付き。' },

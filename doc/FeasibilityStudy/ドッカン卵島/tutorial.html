@@ -1,0 +1,736 @@
+<!doctype html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>ドッカン卵島 | 遊び方チュートリアル</title>
+<link rel="stylesheet" href="./guide.css">
+<script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/controls/OrbitControls.js"></script>
+<script src="./guide.js"></script>
+</head>
+<body>
+<script>
+(function () {
+  var C = GameGuide.colors;
+  var T = THREE;
+  var BG = '#000000aa';
+
+  // ---------- 数字は js/core/config.js と同じ ----------
+  var SPEED = 3.6, FUSE = 2.2, FIRE = 0.5;
+  var ME = '#ff5a4e', BLUE = '#3fa7ff', GREEN = '#57c25a', PURPLE = '#9b6be0', ORANGE = '#ff9424', WHITE = '#e8f0ff';
+  var GRASS = { floor: '#8fd16a', wall: '#6f7f8f', box: '#c98a4b' };
+  var DINO = { dosu: ['ドスドス', '#c9784a'], biri: ['ビリドン', '#f2e04a'], paku: ['パクリン', '#b78be8'] };
+
+  // ---------- 舞台は全部まん中に重ねて置き、ステップごとに1つだけ見せる（show） ----------
+  // 盤のマス (x, y) → 3D。w×h マスの盤のまん中が原点
+  function cell(w, h) { return function (x, y, up) { return [x - (w - 1) / 2, up || 0, y - (h - 1) / 2]; }; }
+  function isWall(w, h, x, y) { return x === 0 || y === 0 || x === w - 1 || y === h - 1 || (x % 2 === 0 && y % 2 === 0); }
+
+  // 盤を作る。boxes は箱を置くマス [[x, y], ...]
+  function board(g, id, w, h, boxes, col) {
+    col = col || GRASS;
+    var c = cell(w, h);
+    g.group(id, {});
+    g.box({ parent: id, size: [w, 0.1, h], pos: [0, -0.03, 0], color: col.floor, edges: false });
+    for (var y = 0; y < h; y++) for (var x = 0; x < w; x++) {
+      if (isWall(w, h, x, y)) g.box({ parent: id, size: [0.96, 0.6, 0.96], pos: c(x, y, 0.3), color: col.wall, edges: false });
+    }
+    boxes.forEach(function (b) {
+      g.box({ id: id + '-b' + b[0] + '-' + b[1], parent: id, size: [0.88, 0.5, 0.88], pos: c(b[0], b[1], 0.25), color: col.box, edgeColor: '#5a3a1a' });
+    });
+    return c;
+  }
+  function tag(g, parent, text, pos, o) {
+    o = o || {};
+    return g.label(text, pos, { id: o.id, parent: parent, size: o.size || 0.4, color: o.color, bg: o.bg || BG });
+  }
+  // キャラ（たまご形）。顔は手前（+z）向き
+  function egg(g, id, parent, color, pos, o) {
+    o = o || {};
+    g.group(id, { parent: parent, pos: pos });
+    var k = o.opacity;
+    var b = g.sphere({ parent: id, radius: 0.34, pos: [0, 0.46, 0], color: color, emissive: color, emissiveIntensity: 0.2, opacity: k });
+    b.scale.y = 1.2;
+    [-0.11, 0.11].forEach(function (x) { g.sphere({ parent: id, radius: 0.055, pos: [x, 0.55, 0.3], color: '#1c1a26', opacity: k }); });
+    if (o.label) tag(g, id, o.label, [0, 1.25, 0], { id: id + '-l', size: o.ls || 0.36, color: o.lc });
+    if (o.dino) ride(g, id, o.dino, id + '-d');
+  }
+  // 足もとの恐竜
+  function ride(g, parent, kind, id) {
+    var col = DINO[kind][1];
+    g.group(id, { parent: parent });
+    var body = g.sphere({ parent: id, radius: 0.42, pos: [0, 0.18, 0.02], color: col, emissive: col, emissiveIntensity: 0.2 });
+    body.scale.y = 0.6;
+    g.sphere({ parent: id, radius: 0.2, pos: [0.42, 0.36, 0.14], color: col, emissive: col, emissiveIntensity: 0.2 });
+    g.sphere({ parent: id, radius: 0.04, pos: [0.48, 0.42, 0.32], color: '#1c1a26' });
+    g.box({ parent: id, size: [0.4, 0.12, 0.16], pos: [-0.46, 0.14, 0], color: col, edges: false });
+  }
+  function bomb(g, id, parent, hanabi) {
+    g.group(id, { parent: parent });
+    var col = hanabi ? '#e0419f' : '#2a2d3d';
+    g.sphere({ parent: id, radius: 0.33, pos: [0, 0.36, 0], color: col, emissive: col, emissiveIntensity: 0.25 });
+    g.sphere({ parent: id, radius: 0.09, pos: [0.16, 0.72, 0], color: '#ffb03a', emissive: '#ff8a00', emissiveIntensity: 0.9 });
+  }
+  function fires(g, id, parent, c, tiles) {
+    g.group(id, { parent: parent });
+    tiles.forEach(function (t) {
+      g.box({ parent: id, size: [0.9, 0.3, 0.9], pos: c(t[0], t[1], 0.16), color: '#ff8a1e', emissive: '#ff6a00', emissiveIntensity: 0.8, edges: false });
+      g.box({ parent: id, size: [0.5, 0.36, 0.5], pos: c(t[0], t[1], 0.18), color: '#ffe27a', emissive: '#ffd23a', emissiveIntensity: 0.9, edges: false });
+    });
+  }
+  function item(g, id, parent, mark, color, pos) {
+    g.group(id, { parent: parent, pos: pos });
+    if (mark === '卵') {
+      var e = g.sphere({ parent: id, radius: 0.3, pos: [0, 0.38, 0], color: '#fff7e0' });
+      e.scale.y = 1.25;
+      [[-0.12, 0.45, 0.24], [0.12, 0.3, 0.26], [0.03, 0.6, 0.2]].forEach(function (p) { g.sphere({ parent: id, radius: 0.06, pos: p, color: '#d1405a' }); });
+      return;
+    }
+    g.box({ parent: id, size: [0.74, 0.14, 0.74], pos: [0, 0.1, 0], color: color, edgeColor: '#ffffff' });
+    g.label(mark, [0, 0.45, 0], { parent: id, size: 0.5, bg: color });
+  }
+  // 点 pts（マス）をたどって歩く。t0 秒に出発
+  function walk(c, pts, tt, t0, speed) {
+    var left = Math.max(0, tt - t0) * (speed || SPEED);
+    for (var i = 1; i < pts.length; i++) {
+      var a = pts[i - 1], b = pts[i], d = Math.abs(a[0] - b[0]) + Math.abs(a[1] - b[1]);
+      if (left < d) return c(a[0] + (b[0] - a[0]) * left / d, a[1] + (b[1] - a[1]) * left / d);
+      left -= d;
+    }
+    var z = pts[pts.length - 1];
+    return c(z[0], z[1]);
+  }
+  function vis(g, id, on) { g.get(id).visible = !!on; }
+  function puff(g, id, t) { var s = 1 + 0.06 * Math.sin(t * 9); g.get(id).scale.set(s, s, s); }
+
+  // ---------- 本物と同じ大きさの盤（15×13） ----------
+  var W = 15, H = 13, M = cell(W, H);
+  var SPAWN = [[1, 1], [13, 11], [13, 1], [1, 11], [7, 6]];
+  var WHO = [ME, BLUE, GREEN, PURPLE, ORANGE];
+  var BIG = [];
+  for (var y = 1; y < H - 1; y++) for (var x = 1; x < W - 1; x++) {
+    if (isWall(W, H, x, y)) continue;
+    if (SPAWN.some(function (s) { return Math.abs(s[0] - x) + Math.abs(s[1] - y) <= 2; })) continue;
+    if ((x * 37 + y * 91 + x * y * 13) % 100 < 72) BIG.push([x, y]);
+  }
+  // うずまきに落ちる順番（js/core/shrink.js の spiral と同じ）
+  var SPIRAL = (function () {
+    var l = 1, t = 1, r = W - 2, b = H - 2, out = [], i;
+    while (l <= r && t <= b) {
+      for (i = l; i <= r; i++) out.push([i, t]);
+      for (i = t + 1; i <= b; i++) out.push([r, i]);
+      if (t < b) for (i = r - 1; i >= l; i--) out.push([i, b]);
+      if (l < r) for (i = b - 1; i > t; i--) out.push([l, i]);
+      l++; t++; r--; b--;
+    }
+    return out.filter(function (p) { return !isWall(W, H, p[0], p[1]); });
+  })();
+
+  // ---------- 表 ----------
+  // [絵の文字, 色, 名前, 効果, 出る確率]（js/core/items.js）
+  var ITEMS = [
+    ['火', '#e8442e', '火', '爆風が1マスのびる（最大8）', 10],
+    ['爆', '#333a55', '爆弾', '一度に置ける数が1個ふえる（最大6）', 10],
+    ['速', '#2f7fe0', 'はやあし', '足が速くなる', 7],
+    ['卵', '#fff7e0', '恐竜の卵', '恐竜に乗れる（STEP 11）', 10],
+    ['盾', '#1fa3a3', 'バリア', '爆風を1回ふせぐ', 5],
+    ['蹴', '#8a5a2b', 'キックぐつ', '爆弾をけれる（STEP 9）', 5],
+    ['拳', '#d1405a', 'パンチグローブ', '爆弾をパンチできる（STEP 9）', 5],
+    ['投', '#2e8b57', 'なげ手ぶくろ', '爆弾を投げられる（STEP 9）', 5],
+    ['★', '#c2338f', '花火の星', 'ゲージがすぐ満タン（STEP 10）', 3],
+    ['時', '#6a4fd0', '時止め時計', 'ほかの全員が1.5秒止まる', 3],
+    ['大', '#ff8a00', 'どでか火', '爆風がいっきに3マスのびる', 2],
+    ['毒', '#5b6b2f', 'ドクロ', 'ハズレ！ 8秒間、足がおそくなる', 4],
+  ];
+  var itemsHtml = '<table><tr><th>絵</th><th>名前</th><th>取ると？</th></tr>' + ITEMS.map(function (i) {
+    return '<tr><td>' + (i[0] === '卵' ? '🥚' : '<b style="background:' + i[1] + ';color:#fff;padding:1px 5px;border-radius:4px">' + i[0] + '</b>') + '</td><td>' + i[2] + '</td><td>' + i[3] + '</td></tr>';
+  }).join('') + '</table>';
+  // [名前, しかけ, 床, かべ, 箱]（js/core/stages.js）
+  var STAGES = [
+    ['はらっぱ島', 'しかけなし', '#8fd16a', '#6f7f8f', '#c98a4b'],
+    ['こおりの洞くつ', 'まん中はすべる', '#cfe6f5', '#5c7fa6', '#9fc4de'],
+    ['ふんか火山', '岩が降ってくる', '#8a6257', '#3f3338', '#b5683f'],
+    ['ワープ神殿', '輪に入ると飛ぶ', '#e5d7a8', '#8c7a55', '#b99a63'],
+    ['ぐるぐる工場', 'ベルトが運ぶ', '#aab2bd', '#4a5263', '#d0a23c'],
+  ];
+
+  // 爆弾を置いて箱をこわすところ（STEP 6・7 で使う）
+  var BM = cell(9, 7);
+  function blastScene(g, tt) {
+    var PUT = 0.5, BOOM = PUT + FUSE;
+    g.get('bm-me').position.copy(new T.Vector3().fromArray(tt < BOOM + 0.9
+      ? walk(BM, [[3, 1], [1, 1], [1, 3]], tt, PUT + 0.1)
+      : walk(BM, [[1, 3], [1, 1], [4, 1]], tt, BOOM + 0.9).map(function (v, i) { return tt > BOOM + 0.9 + 5 / SPEED && i === 0 ? BM(4, 1)[0] : v; })));
+    vis(g, 'bm-bomb', tt >= PUT && tt < BOOM);
+    puff(g, 'bm-bomb', tt);
+    vis(g, 'bm-fire', tt >= BOOM && tt < BOOM + FIRE);
+    vis(g, 'bm-b4-1', tt < BOOM);
+    vis(g, 'bm-item', tt >= BOOM && tt < BOOM + 0.9 + 4.7 / SPEED);
+    vis(g, 'bm-got', tt >= BOOM + 0.9 + 4.7 / SPEED);
+    vis(g, 'bm-stop', tt >= BOOM && tt < BOOM + 1.6);
+  }
+
+  var CFG = {
+    title: 'ドッカン卵島 遊び方',
+    back: '../index.html',
+    subtitle: '爆弾で箱をこわし、卵の恐竜を相棒にして、さいごまで生きのこるアクション。はじめての人向けのチュートリアル',
+    camera: { pos: [0, 14, 10.5], target: [0, 0, 0.4] },
+
+    build: function (g) {
+      var i;
+      // ======================= 大きい盤 =======================
+      board(g, 'big', W, H, []);
+      g.group('big-boxes', { parent: 'big' });
+      BIG.forEach(function (b) { g.box({ parent: 'big-boxes', size: [0.88, 0.5, 0.88], pos: M(b[0], b[1], 0.25), color: GRASS.box, edgeColor: '#5a3a1a' }); });
+      SPAWN.forEach(function (s, k) { egg(g, 'big-p' + k, 'big', WHO[k], M(s[0], s[1]), { label: k ? 'CPU' : 'あなた', ls: k ? 0.42 : 0.5, lc: k ? '#ffffff' : C.gold }); });
+      // STEP1
+      g.group('w1', { parent: 'big' });
+      tag(g, 'w1', 'さいごの1人になったら勝ち！', [0, 1.4, -7.3], { size: 0.7, color: C.gold });
+      // STEP4
+      g.group('w4', { parent: 'big' });
+      tag(g, 'w4', 'ステージの名前　［やめる］', [0, 0.6, -7.6], { size: 0.6 });
+      tag(g, 'w4', 'そうさ\n恐竜の能力\nアイテム\n（説明）', [9.6, 0.6, -2.4], { size: 0.55, color: C.gold });
+      tag(g, 'w4', '残り\n114秒', [-9.2, 0.6, 7.6], { size: 0.55, color: '#ffcf80' });
+      SPAWN.forEach(function (s, k) {
+        g.plate({ parent: 'w4', size: [2.9, 2.6], pos: [-6.1 + k * 3.1, 0.03, 8.4], color: '#1d3a52', opacity: 1 });
+        g.box({ parent: 'w4', size: [2.9, 0.1, 0.14], pos: [-6.1 + k * 3.1, 0.1, 7.1], color: WHO[k], edges: false });
+        tag(g, 'w4', (k ? 'CPU' : 'あなた') + '\n★☆☆\n爆弾1 火力2\n恐竜なし\nゲージ 3/8', [-6.1 + k * 3.1, 0.3, 8.5], { size: 0.36 });
+      });
+      // STEP14：サドンデス
+      g.group('fall', { parent: 'big' });
+      SPIRAL.forEach(function (p, k) { g.box({ id: 'fall' + k, parent: 'fall', size: [0.96, 0.62, 0.96], pos: M(p[0], p[1], 0.31), color: '#566474', edgeColor: '#ffffff' }); });
+      for (i = 0; i < 3; i++) g.box({ id: 'mark' + i, parent: 'fall', size: [0.85, 0.08, 0.85], pos: [0, 0.06, 0], color: '#ff3b30', emissive: '#ff3b30', emissiveIntensity: 0.7, edges: false });
+      tag(g, 'fall', 'サドンデス！ 復活なし', [0, 1.4, -7.3], { size: 0.7, color: '#ff8a80' });
+
+      // ======================= 始め方 =======================
+      g.group('go', {});
+      [[-4.2, '#1d6fa5', '公開版（ネットで）', '🌐', 'そたの\nゲーム工房'], [4.2, '#8a6a1c', 'PC のフォルダから', '📁', 'ゲームを\nえらぶ.bat']].forEach(function (a) {
+        g.plate({ parent: 'go', size: [7, 6.4], pos: [a[0], 0.02, 0.4], color: '#231f33', opacity: 0.95 });
+        tag(g, 'go', a[2], [a[0], 4.4, -1.2], { size: 0.5, color: C.gold });
+        g.card({ parent: 'go', pos: [a[0] - 2, 1.5, 0], lying: false, text: a[3], sub: a[4], color: a[1], w: 1.7 });
+        g.arrow([a[0] - 0.9, 1.4, 0], [a[0] + 0.5, 1.4, 0], { parent: 'go', color: C.gold, lift: 0.4, radius: 0.06 });
+        g.box({ parent: 'go', size: [2.5, 1.8, 0.16], pos: [a[0] + 1.9, 1.6, -0.1], color: '#333344' });
+        g.box({ parent: 'go', size: [2.2, 1.5, 0.05], pos: [a[0] + 1.9, 1.6, 0.02], color: '#16324a', emissive: '#16324a', emissiveIntensity: 0.6, edges: false });
+        g.box({ parent: 'go', size: [1.5, 0.5, 0.08], pos: [a[0] + 1.9, 1.45, 0.1], color: '#ffd166', emissive: '#ffd166', emissiveIntensity: 0.3, edges: false });
+        g.label('ゲーム起動', [a[0] + 1.9, 1.45, 0.3], { parent: 'go', size: 0.3, color: '#3a2a00' });
+        tag(g, 'go', 'ドッカン卵島の\n「ゲーム起動」を押す', [a[0] + 1.6, 0.3, 2.4], { size: 0.34 });
+      });
+
+      // ======================= タイトル画面 =======================
+      g.group('ti', {});
+      g.plate({ parent: 'ti', size: [14, 10.4], pos: [0, 0.02, 0], color: '#16324a', opacity: 1 });
+      tag(g, 'ti', '① キャラをえらぶ（8人・強さは同じ）', [0, 0.3, -4.5], { size: 0.46, color: C.gold });
+      [ME, BLUE, GREEN, '#f5c518', PURPLE, ORANGE, WHITE, '#7d8a99'].forEach(function (col, k) { egg(g, 'ti-h' + k, 'ti', col, [-5.25 + k * 1.5, 0.05, -2.9]); });
+      tag(g, 'ti', '② CPU の強さ', [0, 0.3, -1.5], { size: 0.46, color: C.gold });
+      ['よわい', 'ふつう', 'つよい'].forEach(function (s, k) {
+        g.plate({ parent: 'ti', size: [2, 0.8], pos: [-2.3 + k * 2.3, 0.08, -0.6], color: k === 1 ? '#ffd166' : '#ffffff', opacity: 1 });
+        g.label(s, [-2.3 + k * 2.3, 0.3, -0.6], { parent: 'ti', size: 0.36, color: '#1c1a26' });
+      });
+      g.plate({ parent: 'ti', size: [6, 0.8], pos: [0, 0.08, 0.6], color: '#7ff0c8', opacity: 1 });
+      g.label('ネットワーク対戦（STEP 15）', [0, 0.3, 0.6], { parent: 'ti', size: 0.36, color: '#1c1a26' });
+      tag(g, 'ti', '③ ステージを押すと、すぐ始まる！', [0, 0.3, 1.9], { size: 0.46, color: C.gold });
+      STAGES.forEach(function (s, k) {
+        g.plate({ id: 'ti-s' + k, parent: 'ti', size: [2.5, 1.3], pos: [-5.3 + k * 2.65, 0.08, 3.4], color: s[2], opacity: 1 });
+        tag(g, 'ti', s[0], [-5.3 + k * 2.65, 0.35, 3.4], { size: 0.3 });
+      });
+
+      // ======================= 操作 =======================
+      g.group('ky', {});
+      g.plate({ parent: 'ky', size: [15, 9.5], pos: [0, 0.02, 0.6], color: '#231f33', opacity: 0.95 });
+      [['kU', -4.6, 1.5, '↑'], ['kL', -5.8, 2.7, '←'], ['kD', -4.6, 2.7, '↓'], ['kR', -3.4, 2.7, '→']].forEach(function (k) {
+        g.box({ id: k[0], parent: 'ky', size: [1.05, 0.4, 1.05], pos: [k[1], 0.22, k[2]], color: '#3a3555', edgeColor: '#ffd166', label: k[3], labelSize: 0.5, labelBg: BG, labelOffset: [0, 0.5, 0] });
+      });
+      tag(g, 'ky', '移動（W A S D でもOK）', [-4.6, 0.3, 4.2], { size: 0.38 });
+      [['kSp', 1.6, 1.5, 3.4, 'スペース', '爆弾を置く'], ['kX', 5.4, 1.5, 1.05, 'X', '恐竜の技'], ['kC', 1.0, 3.3, 1.05, 'C', 'パンチ'], ['kV', 4.6, 3.3, 1.05, 'V', '持つ・投げる']].forEach(function (k) {
+        g.box({ id: k[0], parent: 'ky', size: [k[3], 0.4, 1.05], pos: [k[1], 0.22, k[2]], color: '#3a3555', edgeColor: '#ffd166', label: k[4], labelSize: 0.42, labelBg: BG, labelOffset: [0, 0.5, 0] });
+        tag(g, 'ky', k[5], [k[1], 0.3, k[2] + 0.95], { size: 0.34, color: C.gold });
+      });
+      g.plate({ parent: 'ky', size: [9, 3.6], pos: [0, 0.05, -1.7], color: GRASS.floor, opacity: 1 });
+      egg(g, 'ky-me', 'ky', ME, [-3, 0.05, -2.6]);
+      bomb(g, 'ky-bomb', 'ky');
+
+      // ======================= 爆弾と箱 =======================
+      board(g, 'bm', 9, 7, [[4, 1], [5, 1], [6, 1], [7, 2], [3, 5], [5, 3], [6, 3], [7, 4], [2, 5], [5, 5], [6, 5], [1, 5]]);
+      egg(g, 'bm-me', 'bm', ME, BM(3, 1), { label: 'あなた' });
+      bomb(g, 'bm-bomb', 'bm');
+      g.setPos('bm-bomb', BM(3, 1));
+      fires(g, 'bm-fire', 'bm', BM, [[3, 1], [2, 1], [1, 1], [3, 2], [3, 3]]);
+      item(g, 'bm-item', 'bm', '火', '#e8442e', BM(4, 1));
+      tag(g, 'bm', '箱が爆風を止める', BM(5, 0, 1.1), { id: 'bm-stop', size: 0.36, color: C.gold });
+      tag(g, 'bm', '火力 2 → 3！', BM(5, 0, 1.3), { id: 'bm-got', size: 0.42, color: C.gold });
+      g.group('w6', { parent: 'bm' });
+      tag(g, 'w6', '爆風は十字に2マスずつ（はじめ）', BM(4, 7, 0.4), { size: 0.4 });
+      g.group('w7', { parent: 'bm' });
+      tag(g, 'w7', '箱の中から、ときどきアイテム', BM(4, 7, 0.4), { size: 0.4 });
+
+      // ======================= アイテム =======================
+      g.group('it', {});
+      g.plate({ parent: 'it', size: [14, 9.6], pos: [0, 0.02, 0.2], color: '#231f33', opacity: 0.95 });
+      ITEMS.forEach(function (a, k) {
+        var px = -5.1 + (k % 4) * 3.4, pz = -3 + Math.floor(k / 4) * 3;
+        item(g, 'it' + k, 'it', a[0], a[1], [px, 0.05, pz]);
+        g.get('it' + k).scale.set(1.35, 1.35, 1.35);
+        tag(g, 'it', a[2], [px, 0.2, pz + 1.15], { size: 0.36 });
+      });
+
+      // ======================= けり・パンチ・投げ =======================
+      g.group('tr', {});
+      [['蹴', '#8a5a2b', 'キック：ぶつかるまで すべる'], ['拳', '#d1405a', 'パンチ：2マス先へ（C）'], ['投', '#2e8b57', '投げ：持ち上げて、ポイ（V を2回）']].forEach(function (a, k) {
+        var z = -3.2 + k * 3.2;
+        g.box({ parent: 'tr', size: [11, 0.1, 1], pos: [0, -0.02, z], color: GRASS.floor, edges: false });
+        [-5.5, 5.5].forEach(function (x) { g.box({ parent: 'tr', size: [0.96, 0.6, 0.96], pos: [x + (x > 0 ? 0.5 : -0.5), 0.3, z], color: GRASS.wall, edges: false }); });
+        tag(g, 'tr', a[2], [0.4, 0.5, z - 1.15], { size: 0.42, color: C.gold });
+        item(g, 'tr-i' + k, 'tr', a[0], a[1], [-7.4, 0.02, z]);
+        egg(g, 'tr-p' + k, 'tr', ME, [-4, 0, z]);
+        bomb(g, 'tr-b' + k, 'tr');
+      });
+      [[4, 0], [0, 1], [-1, 2], [0, 2]].forEach(function (b) { g.box({ parent: 'tr', size: [0.88, 0.5, 0.88], pos: [b[0], 0.25, -3.2 + b[1] * 3.2], color: GRASS.box, edgeColor: '#5a3a1a' }); });
+
+      // ======================= 花火爆弾 =======================
+      var HN = [];
+      for (var hy = 1; hy <= 5; hy++) for (var hx = 2; hx <= 6; hx++) if (!isWall(9, 7, hx, hy)) HN.push([hx, hy]);
+      var HB = HN.filter(function (p) { return p[1] !== 3; });
+      board(g, 'hn', 9, 7, HB);
+      egg(g, 'hn-me', 'hn', ME, BM(4, 3));
+      bomb(g, 'hn-bomb', 'hn', true);
+      g.setPos('hn-bomb', BM(4, 3));
+      fires(g, 'hn-fire', 'hn', BM, HN);
+      for (i = 0; i < 8; i++) g.box({ id: 'hn-g' + i, parent: 'hn', size: [0.8, 0.25, 0.5], pos: [-3.15 + i * 0.9, 0.2, -4.6], color: '#3a3555' });
+      tag(g, 'hn', 'ゲージ 8 で満タン', [0, 0.9, -5.5], { size: 0.46 });
+      tag(g, 'hn', '花火爆弾OK!', [0, 0.9, 4.4], { id: 'hn-ok', size: 0.5, color: '#ff9ad4' });
+      tag(g, 'hn', '5×5マスが、いっきに燃える！', [0, 0.9, 4.4], { id: 'hn-boom', size: 0.5, color: C.gold });
+
+      // ======================= 恐竜 =======================
+      g.group('dn', {});
+      ['dosu', 'biri', 'paku'].forEach(function (k, n) {
+        var z = -3.2 + n * 3.2;
+        g.box({ parent: 'dn', size: [9, 0.1, 1.2], pos: [1, -0.02, z], color: GRASS.floor, edges: false });
+        egg(g, 'dn-p' + n, 'dn', ME, [-2, 0, z], { dino: k });
+        g.get('dn-p' + n).scale.set(1.25, 1.25, 1.25);
+        tag(g, 'dn', DINO[k][0], [-5.4, 0.6, z], { size: 0.56, color: DINO[k][1] });
+      });
+      g.box({ id: 'dn-box', parent: 'dn', size: [0.88, 0.5, 0.88], pos: [-0.6, 0.25, -3.2], color: GRASS.box, edgeColor: '#5a3a1a' });
+      item(g, 'dn-it', 'dn', '爆', '#333a55', [-0.6, 0.02, -3.2]);
+      tag(g, 'dn', 'となりの箱をこわす', [2.4, 0.5, -3.2], { size: 0.4 });
+      for (i = 0; i < 3; i++) g.sphere({ id: 'dn-z' + i, parent: 'dn', radius: 0.2, pos: [-0.7 + i, 0.4, 0], color: '#fff27a', emissive: '#ffe23a', emissiveIntensity: 1 });
+      egg(g, 'dn-en', 'dn', GREEN, [1.3, 0, 0]);
+      tag(g, 'dn', 'うごけない！', [1.3, 1.5, 0], { id: 'dn-stun', size: 0.4, color: '#ffe23a' });
+      tag(g, 'dn', '3マス先まで電気', [4, 0.5, 0], { size: 0.4 });
+      bomb(g, 'dn-bomb', 'dn');
+      g.setPos('dn-bomb', [-0.6, 0, 3.2]);
+      tag(g, 'dn', '目の前の爆弾を、パクッ', [2.4, 0.5, 3.2], { size: 0.4 });
+
+      // ======================= ステージ =======================
+      g.group('sg', {});
+      var SP = [[-5.6, -2.9], [0, -2.9], [5.6, -2.9], [-2.9, 3.2], [2.9, 3.2]];
+      STAGES.forEach(function (s, k) {
+        var p = SP[k];
+        g.group('sg' + k, { parent: 'sg', pos: [p[0], 0, p[1]] });
+        g.box({ parent: 'sg' + k, size: [5, 0.1, 4], pos: [0, -0.02, 0], color: s[2], edges: false });
+        [-2, 2].forEach(function (x) { [-1.5, 1.5].forEach(function (z) { g.box({ parent: 'sg' + k, size: [0.9, 0.5, 0.9], pos: [x, 0.25, z], color: x * z > 0 ? s[3] : s[4], edges: false }); }); });
+        tag(g, 'sg' + k, s[0], [0, 0.5, -2.5], { size: 0.5, color: C.gold });
+        tag(g, 'sg' + k, s[1], [0, 0.4, 2.35], { size: 0.38 });
+        egg(g, 'sg-e' + k, 'sg' + k, ME, [0, 0, 0]);
+      });
+      g.box({ parent: 'sg1', size: [3, 0.04, 2], pos: [0, 0.05, 0], color: '#f4fcff', emissive: '#bfe8ff', emissiveIntensity: 0.3, edges: false });
+      g.box({ id: 'sg-x', parent: 'sg2', size: [0.9, 0.05, 0.9], pos: [1, 0.06, 0], color: '#ff3b30', emissive: '#ff3b30', emissiveIntensity: 0.6, edges: false });
+      g.sphere({ id: 'sg-rock', parent: 'sg2', radius: 0.34, color: '#ff7a2e', emissive: '#ff4a00', emissiveIntensity: 0.7, pos: [1, 3, 0] });
+      [-1.3, 1.3].forEach(function (x) {
+        var m = new T.Mesh(new T.TorusGeometry(0.42, 0.08, 10, 36), new T.MeshStandardMaterial({ color: '#3fa7ff', emissive: '#3fa7ff', emissiveIntensity: 0.6 }));
+        m.rotation.x = Math.PI / 2; m.position.set(x, 0.1, 0);
+        g.add('sg-w' + (x > 0 ? 1 : 0), m, 'sg3');
+      });
+      g.box({ parent: 'sg4', size: [5, 0.05, 1], pos: [0, 0.05, 0], color: '#3d4353', edges: false });
+      for (i = 0; i < 5; i++) g.label('▶', [-2 + i, 0.15, 0], { parent: 'sg4', size: 0.45, color: '#ffd166' });
+      bomb(g, 'sg-b', 'sg4');
+
+      // ======================= おばけ =======================
+      board(g, 'gh', 9, 7, [[1, 5], [2, 5], [7, 5], [7, 1], [1, 3], [6, 5], [7, 4]]);
+      egg(g, 'gh-me', 'gh', ME, BM(3, 1), { label: 'あなた' });
+      egg(g, 'gh-o', 'gh', '#ffb3ad', BM(3, 0, 0.5), { opacity: 0.6, label: 'おばけ', lc: '#ffb3ad' });
+      egg(g, 'gh-en', 'gh', GREEN, BM(5, 3), { label: 'CPU' });
+      bomb(g, 'gh-b0', 'gh'); g.setPos('gh-b0', BM(3, 1));
+      fires(g, 'gh-f0', 'gh', BM, [[3, 1], [2, 1], [1, 1], [4, 1], [5, 1], [3, 2], [3, 3]]);
+      bomb(g, 'gh-b', 'gh');
+      fires(g, 'gh-f', 'gh', BM, [[4, 3], [3, 3], [2, 3], [5, 3], [6, 3]]);
+      var ring = new T.Mesh(new T.RingGeometry(0.26, 0.4, 40), new T.MeshBasicMaterial({ color: '#ffffff', side: T.DoubleSide, transparent: true }));
+      ring.rotation.x = -Math.PI / 2;
+      g.add('gh-t', ring, 'gh');
+      tag(g, 'gh', '◎ に爆弾が落ちる', BM(4, 7, 0.4), { id: 'gh-l1', size: 0.42 });
+      tag(g, 'gh', '相手をたおして復活！（5秒間むてき）', BM(4, 7, 0.4), { id: 'gh-l2', size: 0.42, color: C.gold });
+
+      // ======================= ネットワーク対戦 =======================
+      g.group('nw', {});
+      g.plate({ parent: 'nw', size: [15, 10], pos: [0, 0.02, 0], color: '#231f33', opacity: 0.95 });
+      g.box({ id: 'nw-s', parent: 'nw', size: [2.4, 1.2, 1.6], pos: [0, 0.6, 0], color: '#2f6f9f' });
+      tag(g, 'nw', 'サーバー\n部屋 4821', [0, 2.2, 0], { size: 0.5, color: C.gold });
+      [[-5, -2.6, ME, '部屋を作る人'], [5, -2.6, BLUE, '入る人'], [-5, 2.6, GREEN, '入る人'], [5, 2.6, PURPLE, '入る人']].forEach(function (p, k) {
+        g.box({ parent: 'nw', size: [2, 1.3, 0.14], pos: [p[0], 1, p[1]], color: '#333344' });
+        g.box({ parent: 'nw', size: [1.7, 1, 0.05], pos: [p[0], 1, p[1] + 0.1], color: GRASS.floor, emissive: GRASS.floor, emissiveIntensity: 0.3, edges: false });
+        egg(g, 'nw-e' + k, 'nw', p[2], [p[0] + (p[0] < 0 ? -1.7 : 1.7), 0, p[1] + 0.3]);
+        tag(g, 'nw', p[3], [p[0], 0.3, p[1] + 1.1], { size: 0.38, color: k ? '#ffffff' : C.gold });
+        var s = p[0] < 0 ? 1 : -1;
+        g.flow([p[0] + s * 1.1, 0.9, p[1]], [-s * 1.2, 0.7, p[1] * 0.2], { id: 'nw-f' + k, parent: 'nw', color: C.data, lift: 0.8, count: 4 });
+      });
+      egg(g, 'nw-cpu', 'nw', ORANGE, [0, 0, 3.2]);
+      tag(g, 'nw', '足りない分は CPU', [0, 0.3, 4.3], { size: 0.4 });
+
+      // ======================= CPU の性格と優勝 =======================
+      g.group('cp', {});
+      g.plate({ parent: 'cp', size: [14.5, 8.6], pos: [0, 0.02, 0.2], color: '#231f33', opacity: 0.95 });
+      [[BLUE, 'せめるタイプ', '相手をねらう'], [GREEN, '集めるタイプ', 'アイテム好き'], [PURPLE, 'こわすタイプ', '箱をどんどん'], [WHITE, 'きまぐれタイプ', 'あちこち歩く']].forEach(function (a, k) {
+        var x = -5.1 + k * 3.4;
+        egg(g, 'cp-e' + k, 'cp', a[0], [x, 0.05, -2.4]);
+        g.get('cp-e' + k).scale.set(1.5, 1.5, 1.5);
+        tag(g, 'cp', a[1], [x, 0.3, -1.2], { size: 0.4, color: C.gold });
+        tag(g, 'cp', a[2], [x, 0.3, -0.5], { size: 0.32 });
+      });
+      for (i = 0; i < 3; i++) {
+        var st = new T.Mesh(new T.CylinderGeometry(0.62, 0.62, 0.2, 5), new T.MeshStandardMaterial({ color: '#ffd166', emissive: '#ffb020', emissiveIntensity: 0.4 }));
+        st.position.set(-1.8 + i * 1.8, 0.2, 2);
+        g.add('cp-s' + i, st, 'cp');
+        tag(g, 'cp', (i + 1) + '勝', [-1.8 + i * 1.8, 0.8, 2], { size: 0.4 });
+      }
+      tag(g, 'cp', '先に3勝で優勝！', [0, 0.5, 3.6], { id: 'cp-w', size: 0.6, color: C.gold });
+    },
+
+    steps: [
+      {
+        title: 'ドッカン卵島へようこそ！',
+        html:
+          '<p>爆弾で箱をこわして、恐竜を見つけて、<b>さいごの1人</b>になるまで生きのこるゲームだよ。</p>' +
+          '<ul><li>1試合は <b>5人</b>。あなたは四すみのどこかから始まる（毎回ランダム）。真ん中はいつも CPU</li>' +
+          '<li>爆風に当たると、やられちゃう。<b>自分の爆弾でも</b> やられるから注意！</li>' +
+          '<li>最後の1人になったら、その試合は勝ち。<b>先に3回勝った人が優勝</b></li>' +
+          '<li>ひとりで CPU 4人と戦うのも、<b>ネットワーク対戦</b> もできる</li></ul>' +
+          '<div class="gg-note">このページは、ドラッグで回転・ホイールで拡大縮小できるよ。←→キーでもステップを進められる。</div>',
+        camera: { pos: [0, 15, 11], target: [0, 0, 0.2] },
+        show: ['big', 'w1'],
+        update: function (g, t) { SPAWN.forEach(function (s, k) { g.get('big-p' + k).position.y = Math.abs(Math.sin(t * 3 + k)) * 0.25; }); },
+      },
+      {
+        title: 'ゲームの始め方',
+        html:
+          '<p><b>公開版で遊ぶ</b>（なにも入れなくてOK）</p>' +
+          '<ol><li><a href="https://fs-games.onrender.com/" target="_blank" rel="noopener">そたのゲーム工房</a> を開く</li>' +
+          '<li>「ドッカン卵島」の <b>ゲーム起動</b> を押す</li></ol>' +
+          '<p><b>PC のフォルダから遊ぶ</b></p>' +
+          '<ol><li>ゲームのフォルダの1つ上にある <b>ゲームをえらぶ.bat</b> をダブルクリック</li>' +
+          '<li>トップページが開いたら、「ドッカン卵島」の <b>ゲーム起動</b> を押す</li></ol>' +
+          '<ul><li>公開版は、しばらくだれも遊んでいないと眠っている。最初だけ <b>1分くらい</b> かかることがあるよ</li>' +
+          '<li>PC 版は、いっしょに開く <b>黒い画面を閉じない</b> でね（閉じるとゲームも止まる）</li></ul>' +
+          '<div class="gg-note">操作はキーボードだけ。キーボードのある PC で遊んでね。フォルダの中の index.html をダブルクリックしても動かないよ。</div>',
+        camera: { pos: [0, 6.2, 16], target: [0, 1.6, 0] },
+        show: ['go'],
+      },
+      {
+        title: 'タイトル画面：キャラ・強さ・ステージ',
+        html:
+          '<ol><li><b>キャラ</b> をえらぶ。8人いて、ちがうのは <b>見た目だけ</b>。強さは全員同じだよ</li>' +
+          '<li><b>CPU の強さ</b> をえらぶ（よわい・ふつう・つよい）</li>' +
+          '<li><b>ステージ</b> を押すと、すぐに試合が始まる！</li></ol>' +
+          '<ul><li>ほかの人と遊ぶときは <b>ネットワーク対戦</b> を押す（STEP 15）</li>' +
+          '<li>画面の下のほうに、遊び方のまとめもあるよ</li></ul>' +
+          '<div class="gg-note">はじめは、CPU を「よわい」、ステージを「はらっぱ島」にするのがおすすめ。</div>',
+        camera: { pos: [0, 14.5, 8.7], target: [0, 0, 0] },
+        show: ['ti'],
+        update: function (g, t) { var k = Math.floor(t / 0.8) % 5; g.get('ti-s' + k).position.y = 0.08 + 0.25 * Math.sin((t / 0.8 % 1) * Math.PI); },
+      },
+      {
+        title: '試合の画面の見方',
+        html:
+          '<table><tr><th>場所</th><th>なにが出る？</th></tr>' +
+          '<tr><td>上</td><td>ステージの名前としかけ、<b>やめる</b> ボタン</td></tr>' +
+          '<tr><td>右</td><td>操作・恐竜の能力・アイテムの説明。今乗っている恐竜が明るくなる</td></tr>' +
+          '<tr><td>左下</td><td><b>残り時間</b>（120秒から減っていく）</td></tr>' +
+          '<tr><td>下</td><td>5人のようす</td></tr></table>' +
+          '<p><b>5人のようす</b>の見方：</p>' +
+          '<ul><li><b>★</b>：勝った回数（3つで優勝）</li>' +
+          '<li><b>爆弾</b>：一度に置ける数　<b>火力</b>：爆風の長さ</li>' +
+          '<li>持っているアイテム（バリア・キック・パンチ・投げ）</li>' +
+          '<li>乗っている <b>恐竜</b>。「あと○秒」は、技がまた使えるまでの時間</li>' +
+          '<li><b>ゲージ</b>：8で「花火爆弾OK!」（STEP 10）</li></ul>',
+        camera: { pos: [0, 21.5, 15], target: [0, 0, 1.6] },
+        show: ['big', 'w4'],
+      },
+      {
+        title: '操作方法',
+        html:
+          '<table><tr><th>キー</th><th>すること</th></tr>' +
+          '<tr><td><b>矢印キー</b> か <b>W A S D</b></td><td>移動（上下左右）</td></tr>' +
+          '<tr><td><b>スペース</b> か <b>Z</b></td><td>足もとに爆弾を置く</td></tr>' +
+          '<tr><td><b>X</b> か <b>Shift</b></td><td>恐竜の技。自分がけった爆弾がすべっている間は、それを止める</td></tr>' +
+          '<tr><td><b>C</b></td><td>パンチ（「拳」のアイテムを取ったら）</td></tr>' +
+          '<tr><td><b>V</b></td><td>爆弾を持ち上げる／投げる（「投」のアイテムを取ったら）</td></tr></table>' +
+          '<div class="gg-note">爆弾のマスは通れないよ。ただし、<b>置いた本人は足もとの爆弾からはなれられる</b>。置いたらすぐ、にげよう！</div>',
+        camera: { pos: [0, 13.5, 9.8], target: [0, 0, 0.7] },
+        show: ['ky'],
+        update: function (g, t) {
+          var tt = t % 6.4, seg = Math.floor(tt / 1.2), k = g.linear(tt - seg * 1.2, 0, 0.95);
+          var p = [[-3, -2.6], [3, -2.6], [3, -0.9], [-3, -0.9], [-3, -2.6]];
+          var key = ['kR', 'kD', 'kL', 'kU'];
+          key.concat(['kSp']).forEach(function (id, n) {
+            var on = n === 4 ? tt > 4.9 && tt < 5.4 : n === seg;
+            g.setColor(id, on ? '#c9a227' : '#3a3555');
+            g.get(id).position.y = on ? 0.12 : 0.22;
+          });
+          var a = p[Math.min(seg, 4)], b = p[Math.min(seg + 1, 4)];
+          g.setPos('ky-me', [a[0] + (b[0] - a[0]) * k, 0.05, a[1] + (b[1] - a[1]) * k]);
+          vis(g, 'ky-bomb', tt > 5);
+          g.setPos('ky-bomb', [-3, 0.05, -2.3]);
+        },
+      },
+      {
+        title: '爆弾を置いて、にげる',
+        html:
+          '<p>爆弾は、置いてから <b>2.2秒</b> で爆発。爆風は <b>十字</b> にのびるよ。</p>' +
+          '<ul><li>はじめは、上下左右に <b>2マスずつ</b>。爆弾は <b>1個ずつ</b> しか置けない</li>' +
+          '<li>かべでは止まる。<b>箱に当たると、箱をこわして止まる</b></li>' +
+          '<li>にげるときは <b>角を曲がる</b> のがコツ。まっすぐにげると、爆風が追いつくよ</li>' +
+          '<li>爆風がほかの爆弾に当たると、<b>つづけて爆発</b>（誘爆）</li></ul>' +
+          '<div class="gg-note">燃えている火の上に爆弾を置くと、すぐ爆発するよ（次に火の上へ置けるのは1秒後）。</div>',
+        camera: { pos: [0, 8.5, 7], target: [0, 0, 0.2] },
+        show: ['bm', 'w6'],
+        update: function (g, t) { blastScene(g, t % 3.9); vis(g, 'bm-got', false); },
+      },
+      {
+        title: '箱をこわして、アイテムを取る',
+        html:
+          '<p>箱をこわすと、中から <b>アイテム</b> や <b>恐竜の卵</b> が出ることがあるよ（10回に7回くらい）。上を歩けば取れる。</p>' +
+          '<ul><li>箱がこわれた場所の火は、<b>入っても平気</b>。すぐ取りに行ける</li>' +
+          '<li>ただし、十字の爆風のほうは危ない。消えるまで <b>0.5秒</b> 待ってね</li>' +
+          '<li>出てきたアイテムに次の爆風が当たると、<b>燃えて消える</b></li></ul>' +
+          '<p>まずは箱をどんどんこわして、強くなるのが勝ちへの近道！</p>',
+        camera: { pos: [0, 8.5, 7], target: [0, 0, 0.2] },
+        show: ['bm', 'w7'],
+        update: function (g, t) { blastScene(g, t % 6.6); },
+      },
+      {
+        title: 'アイテムは12種類',
+        html: itemsHtml +
+          '<p>いちばん出やすいのは、火・爆弾・恐竜の卵（それぞれ10%）。</p>' +
+          '<div class="gg-note">やられると、持っていたアイテムはステージのあちこちに散らばって、強さは最初にもどるよ（バリアと恐竜は散らばらない）。</div>',
+        camera: { pos: [0, 11.5, 7.5], target: [0, 0, 0.3] },
+        show: ['it'],
+        update: function (g, t) { var k = Math.floor(t / 0.7) % 12; g.get('it' + k).position.y = 0.05 + 0.5 * Math.sin((t / 0.7 % 1) * Math.PI); },
+      },
+      {
+        title: '爆弾を、ける・なぐる・投げる',
+        html:
+          '<table><tr><th>アイテム</th><th>やり方</th><th>どうなる？</th></tr>' +
+          '<tr><td>蹴 キックぐつ</td><td>爆弾のほうへ歩く</td><td>何かにぶつかるまですべる。<b>X</b> で止められる</td></tr>' +
+          '<tr><td>拳 パンチグローブ</td><td>爆弾の前で <b>C</b></td><td>2マス先へ飛んでいく</td></tr>' +
+          '<tr><td>投 なげ手ぶくろ</td><td><b>V</b> で持ち上げて、もう一度 <b>V</b></td><td>向いているほうへ投げる</td></tr></table>' +
+          '<ul><li>パンチと投げは、じゃまな箱やかべを <b>こえて</b>、次の空いているマスに落ちる</li>' +
+          '<li>持ち上げている間は、<b>爆弾の時間が止まる</b></li>' +
+          '<li>目の前に爆弾が無いときは、足もとの爆弾を持ち上げるよ</li></ul>' +
+          '<div class="gg-note">にげ道をふさがれたときの、おたすけ技にもなるよ！</div>',
+        camera: { pos: [-0.8, 13.5, 10.5], target: [-0.8, 0, 0] },
+        show: ['tr'],
+        update: function (g, t) {
+          var tt = t % 4.5, k;
+          // 1マス = 1。爆弾は -2 のマス
+          k = g.linear(tt, 0.6, 5 / 9);
+          g.setPos('tr-p0', [-4 + Math.min(1, Math.max(0, tt - 0.3) * SPEED), 0, -3.2]);
+          g.setPos('tr-b0', [-2 + 5 * k, 0, -3.2]);
+          // パンチ：2マス先は箱 → こえて次のマスへ
+          g.setPos('tr-p1', [-3 + (tt > 0.8 && tt < 1 ? 0.25 : 0), 0, 0]);
+          g.arcPos('tr-b1', [-2, 0, 0], [1, 0, 0], g.linear(tt, 0.9, 0.35), 1.2);
+          // 投げ：持ち上げて、箱2つをこえる
+          g.setPos('tr-p2', [-2, 0, 3.2]);
+          if (tt < 0.8) g.setPos('tr-b2', [-2, 0, 3.55]);
+          else if (tt < 2) g.setPos('tr-b2', [-2, 0.8, 3.2]);
+          else g.arcPos('tr-b2', [-2, 0.8, 3.2], [1, 0, 3.2], g.linear(tt, 2, 0.35), 0.8);
+        },
+      },
+      {
+        title: 'ゲージをためて、花火爆弾！',
+        html:
+          '<p>箱をこわしたり、アイテムを取ったりすると <b>ゲージ</b> が1ずつたまる。<b>8</b> で満タン！</p>' +
+          '<p>満タンのときに置いた爆弾は、ピンクの <b>花火爆弾</b> になるよ。</p>' +
+          '<ul><li>まわりの <b>5×5マス</b> が、かべ以外ぜんぶ燃える</li>' +
+          '<li>箱もまとめてこわせる（花火爆弾でこわした箱では、ゲージはたまらない）</li>' +
+          '<li>使うとゲージは0にもどる</li>' +
+          '<li>「★」のアイテムを取ると、すぐ満タンになる</li></ul>' +
+          '<div class="gg-note">角を曲がっても、5×5の中にいると当たっちゃう。<b>3マス以上</b> はなれてね！</div>',
+        camera: { pos: [0, 10, 7.5], target: [0, 0, -0.3] },
+        show: ['hn'],
+        update: function (g, t) {
+          var tt = t % 7, n = Math.min(8, Math.floor(tt / 0.2)), PUT = 2, BOOM = PUT + FUSE;
+          for (var i = 0; i < 8; i++) g.setColor('hn-g' + i, i < n && tt < PUT ? '#ff6ab8' : '#3a3555');
+          g.setPos('hn-me', walk(BM, [[4, 3], [7, 3]], tt, PUT + 0.1));
+          vis(g, 'hn-bomb', tt >= PUT && tt < BOOM);
+          puff(g, 'hn-bomb', tt);
+          vis(g, 'hn-fire', tt >= BOOM && tt < BOOM + FIRE);
+          HN_BOXES.forEach(function (id) { vis(g, id, tt < BOOM); });
+          vis(g, 'hn-ok', tt > 1.6 && tt < BOOM);
+          vis(g, 'hn-boom', tt >= BOOM);
+        },
+      },
+      {
+        title: '恐竜を相棒にする',
+        html:
+          '<p>「卵」を取ると、3びきのどれかに <b>すぐ乗れる</b>。<b>X</b> で技を出せるよ。</p>' +
+          '<table><tr><th>恐竜</th><th>技</th><th>次に使えるまで</th></tr>' +
+          '<tr><td>ドスドス</td><td>向いているほうの、となりの箱を1個こわす</td><td>3秒</td></tr>' +
+          '<tr><td>ビリドン</td><td>3マス先まで電気を出す。当たった相手は1秒うごけない</td><td>8秒</td></tr>' +
+          '<tr><td>パクリン</td><td>目の前の爆弾を1個食べる（花火爆弾は食べられない）</td><td>12秒</td></tr></table>' +
+          '<ul><li>乗っているときに爆風に当たると、恐竜がいなくなるかわりに、<b>1回だけ助かる</b></li>' +
+          '<li>そのあと <b>1.5秒</b> は無敵。急いで安全な場所へ！</li>' +
+          '<li>バリアも持っていれば、先にバリアが守ってくれる</li></ul>',
+        camera: { pos: [-0.5, 11, 10.5], target: [-0.5, 0, 0] },
+        show: ['dn'],
+        update: function (g, t) {
+          var tt = t % 4, on = tt > 1;
+          vis(g, 'dn-box', !on); vis(g, 'dn-it', on);
+          for (var i = 0; i < 3; i++) vis(g, 'dn-z' + i, tt > 1 + i * 0.08 && tt < 1.5);
+          vis(g, 'dn-stun', tt > 1.15 && tt < 2.15);
+          g.get('dn-en').position.x = 1.3 + (tt > 1.15 && tt < 2.15 ? Math.sin(t * 50) * 0.04 : 0);
+          var k = g.linear(tt, 1, 0.25), s = Math.max(0.001, 1 - k);
+          g.get('dn-bomb').scale.set(s, s, s);
+          g.get('dn-bomb').position.x = -0.6 - 0.8 * k;
+        },
+      },
+      {
+        title: 'ステージは5つ',
+        html:
+          '<table><tr><th>ステージ</th><th>しかけ</th></tr>' +
+          '<tr><td>はらっぱ島</td><td>しかけなし。まずはここで練習</td></tr>' +
+          '<tr><td>こおりの洞くつ</td><td>まん中は氷。乗ると、何かにぶつかるか、氷がおわるまで <b>すべる</b></td></tr>' +
+          '<tr><td>ふんか火山</td><td>赤い <b>✖</b> が出たら、約1秒後にそこへ <b>燃える岩</b> が落ちてくる</td></tr>' +
+          '<tr><td>ワープ神殿</td><td>同じ色の <b>輪</b> に入ると、もう片方へ飛ぶ（2組ある）</td></tr>' +
+          '<tr><td>ぐるぐる工場</td><td><b>ベルト</b> が、人も爆弾も運ぶ。置いた爆弾が流れてくる！</td></tr></table>' +
+          '<div class="gg-note">ワープの出口に爆弾があると、飛べないよ。ベルトの上でも、キーを押せば自分で歩ける。</div>',
+        camera: { pos: [0, 13.5, 9.5], target: [0, 0, 0.3] },
+        show: ['sg'],
+        update: function (g, t) {
+          var tt = t % 3;
+          g.get('sg-e0').position.x = Math.sin(t * 1.5) * 1.2;
+          g.get('sg-e1').position.x = -1.4 + 2.8 * g.linear(tt, 0.5, 0.8);
+          vis(g, 'sg-x', tt < 1.7);
+          vis(g, 'sg-rock', tt > 0.5 && tt < 1.9);
+          g.get('sg-rock').position.y = 4 - 3.7 * g.linear(tt, 0.5, 1.2);
+          g.get('sg-e2').position.x = -0.9;
+          g.get('sg-e3').position.x = tt < 1.5 ? -2.2 + Math.min(0.9, tt * 0.9) : 1.3 + Math.min(0.9, (tt - 1.5) * 0.9);
+          g.get('sg-e4').position.x = -2 + (t * 1.2) % 4;
+          g.get('sg-b').position.x = -2 + Math.floor((t + 1.5) / 0.45) % 5;
+        },
+      },
+      {
+        title: 'やられても、おばけで逆転！',
+        html:
+          '<p>爆風に当たると <b>おばけ</b> になって、盤の <b>外側</b> を動けるようになる。まだ終わりじゃないよ！</p>' +
+          '<ul><li><b>矢印キー</b> で外側を動く。<b>◎</b> が爆弾の落ちる場所（3マス先。ふさがっていたら、近くの空きマス）</li>' +
+          '<li><b>スペース</b> で爆弾を投げる。<b>1.5秒</b> で爆発。持てるのは1個で、爆発のあと1秒休むとまた投げられる</li>' +
+          '<li>その爆弾で相手をたおすと、<b>相手がいた場所で復活</b>！ 5秒間は無敵</li>' +
+          '<li>復活できるのは、<b>残り1分になるまで</b></li></ul>' +
+          '<div class="gg-note">下の表示の「爆弾OK」が、投げられる合図。生きている人が1人になったら、おばけがいても試合は終わり。</div>',
+        camera: { pos: [0, 8.8, 7.2], target: [0, 0, 0.2] },
+        show: ['gh'],
+        update: function (g, t) {
+          var tt = t % 8.5, DIE = 1, THROW = 3, BOOM = THROW + 1.5;
+          var ghost = tt >= DIE && tt < BOOM, back = tt >= BOOM;
+          vis(g, 'gh-b0', tt < DIE);
+          vis(g, 'gh-f0', tt >= DIE && tt < DIE + FIRE);
+          vis(g, 'gh-me', tt < DIE || (back && (tt > BOOM + 5 || Math.floor(tt * 8) % 2 === 0)));
+          g.setPos('gh-me', back ? BM(5, 3) : BM(3, 1));
+          vis(g, 'gh-o', ghost);
+          var x = 3 + g.linear(tt, 1.9, 0.4);
+          g.setPos('gh-o', BM(x, 0, 0.5 + 0.1 * Math.sin(t * 4)));
+          vis(g, 'gh-t', ghost && tt < THROW);
+          g.setPos('gh-t', BM(x > 3.5 ? 4 : 3, 3, 0.08));
+          vis(g, 'gh-b', tt >= THROW && tt < BOOM);
+          g.arcPos('gh-b', BM(4, 0, 0.6), BM(4, 3), g.linear(tt, THROW, 0.3), 1);
+          vis(g, 'gh-f', back && tt < BOOM + FIRE);
+          vis(g, 'gh-en', !back);
+          vis(g, 'gh-l1', ghost); vis(g, 'gh-l2', back);
+        },
+      },
+      {
+        title: '残り1分：サドンデス',
+        html:
+          '<p>試合は <b>2分</b>。残り1分になると <b>サドンデス</b> が始まるよ。</p>' +
+          '<ul><li>おばけは消えて、もう <b>復活できない</b></li>' +
+          '<li>3秒後から、上から <b>かべ</b> が落ちてきて、戦う場所がどんどんせまくなる（50秒で全部うまる）</li>' +
+          '<li>落ちる1秒前に、<b>赤い ▼</b> が出る。見えたら、すぐどいて！</li>' +
+          '<li>つぶされたら、<b>バリアや恐竜があってもアウト</b></li></ul>' +
+          '<p>落ち方は試合ごとに変わる：<b>うずまき</b>・<b>上下からはさみうち</b>・<b>左右からはさみうち</b>。</p>' +
+          '<div class="gg-note">ここでは「うずまき」を早送りで見せているよ。同時にやられてだれも残らなかったら、引き分け（だれの勝ちにもならない）。</div>',
+        camera: { pos: [0, 15, 11], target: [0, 0, 0.2] },
+        show: ['big', 'fall'],
+        update: function (g, t) {
+          var n = SPIRAL.length, k = Math.min(n - 8, Math.floor((t % 14) * 9));
+          vis(g, 'big-boxes', false);
+          for (var i = 0; i < n; i++) vis(g, 'fall' + i, i < k);
+          for (i = 0; i < 3; i++) { var p = SPIRAL[Math.min(n - 1, k + i)]; g.setPos('mark' + i, M(p[0], p[1], 0.06)); }
+          for (i = 1; i < 4; i++) vis(g, 'big-p' + i, false);
+          g.setPos('big-p0', M(5, 7)); g.setPos('big-p4', M(8, 5));
+        },
+      },
+      {
+        title: 'ネットワーク対戦（人は4人まで）',
+        html:
+          '<p><b>部屋を作る人</b></p>' +
+          '<ol><li>タイトルの <b>ネットワーク対戦</b> を押す</li><li>ステージをえらんで <b>部屋を作る</b>（4けたの番号がつく）</li><li>みんなが入ったら <b>始める</b></li></ol>' +
+          '<p><b>入る人</b></p>' +
+          '<ol><li>同じように <b>ネットワーク対戦</b> を押す</li><li>「部屋に入る」の一覧から、その番号の部屋を押す</li></ol>' +
+          '<ul><li>足りない分は CPU が入る。CPU の強さは、部屋を作った人がえらんだもの</li>' +
+          '<li>同じキャラをえらんだら、あとから入った人は別のキャラになる</li>' +
+          '<li>始まってからは入れない。途中で抜けた人の席は CPU が引きつぐ</li></ul>' +
+          '<p><b>どこから開く？</b> 公開版なら、離れた人どうしでも遊べる。「ゲームをえらぶ.bat」なら、同じ Wi-Fi の PC が、待合室に出るアドレスをブラウザで開く。</p>' +
+          '<div class="gg-note">公開版では、2人とも同じページを開くだけ。片方が部屋を作ると、もう片方の一覧に出るよ。</div>',
+        camera: { pos: [0, 11.5, 12], target: [0, 0.3, 0.2] },
+        show: ['nw'],
+        update: function (g, t) { for (var k = 0; k < 4; k++) g.get('nw-e' + k).position.y = Math.abs(Math.sin(t * 3 + k)) * 0.2; },
+      },
+      {
+        title: 'CPU の性格と、優勝',
+        html:
+          '<p>CPU には <b>性格</b> が4つあるよ。下の表示の、名前の下に出ている。</p>' +
+          '<ul><li><b>せめるタイプ</b>：相手をねらってくる。近づかれたら注意！</li>' +
+          '<li><b>集めるタイプ</b>：アイテムを集めて、強くなる</li>' +
+          '<li><b>こわすタイプ</b>：箱をどんどんこわす</li>' +
+          '<li><b>きまぐれタイプ</b>：あちこち歩き回る</li></ul>' +
+          '<p>CPU の強さ「よわい」だと、相手をねらって爆弾を置くことはしないよ。</p>' +
+          '<p><b>優勝まで</b></p>' +
+          '<ul><li>試合が終わると結果が出て、<b>4秒</b> たつと自動で次の試合が始まる</li>' +
+          '<li><b>先に3回勝った人が優勝</b>。「新しい大会」を押すと、また1から</li></ul>',
+        camera: { pos: [0, 10, 8], target: [0, 0, 0.2] },
+        show: ['cp'],
+        update: function (g, t) {
+          var n = Math.floor(t % 5);
+          for (var i = 0; i < 3; i++) { g.setColor('cp-s' + i, i < n ? '#ffd166' : '#4a4466'); g.get('cp-s' + i).rotation.y = i < n ? t * 1.5 : 0; }
+          vis(g, 'cp-w', n >= 3);
+          for (i = 0; i < 4; i++) g.get('cp-e' + i).position.y = 0.05 + Math.abs(Math.sin(t * 2.5 + i)) * 0.2;
+        },
+      },
+      {
+        title: 'まとめ',
+        html:
+          '<ol><li><b>そたのゲーム工房</b> か <b>ゲームをえらぶ.bat</b> から「ドッカン卵島」を起動</li>' +
+          '<li>キャラと強さをえらんで、<b>ステージ</b> を押す</li>' +
+          '<li><b>矢印キー</b> で動いて、<b>スペース</b> で爆弾。置いたら <b>角を曲がってにげる</b></li>' +
+          '<li>箱をこわして、<b>火</b>・<b>爆</b>・<b>速</b> で強くなる</li>' +
+          '<li><b>卵</b> を見つけたら恐竜に乗って、<b>X</b> で技</li>' +
+          '<li>ゲージが <b>8</b> たまったら、<b>花火爆弾</b></li>' +
+          '<li>やられても <b>おばけ</b> で逆転をねらう</li>' +
+          '<li>残り1分は、赤い <b>▼</b> からにげる</li>' +
+          '<li>先に <b>3勝</b> で優勝！</li></ol>' +
+          '<p>それじゃあ、ドッカンと楽しんでね！💣🥚</p>',
+        camera: { pos: [0, 15, 11], target: [0, 0, 0.2] },
+        show: ['big', 'w1'],
+        update: function (g, t) { SPAWN.forEach(function (s, k) { g.get('big-p' + k).position.y = Math.abs(Math.sin(t * 3 + k)) * 0.25; }); },
+      },
+    ],
+  };
+  var HN_BOXES = [];
+  for (var by = 1; by <= 5; by++) for (var bx = 2; bx <= 6; bx++) if (by !== 3 && !isWall(9, 7, bx, by)) HN_BOXES.push('hn-b' + bx + '-' + by);
+
+  GameGuide.start(CFG);
+  // guide.js はタイトルに「仕組み図解」と付けるので、このページ用に付け直す
+  document.addEventListener('DOMContentLoaded', function () { document.title = 'ドッカン卵島 | 遊び方チュートリアル'; });
+})();
+</script>
+</body>
+</html>
