@@ -151,7 +151,7 @@
           '<tr><td>MainWindow.xaml</td><td>6つのタブの画面定義</td></tr>' +
           '<tr><td>MainWindow.xaml.cs</td><td>起動・設定の保存/読込・ダークモードとデータ保存先のメニュー(システムメニュー)・共通処理(<code>ListupInto</code>、「N / M 選択中」の表示など)・Common タブ</td></tr>' +
           '<tr><td>.MoveDirectory.cs</td><td>MoveDir タブ(表示階層・移動・削除)</td></tr><tr><td>.RenameDirectory.cs</td><td>RenameDir タブ(番号の自動/手動検索・結合文字のOR検索)</td></tr>' +
-          '<tr><td>.SortFile.cs</td><td>SortFileName タブ</td></tr><tr><td>.MoveFile.cs</td><td>MoveFile タブ</td></tr><tr><td>.PartitionFile.cs</td><td>PartitionFile タブ</td></tr></table>' +
+          '<tr><td>.SortFile.cs</td><td>SortFileName タブ</td></tr><tr><td>.MoveFile.cs</td><td>MoveFile タブ</td></tr><tr><td>.PartitionFile.cs</td><td>PartitionFile タブ(振り分け先の自動検索)</td></tr></table>' +
           '<p>画面側が持つ主な部品: <code>_fio</code>(StcFileInputOutput)、<code>_util</code>(Utils)、<code>_sorter</code>(FileSorter)、<code>_renameDirMemory</code>(履歴)、<code>SaveRestore</code>(設定)、<code>BackgroundWorker</code> ×2(mf/pf)。</p>' +
           '<p>各タブのファイルが、主に使う部品です。</p><ul>' +
           '<li>RenameDir・PartitionFile → <code>Logic</code>(名前の組み立て)、<code>ListViewRow</code>(一覧の行)、<code>WpfControlHelper</code></li>' +
@@ -177,6 +177,8 @@
           '<tr><td>Wpf/WpfSaveRestore.cs</td><td><code>WpfSaveRestore</code>(入力欄の値を登録→保存/復元)</td></tr>' +
           '<tr><td>Wpf/WpfProfile.cs / WpfControlUtils.cs</td><td>設定ファイル一覧・保存ダイアログ / コンボ・リスト操作</td></tr>' +
           '<tr><td>Wpf/WpfPathDropControls.cs</td><td><code>TextBoxEx</code> / <code>ComboBoxEx</code>(パスのドロップ)</td></tr>' +
+          '<tr><td>Wpf/WpfListBoxEx.cs</td><td><code>ListBoxEx</code> / <code>ListViewEx</code>(一覧のドラッグ範囲選択。Shift+クリックの起点もそろえる)</td></tr>' +
+          '<tr><td>Wpf/WpfNumberStep.cs</td><td><code>NumberStep</code>(表示階層・後方・検索長を、↑↓キーとマウスホイールで増減)</td></tr>' +
           '<tr><td>JsonFileStorage.cs / AtomicFile.cs</td><td>JSONの保存/読込 / 一時ファイル経由の安全な書込</td></tr>' +
           '<tr><td>UserDataLocation.cs ほか</td><td>データ保存先(<code>DataFolder.txt</code>)と、変更メニュー(<code>WpfDataFolderMenu</code>)</td></tr>' +
           '<tr><td>Wpf/WpfDarkTheme.cs</td><td><code>WpfDarkTheme</code>(ダークモード。<code>App</code> が <code>Install</code>、<code>MainWindow</code> が <code>AttachSystemMenu</code> でシステムメニューに切り替え項目を足す。設定はこのPCのレジストリに覚え、Essentials の他ツールと共通)</td></tr></table>' +
@@ -193,12 +195,12 @@
         title: 'テスト：画面を開かずに確かめる',
         nodes: ['logic', 'sorter', 'mover', 'history', 'scan'],
         html:
-          '<p>名前の決め方などは<b>画面を知らない部品</b>なので、テストから直接呼べます。<b>137件</b>のテストがあります。</p>' +
+          '<p>名前の決め方などは<b>画面を知らない部品</b>なので、テストから直接呼べます。<b>138件</b>のテストがあります。</p>' +
           '<ul><li>リネームや復元は、<b>一時フォルダに本物のファイル</b>を作って確かめる</li><li>本物の設定やフォルダには触らない</li></ul>',
         detail:
           '<p>画面から切り離した、このアプリだけの規則と部品です(<code>InternalsVisibleTo</code> でテストから呼べる)。</p><table>' +
           '<tr><th>クラス</th><th>責務</th></tr>' +
-          '<tr><td><code>Logic</code></td><td>static。番号のゼロ埋め(<code>ToPaddedNumberString</code>)、末尾番号の付け替え(<code>ReplaceRearNumber</code>)、全角→半角、区切り文字より前の切り出し、<code>GetAddCount</code>、<code>DeleteDuplicate</code>、番号の自動検索(<code>ExtractRearNumberString</code> / <code>ExtractRearNumber</code>)、OR検索(<code>MatchesAnyWord</code>)、表示階層(<code>GetAncestorName</code> / <code>GetNamesAtLevel</code>)、振り分け名(<code>GetPartitionDestName</code>)</td></tr>' +
+          '<tr><td><code>Logic</code></td><td>static。番号のゼロ埋め(<code>ToPaddedNumberString</code>)、末尾番号の付け替え(<code>ReplaceRearNumber</code>)、全角→半角、区切り文字より前の切り出し、<code>GetAddCount</code>、<code>DeleteDuplicate</code>、番号の自動検索(<code>ExtractRearNumberString</code> / <code>ExtractRearNumber</code>)、「変更後」の組み立て(<code>BuildRenameDestName</code>)、OR検索(<code>MatchesAnyWord</code>)、表示階層(<code>GetAncestorName</code> / <code>GetNamesAtLevel</code>)、振り分け名(<code>GetPartitionDestName</code>)</td></tr>' +
           '<tr><td><code>DirectoryScanner</code></td><td>MoveDir 専用。<code>FindFirstFileEx</code> でフォルダを1回だけ読み、階層ごとに並列(最大16)で「直下にファイルがあるフォルダ」を集める。リンクは辿らず、長いパス対応</td></tr>' +
           '<tr><td><code>Utils : StcUtils</code></td><td>重複回避(<code>AvoidFolderNameConflict</code> / <code>AvoidFileNameConflict</code>)、大文字小文字だけ違う改名(<code>RenameDirectory</code>)、一覧の行検索(<code>FindRow</code>)</td></tr>' +
           '<tr><td><code>FileSorter</code></td><td>フォルダ内を <code>000.ext</code>… に連番リネーム(2段階)。<code>Restore</code> で元に戻す</td></tr>' +
@@ -207,7 +209,7 @@
           '<tr><td><code>WorkerParams.cs</code></td><td><code>MoveFileWorkerParam</code> / <code>PartitionWorkerParam</code>。別スレッドへ渡す値のまとまり</td></tr>' +
           '<tr><td><code>WpfControlHelper</code></td><td>選択行の取得・列の一括設定・コンボからの検索</td></tr></table>' +
           '<table><tr><th>テスト(<code>Tests/FileArranger.Tests</code>)</th><th>件数</th></tr>' +
-          '<tr><td><code>LogicTests</code></td><td>39</td></tr><tr><td><code>UtilsTests</code></td><td>24</td></tr><tr><td><code>SaveRestoreTests</code></td><td>18</td></tr><tr><td><code>FileSorterTests</code></td><td>13</td></tr><tr><td><code>WpfControlHelperTests</code></td><td>11</td></tr><tr><td><code>MoveDirectoryTabTests</code></td><td>9</td></tr><tr><td><code>ProcessMemoryTests</code></td><td>6</td></tr><tr><td><code>RenameDirectoryTabTests</code></td><td>6</td></tr></table>',
+          '<tr><td><code>LogicTests</code></td><td>40</td></tr><tr><td><code>UtilsTests</code></td><td>24</td></tr><tr><td><code>SaveRestoreTests</code></td><td>18</td></tr><tr><td><code>FileSorterTests</code></td><td>13</td></tr><tr><td><code>WpfControlHelperTests</code></td><td>11</td></tr><tr><td><code>MoveDirectoryTabTests</code></td><td>11</td></tr><tr><td><code>RenameDirectoryTabTests</code></td><td>8</td></tr><tr><td><code>ProcessMemoryTests</code></td><td>6</td></tr><tr><td><code>ListBoxDragSelectTests</code></td><td>6</td></tr><tr><td><code>PartitionFileTabTests</code></td><td>1</td></tr></table>',
       },
       {
         title: 'ファイル一覧とビルド',

@@ -303,7 +303,8 @@
     '<li>無ければ<b>リファレンス候補(コンボ)</b>から検索(<code>TryGetPartitionNameFromComboBox</code>)</li>' +
     '<li>それも無く「フォルダを新規作成」がONなら、ファイル名から新しい名前(<code>CreatePartitionName</code>)</li></ol>' +
     '<p>番号は <code>Logic.GetAddCount</code>(選択中で同じ名前の数)と <code>Logic.ReplaceRearNumber</code> で足されます。元の数字は、ふつう(自動)は <code>Logic.ExtractRearNumber</code>(フォルダ名のうしろの数字のかたまり)、「番号を手動検索」ON なら <code>GetNumberFromRear</code>(後方・検索長の指定どおり)で取ります。例: 作品A の2件が選ばれていると、<code>作品A_01</code> → <code>作品A_03</code>。</p>' +
-    '<p>「フォルダ名を変更しない」が ON で、既存のフォルダが見つかったときは、<code>Logic.GetPartitionDestName</code> が番号を足さずに、そのフォルダ名のまま行き先にします(新しく作るフォルダは、これに関係なく番号付きの名前)。</p>'));
+    '<p>「フォルダ名を変更しない」が ON で、既存のフォルダが見つかったときは、<code>Logic.GetPartitionDestName</code> が番号を足さずに、そのフォルダ名のまま行き先にします(新しく作るフォルダは、これに関係なく番号付きの名前)。</p>' +
+    '<p>「フォルダ格納先」のプルダウンには、候補を読み込んだとき(リストアップ・設定の読み込み)に <code>UpdateMoveDestDirComboBox</code> が全件を1回だけ入れます。件数が多いと重くなるので、プルダウンを開いたときや文字を入れたときには作り直しません。②の検索もこのプルダウンの項目を見ます。</p>'));
   STEPS.push(mk('movedir', 'MoveDir: 速いリストアップと「表示階層」',
     '<p>MoveDir のリストアップは、ほかのタブの <code>ListupInto</code> ではなく、専用の <code>DirectoryScanner.GetFoldersWithFiles</code> で行います。</p><ol>' +
     '<li>各フォルダを <b>1回だけ</b>(<code>FindFirstFileEx</code>)読み、サブフォルダと「直下にファイルがあるか」を同時に調べる</li>' +
