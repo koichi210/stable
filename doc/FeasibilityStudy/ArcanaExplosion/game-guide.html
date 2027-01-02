@@ -176,11 +176,11 @@
         html:
           '<p>CPU の1ターンをまとめて進めず、画面が<b>「次の1手をください」</b>と1つずつ聞きます。まとめると、届くのは終わった後の盤面だけになり、攻撃の動きを見せられないからです。</p>' +
           '<p><b>考える順番</b>: 配置 → とどめ（上級だけ）→ 価値の高いアイテム → 弱った子と交代 → 攻撃 → 終了</p>' +
-          '<p>初級は、半分の確率でわざと適当な手を選びます。</p>',
+          '<p>初級は半分、中級は3割の確率で、わざと適当な手を選びます。</p>',
         detail:
           '<p>返ってきた盤面の <code>room.cpu_thinking</code> が真のあいだ、<code>pumpCpu</code> が <code>{ type: "cpu_step" }</code> を送り続けます(続けて最大80回)。サーバーは <code>Room.cpu_step</code> → <code>choose_action(game, level)</code> → <code>apply_action</code>。もし失敗したら <code>end_turn</code> にして、止まらないようにします。</p>' +
           '<table><tr><th><code>ai_levels</code></th><th>初級</th><th>中級</th><th>上級</th></tr>' +
-          '<tr><td>適当な手を選ぶ <code>mistake_rate</code></td><td>0.5</td><td>0</td><td>0</td></tr>' +
+          '<tr><td>適当な手を選ぶ <code>mistake_rate</code></td><td>0.5</td><td>0.3</td><td>0</td></tr>' +
           '<tr><td>アイテムを使う点数 <code>item_threshold</code></td><td>25</td><td>15</td><td>8</td></tr>' +
           '<tr><td>交代する HP の割合 <code>swap_hp_threshold</code></td><td>0.5</td><td>0.35</td><td>0.3</td></tr>' +
           '<tr><td>回復する HP の割合 <code>heal_hp_threshold</code></td><td>0.75</td><td>0.6</td><td>0.5</td></tr>' +

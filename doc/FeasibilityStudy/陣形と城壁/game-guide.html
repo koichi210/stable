@@ -142,6 +142,7 @@
           '<pre><code>stage = {\n  id, type:"field"|"siege", cols, rows, terrain:[[…]],\n  playerDeployRows, playerHQ, enemyHQ, enemyUnits:[…],\n  structures, startCost, costPerTurn, maxCost,\n  allowedUnits, winCondition, lossCondition, turnLimit }</code></pre>' +
           '<ul><li><code>generateProvinceBattleStage</code>(<code>provinces.js</code>): 地形は最初のステージと同じ。強さ5・6では遊ぶ人の開始コストも7・8、上限も16・18に増える</li>' +
           '<li>交渉: 兵糧 <code>10 + 強さ×8</code>、成功率 <code>0.85 − 強さ×0.15</code>(0.15〜0.85)。失敗で強さ+1(最大6)</li>' +
+          '<li>制圧(合戦): 勝っても負けても1ターンに1回まで(<code>canConquer</code>)。使ったかどうかもセーブに入る</li>' +
           '<li>ターン終了: 兵糧 <code>+5 + 3×自分の国の数</code>。ほかの国は25%で強さ+1</li>' +
           '<li>歴史編のステージには <code>history</code>(開戦前の解説)が付く</li></ul>' +
           '<p class="gg-files">📄 <code>js/conquest.js</code>・<code>js/provinces.js</code>・<code>js/stages.js</code>・<code>js/history-stages.js</code></p>',
@@ -159,7 +160,7 @@
           '<li>決まった数字は <code>RULES</code> に集めてある(コスト50・武将3人・移動2・アイテム5個まで など)</li>' +
           '<li><b>ダメージ</b>: 攻撃力 → 武将の効果 → 相性1.5(大砲は受ける側が1.5) → 大砲から王都・拠点は3倍 → 0.8〜1.2 → ユニットは今のHPの1/10を引く → 最低1</li>' +
           '<li><b>地図</b>: 12×10。水15%・山20%・森15%・残り平地。ユニットは水に入れず、水をこえられない</li>' +
-          '<li><b>CPU</b>: 弱ったコマに回復薬 → 攻撃できるコマがなくなるまで攻撃 → 1回も攻撃できなければ奇襲 → 残りは前進。難しさで選び方だけ変わる。<code>easy</code> はでたらめ、<code>normal</code> は 王都→拠点→船→ユニット の優先、<code>hard</code> は弱った相手も重く見る</li>' +
+          '<li><b>CPU</b>: 弱ったコマに回復薬 → 攻撃できるコマがなくなるまで攻撃 → 1回も攻撃できなければ奇襲 → 残りは前進。難しさで選び方だけ変わる。<code>easy</code> はでたらめ、<code>normal</code> は 王都→拠点→船→ユニット の優先、<code>hard</code> は弱った相手も重く見る。CPU の王都のHPも 300 / 500 / 700 と変わる(<code>CPU_CAPITAL_HP</code>)</li>' +
           '<li><b>援軍</b>: 王都は2ターンごと、拠点は4ターンごと。場のユニットが12体になるまで</li></ul>' +
           '<p class="gg-files">📄 <code>js/pvp-battle.js</code>・<code>pvp-map.js</code>・<code>pvp-ship.js</code>・<code>pvp-ai.js</code>・<code>pvp-heroes.js</code></p>',
       },
@@ -176,7 +177,7 @@
           '<ul><li><code>state.phase</code>: <code>deploy → selectGeneral → battle → result</code></li>' +
           '<li>コマの費用は 歩兵2・弓兵3・騎兵4、柵は1(4つまで)</li>' +
           '<li>カードは1人7枚(移動3・向き変更/射撃2・援軍1・柵1)。手札3枚、予約は4枚まで。予約したカードは次の自分の番から使える。1つの番に使えるのは1枚(疾風伝令で持ち越した分があれば2枚)。今は使えないカードは「見送る」で山札の下へ戻せる</li>' +
-          '<li>柵は<b>マスとマスの間</b>に立つので、「マス＋向き」で覚える。同じ柵を反対側のマスからも表せるため、比べるときは両方の向きを見る(<code>edgeMatchesFence</code>)</li>' +
+          '<li>柵は<b>マスとマスの間</b>に立つので、「マス＋向き」で覚える。同じ柵を反対側のマスからも表せるため、比べるときは両方の向きを見る(<code>edgeMatchesFence</code>)。どのコマも、相手の柵は越えられない</li>' +
           '<li>同じ兵種がとなり合うと「連携」。1枚のカードでいっしょに動ける</li>' +
           '<li>2人用でも、内部の持ち主の名前は <code>player</code> と <code>cpu</code> のまま使う</li></ul>' +
           '<div class="gg-note">今の作りでは、戦闘中に兵站が増える処理がありません。援軍・柵・疾風伝令も兵站を使うので、布陣で使い切ったあとは、ほとんど使えません。</div>' +

@@ -142,7 +142,7 @@
           '<li>減らしたあと、本人を探して番号を付け直す</li>' +
           '<li>消えたキャラは編成から外す</li></ul>',
         detail:
-          '<ul><li><code>confirmEvolution(keepIdx)</code>: 同じ名前を全部除いて、残す1体を足し直す。最大Lv +20・兵数 +3000・覚醒 +1</li>' +
+          '<ul><li><code>confirmEvolution(keepIdx)</code>: 同じ名前のほかのキャラのうち、レベルがいちばん低い1体だけを消す。残す1体は 最大Lv +20・兵数 +3000・覚醒 +1</li>' +
           '<li><code>synthesisCharacter(idx)</code>: 同じ名前・同じレベルの相手を1体だけ消し、兵数 +20000</li>' +
           '<li><code>refreshCompositionRefs(refs)</code>: 上の番号の付け直し。学習用に選んだキャラは <code>selectedCharForLearning = -1</code> で解除する</li>' +
           '<li><code>addToComposition(idx)</code>: 5体まで・同じキャラは1回・コスト(★の数の合計)が上限まで。上限は <code>min(30, 8 + 2 × プレイヤーLv)</code></li>' +
@@ -160,7 +160,7 @@
         detail:
           '<p>戦場は <code>battleGrid[4][4] = { player, enemy }</code>。流れは <code>startConquestBattle</code> → <code>enemyPlaceTroops</code> → <code>sengokuBattleAnswer</code> → <code>placeBattleUnit</code> → <code>nextSengokuBattleTurn</code> → <code>endSengokuBattle</code>。</p>' +
           '<table><tr><th>数字(<code>BATTLE_RULES</code>)</th><th>式</th></tr>' +
-          '<tr><td>キャラの力</td><td>★ × 10 ＋ Lv ＋ floor(兵数 ÷ 200)</td></tr>' +
+          '<tr><td>キャラの力</td><td>★ × 10 ＋ Lv ＋ floor(兵数 ÷ 1000)</td></tr>' +
           '<tr><td>装備の力</td><td>★の多い5つまで、★ × 5</td></tr>' +
           '<tr><td>相棒の力</td><td>段階ごとに 0 / 10 / 30 / 60 / 100。正解1問で けいけんち+5（15・40・80・140で進化）</td></tr>' +
           '<tr><td>敵の兵糧</td><td>300 ＋ 50 × 取った領土の数</td></tr>' +
