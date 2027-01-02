@@ -125,7 +125,7 @@
         html:
           '<p>右下の<b>「3 / 3 完了」</b>は、完了した数 / 全体の数です(複数のときに、いくつ終わったかが分かります)。その上の帯は、中のファイルの数で進みます。ぜんぶうまくいったときは、これだけです。</p>' +
           '<ul><li><b>中止</b>を押すと、いま書いている zip を片付けて止まる(<b>途中の zip は残しません</b>)。終わった zip はそのまま</li>' +
-          '<li>失敗した項目があっても、残りは続けます(「2 / 3 完了(失敗 1)」のように数に出ます)。<b>失敗や、飛ばしたファイルがあったときだけ</b>、帯の下に<b>ログ欄</b>が出て、どれが・なぜかを1行ずつ見せます</li>' +
+          '<li>失敗した項目があっても、残りは続けます(「2 / 3 完了(失敗 1)」のように数に出ます)。<b>失敗や、飛ばしたファイルがあったときだけ</b>、帯の下に<b>ログ欄</b>が出て、どれが・なぜかを1行ずつ見せます(理由は日本語。壊れた zip なら「壊れているか、zip・rar ではないため読めません」)</li>' +
           '<li>zip の中にその zip 自身が入ることはありません(zip を作る場所が圧縮するフォルダの中でも大丈夫)</li></ul>' +
           '<p>この例(「1つずつ別の zip」・元と同じ場所)では、<code>夏祭り.zip</code> / <code>旅行.zip</code> は「写真」フォルダの中に、<code>資料.zip</code> は「資料」フォルダの隣にできます。</p>' +
           '<p class="gg-files">📄 <code>JobRunner.cs</code> の <code>RunAsync</code>、<code>MainWindow.xaml.cs</code> の <code>CancelButton_Click</code>、<code>ZipService.cs</code> の <code>CompressJob</code> / <code>AddDirectory</code> / <code>AddFile</code></p>',

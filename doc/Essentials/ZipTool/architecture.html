@@ -95,7 +95,7 @@
           '<tr><td><code>ExtractItem(archive, item, destRoot, ct)</code></td><td>1項目の書き出し。<b>展開先の外を指す名前は飛ばす</b>(zip slip)。ビューアの「取り出す」・「開く」も使う</td></tr>' +
           '<tr><td><code>UniquePath(path, reserved)</code></td><td>あれば「 (2)」「 (3)」…を付ける。<code>reserved</code> は同じ回で決めた名前(同名の zip が2つにならない)</td></tr>' +
           '<tr><td><code>SanitizeFileName</code> / <code>ItemName</code> / <code>DefaultBundleName</code> / <code>ParentOf</code></td><td>使えない文字は <code>_</code>、ドライブ直下は <code>D_drive</code>、まとめるときの名前の既定、親フォルダ</td></tr></table>' +
-          '<p>例外は「その zip の失敗」として <code>IOException</code> / <code>InvalidDataException</code> / <code>UnauthorizedAccessException</code> / <code>NotSupportedException</code> / <code>SharpCompressException</code> などだけを拾い、<code>OperationCanceledException</code> は通します(中止は失敗ではない)。</p>' +
+          '<p>例外は「その zip の失敗」として <code>IOException</code> / <code>InvalidDataException</code> / <code>UnauthorizedAccessException</code> / <code>NotSupportedException</code> / <code>SharpCompressException</code> などだけを拾い、<code>OperationCanceledException</code> は通します(中止は失敗ではない)。ログに出す理由は、<code>FailureText.Describe</code> が英語のエラー文を日本語にします(壊れた zip なら「壊れているか、zip・rar ではないため読めません」)。</p>' +
           '<p class="gg-files">📄 <code>ZipService.cs</code></p>',
       },
       {
@@ -195,10 +195,10 @@
         html:
           '<p>画面から切り離してあるので、<b>緑・黄・ピンクの部品</b>はテストから直接呼べます。一時フォルダに本物の zip を作って確かめます。</p>',
         detail:
-          '<p><code>Tests/ZipTool.Tests</code>(MSTest)の <code>ZipServiceTests</code> が、<code>InternalsVisibleTo</code> で <code>ZipService</code> / <code>ZipEditor</code> / <code>ArchiveFile</code> などを直接呼びます(22件)。</p>' +
+          '<p><code>Tests/ZipTool.Tests</code>(MSTest)の <code>ZipServiceTests</code> が、<code>InternalsVisibleTo</code> で <code>ZipService</code> / <code>ZipEditor</code> / <code>ArchiveFile</code> などを直接呼びます(23件)。進み具合の表示は <code>JobRunnerTests</code> が確かめます(2件。うち1件は3通りで動かす)。</p>' +
           '<ul><li><b>テスト用のフォルダ・zip は、一時フォルダの中でその場で作ります</b>(<code>SetUp</code> で作り、<code>TearDown</code> で消す)。本物のデータは使いません</li>' +
           '<li>圧縮: 圧縮して解凍すると元と同じ中身 / 圧縮率は「最大 ≤ 標準」で標準は速い / 複数フォルダの個別・まとめ / 同名の zip は連番 / 同じ名前になる対象も別々 / zip 自身は入らない / 中止すると途中の zip を残さない</li>' +
-          '<li>解凍: 既定は zip と同じ場所に zip 名のフォルダ / 名前のフォルダを作らない設定 / <b>展開先の外を指すエントリは書かない</b> / <b>Shift_JIS の日本語名</b> / 壊れた zip は失敗として数えて続ける</li>' +
+          '<li>解凍: 既定は zip と同じ場所に zip 名のフォルダ / 名前のフォルダを作らない設定 / <b>展開先の外を指すエントリは書かない</b> / <b>Shift_JIS の日本語名</b> / 壊れた zip は失敗として数えて続ける / <b>失敗の理由は日本語で出す</b>(壊れた zip・ほかのアプリが使っている zip・無い zip)</li>' +
           '<li>rar: <b>RAR5 と RAR4 を解凍</b>・中身を一覧(<code>TestData</code> の <code>sample4.rar</code> / <code>sample5.rar</code>。WinRAR で作った小さなもの)</li>' +
           '<li>編集: zip の名前変更でも中身はそのまま / フォルダ名を変えると中身の位置も変わる / 同じ名前があれば断って zip は変わらない / 削除(フォルダは中身ごと) / 使えない文字は断る</li>' +
           '<li>右クリック: コマンドのパスは引用符で囲む / メニュー名にツール名が入る</li></ul>' +
@@ -216,6 +216,7 @@
           '<tr><td><code>MainWindow.xaml(.cs)</code></td><td>設定画面(<code>CompressTargets</code> / <code>ExtractTargets</code> / <code>RunAsync</code>)</td></tr>' +
           '<tr><td><code>QuickWindow.xaml(.cs)</code></td><td>「個別に圧縮」「まとめて1ファイルに圧縮」「ここに解凍」の小さな画面(開いたらすぐ始める)</td></tr>' +
           '<tr><td><code>JobRunner.cs</code></td><td>裏で実行して、進み具合・ログ・結果を画面に出す(2つの画面で共通)</td></tr>' +
+          '<tr><td><code>FailureText.cs</code></td><td>失敗の理由を日本語にする(壊れている / 権限がない / 見つからない / パスが長すぎる / ほかのアプリが使っている / 空きが足りない。どれでもなければ元のエラー文のまま)</td></tr>' +
           '<tr><td><code>ArchiveViewerWindow.xaml(.cs)</code></td><td>中身を見る画面(ツリー・一覧・サムネイル・取り出し・名前変更・削除)と、<code>InputDialog</code> / <code>ViewerRow</code></td></tr>' +
           '<tr><td><code>ZipService.cs</code></td><td>圧縮・解凍の本体と名前まわり(<code>ZipResult</code> も)</td></tr>' +
           '<tr><td><code>ArchiveFile.cs</code></td><td>zip・rar を同じ形で読む(<code>ArchiveItem</code> / <code>ZipArchiveFile</code> / <code>RarArchiveFile</code>)</td></tr>' +
