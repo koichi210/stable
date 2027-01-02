@@ -106,8 +106,8 @@
       xs = [-10.5, -4, 2.5, 9];
       station('p-s0', '対象ファイル', xs[0], Z, '#33405a', 4.2);
       station('p-s1', '① 選択中の別の行で\n決まっている?', xs[1], Z, '#4a2f5e', 5.4);
-      station('p-s2', '② リファレンス候補\n(コンボ)に無い?', xs[2], Z, '#4a2f5e', 5.4);
-      station('p-s3', '③ 新規作成ON なら\n新しい名前を作る', xs[3], Z, '#4a2f5e', 5.4);
+      station('p-s2', '② リファレンス候補\nに無い?', xs[2], Z, '#4a2f5e', 5.4);
+      station('p-s3', '③ 無ければ\n新しい名前を作る', xs[3], Z, '#4a2f5e', 5.4);
       var pz1 = Z - 0.7, pz2 = Z + 1.0;
       FA.chip(g, { id: 'p-a0', text: '作品A_05.jpg', pos: [xs[0], 0.2, pz1], w: 2.6 });
       FA.chip(g, { id: 'p-a1', text: '作品A_01 を発見', pos: [xs[2], 0.2, pz1], w: 3.0, color: C.folder });
@@ -301,11 +301,11 @@
     '<p><code>UpdatePartitionFileList</code> は、選択した各ファイルについて<b>3段階</b>で振り分け先を探します。</p><ol>' +
     '<li><b>選択中の別の行</b>で、同じ区切り文字の前の名前が既に決まっていれば流用(<code>TryGetPartitionNameFromListView</code>)</li>' +
     '<li>無ければ<b>リファレンス候補</b>から検索(<code>TryGetPartitionNameFromCandidates</code>)</li>' +
-    '<li>それも無く「フォルダを新規作成」がONなら、ファイル名から新しい名前(<code>CreatePartitionName</code>)</li></ol>' +
-    '<p>番号は <code>Logic.GetAddCount</code>(選択中で同じ名前の数)と <code>Logic.ReplaceRearNumber</code> で足されます。元の数字は、ふつう(自動)は <code>Logic.ExtractRearNumber</code>(フォルダ名のうしろの数字のかたまり)、「番号を手動検索」ON なら <code>GetNumberFromRear</code>(後方・検索長の指定どおり)で取ります。例: 作品A の2件が選ばれていると、<code>作品A_01</code> → <code>作品A_03</code>。</p>' +
-    '<p>「既存フォルダの番号を自動で増やさない」が ON で、既存のフォルダが見つかったときは、<code>Logic.GetPartitionDestName</code> が番号を足さずに、そのフォルダ名のまま行き先にします(新しく作るフォルダは、これに関係なく番号付きの名前)。</p>' +
-    '<p>「指定文字以降を削除」が ON なら、②③で決めた名前を最後に <code>Logic.RemoveFromLastWord</code> に通し、後ろから見て最初の指定文字から後ろを消します。フォルダ名の末尾に付けられない空白と「.」も消し、全部消えて空になるときは元の名前のままにします。①で流用する名前は削り済みなので、もう一度は通しません。</p>' +
-    '<p>②で検索する候補(<code>MoveDestDirCandidates</code>)は、候補を読み込んだとき(リストアップ・設定の読み込み)に <code>UpdateMoveDestDirCandidates</code> が作ります。件数が多いと文字の入力が重くなるので、候補は画面に出しません。「フォルダ格納先」はふつうの入力欄で、文字を入れると選択中の全行の「移動後名称」がその名前になります。</p>'));
+    '<li>それも無ければ、ファイル名から新しい名前(<code>CreatePartitionName</code>)</li></ol>' +
+    '<p>番号は <code>Logic.GetAddCount</code>(選択中で同じ名前の数)と <code>Logic.ReplaceRearNumber</code> で足されます。元の数字は、ふつう(自動)は <code>Logic.ExtractRearNumber</code>(フォルダ名のうしろの数字のかたまり)、「番号を手動検索」ON なら(「既存フォルダの番号を自動で増やす」が ON のときだけ使えます) <code>GetNumberFromRear</code>(後方・検索長の指定どおり)で取ります。例: 作品A の2件が選ばれていると、<code>作品A_01</code> → <code>作品A_03</code>。</p>' +
+    '<p>「既存フォルダの番号を自動で増やす」が OFF で、既存のフォルダが見つかったときは、<code>Logic.GetPartitionDestName</code> が番号を足さずに、そのフォルダ名のまま行き先にします(新しく作るフォルダは、これに関係なく番号付きの名前)。</p>' +
+    '<p>「指定文字以降を削除」が ON なら、②③で決めた名前を最後に <code>Logic.RemoveAfterLastWord</code> に通し、後ろから見て最初の指定文字より後ろを消します(指定文字は残ります)。フォルダ名の末尾に付けられない空白と「.」も消し、それで空になるときは元の名前のままにします。①で流用する名前は削り済みなので、もう一度は通しません。</p>' +
+    '<p>②で検索する候補(<code>MoveDestDirCandidates</code>)は、候補を読み込んだとき(リストアップ・設定の読み込み)に <code>UpdateMoveDestDirCandidates</code> が作ります。件数が多いと文字の入力が重くなるので、候補は画面に出しません。「フォルダ名」はふつうの入力欄で、文字を入れると選択中の全行の「移動後名称」がその名前になります。</p>'));
   STEPS.push(mk('movedir', 'MoveDir: 速いリストアップと「表示階層」',
     '<p>MoveDir のリストアップは、ほかのタブの <code>ListupInto</code> ではなく、専用の <code>DirectoryScanner.GetFoldersWithFiles</code> で行います。</p><ol>' +
     '<li>各フォルダを <b>1回だけ</b>(<code>FindFirstFileEx</code>)読み、サブフォルダと「直下にファイルがあるか」を同時に調べる</li>' +

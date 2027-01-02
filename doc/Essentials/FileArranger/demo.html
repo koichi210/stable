@@ -72,7 +72,7 @@
     markR(d, P('common-pf', 'pf_textBox_ReferenceFile'), 'ここにも自動で入る', 3200);
     d.cap('リファレンスフォルダは、「ファイル格納先」にも自動で入ります。');
     d.wait(3800);
-    d.cap('候補は画面には並びません。ファイルを選ぶと、合う候補が自動で探されて、移したあとの名前が「フォルダ格納先」に入ります。\n新規追加リストの名前は、Suffix が付いた候補になります。');
+    d.cap('候補は画面には並びません。ファイルを選ぶと、合う候補が自動で探されて、移したあとの名前が「フォルダ名」に入ります。\n新規追加リストの名前は、Suffix が付いた候補になります。');
     markR(d, P('common-pf', 'pf_textBox_MoveDestDirName'), 'ここに名前が入る', 4200); d.wait(6800);
   };
 
@@ -238,9 +238,9 @@
     d.chapter('ファイルを読み込む'); d.scene('pf-0.png'); start(d);
     d.cap(DUMMY + '\nPartitionFile タブは、ファイルを、名前の頭の部分が合うフォルダへ振り分けるタブです。\n「ファイル格納先」には、Common タブのリファレンスフォルダが入っています。');
     markR(d, P('pf-0', 'pf_textBox_ReferenceFile'), '見本のフォルダ', 3800); d.wait(6800);
-    d.cap('「ファイル格納元」に振り分けたいファイルの場所を、「区切り文字」に「_」を入れます。\nファイル名の最後の「_」より前(作品名)が、振り分けの目安になります。');
+    d.cap('「ファイル格納元」に振り分けたいファイルの場所を、オプションの「区切り文字」に「_」を入れます。\nファイル名の最後の「_」より前(作品名)が、振り分けの目安になります。');
     typeInto(d, P('pf-0', 'pf_textBox_TargetFile'), 'pf-1.png');
-    markR(d, U(P('pf-1', 'pf_textBox_TargetFile'), P('pf-1', 'pf_textBox_TargetSeparator')), '', 3200);
+    markR(d, P('pf-1', 'pf_textBox_TargetFile'), '', 3200); markR(d, P('pf-1', 'pf_textBox_TargetSeparator'), '', 3200);
     tap(d, P('pf-1', 'pf_button_Listup_Target'), { dur: 1000 }); d.wait(900);
     d.wait(4000);
 
@@ -251,20 +251,21 @@
     d.cap('フォルダ名の最後の数字は、ファイルを入れた分だけ増えます(数字は、ふつうは名前のうしろから自動で探します)。\n作品Aには2つ入るので 01 → 03、作品Bも 03 → 05 になります。');
     markR(d, U(RW('pf-2', 'pf_listView_Target', 0), RW('pf-2', 'pf_listView_Target', 3)), '', 6200); d.wait(7000);
     d.cam(null, { dur: 700 });
-    d.cap('「新作X」は見本のフォルダに無いので、今は行き先が空です。\n「フォルダを新規作成」にチェックを入れると、新しいフォルダ名が付きます。');
-    markR(d, RW('pf-2', 'pf_listView_Target', 4), '行き先なし', 3400); d.wait(1500);
-    tap(d, P('pf-2', 'pf_checkBox_CreateNewDir'), { dur: 1000 }); d.scene('pf-3.png', { fade: 150 }); d.wait(500);
-    markR(d, RW('pf-3', 'pf_listView_Target', 4), '新作X_01', 4000); d.wait(5800);
-    d.cap('数字が自動で拾えないときは、「番号を手動検索」にチェックを入れて、「後方」と「検索長」を指定します。\nまた「既存フォルダの番号を自動で増やさない」にチェックを入れると、見本のフォルダ名の数字を増やさず、そのまま使います。');
-    d.scene('pf-manual.png', { fade: 160 }); d.wait(500);
-    markR(d, U(P('pf-manual', 'pf_checkBox_ManualSearchNumber'), P('pf-manual', 'pf_textBox_SearchTitleLength')), '手動検索', 4000);
-    markR(d, P('pf-manual', 'pf_checkBox_KeepFolderName'), '番号を増やさない', 4000); d.wait(7000);
+    d.cap('「新作X」は見本のフォルダに無いので、移動前名称は空です。\n移動後名称には、ファイル名から作った新しいフォルダ名が自動で入ります。');
+    markR(d, RW('pf-2', 'pf_listView_Target', 4), '新しいフォルダ', 4000); d.wait(6200);
+    d.cap('数字を増やしたくないときは、「既存フォルダの番号を自動で増やす」のチェックを外します。\n見本のフォルダ名が、そのまま移動後名称になります。');
+    tap(d, P('pf-3', 'pf_checkBox_IncrementNumber'), { dur: 1000 }); d.scene('pf-noinc.png', { fade: 160 }); d.wait(500);
+    markR(d, U(RW('pf-noinc', 'pf_listView_Target', 0), RW('pf-noinc', 'pf_listView_Target', 3)), '番号はそのまま', 4200); d.wait(6000);
+    d.cap('チェックを入れている間は、その下の「番号を手動検索」も使えます。\n数字が自動で拾えないときに、「後方」と「検索長」で場所を指定します。');
+    tap(d, P('pf-noinc', 'pf_checkBox_IncrementNumber'), { dur: 900 }); d.scene('pf-3.png', { fade: 160 }); d.wait(500);
+    tap(d, P('pf-3', 'pf_checkBox_ManualSearchNumber'), { dur: 900 }); d.scene('pf-manual.png', { fade: 160 }); d.wait(400);
+    markR(d, U(P('pf-manual', 'pf_checkBox_ManualSearchNumber'), P('pf-manual', 'pf_textBox_SearchTitleLength')), '手動検索', 4000); d.wait(5600);
     d.scene('pf-3.png', { fade: 160 }); d.wait(400);
-    d.cap('「フォルダ格納先」に名前を手で入力すると、選んでいる行すべての「移動後名称」が、その名前になります。\n手で入力した名前は、上のチェックに関係なく、そのまま使われます。');
+    d.cap('「フォルダ名」に名前を手で入力すると、選んでいる行すべての「移動後名称」が、その名前になります。\n手で入力した名前は、オプションのチェックに関係なく、そのまま使われます。');
     markR(d, P('pf-3', 'pf_textBox_MoveDestDirName'), '手でも入力できる', 4200); d.wait(6800);
-    d.cap('「指定文字以降を削除」にチェックを入れて「指定文字」を入れると、自動で入る名前の、最後の指定文字から後ろを全部消します。\n「_」を入れると、作品A_03 は 作品A になります。');
+    d.cap('「指定文字以降を削除」にチェックを入れて右の欄に文字を入れると、自動で入る名前の、最後のその文字より後ろを全部消します。\n「_」を入れると、作品A_03 は 作品A_ になります（入れた文字は残ります）。');
     tap(d, P('pf-3', 'pf_checkBox_TrimDestName'), { dur: 900 }); d.wait(200); d.scene('pf-trim.png', { fade: 160 }); d.wait(500);
-    markR(d, U(P('pf-trim', 'pf_checkBox_TrimDestName'), P('pf-trim', 'pf_textBox_TrimDestWord')), '「_」から後ろを消す', 4600);
+    markR(d, U(P('pf-trim', 'pf_checkBox_TrimDestName'), P('pf-trim', 'pf_textBox_TrimDestWord')), '「_」より後ろを消す', 4600);
     markR(d, U(RW('pf-trim', 'pf_listView_Target', 0), RW('pf-trim', 'pf_listView_Target', 4)), '', 4600); d.wait(7000);
     d.cap('今回は数字を残したいので、チェックを外して元に戻します。');
     tap(d, P('pf-trim', 'pf_checkBox_TrimDestName'), { dur: 900 }); d.scene('pf-3.png', { fade: 160 }); d.wait(3200);
