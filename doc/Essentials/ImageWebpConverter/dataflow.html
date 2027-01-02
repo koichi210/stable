@@ -246,7 +246,9 @@
         '<li>元の zip を開き(名前は Shift_JIS も読める)、変換する画像のエントリと出力名(<code>01.png</code> → <code>01.webp</code>)を決める。画像が1枚も無ければ何も作らずスキップ</li>' +
         '<li>解凍せず、<b>メモリ上で「並列数×2」枚ずつ</b>読んで並列に変換し、<b>元の順番のまま</b> <code>.zip.tmp</code> に書く。画像以外のエントリ(<code>説明.txt</code> やフォルダ)は日時ごとそのまま写す</li>' +
         '<li>最後に、元を閉じてから、元を残すなら <code>.tmp</code> を <code>名前_webp.zip</code> にし、残さないなら元の zip を上書きする。途中で止まったときは <code>.tmp</code> を消すだけで、元の zip は無傷</li></ol>' +
-        '<p>変換できなかった画像と、名前が重なる画像は、<b>元のまま</b>新しい zip に入れて、ログに理由を出します。WebP・PNG はもう圧縮されているので、zip の圧縮はかけません。zip を並列にしないのは、巨大な zip を同時に開いてメモリを使い切らないためです。</p>' +
+        '<p>変換できなかった画像と、名前が重なる画像は、<b>元のまま</b>新しい zip に入れて、ログに理由を出します。WebP・PNG に変換した画像はもう圧縮されているので、zip の圧縮はかけません。</p>' +
+        '<p>「小さくならない画像は元のまま」がオンのときは、元の画像を<b>zip に圧縮して入れたときのサイズ</b>(<code>DeflatedLength</code>)と、WebP のサイズを比べます。JPEG は zip でさらに縮むことがあり、元のサイズのまま比べると zip 全体がかえって大きくなることがあるためです。残すと決めた画像は、比べたときと同じしっかりした圧縮(<code>Optimal</code>)で入れます。</p>' +
+        '<p>zip を並列にしないのは、巨大な zip を同時に開いてメモリを使い切らないためです。</p>' +
         '<p class="gg-files">📄 <code>ImageConverter.cs</code> の <code>ConvertZipFile</code> / <code>PlanEntries</code> / <code>FlushImages</code> / <code>GetOutputPath</code></p>',
         { show: ['chart'], camera: { pos: [SX * 2.5 + 3, 15, 55], target: [SX * 2.5 + 3, 1.5, 30] } }),
     ],

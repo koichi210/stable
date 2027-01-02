@@ -125,7 +125,7 @@
     mark(d, 'TimestampCheck', 'オフにすると、変換した時刻になる', 3600); d.wait(6600);
     d.scene('opt.png', { fade: 200 });
     d.chapter('並列数');
-    d.cap('「並列数」(初期値は4)\n同時に変換する画像の数です。1・2・4・8・16から選びます。\n増やすと速くなりますが、そのぶんCPUとメモリを使います。');
+    d.cap('「並列数」(初期値は4)\n同時に変換する画像の数です。1・2・4・8・16から選びます。\n増やすと速くなりますが、そのぶんCPUとメモリを使います。\n欄の上でマウスのホイールを回しても選べます(下の「画質」も同じ)。');
     to(d, 'ParallelCombo', { dur: 900 }); d.wait(300); d.click(); d.scene('opt-par8.png', { fade: 150 });
     mark(d, 'ParallelCombo', '8にした例', 3200); d.wait(6600);
     d.scene('opt.png', { fade: 200 });
@@ -138,7 +138,7 @@
     mark(d, 'LosslessCheck', 'ロスレス', 3200); markR(d, R('JpegLossyCheck'), 'JPEGは画質指定', 3200); d.wait(7200);
     d.chapter('小さくならない画像');
     d.scene('opt.png', { fade: 200 });
-    d.cap('「小さくならない画像は元のまま」(初期値はオフ)\n画質の低いJPEGは、WebPにすると元より大きくなることがあります。\nオンにすると、小さくならない画像は変換せず、PNG/JPEGのまま残します。zipの中では元の画像がそのまま入ります。');
+    d.cap('「小さくならない画像は元のまま」(初期値はオフ)\n画質の低いJPEGは、WebPにすると元より大きくなることがあります。\nオンにすると、小さくならない画像は変換せず、PNG/JPEGのまま残します。\nzipの中の画像は、zipに圧縮して入れたときのサイズで比べるので、zipがかえって大きくなりません。');
     to(d, 'KeepSmallerCheck', { dur: 900 }); d.wait(300); d.click(); d.scene('opt-keep.png', { fade: 150 });
     mark(d, 'KeepSmallerCheck', 'オン', 3600); d.wait(7600);
     d.cap('元のまま残した画像の枚数は、終わったときの結果に出ます。\n元のまま残した画像は、撮影位置などの情報(EXIF)も消えません。');

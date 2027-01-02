@@ -186,7 +186,7 @@
           '<p>撮った画像の<b>不要な縁を切り落とす</b>タブです。</p>' +
           '<ol><li><b>フォルダパス</b>: フォルダを<b>ドラッグ＆ドロップ</b>(CaptureWindow で入れたパスが引き継がれます)</li>' +
           '<li><b>リストアップ</b>で、フォルダ直下のファイルを一覧に出す</li>' +
-          '<li>処理したいファイルを選ぶ(<code>Ctrl+A</code>で全選択。ドラッグで範囲選択、<code>Ctrl</code>+ドラッグで追加、一覧の外までドラッグすると自動スクロール。ダブルクリックで開く)。<b>選んだものだけが対象</b>です</li>' +
+          '<li>処理したいファイルを選ぶ(<code>Ctrl+A</code>で全選択。ドラッグで範囲選択、<code>Ctrl</code>+ドラッグで追加、<code>Shift</code>+クリックで直前にクリックした行からの範囲を選択、一覧の外までドラッグすると自動スクロール。ダブルクリックで開く)。<b>選んだものだけが対象</b>です</li>' +
           '<li><b>原点(X, Y)</b> = 切り取る四角形の左上。<b>終点</b>は「座標で指定」(右下の座標。その位置自体は含まない)か「サイズで指定」(幅・高さ)で入れる。切り替えると入力中の値を<b>換算し直します</b></li></ol>' +
           '<p>この画面の例は、原点(0, 40)から終点(640, 400) = 幅640・高さ360 を切り取る設定です。</p>' +
           '<p class="gg-files">📄 <code>PictTrim.cs</code> の <code>ListUpTrim</code> / <code>UpdatePictTrimSize</code> / <code>ConvertPictTrimTarget</code></p>',
@@ -226,7 +226,7 @@
           '<li><b>原点X・原点Y・角度</b>は、書き換えるたび・<b>↑↓キーかマウスホイールで±1</b>するたびに、右の結果がすぐ描き直されます</li>' +
           '<li><b>OK</b> で閉じると、原点X・原点Y・角度の3つの値が Rotation タブへ入ります(Cancel なら入りません)</li></ul>' +
           '<p>この画面の例は、原点(220, 0)・角度15度で回すと、画像が少し傾いて右へ寄って収まるところです。画像はこのガイド用のダミーです。</p>' +
-          '<p class="gg-files">📄 <code>RotationPreview.xaml(.cs)</code> の <code>button_ClickDraw</code> / <code>Draw</code>、↑↓キー・ホイールは共通の <code>TextBoxEx</code></p>',
+          '<p class="gg-files">📄 <code>RotationPreview.xaml(.cs)</code> の <code>button_ClickDraw</code> / <code>Draw</code>、↑↓キー・ホイールは共通の <code>TextBoxEx</code> / <code>NumberStep</code></p>',
       },
       {
         title: '10. DistOrient: 縦長と横長を振り分ける',
@@ -271,6 +271,7 @@
         show: ['h-progress', 'h-common'],
         html:
           '<p>どのタブでも、下の<b>処理状況</b>(開始時刻・終了予想・進捗バー・「3/6」などの件数)が共通で使われます。</p>' +
+          '<p>1つの数値を入れる欄は、どのタブでも <code>↑</code><code>↓</code> キーか、カーソルを乗せて<b>マウスホイール</b>で1ずつ増減できます。</p>' +
           '<p>いちばん下は<b>設定の保存</b>です。</p>' +
           '<ul><li><b>設定値保存</b>(または <code>Ctrl+S</code>)で、全タブの入力値と表の中身を <code>JSON</code> ファイルに保存。プルダウンで選ぶと読み込みます。複数の設定を名前を付けて使い分けられます</li>' +
           '<li>起動時は <code>Cheetos.json</code> を読み込んだあと(無ければ既定値)、<b>一覧の先頭(名前順)の設定</b>が選ばれて、その内容になります</li>' +

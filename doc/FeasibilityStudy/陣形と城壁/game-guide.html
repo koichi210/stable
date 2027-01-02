@@ -238,14 +238,15 @@
           '<tr><td><code>js/</code></td><td>処理のすべて</td></tr>' +
           '<tr><td><code>serve.mjs</code></td><td>画面を配る小さなサーバー</td></tr>' +
           '<tr><td><code>tests/</code></td><td>自動テスト</td></tr></table>' +
-          '<p><code>index.html</code> の<b>ダブルクリックだけ</b>で動きます。bat から開く方法もあります（Node.js が必要）。</p>',
+          '<p><code>index.html</code> の<b>ダブルクリックだけ</b>で動きます。1つ上のフォルダの <b>ゲームをえらぶ.bat</b>（Node.js が必要）や、公開版の <a href="https://fs-games.onrender.com/" target="_blank" rel="noopener">そたのゲーム工房</a> でも遊べます。</p>',
         detail:
           '<p><code>js/</code> の名前の決まり: <code>pvp-</code> と <code>cpu-</code> で始まるものは王都戦、<code>gunryaku-</code> は軍師軍略編、それ以外は合戦と共通。<code>-ui.js</code> で終わるものは画面。</p>' +
           '<table><tr><th>起動</th><th>動き</th></tr>' +
-          '<tr><td><code>ひとりで遊ぶ.bat</code></td><td><code>node serve.mjs</code>。この PC だけ(ポート5100)</td></tr>' +
-          '<tr><td><code>みんなで遊ぶ（LAN対戦）.bat</code></td><td><code>node serve.mjs --lan</code>。同じ Wi-Fi の端末からも開ける(ポート80、使えなければ5100)</td></tr></table>' +
+          '<tr><td><code>ゲームをえらぶ.bat</code></td><td>トップページの「ゲーム起動」が <code>node serve.mjs --lan</code> を動かす。同じ Wi-Fi の端末からも開ける(ポート80、使えなければ5100)</td></tr>' +
+          '<tr><td><code>node serve.mjs</code></td><td>この PC だけ(ポート5100)</td></tr>' +
+          '<tr><td>公開版</td><td><a href="https://fs-games.onrender.com/" target="_blank" rel="noopener">そたのゲーム工房</a>。画面のファイルをそのまま配る</td></tr></table>' +
           '<ul><li>サーバーは<b>ファイルを配るだけ</b>。端末どうしで対戦する通信はなく、「2人対戦」は1台を交代で使う</li>' +
-          '<li>保存は開き方(アドレス)ごとに別。ダブルクリックと bat では、セーブは共有されない</li>' +
+          '<li>保存は開き方(アドレス)ごとに別。ダブルクリック・ゲームをえらぶ.bat・公開版の間で、セーブは共有されない</li>' +
           '<li>外部パッケージは使わない</li></ul>' +
           '<table><tr><th>直したいこと</th><th>見るファイル</th></tr>' +
           '<tr><td>兵の強さ</td><td><code>units.js</code> / <code>pvp-units.js</code></td></tr>' +

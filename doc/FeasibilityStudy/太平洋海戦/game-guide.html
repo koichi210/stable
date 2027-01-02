@@ -24,7 +24,7 @@
       { id: 'app', label: '⚓ ゲームの中（自分のブラウザ）', x: 5.5, z: -5, w: 31, d: 32 },
     ],
     nodes: [
-      ['opp', -16.5, -18, '👤 相手のブラウザ\n（LAN 対戦のとき）', C.me],
+      ['opp', -16.5, -18, '👤 相手のブラウザ\n（ネット対戦のとき）', C.me],
       ['server', -16.5, -9, '🖥️ 画面の配信と中継\nserver.ts', C.server],
       ['user', -16.5, 0, '🧑 遊ぶ人', C.me],
       ['title', 5.5, -18, '🎌 戦域えらび・ロビー\nTitleScene / LanLobbyScene', C.third],
@@ -38,7 +38,7 @@
       ['data', 16.5, 0, '📦 兵種と地図\nunits.json / mapData.ts', C.gold],
     ],
     links: [
-      ['boot', 'user', 'server', 'bat で起動', C.me],
+      ['boot', 'user', 'server', 'ゲーム起動', C.me],
       ['page', 'server', 'title', '画面を配る', C.server],
       ['pick', 'title', 'scene', '戦域と陣営', C.third],
       ['read', 'state', 'data', '読み込む', C.good],
@@ -84,12 +84,13 @@
         title: '① 起動して、戦場ができるまで',
         run: ['boot', 'page', 'pick', 'do', 'read', 'redraw'],
         html:
-          '<ol><li>bat が <code>server.ts</code> を動かし、ブラウザを開く。プログラムが新しければ<b>先に作り直す</b></li>' +
+          '<ol><li>トップページの「ゲーム起動」が <code>server.ts</code> を動かし、ブラウザを開く。プログラムが新しければ<b>先に作り直す</b></li>' +
           '<li>戦域を選ぶと、地図・王都・基地・最初のコマを並べた「戦況」を作る</li>' +
           '<li>国はあるが、変わるのは名前と色だけ</li></ol>' +
           '<div class="gg-note">途中経過は保存しません。タイトルへ戻ると消えます。</div>',
         detail:
-          '<ul><li>ポートはふだん <code>5200</code>、<code>--lan</code> なら <code>80</code>（使用中なら 5200）。同じポートで <code>dist/</code> の配信・<code>/ws</code>・<code>/api/rooms</code> を受け持つ。<code>dist/</code> の外は見せない</li>' +
+          '<ul><li>ポートはふだん <code>5200</code>、<code>--lan</code> なら <code>80</code>（使用中なら 5200）。同じポートで <code>dist/</code> の配信・<code>/ws</code>・<code>/api/rooms</code> を受け持つ。<code>dist/</code> の外は見せない。トップページからはいつも <code>--lan</code> で起動する</li>' +
+          '<li>公開版では、受付のサーバー（<code>トップページ/web-server.mjs</code>）が同じ <code>server.ts</code> を内側で動かして、通信だけを中継する</li>' +
           '<li><code>buildIfNeeded()</code> が <code>src/</code> などと <code>dist/index.html</code> の更新時刻を比べ、古ければ <code>vite build</code></li>' +
           '<li>戦域は <code>mapData.ts</code> の <code>TERRAIN</code> が「海か陸か」だけを決める。王都・基地・資源マスは <code>withStructuresAndResource()</code> があとから<b>同じ場所に上書き</b>する。戦域を足すときは1行の式で済む</li>' +
           '<li>水路のマスは、基地の輪から船が海へ出られない詰まりを防ぐため</li>' +
@@ -185,7 +186,7 @@
           '<li>収入 ＝ 10 ＋ 資源マス × 5 ＋ 陸地 × 8。領土は <code>Tile.owner</code> に残るので、コマが離れても入る</li></ul>',
       },
       {
-        title: '⑦ LAN 対戦：盤面をまるごと送る',
+        title: '⑦ ネット対戦：盤面をまるごと送る',
         run: ['send', 'up', 'pass', 'back', 'down', 'recv', 'redraw'],
         links: ['room'],
         html:
@@ -235,7 +236,7 @@
           '<tr><td><code>src/view/</code></td><td>地図とコマの絵</td></tr>' +
           '<tr><td><code>src/data/</code></td><td>兵種と国</td></tr>' +
           '<tr><td><code>src/net/</code>・<code>server.ts</code></td><td>通信係とサーバー</td></tr></table>' +
-          '<p><b>ひとりで遊ぶ.bat</b> か <b>みんなで遊ぶ（LAN対戦）.bat</b> をダブルクリックで動きます。</p>',
+          '<p>1つ上のフォルダの <b>ゲームをえらぶ.bat</b> か、<code>node server.ts</code> で動きます。公開版は <a href="https://fs-games.onrender.com/" target="_blank" rel="noopener">そたのゲーム工房</a>。</p>',
         detail:
           '<table><tr><th>変えたいこと</th><th>見る場所</th></tr>' +
           '<tr><td>兵種の強さ・費用</td><td><code>data/units.json</code></td></tr>' +

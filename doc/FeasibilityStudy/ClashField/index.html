@@ -53,7 +53,7 @@ ToolPage.start({
     ['game', 'arena', false], ['combat', 'data', true], ['game', 'store', false]],
   steps: [
     { by: 'you', title: 'play.html を開いてキャラを選ぶ', flow: [['you', 'web'], ['web', 'game']],
-      text: '<code>play.html</code> をダブルクリックすると、キャラ選択画面が出る。キャラは全部で13体、最初に使えるのは3体。右下でルール・マップ・見た目をえらび、丸をクリックすると、キャラの id とえらんだ内容が <code>GameScene</code> に渡されて試合が始まる。',
+      text: '公開版（<a href="https://fs-games.onrender.com/" target="_blank" rel="noopener">そたのゲーム工房</a>）を開くか、<code>play.html</code> をダブルクリックすると、キャラ選択画面が出る。キャラは全部で13体、最初に使えるのは3体。右下でルール・マップ・見た目をえらび、丸をクリックすると、キャラの id とえらんだ内容が <code>GameScene</code> に渡されて試合が始まる。',
       note: 'Phaser をネットから読みこむので、インターネットが必要。相手も味方もボットで、人どうしの対戦はまだ無い' },
     { by: 'game', title: '試合ごとに全部を作り直す', flow: [['game', 'arena'], ['game', 'player']],
       text: '<code>create()</code> の中で、マップ（<code>Arena</code>）・弾の置き場・両チームの <code>Player</code>（1対1なら2体、3対3なら6体）・表示（<code>Hud</code>）を毎回新しく作る。ボットのキャラは、解放ずみのキャラからランダムに選ばれる。',

@@ -50,7 +50,7 @@ ToolPage.start({
   links: [['player', 'web'], ['web', 'main'], ['main', 'rules'], ['rules', 'ai', true], ['rules', 'data'], ['ai', 'data', true], ['main', 'store', true], ['store', 'ls']],
   steps: [
     { by: 'main', title: '開くと続きから始まる', shot: 'img/title.png', flow: [['player', 'web'], ['ls', 'store'], ['store', 'main'], ['main', 'web']],
-      text: '<code>index.html</code> をダブルクリックすると、main.js が <code>store.load()</code> でセーブを読み、無ければ最初の状態を作って画面を描く。',
+      text: '<code>index.html</code> をダブルクリックするか、公開版（<a href="https://fs-games.onrender.com/" target="_blank" rel="noopener">そたのゲーム工房</a>）を開くと、main.js が <code>store.load()</code> でセーブを読み、無ければ最初の状態を作って画面を描く。',
       note: 'ES modules を使わず普通の &lt;script&gt; で読むのは、ダブルクリック（file://）でも動かすため' },
     { by: 'player', title: 'となりの土地だけねらえる', flow: [['player', 'web'], ['web', 'main'], ['main', 'rules']],
       text: '地図は 13 マスの六角形。自分の土地のとなりにある土地だけが交渉・制圧の相手になる（<code>canTarget()</code>）。' },

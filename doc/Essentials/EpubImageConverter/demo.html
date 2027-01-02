@@ -119,7 +119,7 @@
     d.chapter('ページの大きさ');
     d.cap('「文字のページ」は、小説の本文などを組版して撮るときの大きさです。\n初期値は 幅1200 × 高さ1700 ピクセル。PNGはちょうどこの大きさになります(画面の拡大率には関係しません)。');
     zoomR(d, U('PageWidthBox', 'MarginBox'), { minW: 620 }); markR(d, U('PageWidthBox', 'PageHeightBox'), '幅 × 高さ', 4800); d.wait(7200);
-    d.cap('「文字の大きさ」と「余白」もピクセルで決めます。\n文字を大きくすると読みやすくなり、そのぶん1ページに入る字が減って、枚数が増えます。');
+    d.cap('「文字の大きさ」と「余白」もピクセルで決めます。\n文字を大きくすると読みやすくなり、そのぶん1ページに入る字が減って、枚数が増えます。\nどの数字も、欄の上でマウスのホイールを回すと1ずつ変えられます。');
     toR(d, R('FontSizeBox'), { dur: 800 }); d.wait(120); d.click(); d.key('4'); d.key('8');
     toR(d, R('MarginBox'), { dur: 700 }); d.wait(120); d.click(); d.key('9'); d.key('6');
     d.scene('opt-font.png', { fade: 200 }); markR(d, U('PageWidthBox', 'MarginBox'), '1000×1400 / 文字 48 / 余白 96', 4400); d.wait(6600);

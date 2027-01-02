@@ -52,7 +52,7 @@ ToolPage.start({
     ['learn', 'tables', true], ['battle', 'tables'], ['main', 'store', false]],
   steps: [
     { by: 'you', title: 'HTML をダブルクリック', flow: [['you', 'web'], ['web', 'main'], ['store', 'main']],
-      text: '<code>sodatemon-magna.html</code> をダブルクリックすると、ブラウザでゲームが始まる。インストールもサーバーもいらない。開いたときに、前の続きを <code>localStorage</code> から自動で読みこむ。',
+      text: '<code>sodatemon-magna.html</code> をダブルクリックするか、公開版（<a href="https://fs-games.onrender.com/" target="_blank" rel="noopener">そたのゲーム工房</a>）を開くと、ブラウザでゲームが始まる。インストールもサーバーもいらない。開いたときに、前の続きを <code>localStorage</code> から自動で読みこむ。',
       note: 'フォルダにはほかに HTML が11個あるが、古い版や機能のお試し版。遊ぶのは magna だけでOK' },
     { by: 'learn', title: 'ラーニング：4択クイズに答える', shot: 'img/title.png', flow: [['web', 'main'], ['main', 'learn'], ['learn', 'tables']],
       text: '小学・中学・高校・大学・アニメ・IT から選び（右はしは「IQテスト」）、学年・教科（または作品・単元）をしぼる（「全教科ミックス」などもある）と、<code>LEARNING_DATA</code> から問題が出る。正解するとコイン +10・XP +2。相棒のそだてもんも育つ（たまご→めばえ→わかば→わかぎ→たいじゅ）。育てるキャラに選んだキャラには +100 XP（100 たまると1レベル上がる）。' },

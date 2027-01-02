@@ -208,15 +208,15 @@
         '<ul><li>まとめ役は、最後のパスを受け取ってから<b>700 ミリ秒</b>、新しい起動が来なければ「集め終わり」とする</li>' +
         '<li>同じパスは1つにして、<b>名前順</b>に並べる</li>' +
         '<li>動詞ごとに別の mutex・パイプなので、「圧縮」と「解凍」を同時に使っても混ざらない</li></ul>' +
-        '<p>これで、画面(や、画面を出さない実行)が<b>1つだけ</b>になります。</p>' +
+        '<p>これで、設定画面も、すぐ始める小さな画面も、<b>1つだけ</b>になります。</p>' +
         '<p class="gg-files">📄 <code>SingleInstance.cs</code> の <code>Collect</code> / <code>SendToFirst</code> / <code>ReceiveFromOthers</code>(<code>QuietMilliseconds</code>)</p>'),
       stepA(2, '② 設定を読む(メニューの種類が優先)',
-        '<p>画面を出さないメニュー(<code>compresseach</code> / <code>compressbundle</code>)は、ここで<b>前回の設定</b>を読みます。</p>' +
+        '<p>すぐ始めるメニュー(<code>compresseach</code> / <code>compressbundle</code>。解凍は <code>extracthere</code>)は、対象・進み具合・結果だけの<b>小さな画面</b>(<code>QuickWindow</code>)を出し、開いたところで<b>前回の設定</b>を読んで、そのまま始めます。</p>' +
         '<table><tr><th>どこから</th><th>何を</th></tr>' +
         '<tr><td><code>settings.json</code></td><td>圧縮率(速い/標準/最大)・作る場所(元と同じ/指定)・自動で閉じるか</td></tr>' +
-        '<tr><td>メニューの種類</td><td><b>まとめる/個別</b>。設定の値より<b>こちらが優先</b>(設定は書き換えない)</td></tr></table>' +
+        '<tr><td>メニューの種類</td><td><b>まとめる/個別</b>。設定の値より<b>こちらが優先</b>(設定は書き換えない)。1つだけ選んだときは、まとめても個別と同じ</td></tr></table>' +
         '<p>「ZipToolを起動」だけは、設定画面を開いて、自分で決めてから「圧縮する」を押します。設定は <code>%LOCALAPPDATA%\\ZipTool\\</code>の <code>settings.json</code> に保存します。</p>' +
-        '<p class="gg-files">📄 <code>MainWindow.xaml.cs</code> の <code>CompressTargets</code>(<code>bundleOverride</code>)/ <code>CollectSettings</code>、<code>AppSettings.cs</code></p>'),
+        '<p class="gg-files">📄 <code>QuickWindow.xaml.cs</code> の <code>StartAsync</code>、<code>MainWindow.xaml.cs</code> の <code>CompressTargets</code> / <code>CollectSettings</code>、<code>AppSettings.cs</code></p>'),
       stepA(3, '③ zip の名前を決める(UniquePath)',
         '<p>zip は作る<b>前に</b>名前を決めます。</p>' +
         '<ul><li>個別なら、項目の名前 + <code>.zip</code>(<code>旅行.zip</code>)。まとめるなら、先頭の項目の名前(設定画面で変えた名前)</li>' +
@@ -235,9 +235,9 @@
         '<p class="gg-files">📄 <code>ZipService.cs</code> の <code>CompressJob</code> / <code>AddDirectory</code> / <code>AddFile</code> / <code>CopyWithCancel</code> / <code>TryDelete</code></p>'),
       stepA(5, '⑤ 数えて知らせる',
         '<p>1つ終わるごとに <code>JobProgress(完了数, 全体)</code> で画面へ知らせます(右下の「3 / 3 完了」)。中のファイルの数では <code>Progress</code> で上の帯が進みます。どちらも<b>別スレッドから呼ばれる</b>ので、画面側は <code>Dispatcher.BeginInvoke</code> で受けます。</p>' +
-        '<p>失敗した zip があれば、<code>ZipResult.Failed</code> に数え、ログに「失敗: …」と理由を出します(残りは続ける)。</p>' +
-        '<p>画面を出さないメニューで、失敗がなく、「成功したら自動で閉じる」がオンなら、約0.9秒後に画面を閉じます。</p>' +
-        '<p class="gg-files">📄 <code>ZipService.cs</code> の <code>ZipResult</code> / <code>JobProgress</code>、<code>MainWindow.xaml.cs</code> の <code>RunAsync</code></p>',
+        '<p>失敗した zip があれば、<code>ZipResult.Failed</code> に数え、ログに「失敗: …」と理由を出します(残りは続ける)。ログ欄はふだん隠れていて、<b>失敗や、飛ばしたファイルがあったときだけ</b>出ます。</p>' +
+        '<p>右クリックから開いた画面では、失敗も飛ばしたファイルもなく、「成功したら自動で閉じる」がオンなら、約0.9秒後に画面を閉じます(ログが出ているときは、読めるように閉じない)。</p>' +
+        '<p class="gg-files">📄 <code>ZipService.cs</code> の <code>ZipResult</code> / <code>JobProgress</code>、<code>JobRunner.cs</code> の <code>RunAsync</code> / <code>CloseSoon</code></p>',
         { show: ['tallyA'] }),
       { title: '解凍(1) 開いて、出す場所を決める',
         html:

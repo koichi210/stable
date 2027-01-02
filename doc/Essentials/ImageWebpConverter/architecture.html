@@ -110,6 +110,7 @@
           '<li><code>FileStream</code> を先に自分で開いて <code>ZipArchive</code>(読み取り・Shift_JIS 指定)に渡す(zip でないファイルで例外が出てもストリームが開きっぱなしにならない)</li>' +
           '<li><code>PlanEntries</code>: 変換する画像のエントリと出力名を決める。画像以外のエントリ名を先に「使用済み」にしておき、変換後の名前が重なるものは変換せず元のまま入れて警告にする</li>' +
           '<li><code>名前.zip.tmp</code> へ <code>ZipArchive</code>(作成)で書く。画像を「並列数×2」枚ためて <code>FlushImages</code>(<code>Parallel.ForEach</code>)で変換し、<b>元の順番のまま</b>書き出す。画像以外は <code>CopyEntry</code> で日時ごと写す。変換に失敗した画像は元のバイト列で入れる</li>' +
+          '<li>「小さくならない画像は元のまま」(<code>KeepOriginalIfNotSmaller</code>。WebP にするときだけ)なら、<code>ShouldKeepOriginal</code> で、<b>元を zip に圧縮して入れたときのサイズ</b>(<code>DeflatedLength</code> → <code>SourceZippedSize</code>)と WebP のサイズを比べる。同じか小さくならなければ元を <code>CompressionLevel.Optimal</code>(比べたときと同じ圧縮)で入れる。変換した画像は <code>NoCompression</code></li>' +
           '<li>元を閉じてから <code>名前_webp.zip.tmp</code> を <code>名前_webp.zip</code> にする(<code>KeepBackup</code> が false なら <code>File.Replace</code> で元を上書き)。他のプロセスが開いていたら少し待ってやり直し、だめなら <code>.tmp</code> を残して知らせる。途中の例外・中止では <code>.tmp</code> を消す</li></ol>' +
           '<div class="gg-note">.NET Framework の <code>ZipArchive</code> の罠が2つ。書き込み側に <code>Encoding.UTF8</code> を指定すると UTF-8 の印が付かず日本語名が文字化けするので、書くときは文字コードを指定しません(日本語を含む名前だけ UTF-8 の印付きで書かれる)。読み側は Shift_JIS(932)を指定します(UTF-8 の印があればそちらが優先)。</div>' +
           '<p class="gg-files">📄 <code>ImageConverter.cs</code> の <code>ConvertZipFile</code> / <code>PlanEntries</code> / <code>FlushImages</code> / <code>CopyEntry</code></p>',
@@ -124,11 +125,11 @@
           '<li>たくさん選んで起動が分かれても、入口が<b>1つにまとめる</b></li></ul>',
         detail:
           '<p>右クリックメニューそのものは <b>ShellMenu</b>(<code>Essentials\\ShellMenu</code>)の COM シェル拡張 DLL が出します。メニューの中身は exe の隣の <code>ShellMenu.json</code>(<code>clsid</code> / <code>exe</code> / 項目の <code>text</code>・<code>target</code>・<code>args</code>)。ツール側は登録・解除と、渡された引数を受けるだけです。</p>' +
-          '<ul><li><code>ContextMenuRegistrar</code>: ShellMenu.dll を <code>LoadLibraryW</code> で読み、<code>DllRegisterServer</code> / <code>DllUnregisterServer</code> を呼ぶ(HKCU だけに書くので管理者権限は要らない。.NET Framework なので <code>NativeLibrary</code> ではなく P/Invoke)。<code>NeedsRefresh</code> / <code>Refresh</code> は、登録先の DLL がなくなった・JSON を変えたときの登録し直し。別の場所の同じツールを起動しただけでは登録先を奪わない</li>' +
+          '<ul><li><code>ContextMenuRegistrar</code>: ShellMenu.dll を <code>LoadLibraryW</code> で読み、<code>DllRegisterServer</code> / <code>DllUnregisterServer</code> を呼ぶ(HKCU だけに書くので管理者権限は要らない。.NET Framework なので <code>NativeLibrary</code> ではなく P/Invoke)。<code>NeedsRefresh</code> / <code>Refresh</code> は、登録先の DLL がなくなった・JSON を変えた・番号を変える前の古い登録(<code>LegacyKeys</code>)が残っているときの登録し直し。別の場所の同じツールを起動しただけでは登録先を奪わない</li>' +
           '<li><code>LaunchArguments.Parse</code>: <code>ImageWebpConverter.exe open|towebp|topng "パス"…</code> を解釈する。<code>ResolveMode</code> は <code>open</code> のとき渡されたファイルから向きを決める(PNG/JPEG があれば WebP へ、WebP だけなら PNG へ。フォルダ・zip だけなら前回のまま)。<code>StartsImmediately</code> は <code>towebp</code> / <code>topng</code> のとき true</li>' +
           '<li><code>SingleInstance.Collect</code>: 旧形式のメニューは複数選択すると選んだ数だけ exe が起動されるので、名前付き Mutex と名前付きパイプで<b>最初の起動に他の起動のパスを集め</b>、画面を1つにまとめる(最後の受け取りから0.7秒待つ)</li>' +
           '<li>画面側は、起動で <code>ApplyLaunchArguments</code>(前回のリストを退避して、選んだものだけにする)、閉じるときに退避したリストを書き戻す。<code>StartsImmediately</code> なら <code>Loaded</code> で <code>ConvertButton_Click</code> を呼ぶ(確認なしですぐ変換)</li></ul>' +
-          '<p>登録の状態は画面下のチェック(<code>ContextMenuCheck</code>)で見せ、変えたらすぐ反映します。clsid は他のツールと重ならない値で、テストで確かめています。</p>' +
+          '<p>登録の状態は画面下のチェック(<code>ContextMenuCheck</code>)で見せ、変えたらすぐ反映します。エクスプローラーは登録キーの名前(clsid)の順にメニューを並べるので、clsid は「05…」で始め、ZipTool(01…)と EpubImageConverter(0B…)の間に出します。他のツールと重ならないことと、この並び順はテストで確かめています。</p>' +
           '<p class="gg-files">📄 <code>ContextMenuRegistrar.cs</code> / <code>LaunchArguments.cs</code> / <code>SingleInstance.cs</code> / <code>ShellMenu.json</code>、<code>MainWindow.xaml.cs</code> の <code>ApplyLaunchArguments</code> / <code>ContextMenuCheck_Changed</code></p>',
       },
       {
@@ -143,7 +144,7 @@
           '<p><code>MainWindow.xaml.cs</code> は、ボタンとリストの処理だけを持ちます。</p>' +
           '<ul><li><code>AddSources</code>: フォルダ・ファイルをリストに足す(フルパスにそろえて重複は足さない)。ボタン・ドラッグ＆ドロップ・右クリック共通</li>' +
           '<li><code>ConvertButton_Click</code>: 入力を <code>ConvertOptions</code>(向き・画質・ロスレス込み)にまとめて <code>ImageConverter.Run</code> を <code>Task.Run</code> で呼ぶ(<code>async</code>)</li>' +
-          '<li><code>ModeRadio_Changed</code> / <code>UpdateControlState</code>: 向きに合わせて説明文を替え、WebP にするとき以外は画質・ロスレスを使えなくする。変換中はリスト・オプション・変換開始を押せなくし、中止だけ押せるようにする</li>' +
+          '<li><code>ModeRadio_Changed</code> / <code>UpdateControlState</code>: 向きに合わせて説明文を替え、WebP にするとき以外は画質・ロスレスを使えなくする(ロスレスがオンのときの画質の欄は、JPEG を画質指定で変換するなら使える)。並列数・画質の欄は <code>stc:NumberStep</code> でホイールでも選べる。変換中はリスト・オプション・変換開始を押せなくし、中止だけ押せるようにする</li>' +
           '<li><code>ShowProgress</code> / <code>ShowResult</code>: ステータスバー・プログレスバー・ログへ出す(zip の中の進み具合も足して、バーが1ファイルごとにしか動かないのを防ぐ)</li>' +
           '<li><code>Window_Closing</code>: 変換中なら確認して、<b>中止が終わってから</b>閉じ直す(<code>_closeRequested</code>)。すぐ閉じると作業中のスレッドが <code>.tmp</code> を残すため</li></ul>' +
           '<p>画面は GPU ではなく CPU で描きます(<code>App</code> で <code>RenderMode.SoftwareOnly</code>。ボタンとログだけの画面で、GPU 描画だと起動のたびにドライバー一式が読まれてメモリが30MB近く増えるため)。</p>' +
@@ -194,7 +195,7 @@
         html:
           '<p>変換元・向き・画質・並列数・元を残すかなどは、<b>閉じるときに保存</b>され、次に開いたときに戻ります。ファイルが無い・壊れているときは、既定の設定で動きます。</p>',
         detail:
-          '<p><code>AppSettings</code> は、変換元のリスト・サブフォルダ・上書き・日時・並列数・向き(<code>ConvertMode</code>)・画質・ロスレスを持つクラスです。起動時に <code>Load</code>(画面の組み立てと並行して読む)、閉じるときに <code>Save</code>(Newtonsoft.Json)。壊れていたら既定値で起動します。</p>' +
+          '<p><code>AppSettings</code> は、変換元のリスト・サブフォルダ・上書き・日時・元を残して別に作る(<code>KeepBackup</code>)・並列数・向き(<code>ConvertMode</code>)・画質・ロスレス・JPEGは常に画質指定(<code>JpegAlwaysLossy</code>)・小さくならない画像は元のまま(<code>KeepOriginalIfNotSmaller</code>)を持つクラスです。起動時に <code>Load</code>(画面の組み立てと並行して読む)、閉じるときに <code>Save</code>(Newtonsoft.Json)。壊れていたら既定値で起動します。</p>' +
           '<p>置き場所は Essentials の他のツールと同じ仕組み:</p>' +
           '<ul><li><code>UserDataLocation.GetUserDataFolder("ImageWebpConverter")</code> が、exe の横の <b><code>DataFolder.txt</code>(案内板)</b>を読んで実際のフォルダを決める(既定 <code>%LOCALAPPDATA%\\ImageWebpConverter</code>)</li>' +
           '<li><code>WpfDataFolderMenu.Attach</code> がシステムメニュー(タイトルバー左のアイコン)に「データ保存先を変更」を足し、<code>DataFolderMenu.ChangeDataFolder</code> が引っ越しを受け持つ</li>' +
@@ -205,15 +206,15 @@
         title: 'テスト：画面なしで本体を確かめる',
         nodes: ['run', 'one', 'zip', 'images', 'out', 'zipin', 'zipout'],
         html:
-          '<p>本体は画面から切り離してあるので、テストから直接呼べます（<b>47件</b>）。</p>' +
+          '<p>本体は画面から切り離してあるので、テストから直接呼べます（<b>56件</b>）。</p>' +
           '<p>その場で作った画像と zip を<b>本当に変換</b>して、色・並び順・撮影情報が消えたことなどを確かめます。</p>',
         detail:
-          '<p><code>Tests/ImageWebpConverter.Tests</code>(MSTest)が、<code>InternalsVisibleTo</code> で <code>ImageConverter</code> などを直接呼びます(<code>ImageConverterTests</code> と <code>ContextMenuTests</code>、計47件)。</p>' +
+          '<p><code>Tests/ImageWebpConverter.Tests</code>(MSTest)が、<code>InternalsVisibleTo</code> で <code>ImageConverter</code> などを直接呼びます(<code>ImageConverterTests</code> と <code>ContextMenuTests</code>、計56件)。</p>' +
           '<ul><li>拡張子・出力名、zip 内の名前(フォルダ名の「.」は拡張子と見なさない)、サブフォルダのON/OFF、同じファイルの重複、出力名のぶつかり</li>' +
           '<li>実際に変換: サイズ・色・透明度が保たれる、<b>ロスレスは画素が完全に一致</b>、画質で大きさが変わる、<b>EXIF の向きを反映して GPS は残さない</b>、壊れた画像・大きすぎる画像は例外、WebP → PNG の往復</li>' +
-          '<li>zip: 画像だけ差し替えて他と順番が同じ、たくさんの画像を並列バッチで流しても順番が崩れない、壊れた画像は元のまま入る、名前の衝突、Shift_JIS の名前が UTF-8 で読める、画像なしは何も作らない、中止で何も残らない、zip でないものは <code>InvalidDataException</code>、<code>名前_webp.zip</code> があれば上書きオフでは触らない</li>' +
+          '<li>zip: 画像だけ差し替えて他と順番が同じ、たくさんの画像を並列バッチで流しても順番が崩れない、壊れた画像は元のまま入る、名前の衝突、小さくならない画像は圧縮後のサイズで比べて元のまま入れる、Shift_JIS の名前が UTF-8 で読める、画像なしは何も作らない、中止で何も残らない、zip でないものは <code>InvalidDataException</code>、<code>名前_webp.zip</code> があれば上書きオフでは触らない</li>' +
           '<li>まとめて <code>Run</code>: 元を残すと <code>名前_webp</code> ができて元は変わらない・再実行は飛ばす・使用中のフォルダも変換できる、残さないと変換できた元だけ削除、中止は元のまま、壊れた zip でも続行、WebP → PNG の往復</li>' +
-          '<li>右クリック: <code>ShellMenu.json</code> の exe・引数がアプリの解釈と合う、clsid が GUID で他の全ツールと重ならない、フォルダ・zip には「開く」「webp」「png」、画像には変換できる向きだけ、<code>LaunchArguments</code> の引数解釈と向きの決め方</li></ul>' +
+          '<li>右クリック: <code>ShellMenu.json</code> の exe・引数がアプリの解釈と合う、clsid が GUID で他の全ツールと重ならない、EpubImageConverter より上に並ぶ、フォルダ・zip には「開く」「webp」「png」、画像には変換できる向きだけ、<code>LaunchArguments</code> の引数解釈と向きの決め方</li></ul>' +
           '<p class="gg-files">📄 <code>Tests/ImageWebpConverter.Tests/ImageConverterTests.cs</code> / <code>ContextMenuTests.cs</code></p>',
       },
       {

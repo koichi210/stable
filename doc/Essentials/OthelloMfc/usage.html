@@ -143,7 +143,7 @@
         html:
           '<p>「操作 → 棋譜 → 表示」で、ここまでの手が一覧で出ます。書式は <code>手番号 : 列.行 色</code>(例: <code>3 : C.4 黒</code>)。</p>' +
           '<ul><li><b>保存</b>: テキストファイル(拡張子 <code>.rkf</code>)に書き出し(<code>GameManager::SaveKifu</code>)</li>' +
-          '<li><b>読み込み</b>: 書式に合わない行は読み飛ばし、<b>打てない手が出たら失敗</b>(<code>LoadKifu</code>)。読み込んだ直後は開始前なので、「スタート」で再開</li>' +
+          '<li><b>読み込み</b>: 書式に合わない行は読み飛ばし、<b>打てない手が出たら失敗</b>(<code>LoadKifu</code>)。読み込んだ直後は開始前なので、「スタート」で再開。スタートする前でも「一手戻す」で前の局面を見られます</li>' +
           '<li><b>一手戻す / 一手送る</b>: 石の裏返しを逆にたどります(<code>Board::Undo</code>)。戻した先から別の手を打てば、その先の棋譜は捨てられます</li></ul>' +
           '<p>一手戻す・送るを使うと自動で<b>一時停止</b>になります。終局後は使えません。</p>' +
           '<p class="gg-files">📄 <code>game_manager.cc</code> の <code>GetKifuText</code> / <code>Undo</code> / <code>Redo</code>、<code>othello_dlg.cc</code> の <code>OnKifuShow</code> ほか</p>',

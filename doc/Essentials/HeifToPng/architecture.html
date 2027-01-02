@@ -154,7 +154,7 @@
         html:
           '<p>変換元・サブフォルダ・上書き・日時・並列数の<b>5つ</b>は、<b>閉じるときに保存</b>され、次に開いたときに戻ります。ファイルが無い・壊れているときは、既定の設定で動きます。</p>',
         detail:
-          '<p><code>AppSettings</code> は、変換元のリスト・サブフォルダ・上書き・日時・並列数の5つだけを持つクラスです。起動時に <code>Load</code>、閉じるときに <code>Save</code>(Newtonsoft.Json)。壊れていたら既定値で起動します。</p>' +
+          '<p><code>AppSettings</code> は、変換元のリスト・サブフォルダ・上書き・日時・並列数の5つだけを持つクラスです。起動時に <code>Load</code>(画面の組み立てと並行して別スレッドで読む)、閉じるときに <code>Save</code>(Newtonsoft.Json)。壊れていたら既定値で起動します。</p>' +
           '<p>置き場所は Essentials の他のツールと同じ仕組み:</p>' +
           '<ul><li><code>UserDataLocation.GetUserDataFolder("HeifToPng")</code> が、exe の横の <b><code>DataFolder.txt</code>(案内板)</b>を読んで実際のフォルダを決める(既定 <code>%LOCALAPPDATA%\\HeifToPng</code>)</li>' +
           '<li><code>WpfDataFolderMenu.Attach</code> がタイトルバーの右クリックメニューに「データ保存先を変更」を足し、<code>DataFolderMenu.ChangeDataFolder</code> が引っ越しを受け持つ</li>' +
@@ -182,9 +182,9 @@
           '<p>部品とソースファイルの対応は、下の「くわしく」にあります。</p>',
         detail:
           '<table><tr><th>ファイル</th><th>役割</th></tr>' +
-          '<tr><td><code>HeifToPng.csproj</code></td><td>SDK 形式・net48・x64。Magick.NET-Q8-x64 14.17.2 / Newtonsoft.Json / WindowsAPICodePack-Shell、<code>_Common</code> のファイルをリンク</td></tr>' +
+          '<tr><td><code>HeifToPng.csproj</code></td><td>SDK 形式・net48・x64。Magick.NET-Q8-x64 14.17.2 / Newtonsoft.Json / WindowsAPICodePack-Shell、<code>_Common</code> のファイルをリンク。アイコンは <code>HeifToPng.ico</code></td></tr>' +
           '<tr><td><code>App.xaml(.cs)</code></td><td>起動。例外ガードとダークテーマ(<code>WpfDarkTheme.Install</code>)を入れ、描画をソフトウェア描画(<code>RenderMode.SoftwareOnly</code>)にする</td></tr>' +
-          '<tr><td><code>MainWindow.xaml(.cs)</code></td><td>画面とその処理。変換元・ログのリストは範囲選択を拡張した <code>stc:ListBoxEx</code></td></tr>' +
+          '<tr><td><code>MainWindow.xaml(.cs)</code></td><td>画面とその処理。変換元・ログのリストは範囲選択を拡張した <code>stc:ListBoxEx</code>、並列数の欄はホイールで選べる <code>stc:NumberStep</code>(<code>_Common/Wpf/WpfNumberStep.cs</code>)</td></tr>' +
           '<tr><td><code>HeifConverter.cs</code></td><td>変換のすべて(<code>ConvertOptions</code> / <code>ConvertProgress</code> / <code>ConvertResult</code> / <code>ConvertJob</code> / <code>JobOutcome</code> も)</td></tr>' +
           '<tr><td><code>AppSettings.cs</code></td><td>前回の入力</td></tr>' +
           '<tr><td><code>Properties/AssemblyInfo.cs</code></td><td>バージョンなど。テストに internal を見せる</td></tr>' +

@@ -187,8 +187,9 @@
           '<table><tr><th>部品</th><th>ここでの使い道</th></tr>' +
           '<tr><td><code>StcUtils</code></td><td><code>TrimDuplication</code> / <code>SetClipboardText</code>(数回やり直す)/ <code>ExecutePath</code> / <code>ChangeNewLineCodeLf2Crlf</code></td></tr>' +
           '<tr><td><code>StcFileInputOutput</code></td><td><code>LoadFile</code> / <code>SaveFile</code>。<b>Shift_JIS 固定</b>。無いファイルは空文字。ファイル抽出のリファレンス読み込み、設定ファイル、HTML抽出のデバッグ書き出しで使う(ファイル加工は使わず、自前で文字コードを判定する)</td></tr>' +
-          '<tr><td><code>WpfDarkTheme</code></td><td>左上のシステムメニューの「ダークモード」。<code>App.OnStartup</code> で <code>Install</code>、<code>MainWindow</code> で <code>AttachSystemMenu</code>。選んだ値はレジストリ <code>HKCU\\Software\\StandardTemplate\\DarkMode</code> に残り、ほかのツールと共通</td></tr>' +
+          '<tr><td><code>WpfDarkTheme</code></td><td>左上のシステムメニューの「ダークモード」。<code>App.OnStartup</code> で <code>Install</code>、<code>MainWindow</code> で <code>AttachSystemMenu</code>。選んだ値はレジストリ <code>HKCU\\Software\\StandardTemplate\\DarkMode</code> に、ツールごと(値の名前は <code>FiddleAroundString</code>)に残る</td></tr>' +
           '<tr><td><code>TextBoxEx</code> / <code>Placeholder</code></td><td>ファイル・フォルダのドラッグ＆ドロップでパスを入れる。空の間だけ入力例(<code>例: *.txt</code> など)を薄く出す</td></tr>' +
+          '<tr><td><code>NumberStep</code></td><td>HTML抽出の「取得行数」を、↑↓キーとマウスホイールで増減する(<code>Wpf/WpfNumberStep.cs</code>)</td></tr>' +
           '<tr><td><code>WpfSaveRestore</code> ほか</td><td>設定の保存・読み込み(⑥)</td></tr></table>' +
           '<p>外部は、全角→半角の <code>Strings.StrConv</code>(<code>Microsoft.VisualBasic</code> を参照)、Web の取得の <code>WebClient</code>、JSON の <code>Newtonsoft.Json</code>(NuGet)、データ保存先のフォルダを選ぶダイアログ(<code>DataFolderChooser</code>)用の <code>WindowsAPICodePack-Shell</code>(NuGet)、設定を保存するときのダイアログ用の WinForms です。</p>' +
           '<p class="gg-files">📄 <code>FiddleAroundString.csproj</code>、<code>_Common/StandardTemplateClass.cs</code> / <code>Wpf/WpfPathDropControls.cs</code> / <code>Wpf/WpfPlaceholder.cs</code></p>',

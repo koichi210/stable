@@ -189,7 +189,7 @@
       // ⑤ 実際に変える + 復元用スタック
       g.plate(B({ id: 'p-move', size: [4.6, 14], pos: [SX * 5 - 1.5, 0.07, 0], color: NAVY, label: '同じフォルダの中で\nFile.Move(src → dst)', labelSize: 0.28, labelOffset: [0, 0.3, 7.4] }));
       g.label('復元スタック\n(StcProcessMemory)', [STACK_A[0], 3.9, 0], { parent: 'belt', id: 'n-stackA', size: 0.32, color: C.gold });
-      g.label('① Increment\nSerialNumber()\n② 成功した1件ごとに\nAddRestoreItem(src, dst)', [SX * 5 + 4.4, 0.5, 5.4], { parent: 'belt', id: 'n-stackA2', size: 0.32 });
+      g.label('① 成功した1件ごとに\nAddRestoreItem(src, dst)\n② 全件が終わったら\nFinishExecution()', [SX * 5 + 4.4, 0.5, 5.4], { parent: 'belt', id: 'n-stackA2', size: 0.32 });
       g.label('積まれる中身 (src → dst)\nIMG_1.jpg → 001.jpg\nIMG_2.jpg → 002.jpg\nIMG_3.jpg → 003.jpg\nIMG_10.jpg → 004.jpg', [SX * 5 + 4.4, 0.5, -5.6], { parent: 'belt', id: 'n-stackA3', size: 0.28, color: C.gold });
       for (j = 0; j < 4; j++) {
         slabA[j] = g.box(B({ id: 'sA' + j, size: [3.2, 0.4, 1.7], pos: slotPos(STACK_A, j), color: '#d6a63a', edges: true }));
@@ -292,7 +292,8 @@
         '<ul><li>OSが返す順は数字の順とは限らない(図の左のフォルダ)</li>' +
         '<li><code>Array.Sort(elements, NaturalStringComparer.Instance)</code> で<b>自然順</b>に。<code>IMG_2</code> が <code>IMG_10</code> より先に来る</li>' +
         '<li>一覧に入れるのは、対象フォルダ名を取り除いた<b>相対パス</b>(<code>Substring(trimLength)</code>)</li>' +
-        '<li>フォルダが存在しないときは「フォルダパスが不正です」を出して終了</li></ul>' +
+        '<li>フォルダが存在しないときは「フォルダパスが不正です」を出して終了</li>' +
+          '<li>呼ばれるのは「リストアップ」・Enter のほか、対象フォルダの欄に<b>フォルダをドロップしたとき</b>(<code>PathDropped</code>)も</li></ul>' +
         '<p class="gg-files">📄 <code>MainWindow.UpdateListBox</code> → <code>listBox.Items</code>、<code>_Common\\NaturalStringComparer.cs</code></p>',
         ['n-sort']),
       step(2, '② 処理対象を決める',

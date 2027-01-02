@@ -216,7 +216,8 @@
           '<ul><li>動かない家具は1つにまとめて描く</li>' +
           '<li>3秒さわらなければ、描く回数を毎秒30回に。ほかのアプリを使っている間は20回</li>' +
           '<li>「超軽量」は、壁と時計と●の玉だけ</li>' +
-          '<li>読み終えた位置も保存し、次の起動は続きだけ読む</li></ul>' +
+          '<li>読み終えた位置も保存し、次の起動は続きだけ読む</li>' +
+          '<li>起動した直後は、新しい会話から少しずつ読む。読み込みの合間にも画面に応える</li></ul>' +
           '<p><b>安全</b></p>' +
           '<ul><li>待ち受けは <code>127.0.0.1</code> だけ。ほかのサイトを経由した呼び出しも断る</li>' +
           '<li>サーバーが自分で書くファイルは、要約（<code>archive.json</code>）と通知の設定（<code>notify.json</code>）の2つだけ</li></ul>',
@@ -227,6 +228,7 @@
           '<tr><td>軽量</td><td>off</td><td>30</td><td>off</td><td>low</td><td>off</td></tr>' +
           '<tr><td>超軽量</td><td>off</td><td>30</td><td>off</td><td>low</td><td>on</td></tr></table>' +
           '<p>fps は描く回数の<b>上限</b>です(<code>fpsCap</code>)。3 秒操作が無いと 30 回/秒、ほかのアプリを使っている(窓にフォーカスが無い)ときは 20 回/秒に下げます。操作した直後と、人へ寄るカメラの移動中は設定どおりです。</p>' +
+          '<p>起動時の読み込みは <code>initialLoad()</code>。新しい順(100MB を超える記録は後回し)に <code>readSteps</code> で4MB ずつ読み、1塊ごとに <code>setImmediate</code> で手を離します。進み具合は <code>/api/state</code> の <code>loading</code> に <code>{ done, total }</code> で入り、左上の件数になります。</p>' +
           '<p><code>applyUltra()</code> は、<b>壁・床・時計だけの簡素な部屋</b>(<code>buildUltra</code>。初回だけ作る)を表示し、<code>ctx.root</code> の他の子(部屋の家具や小物)を全部 <code>visible=false</code> にします。人は<b>体を隠して●の玉</b>(<code>a.dot</code>)だけを出し、サブエージェントの小さな人も隠します。吹き出し・名札・右パネルはそのまま使えます。</p>' +
           '<div class="gg-note">どのモードの組み合わせにも当てはまらない設定にすると「カスタム」表示になります(<code>computeMode</code>)。</div>',
       },

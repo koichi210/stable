@@ -182,8 +182,9 @@
         html:
           '<p><code>scan()</code> は<b>ファイル監視ではなく、API を呼ばれたときに</b>実行されます(最短1.5秒おき)。</p>' +
           '<ol><li><code>projects/*/*.jsonl</code> を列挙。会話ごとに <code>rec</code> を持ち、<b>前回読んだ位置(<code>offset</code>)</b>を覚えている</li>' +
-          '<li><code>readIncrement</code> が、増えた分だけ(1回に4MBずつ)読む。末尾の改行なしの断片は次回へ持ち越す。ファイルが縮んでいたら最初から読み直す</li>' +
+          '<li><code>readIncrement</code> が、増えた分だけ(1回に4MBずつ。中身は <code>readSteps</code>)読む。末尾の改行なしの断片は次回へ持ち越す。ファイルが縮んでいたら最初から読み直す</li>' +
           '<li><code>parseLine</code> が1行ずつ解釈して <code>rec</code> を更新: タイトル・依頼・ツール回数・最後のツール(名前+ファイル名や説明)・最後の返事・日別の集計・稼働区間(10分以内の間隔は同じ区間)</li></ol>' +
+          '<p><b>起動した直後だけは別の道</b>です。<code>initialLoad()</code> が、新しい会話から順に(100MB を超える記録は後回し)4MB 読むごとに手を止めながら読み、その合間に画面の要求へ応えます。読み終えた会話から <code>sessions</code> に入るので、画面には少しずつ並びます。この間の <code>scan()</code> は、まだ読んでいない会話に手を出しません。</p>' +
           '<ul><li>ツールのコマンド本文は<b>表示に使わない</b>(説明やファイル名だけ)</li>' +
           '<li>依頼や返事は画面へ出す前に <code>mask()</code> で、トークン・パスワード・ランダムに見える長い文字列を伏せる</li></ul>'
       },
@@ -197,7 +198,8 @@
           '<table><tr><th>項目</th><th>中身</th></tr>' +
           '<tr><td><code>live[]</code></td><td>在席の人ごと。タイトル・プロジェクト名・状態・最後のツール・直近5件・動いているサブエージェント・<code>progress</code></td></tr>' +
           '<tr><td><code>day[]</code> + <code>stats</code></td><td>選んだ日の会話(下のタイムライン用)と、依頼数・ツール回数・稼働時間</td></tr>' +
-          '<tr><td><code>archive[]</code></td><td>本棚の本(新しい順に最大160冊)。<code>?archive=1</code> のときだけ</td></tr></table>' +
+          '<tr><td><code>archive[]</code></td><td>本棚の本(新しい順に最大160冊)。<code>?archive=1</code> のときだけ</td></tr>' +
+          '<tr><td><code>loading</code></td><td>起動時の読み込み中だけ <code>{ done, total }</code>。左上の「● 読込中 12/80」になる。終わると <code>null</code></td></tr></table>' +
           '<p><code>progress</code> は「busy なら作業中 / 裏でエージェントやコマンドが動いていれば <b>background</b> / 質問で終わっていれば <b>question</b> / それ以外は <b>done</b>」。</p>' +
           '<ul><li>プロジェクト名は会話の作業フォルダ(<code>cwd</code>)の最後の名前</li>' +
           '<li>VSCode のグループ・アーカイブ済みは、VSCode の <code>state.vscdb</code> を<b>読み取り専用</b>で見る(<code>node:sqlite</code>)</li>' +
@@ -210,7 +212,7 @@
         update: function (g, t) { travel(g, t, pts(['recs', 'arch', 'recs']), 1.9, ['60秒ごと(変化があれば)', '起動時に続きの位置も戻す']); },
         html:
           '<p>会話の記録が消えても本棚の本(履歴)が残るように、要約を <code>%LOCALAPPDATA%\\ClaudeOffice\\archive.json</code> に保存します。</p>' +
-          '<ul><li><code>saveArchive</code>: 起動時・終了時と<b>60秒ごと</b>(変化があるときだけ)。<code>.tmp</code> に書いてから <code>rename</code> で置き換えるので、書き込み中に落ちても壊れない。イベントは、記録が残っている会話が最大400件、消えた会話が200件まで</li>' +
+          '<ul><li><code>saveArchive</code>: 起動時の読み込みが終わったとき・終了時と<b>60秒ごと</b>(変化があるときだけ)。読み込みの途中で保存しても、まだ読んでいない会話の前回の要約は残す(<code>unreadSummaries</code>)。<code>.tmp</code> に書いてから <code>rename</code> で置き換えるので、書き込み中に落ちても壊れない。イベントは、記録が残っている会話が最大400件、消えた会話が200件まで</li>' +
           '<li><code>loadArchive</code>: 起動時に読む。記録が残っている会話は、読み終えた位置(<code>resume</code>)から<b>続きだけ</b>読む。記録ファイルがもう無い会話は要約だけ復元する(<code>transcriptGone</code>)。記録が書き換わっていて目印(SHA1)が合わなければ、最初から読み直す</li>' +
           '<li>「要約のみ」の会話は、画面で「再開・送信はできません」と表示される</li></ul>' +
           '<div class="gg-note">サーバーが自分で書き込むのは、この <code>archive.json</code> と、通知を保存したときの <code>notify.json</code>(ClaudeOffice フォルダ内)の2つだけです。</div>'

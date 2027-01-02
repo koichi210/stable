@@ -278,12 +278,12 @@
         camera: { pos: [-2, 12, 10], target: [-2, 0.8, -3] },
         html:
           '<p>ルーティングはフレームワーク任せではなく、<code>COMMANDS</code> という<b>[判定, ハンドラ] の配列</b>を上から試して、最初に当たった1つだけを実行する形。</p>' +
-          '<pre><code>const COMMANDS = [\n  [/^おみくじ$/,        …],\n  [/^マイID$/i,         handleMyId],\n  [/^アナウンス/,       handleAnnouncementCommand],\n  [/^リマインド/,       handleReminderCommand],\n  [/^メモ/,             handleTodoCommand],\n  [/アルカナ/,          …],   // ← 部分一致なので後ろ\n  [/^天気\\s*(.*)$/,     …],\n];</code></pre>' +
-          '<div class="gg-note"><b>並び順に意味がある。</b><code>/アルカナ/</code> は文中のどこにあっても反応する部分一致なので、<code>/^リマインド/</code> のような先頭一致より<b>必ず後ろ</b>に置く。上に来ると他のコマンドを食ってしまう。</div>' +
+          '<pre><code>const COMMANDS = [\n  [/^おみくじ$/,        …],\n  [/^マイID$/i,         handleMyId],\n  [/^アナウンス/,       handleAnnouncementCommand],\n  [/^リマインド/,       handleReminderCommand],\n  [/^メモ/,             handleTodoCommand],\n  [/^ゲーム$/,          …],\n  [/^週間天気\\s*(.*)$/, …],\n  [/^天気\\s*(.*)$/,     …],\n];</code></pre>' +
+          '<div class="gg-note"><b>上にあるものほど優先。</b>当たったら、そこで終わる。どのコマンドも <code>^</code> から始まる先頭一致にしてあるので、文中にたまたま「ゲーム」などの言葉があっても反応しない。</div>' +
           '<ul>' +
-          '<li>グループ・複数人トークでは<b>@メンションされた時だけ</b>見る。さらに通すのは「このグループに登録」だけで、天気やヘルプはグループでは反応しない</li>' +
+          '<li>グループ・複数人トークでは<b>@メンションされた時だけ</b>見る。さらに通すのは「このグループに登録」と「メモ」だけで、天気やヘルプはグループでは反応しない</li>' +
           '<li>どれにも当たらなかったら、オウム返しはせず「分からなかったよ〜」と返す</li>' +
-          '<li>当たったハンドラが <code>lib/</code> の関数を呼び、戻ってきた文字列を返信する</li>' +
+          '<li>当たったハンドラが <code>lib/</code> の関数を呼び、戻ってきたものを返信する。ほとんどは文字列で、週間天気だけは表に見える <b>Flex Message</b></li>' +
           '</ul>' +
           '<p class="gg-files">📄 <code>api/index.js</code> の <code>COMMANDS</code> / <code>handleEvent()</code></p>'
       },
@@ -295,14 +295,18 @@
         html:
           '<p>サーバーレス関数は毎回使い捨てなので、ユーザーごとの設定も予約も<b>外のデータベースに置くしかない</b>。全部 Upstash Redis の無料枠1つで賄っている。</p>' +
           '<table><tr><th>キー</th><th>型</th><th>中身</th></tr>' +
-          '<tr><td><code>reminder:schedule</code></td><td>Hash</td><td>userId → <code>[{time, text, once}]</code></td></tr>' +
+          '<tr><td><code>reminder:schedule</code></td><td>Hash</td><td>userId → リマインドの配列（時刻・文言・くり返し）</td></tr>' +
+          '<tr><td><code>reminder:sent:…</code></td><td>String</td><td>送信済みの印（1時間で自動で消える）</td></tr>' +
           '<tr><td><code>reminder:allowedUsers</code></td><td>Hash</td><td>userId → 表示名（利用を許可した人）</td></tr>' +
+          '<tr><td><code>role:family</code></td><td>Hash</td><td>userId → 表示名（ファミリーの名簿）</td></tr>' +
           '<tr><td><code>todo:list</code></td><td>Hash</td><td>userId → メモの配列</td></tr>' +
           '<tr><td><code>calendar:mapping</code></td><td>Hash</td><td>userId → カレンダーID</td></tr>' +
+          '<tr><td><code>calendar:family</code></td><td>String</td><td>家族カレンダーのID（1つだけ）</td></tr>' +
           '<tr><td><code>weather:address</code></td><td>Hash</td><td>userId → 既定の住所</td></tr>' +
+          '<tr><td><code>weather:geocode</code></td><td>Hash</td><td>住所 → 緯度経度（同じ住所を何度も調べないため）</td></tr>' +
           '<tr><td><code>announcement:groups</code></td><td>Hash</td><td>groupId → グループ名</td></tr>' +
           '<tr><td><code>announcement:list</code></td><td>String</td><td>予約中アナウンスの配列（JSON）</td></tr></table>' +
-          '<p>接続は <code>lib/store.js</code> が1つ作って使い回す。<code>Redis.fromEnv()</code> は使えない —— Vercelの連携が作る変数名が <code>UPSTASH_REDIS_REST_KV_REST_API_URL</code> という独自の形で、SDKが期待する名前と一致しないため、URLとトークンを直接渡している。</p>' +
+          '<p>接続は <code>lib/store.js</code> が1つ作って使い回す。<code>Redis.fromEnv()</code> は使えない —— Vercelの連携が作る変数名が <code>UPSTASH_REDIS_REST_KV_REST_API_URL</code> という独自の形で、SDKが期待する名前と一致しないため、URLとトークンを直接渡している。返事が3秒来なければ打ち切って、全部で3回まで試す。</p>' +
           '<div class="gg-note">更新はどれも「読み出す → 1件いじる → 丸ごと書き戻す」。<b>同じキーへの更新を並列で走らせると、片方の削除がもう片方に上書きされて消える。</b>cronの一括処理でも <code>for</code> で1件ずつ <code>await</code> している。</div>' +
           '<p class="gg-files">📄 <code>lib/store.js</code>、<code>lib/reminder.js</code>、<code>lib/announcement.js</code></p>'
       },
@@ -335,7 +339,7 @@
           '<div class="gg-note"><b>画像生成とアップロードは別の2段階。</b>ラベルを変えたら <code>generate-rich-menu-image.js</code> →  <code>setup-rich-menu.js</code> の<b>両方</b>を走らせないと見た目が変わらない。</div>' +
           '<p><b>LIFF フォーム</b>はLINEの中で開くWebページ。<code>api/liff-reminder.html</code> の<b>1枚だけ</b>を <code>?view=</code> で出し分けている（<code>todo</code> / <code>calendar</code> / <code>address</code> / <code>announcement</code> / <code>reminder-access</code> …とその <code>-delete</code>）。</p>' +
           '<p>フォームの送信先は <code>POST /liff/…</code>。本人確認は<b>サーバー側</b>でやる：受け取ったIDトークンをLINEの検証エンドポイントへ投げ、返ってきた <code>sub</code> をuserIdとして採用する。クライアントが名乗ったIDは信用しない。</p>' +
-          '<pre><code>liffPost(\'/liff/reminder\', { access: \'reminder\' }, handler)\n//  access: \'user\'     ログインしていれば誰でも\n//          \'reminder\' リマインダーの利用許可が必要\n//          \'admin\'    管理者のみ</code></pre>' +
+          '<pre><code>liffPost(\'/liff/reminder\', { access: \'reminder\' }, handler)\n//  access: \'user\'     ログインしていれば誰でも\n//          \'reminder\' リマインダーを使える人だけ\n//          \'admin\'    管理者のみ</code></pre>' +
           '<p class="gg-files">📄 <code>api/liff-reminder.html</code>、<code>api/index.js</code> の <code>liffPost()</code> / <code>verifyLiffIdToken()</code></p>'
       },
       {
@@ -348,12 +352,12 @@
           '<ol>' +
           '<li>cron-job.org が1分おきに <code>GET /cron/reminder?secret=…</code> を叩く</li>' +
           '<li>JSTの「今の日付と時刻」を<b>1回だけ</b>取る（日付と時刻を別々に取ると分の境目でズレるため）</li>' +
-          '<li><code>reminder:schedule</code> を全件見て、時刻が一致する人を集めて <code>pushMessage</code></li>' +
-          '<li><code>announcement:list</code> も日付＋時刻の一致で該当グループへ送る</li>' +
-          '<li><b>送信が成功した分だけ</b>消す。失敗した分は残して次の分でまた挑戦する</li>' +
+          '<li><code>reminder:schedule</code> を全件見て、送る時刻になった人（<b>10分までの遅れ</b>も含む）を集めて <code>pushMessage</code></li>' +
+          '<li><code>announcement:list</code> も同じように、日時になったもの（10分までの遅れも含む）を該当グループへ送る</li>' +
+          '<li><b>送信が成功した分だけ</b>「送った」ことにする（1回きりの予約は消す）。失敗した分は、10分のあいだ次の分でまた挑戦する。同じ回には同じ<b>再送キー</b>を付けるので、二重には届かない</li>' +
           '</ol>' +
           '<div class="gg-note"><b>なぜ外部のcron？</b> Vercel Hobbyプランの自前Cron Jobsは<b>1日1回まで</b>で、毎分実行ができない。だから「1分おきに叩いてくれる人」だけを外に借りている。叩かれる側が丸ごと公開APIになってしまうので、<code>CRON_SECRET</code> を合言葉にしてクエリかヘッダで照合する。</div>' +
-          '<div class="gg-note"><b>pushは月200通の無料枠を食う</b>（返信は無料）。だからリマインダーは誰でも使えるようにせず、管理者が許可した人だけに絞ってある → STEP 8。</div>' +
+          '<div class="gg-note"><b>pushは月200通の無料枠を食う</b>（返信は無料）。だからリマインダーは誰でも使えるようにせず、ファミリーと管理者が許可した人だけに絞ってある → STEP 8。</div>' +
           '<p class="gg-files">📄 <code>api/index.js</code> の <code>app.get(\'/cron/reminder\')</code> / <code>sendDueReminders()</code> / <code>sendDueAnnouncements()</code>、<code>lib/jst.js</code></p>',
         update: function (g, t) {
           travel(g, t, [P_CRON, P_VERCEL, P_REDIS, P_VERCEL, P_LINE, P_USER], 1.0, 6.0);
@@ -373,10 +377,11 @@
           '<li>その値を <code>ADMIN_USER_ID</code> に入れると、アナウンス系とリマインダー許可系が使えるようになる</li>' +
           '<li>未設定のうちは<b>誰が送っても拒否</b>される（安全側に倒れた初期状態）</li>' +
           '</ul>' +
-          '<p><b>リッチメニューの出し分け</b>も同じ値でやっている。<code>main</code>（全員共通）と <code>main-admin</code>（🔧管理者用の行つき）の2つを作り、<code>linkRichMenuIdToUser</code> で<b>管理者のuserIdにだけ</b> <code>main-admin</code> を貼る。他の人にはボタンの存在すら見えない。</p>' +
+          '<p><b>リッチメニューの出し分け</b>も同じ値でやっている。<code>main</code>（全員共通）・<code>main-family</code>（👪ファミリーのボタンつき）・<code>main-admin</code>（👪ファミリーと🔧管理者用のボタンつき）の3つを作り、<code>linkRichMenuIdToUser</code> で<b>その人のuserIdにだけ</b>貼る。他の人にはボタンの存在すら見えない。</p>' +
+          '<p><b>ロールは3段階。</b>管理者（オーナー）＝ <code>ADMIN_USER_ID</code> の1人／<b>ファミリー</b>＝管理者が「👪 ファミリー管理」で追加した人（名簿は <code>role:family</code>）／それ以外は一般。ファミリーだけが<b>家族カレンダー</b>（「家族の予定」「家族の週間予定」）を見られる。</p>' +
           '<div class="gg-note"><b>削除系コマンドは1:1トーク限定。</b>「アナウンス削除」「全削除」「グループ削除」は、管理者がグループ内で送っても実行されない。グループでの誤爆を物理的に防ぐため。</div>' +
-          '<p>リマインダーの利用許可は2段構え：<code>reminder:allowedUsers</code> に入っている人＋管理者自身だけが、チャットコマンドでもLIFFフォームでもリマインダーを使える。</p>' +
-          '<p class="gg-files">📄 <code>lib/reminder-access.js</code>、<code>scripts/setup-rich-menu.js</code>、<code>api/index.js</code> の <code>isAdmin()</code></p>'
+          '<p>リマインダーを使えるのは、<b>管理者自身＋ファミリー＋</b><code>reminder:allowedUsers</code> に入っている人だけ。チャットコマンドでもLIFFフォームでも同じ判定をする。</p>' +
+          '<p class="gg-files">📄 <code>lib/family.js</code>、<code>lib/reminder-access.js</code>、<code>scripts/setup-rich-menu.js</code>、<code>api/index.js</code> の <code>isAdmin()</code></p>'
       },
 
       // =================================================================
@@ -548,6 +553,7 @@
           '<li>定義ぶんのメニューを作成 → 画像アップロード → エイリアス登録</li>' +
           '<li><code>main</code> を全ユーザー共通のデフォルトに設定</li>' +
           '<li><code>ADMIN_USER_ID</code> があれば、その人にだけ <code>main-admin</code> を <code>linkRichMenuIdToUser</code> でリンク</li>' +
+          '<li>ファミリーには、本番のBotの <code>/setup/relink-family</code> を呼んで <code>main-family</code> を貼り直す（名簿は Redis にあるので、サーバー側でやる）</li>' +
           '</ol>' +
           '<div class="gg-note">⚠️ これは<b>実行した瞬間に本番のBotへ反映される</b>操作（デプロイとは無関係）。<code>ADMIN_USER_ID</code> 未設定だと手順4がスキップされ、管理者にも通常メニューが出るだけで、エラーにはならない。</div>' +
           '<p class="gg-files">📄 <code>scripts/setup-rich-menu.js</code>、<code>scripts/rich-menu-config.js</code>、<code>scripts/generate-rich-menu-image.js</code></p>'

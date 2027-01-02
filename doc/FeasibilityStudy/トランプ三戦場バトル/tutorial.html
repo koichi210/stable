@@ -15,199 +15,218 @@
   var C = GameGuide.colors;
   var BLUE = '#3b82f6', RED = '#ef4444', GOLD = '#fbbf24', FLOOR = '#1a1a2e';
 
-  // 駒の種類：[記号, 名前, 兵力, 色]
+  // 駒の種類：[記号, 名前, 兵力, 色]（engine/pieces.py と同じ）
   var KIND = { i: ['🧍', '歩兵', 3000, '#60a5fa'], c: ['🐎', '騎馬兵', 4000, '#f59e0b'], a: ['🏹', '弓兵', 2500, '#34d399'], h: ['🏯', '本陣', 5000, '#f472b6'] };
-  var ARMY = ['i', 'i', 'i', 'c', 'c', 'a', 'a', 'h'];
-  // 例の配置（戦場1・2・3）
-  var MINE = [[1, 3, 5], [0, 7], [2, 4, 6]];
+  // 地形：[名前, 色]
+  var LAND = { P: ['平原', '#b5a642'], M: ['山岳地帯', '#8d7b68'], R: ['川', '#3a86c8'], L: ['湖', '#1d5f8f'], F: ['森林', '#2d6a4f'], G: ['草原', '#74a857'] };
+  // 例の盤：マップ「渓谷と平野」（engine/board.py と同じ）
+  var MAP = ['MMPPPPPMM', 'MGGPPPGGM', 'PGFFFFFGP', 'PPFRRRFPP', 'GGFRLRFGG', 'PPFRRRFPP', 'PGFFFFFGP', 'MGGPPPGGM', 'MMPPPPPMM'];
+  // 例の配置：[種類, 行, 列]（行8がいちばん手前。本陣は 行8・列4 で動かない）
+  var MINE = [['i', 6, 2], ['i', 6, 4], ['i', 6, 6], ['c', 7, 3], ['c', 7, 5], ['a', 8, 2], ['a', 8, 6], ['h', 8, 4]];
+  var FOES = [[2, 2], [2, 4], [2, 6], [1, 3], [1, 5], [0, 2], [0, 6], [0, 4]];
 
   // 舞台の置き場所（離して置いて、カメラを移す）
   function at(col, row) { return [col * 34, row * 26]; }
-  var MB = at(0, 0), ST = at(1, 0), AR = at(-1, 0), SG = at(0, 1), FM = at(1, 1), TC = at(-1, 1),
-      RT = at(0, -1), HQ = at(1, -1), RB = at(-1, -1), EN = at(0, 2), CP = at(1, 2), LAN = at(-1, 2);
+  var MB = at(0, 0), ST = at(1, 0), AR = at(-1, 0), SG = at(0, 1), FM = at(1, 1), DM = at(-1, 1),
+      EN = at(0, 2), CP = at(1, 2), NET = at(-1, 2);
   function cam(p, h, d) { return { pos: [p[0], h || 13, p[1] + (d || 13)], target: [p[0], 0, p[1]] }; }
-
-  var BFX = [-4.6, 0, 4.6];
-  // 戦場 b に置いた n 個のうち k 番目の位置（side 0=自分 手前、1=相手 奥）
-  function slot(b, k, n, side) { return [MB[0] + BFX[b] + (k - (n - 1) / 2) * 1.2, MB[1] + (side ? -1.8 : 1.8)]; }
+  var CELL = 1.3;
+  function xy(r, c) { return [MB[0] + (c - 4) * CELL, MB[1] + (r - 4) * CELL]; }
 
   var CFG = {
     title: 'トランプ三戦場バトル 遊び方',
     back: '../index.html',
-    subtitle: '歩兵・騎馬兵・弓兵・本陣を3つの戦場に配って、陣形と戦術で戦う合戦ゲーム。はじめての人向けのチュートリアル',
-    camera: cam(MB, 14, 13),
+    subtitle: '9×9の盤に歩兵・騎馬兵・弓兵をならべ、地形と陣形を使って相手の本陣をねらう合戦ゲーム。はじめての人向けのチュートリアル',
+    camera: cam(MB, 14, 11),
 
     build: function (g) {
       function floor(id, p, w, d, col) { g.plate({ id: id, size: [w, d], pos: [p[0], 0.01, p[1]], color: col || FLOOR, opacity: 0.95 }); }
       function text(id, t, p, y, z, o) { o = o || {}; g.label(t, [p[0] + (o.x || 0), y, p[1] + z], { id: id, size: o.size || 0.42, color: o.color, bg: o.bg || '#000000cc' }); }
-      // 駒：高さ＝兵力。頭の上に記号と兵力
-      function piece(id, k, x, z, col) {
-        var v = KIND[k], h = v[2] / 2600;
-        g.group(id, { pos: [x, 0, z] });
-        g.box({ id: id + '-b', parent: id, size: [0.85, h, 0.85], pos: [0, h / 2, 0], color: col || v[3] });
-        g.label(v[0] + '\n' + v[2].toLocaleString(), [0, h + 0.65, 0], { id: id + '-l', parent: id, size: 0.3, bg: '#000000aa' });
+      // 駒：頭の上に記号（と兵力）
+      function piece(id, k, x, z, o) {
+        o = o || {};
+        var v = KIND[k], h = o.h || 0.55;
+        g.group(id, { pos: [x, 0, z], parent: o.parent });
+        g.box({ id: id + '-b', parent: id, size: [0.8, h, 0.8], pos: [0, h / 2 + 0.1, 0], color: o.color || v[3] });
+        g.label(o.hide ? '❔' : v[0] + (o.noTroops ? '' : '\n' + v[2].toLocaleString()), [0, h + 0.6, 0], { id: id + '-l', parent: id, size: 0.3, bg: '#000000aa' });
       }
-      function battlefields(prefix, p, label) {
-        BFX.forEach(function (x, b) {
-          g.plate({ id: prefix + b, size: [4.2, 7.2], pos: [p[0] + x, 0.03, p[1]], color: '#2b3a55', opacity: 1 });
-          if (label) g.label('戦場' + (b + 1), [p[0] + x, 0.3, p[1] - 4.3], { id: prefix + 'l' + b, size: 0.45, bg: '#000000aa' });
-        });
+      function mark(id, parent, r, c, col, op) {
+        var p = xy(r, c);
+        g.plate({ id: id, parent: parent, size: [CELL * 0.92, CELL * 0.92], pos: [p[0], 0.16, p[1]], color: col, opacity: op || 0.75, emissive: col, emissiveIntensity: 0.35 });
       }
 
-      // ===== メインの盤 =====
-      floor('mb', MB, 16, 11, '#1d4d3a');
-      battlefields('bf', MB, true);
-      MINE.forEach(function (list, b) {
-        list.forEach(function (i, k) {
-          var m = slot(b, k, list.length, 0), e = slot(b, k, list.length, 1);
-          piece('m' + i, ARMY[i], m[0], m[1]);
-          piece('e' + i, ARMY[i], e[0], e[1], '#b91c1c');
+      // ===== 9×9 の盤 =====
+      g.plate({ id: 'mb', size: [CELL * 9 + 0.6, CELL * 9 + 0.6], pos: [MB[0], 0, MB[1]], color: '#3b2f20', opacity: 1 });
+      MAP.forEach(function (row, r) {
+        row.split('').forEach(function (k, c) {
+          var p = xy(r, c);
+          g.plate({ id: 'sq' + r + c, size: [CELL * 0.94, CELL * 0.94], pos: [p[0], 0.07, p[1]], color: LAND[k][1], opacity: 1, radius: 0.08 });
         });
       });
-      text('side-e', '相手の駒（赤）', MB, 0.3, -6, { color: '#fca5a5' });
-      text('side-m', 'あなたの駒', MB, 0.3, 5.2, { color: '#93c5fd' });
+      // 自分の陣地と相手の陣地（3段ずつ）
+      g.group('home', {});
+      g.plate({ id: 'home-m', parent: 'home', size: [CELL * 9, CELL * 3], pos: [MB[0], 0.13, MB[1] + 3 * CELL], color: BLUE, opacity: 0.16 });
+      g.plate({ id: 'home-e', parent: 'home', size: [CELL * 9, CELL * 3], pos: [MB[0], 0.13, MB[1] - 3 * CELL], color: RED, opacity: 0.16 });
 
-      // ===== 起動 =====
-      floor('st', ST, 14, 9);
-      g.box({ id: 'st-one', size: [3, 1.2, 2], pos: [ST[0] - 3.6, 0.6, ST[1]], color: BLUE, label: 'ひとりで遊ぶ.bat\nCPU と対戦', labelSize: 0.42, labelBg: '#000000cc', labelOffset: [0, 1.4, 0] });
-      g.box({ id: 'st-lan', size: [3, 1.2, 2], pos: [ST[0] + 3.6, 0.6, ST[1]], color: C.server, label: 'みんなで遊ぶ（LAN対戦）.bat\n同じ Wi-Fi の人と対戦', labelSize: 0.42, labelBg: '#000000cc', labelOffset: [0, 1.4, 0] });
-      text('st-note', 'どちらもダブルクリックするだけ', ST, 0.3, 3.6);
+      [['P', 0, 4], ['M', 0, 0], ['G', 1, 1], ['F', 2, 4], ['R', 3, 4], ['L', 4, 4], ['G', 4, 8], ['P', 8, 4]].forEach(function (k, i) {
+        var p = xy(k[1], k[2]); g.label(LAND[k[0]][0], [p[0], 0.5, p[1]], { id: 'land' + i, parent: 'home', size: 0.36, bg: '#000000cc' });
+      });
+      // 両軍の駒
+      g.group('army', {}); g.group('foe', {});
+      MINE.forEach(function (m, i) { var p = xy(m[1], m[2]); piece('m' + i, m[0], p[0], p[1], { parent: 'army' }); });
+      FOES.forEach(function (m, i) { var p = xy(m[0], m[1]); piece('e' + i, 'i', p[0], p[1], { parent: 'foe', hide: true, color: '#b91c1c' }); });
+      text('side-e', '相手の駒は ❔（いる場所だけ分かる）', MB, 1.3, -6.9, { color: '#fca5a5' });
+      text('side-m', 'あなたの駒', MB, 0.3, 6.8, { color: '#93c5fd' });
+
+      // ===== 動き方の例（青＝移動、赤＝攻撃） =====
+      function demo(id, k, r, c, moves, hits, foes) {
+        g.group(id, {});
+        moves.forEach(function (m, i) { mark(id + '-v' + i, id, m[0], m[1], BLUE); });
+        hits.forEach(function (m, i) { mark(id + '-h' + i, id, m[0], m[1], RED); });
+        var p = xy(r, c); piece(id + '-p', k, p[0], p[1], { parent: id });
+        foes.forEach(function (m, i) { var q = xy(m[0], m[1]); piece(id + '-e' + i, 'i', q[0], q[1], { parent: id, hide: true, color: '#b91c1c' }); });
+      }
+      demo('d-i', 'i', 4, 1, [[3, 1], [5, 1], [4, 0]], [[4, 2]], [[4, 2]]);
+      demo('d-c', 'c', 4, 1, [[5, 1], [6, 1], [7, 1], [8, 1], [4, 0], [4, 2], [4, 3], [4, 4], [4, 5], [4, 6], [4, 7], [4, 8]], [[3, 1]], [[3, 1]]);
+      demo('d-a', 'a', 6, 4, [[5, 4], [7, 4], [6, 3], [6, 5]], [[4, 3], [5, 6]], [[4, 3], [5, 6]]);
+      // 弓兵がねらえる範囲（2マス以内）
+      var rp = xy(6, 4);
+      g.plate({ id: 'd-a-range', parent: 'd-a', size: [CELL * 5, CELL * 5], pos: [rp[0], 0.13, rp[1]], color: '#fca5a5', opacity: 0.3 });
+      // 空振りの例
+      g.group('d-miss', {});
+      var ma = xy(5, 1), me = xy(4, 1);
+      piece('miss-p', 'i', ma[0], ma[1], { parent: 'd-miss' });
+      piece('miss-e', 'i', me[0], me[1], { parent: 'd-miss', hide: true, color: '#b91c1c' });
+      mark('miss-h', 'd-miss', 4, 1, RED);
+
+      // ===== はじめかた =====
+      floor('st', ST, 15, 9);
+      g.box({ id: 'st-web', size: [3.4, 1.2, 2], pos: [ST[0] - 3.8, 0.6, ST[1]], color: BLUE, label: 'Web版「そたのゲーム工房」\nブラウザだけで遊べる', labelSize: 0.42, labelBg: '#000000cc', labelOffset: [0, 1.4, 0] });
+      g.box({ id: 'st-pc', size: [3.4, 1.2, 2], pos: [ST[0] + 3.8, 0.6, ST[1]], color: C.server, label: 'ゲームをえらぶ.bat\n自分のPCで動かす', labelSize: 0.42, labelBg: '#000000cc', labelOffset: [0, 1.4, 0] });
+      text('st-note', 'どちらも「トランプ三戦場バトル」の「ゲーム起動」を押すだけ', ST, 0.3, 3.4);
 
       // ===== 持ち駒 =====
       floor('ar', AR, 16, 8);
-      ARMY.forEach(function (k, i) { piece('ar' + i, k, AR[0] - 5.6 + i * 1.6, AR[1]); });
+      ['i', 'i', 'i', 'c', 'c', 'a', 'a', 'h'].forEach(function (k, i) { piece('ar' + i, k, AR[0] - 5.6 + i * 1.6, AR[1], { h: KIND[k][2] / 2600 }); });
       text('ar-n', '歩兵×3　騎馬兵×2　弓兵×2　本陣×1　＝ 合計 27,000', AR, 0.3, 3);
 
       // ===== 地形 =====
-      floor('sg', SG, 16, 9);
-      [['平原', '🐎 強い', '#a3a35a'], ['草原', '🐎 強い', '#6a994e'], ['山岳地帯', '🧍🏹 有利\n🐎 不利', '#8d7b68'], ['森林', '🏹🧍 有利\n火攻め', '#2d6a4f'], ['川', '🐎 不利\n水攻め', '#3a86c8'], ['湖', '🐎 不利\n水攻め', '#2a6f97']].forEach(function (s, i) {
-        g.box({ id: 'sg' + i, size: [2.2, 0.4, 2.6], pos: [SG[0] - 6.5 + i * 2.6, 0.2, SG[1]], color: s[2], label: s[0] + '\n' + s[1], labelSize: 0.38, labelBg: '#000000cc', labelOffset: [0, 1.6, 0] });
+      floor('sg', SG, 17, 9);
+      [['P', '🧍 移動3マス\n🐎 攻め1.3倍\n🏹 守り0.8倍'], ['G', '🐎 攻め1.2倍\n🏹 守り0.8倍'], ['M', '🏹 守り1.3倍・射程3\n🧍 守り1.2倍\n🐎 移動1マス'], ['F', '🏹 攻め1.3倍\n🧍 守り1.2倍\n🐎 移動1マス'], ['R', '🧍🏹 守り0.8倍\n🐎 移動1マス'], ['L', '🧍🏹 守り0.8倍\n🐎 移動1マス']].forEach(function (s, i) {
+        g.box({ id: 'sg' + i, size: [2.3, 0.4, 2.6], pos: [SG[0] - 6.9 + i * 2.76, 0.2, SG[1]], color: LAND[s[0]][1], label: LAND[s[0]][0] + '\n' + s[1], labelSize: 0.3, labelBg: '#000000cc', labelOffset: [0, 1.5, 0] });
       });
 
       // ===== 陣形 =====
-      floor('fm', FM, 18, 8);
+      floor('fm', FM, 20, 8);
       var SHAPE = [
-        [[0, -0.8], [-0.4, 0], [0.4, 0], [-0.8, 0.8], [0, 0.8], [0.8, 0.8]],
-        [[-1.1, -0.8], [-0.6, 0], [0, 0.7], [0.6, 0], [1.1, -0.8]],
-        [[-1.0, 1.0], [-0.5, 0.5], [0, 0], [0.5, -0.5], [1.0, -1.0]],
-        [[-1.1, -0.4], [-0.55, -0.4], [0, -0.4], [0.55, -0.4], [1.1, -0.4]],
-        [[-0.9, -0.5], [-0.3, -0.5], [0.3, -0.5], [0.9, -0.5], [-0.9, 0.4], [-0.3, 0.4], [0.3, 0.4], [0.9, 0.4]],
+        [[0, -0.5], [-0.35, 0.2], [0.35, 0.2]],
+        [[-1.1, 0], [0, 0], [1.1, 0]],
+        [[-0.9, 0.7], [0, 0], [0.9, -0.7]],
+        [[-0.9, 0.9], [0, 0.9], [0.9, 0.9]],
+        [[0, -0.8], [0, 0], [0, 0.8]],
       ];
-      ['魚鱗の陣', '鶴翼の陣', '雁行の陣', '背水の陣', '衡軛の陣'].forEach(function (n, f) {
-        var x = FM[0] - 6.8 + f * 3.4;
-        SHAPE[f].forEach(function (q, k) { g.box({ id: 'fm' + f + '-' + k, size: [0.42, 0.42, 0.42], pos: [x + q[0], 0.25, FM[1] + q[1]], color: BLUE }); });
-        g.label(n, [x, 1.6, FM[1]], { id: 'fm-l' + f, size: 0.42, bg: '#000000cc' });
+      [['魚鱗の陣', 'まとまる'], ['鶴翼の陣', '横に広がる'], ['雁行の陣', 'いつでも有効'], ['背水の陣', 'いちばん後ろの列'], ['衡軛の陣', '一直線']].forEach(function (n, f) {
+        var x = FM[0] - 7.4 + f * 3.7;
+        if (f === 3) g.plate({ id: 'fm-back', size: [3, 0.9], pos: [x, 0.05, FM[1] + 0.9], color: GOLD, opacity: 0.5 });
+        SHAPE[f].forEach(function (q, k) { g.box({ id: 'fm' + f + '-' + k, size: [0.5, 0.5, 0.5], pos: [x + q[0], 0.3, FM[1] + q[1]], color: BLUE }); });
+        g.label(n[0] + '\n' + n[1], [x, 2, FM[1] - 0.6], { id: 'fm-l' + f, size: 0.4, bg: '#000000cc' });
       });
-      g.plate({ id: 'fm-river', size: [2.8, 0.6], pos: [FM[0] + 3.4, 0.05, FM[1] + 0.8], color: '#3a86c8', opacity: 1 });
       text('fm-up', '↑ 敵のいる方向', FM, 0.3, -3);
 
-      // ===== 戦術 =====
-      floor('tc', TC, 17, 8);
-      [['正攻法', '×1.0'], ['奇襲', '×1.7'], ['火攻め', '×2.1'], ['水攻め', '×1.9'], ['伏兵', '×0.9'], ['持久戦', '×0.5'], ['離間の計', '×0.7']].forEach(function (t, i) {
-        g.card({ id: 'tc' + i, pos: [TC[0] - 6.6 + i * 2.2, 1.5, TC[1]], w: 1.8, lying: false, text: t[0], sub: '与える損害\n' + t[1] });
+      // ===== 損害 =====
+      floor('dm', DM, 15, 8);
+      [['i', '持久戦', 0.6], ['c', '正攻法', 1.0], ['a', '奇襲（成功6割）', 1.7]].forEach(function (d, i) {
+        var h = d[2] * 1.6;
+        g.box({ id: 'dm' + i, size: [1.8, h, 1.4], pos: [DM[0] - 4.4 + i * 4.4, h / 2, DM[1]], color: KIND[d[0]][3], label: KIND[d[0]][0] + KIND[d[0]][1] + '：' + d[1] + '\n与える損害 ×' + d[2], labelSize: 0.38, labelBg: '#000000cc', labelOffset: [0, h / 2 + 0.8, 0] });
       });
-
-      // ===== 成功率 =====
-      floor('rt', RT, 14, 8);
-      [['奇襲', 60], ['水攻め', 75], ['火攻め', 85], ['ほか', 100]].forEach(function (r, i) {
-        var x = RT[0] - 4.5 + i * 3, h = r[1] / 25;
-        g.box({ id: 'rt' + i, size: [1.6, h, 1.2], pos: [x, h / 2, RT[1]], color: i === 3 ? '#64748b' : GOLD, label: r[0] + '\n成功 ' + r[1] + '%', labelSize: 0.4, labelBg: '#000000cc', labelOffset: [0, h / 2 + 0.8, 0] });
-      });
-      text('rt-note', '失敗すると、与える損害が 3割になる', RT, 0.3, 3);
-
-      // ===== 本陣の守り =====
-      floor('hq', HQ, 14, 9);
-      piece('hq-g', 'i', HQ[0] - 1.5, HQ[1]);
-      piece('hq-h', 'h', HQ[0] + 1.5, HQ[1]);
-      g.arrow([HQ[0] - 1.5, 2.4, HQ[1] - 4], [HQ[0] - 1.5, 1.6, HQ[1] - 0.6], { id: 'hq-a', color: RED, lift: 1.2, radius: 0.08 });
-      text('hq-note', '同じ戦場の護衛がいるあいだ、本陣は傷つかない', HQ, 0.3, 3.4);
-
-      // ===== 内乱 =====
-      floor('rb', RB, 14, 9);
-      g.box({ id: 'rb-frame', size: [1.4, 0.2, 1.4], pos: [RB[0], 0.1, RB[1]], color: '#334155' });
-      g.box({ id: 'rb-bar', size: [1.0, 4, 1.0], pos: [RB[0], 2.2, RB[1]], color: '#a855f7' });
-      text('rb-l', '内乱ゲージ 100 で内乱の危険', RB, 5.4, 0);
-      text('rb-a', '兵を失う ＋ 連敗 ＋ 離間の計を受ける', RB, 0.3, 3);
+      text('dm-note', '損害は「相手の兵の何割」で決まる', DM, 0.3, 3);
 
       // ===== 決着 =====
       floor('en', EN, 16, 8);
-      [['本陣が落ちる', RED], ['全軍が壊滅', RED], ['12ラウンドで\n残り兵力が多い方', GOLD]].forEach(function (e, i) {
+      [['本陣が落ちる', RED], ['全軍が壊滅', RED], ['60ラウンドで\n残り兵力が多い方', GOLD]].forEach(function (e, i) {
         g.box({ id: 'en' + i, size: [3.6, 0.6, 2.2], pos: [EN[0] - 5 + i * 5, 0.3, EN[1]], color: e[1], label: e[0], labelSize: 0.44, labelBg: '#000000cc', labelOffset: [0, 1.3, 0] });
       });
 
       // ===== CPU =====
       floor('cp', CP, 15, 8);
-      [['初級', '配置も戦術も\nでたらめ', '#22c55e'], ['中級', 'ほぼ正攻法', '#3b82f6'], ['上級', '戦力差を見て\n戦術を変える', '#a855f7'], ['鬼級', 'より早く\n攻めてくる', '#ef4444']].forEach(function (l, i) {
+      [['初級', 'でたらめに動く', '#22c55e'], ['中級', '隊列を組んで\n前進してくる', '#3b82f6'], ['上級', '倒しやすい駒を\nねらってくる', '#a855f7'], ['鬼級', '上級と同じ\n考え方で攻める', '#ef4444']].forEach(function (l, i) {
         var h = 0.6 + i * 0.6, x = CP[0] - 5.1 + i * 3.4;
         g.box({ id: 'cp' + i, size: [2.6, h, 2], pos: [x, h / 2, CP[1]], color: l[2], label: l[0] + '\n' + l[1], labelSize: 0.4, labelBg: '#000000cc', labelOffset: [0, h / 2 + 1.1, 0] });
       });
 
-      // ===== LAN =====
-      floor('lan', LAN, 15, 9);
-      g.box({ id: 'lan-s', size: [3, 1.6, 1.8], pos: [LAN[0], 0.8, LAN[1] - 2], color: C.server, label: 'ホスト役のPC', labelSize: 0.4, labelBg: '#000000cc', labelOffset: [0, 1.4, 0] });
-      g.box({ id: 'lan-1', size: [2.4, 1, 1.5], pos: [LAN[0] - 4.6, 0.5, LAN[1] + 2], color: BLUE, label: '「部屋を作成」', labelSize: 0.38, labelBg: '#000000cc', labelOffset: [0, 1.1, 0] });
-      g.box({ id: 'lan-2', size: [2.4, 1, 1.5], pos: [LAN[0] + 4.6, 0.5, LAN[1] + 2], color: RED, label: '部屋コードで「参加」', labelSize: 0.38, labelBg: '#000000cc', labelOffset: [0, 1.1, 0] });
-      g.flow([LAN[0] - 1.6, 1, LAN[1] - 1.4], [LAN[0] - 4, 1, LAN[1] + 1.4], { id: 'lan-f1', color: C.data, lift: 0.8, count: 5 });
-      g.flow([LAN[0] + 1.6, 1, LAN[1] - 1.4], [LAN[0] + 4, 1, LAN[1] + 1.4], { id: 'lan-f2', color: C.data, lift: 0.8, count: 5 });
+      // ===== ネット対戦 =====
+      floor('net', NET, 15, 9);
+      g.box({ id: 'net-s', size: [3, 1.6, 1.8], pos: [NET[0], 0.8, NET[1] - 2], color: C.server, label: 'サーバーの「部屋」\n部屋コード：4文字', labelSize: 0.4, labelBg: '#000000cc', labelOffset: [0, 1.5, 0] });
+      g.box({ id: 'net-1', size: [2.4, 1, 1.5], pos: [NET[0] - 4.6, 0.5, NET[1] + 2], color: BLUE, label: '「部屋を作成」', labelSize: 0.38, labelBg: '#000000cc', labelOffset: [0, 1.1, 0] });
+      g.box({ id: 'net-2', size: [2.4, 1, 1.5], pos: [NET[0] + 4.6, 0.5, NET[1] + 2], color: RED, label: '部屋コードで「参加」', labelSize: 0.38, labelBg: '#000000cc', labelOffset: [0, 1.1, 0] });
+      g.flow([NET[0] - 1.6, 1, NET[1] - 1.4], [NET[0] - 4, 1, NET[1] + 1.4], { id: 'net-f1', color: C.data, lift: 0.8, count: 5 });
+      g.flow([NET[0] + 1.6, 1, NET[1] - 1.4], [NET[0] + 4, 1, NET[1] + 1.4], { id: 'net-f2', color: C.data, lift: 0.8, count: 5 });
     },
 
     steps: [
-      { title: 'ようこそ！', camera: cam(MB, 14, 13),
-        html: '<p>2人が、それぞれ<b>8つの駒</b>（歩兵・騎馬兵・弓兵・本陣）を<b>3つの戦場</b>に配って戦う合戦ゲームだよ。</p>' +
-          '<ul><li>最初に<b>配置</b>と<b>陣形</b>を決める</li><li>あとは毎ラウンド<b>戦術</b>を1つ選ぶと、同じ戦場の駒どうしがぶつかって兵が減る</li><li>相手の<b>本陣</b>を落とせば勝ち</li></ul>' +
+      { title: 'ようこそ！', camera: cam(MB, 14, 11), show: ['army', 'foe', 'side-e', 'side-m'],
+        html: '<p>2人が、<b>9×9の盤</b>に歩兵・騎馬兵・弓兵をならべて戦う合戦ゲームだよ。</p>' +
+          '<ul><li>最初に、駒の<b>配置</b>と<b>陣形</b>を決める</li><li>あとは毎ラウンド、自分の駒を<b>1体だけ</b>選んで「移動」か「攻撃」。2人が決めたら<b>同時に</b>動く</li><li>相手の<b>本陣</b>を落とせば勝ち</li></ul>' +
           '<p class="gg-note">ドラッグで回転・ホイールで拡大縮小。←→キーでも進められるよ。</p>' },
-      { title: '起動のしかた', camera: cam(ST, 10, 11),
-        html: '<p><b>ひとりで遊ぶ.bat</b> をダブルクリックすると、ブラウザが開いて CPU と対戦できる。</p><p>同じ Wi-Fi の人と遊ぶときは <b>みんなで遊ぶ（LAN対戦）.bat</b>（くわしくは最後のほうで）。</p>' },
+      { title: 'はじめかた', camera: cam(ST, 10, 11),
+        html: '<p>いちばんかんたんなのは Web版。<a href="https://fs-games.onrender.com/" target="_blank" rel="noopener">そたのゲーム工房</a>を開いて、「トランプ三戦場バトル」の<b>「ゲーム起動」</b>を押すだけ。インストールはいらないし、スマホでも遊べるよ。</p>' +
+          '<p>ゲームのフォルダを持っている人は、<b>ゲームをえらぶ.bat</b> をダブルクリックすると、自分のPCでも動かせる。</p>' +
+          '<p class="gg-note">Web版は、しばらくだれも遊んでいないと眠っている。開いてから始まるまで1分ほど待つことがあるよ。</p>' },
+      { title: '盤には地形がある', camera: cam(MB, 15, 9), show: ['home'],
+        html: '<p>盤は9×9。マスごとに<b>平原・草原・山岳地帯・森林・川・湖</b>の地形がついている。</p>' +
+          '<p>マップは<b>「湖水の盆地」「渓谷と平野」「湖畔の回廊」</b>の3種類で、合戦ごとにランダム。どれも上下左右が対称だから、有利・不利はないよ（図は「渓谷と平野」）。</p>' +
+          '<p><b>手前の3段（青）</b>が部屋を作った人の陣地、<b>奥の3段（赤）</b>が相手の陣地。</p>' },
       { title: '持ち駒は8つ', camera: cam(AR, 9, 12),
-        html: '<table><tr><th>駒</th><th>数</th><th>兵力</th><th>得意</th></tr><tr><td>🧍歩兵</td><td>3</td><td>各3,000</td><td>守り</td></tr><tr><td>🐎騎馬兵</td><td>2</td><td>各4,000</td><td>攻め（守りは弱い）</td></tr><tr><td>🏹弓兵</td><td>2</td><td>各2,500</td><td>攻めやや強</td></tr><tr><td>🏯本陣</td><td>1</td><td>5,000</td><td>守り（攻めは弱い）</td></tr></table>' +
-          '<p><b>本陣が倒されたら負け</b>。駒の兵力が0になると、その駒は消える。</p>' },
-      { title: '戦場の地形', camera: cam(SG, 11, 12),
-        html: '<p>地形は合戦ごとに<b>ランダム</b>で1つ決まり、3つの戦場すべてに効く。画面の上に表示されるよ。</p>' +
-          '<ul><li>平原・草原：騎馬兵が強い</li><li>山岳地帯：歩兵と弓兵が少し有利、騎馬兵は不利</li><li>森林：弓兵と歩兵が有利。<b>火攻め</b>が使える</li><li>川・湖：騎馬兵が不利。<b>水攻め</b>が使える</li></ul>' },
-      { title: '配置：駒を3つの戦場へ', camera: cam(MB, 15, 11),
-        html: '<p>駒ごとに「戦場1・2・3」のボタンを押して、<b>8つ全部</b>を置く（どこかの戦場が0でもOK）。</p>' +
-          '<p>駒は<b>あとから動かせない</b>。それに、片方の駒しかない戦場では<b>戦いが起きない</b>よ。</p>',
+        html: '<table><tr><th>駒</th><th>数</th><th>兵力</th><th>特ちょう</th></tr><tr><td>🧍歩兵</td><td>3</td><td>各3,000</td><td>守りが固い</td></tr><tr><td>🐎騎馬兵</td><td>2</td><td>各4,000</td><td>攻めが強く、守りは弱い。遠くまで走れる</td></tr><tr><td>🏹弓兵</td><td>2</td><td>各2,500</td><td>離れた敵をねらえる</td></tr><tr><td>🏯本陣</td><td>1</td><td>5,000</td><td>動けない・攻撃できない</td></tr></table>' +
+          '<p><b>本陣が倒されたら負け</b>。兵力が0になった駒は、盤から消える。</p>' },
+      { title: '配置：駒を自分の陣地へ', camera: cam(MB, 15, 11), show: ['army', 'side-m'],
+        html: '<p>下の持ち駒を、盤の<b>自分の陣地（3段）</b>へドラッグ＆ドロップ。駒を押してから、置きたいマスを押してもいいよ。置いた駒は、もう一度押すと手元に戻る。</p>' +
+          '<ul><li>本陣は、いちばん後ろの列のまん中に最初から置いてある</li><li>のこりの<b>7つ全部</b>を置いて、兵科ごとに陣形を選ぶと、「この配置で出陣する」が押せる</li></ul>',
         update: function (g, t) {
-          MINE.forEach(function (list, b) {
-            list.forEach(function (i, k) {
-              var to = slot(b, k, list.length, 0), from = [MB[0] - 5.6 + i * 1.6, MB[1] + 7.5];
-              g.arcPos('m' + i, [from[0], 0, from[1]], [to[0], 0, to[1]], g.phase(t, 0.3 + i * 0.25, 0.9), 1.5);
-            });
+          MINE.forEach(function (m, i) {
+            if (m[0] === 'h') return;
+            var to = xy(m[1], m[2]);
+            g.arcPos('m' + i, [MB[0] - 4.8 + i * 1.6, 0, MB[1] + 8.4], [to[0], 0, to[1]], g.phase(t, 0.3 + i * 0.3, 0.9), 1.5);
           });
         } },
-      { title: '陣形を1つ選ぶ', camera: cam(FM, 11, 11),
-        html: '<p>陣形は<b>全軍に効いて</b>、合戦の最後まで変えられない。</p><table><tr><th>陣形</th><th>与える損害</th><th>受ける損害</th><th>特ちょう</th></tr><tr><td>魚鱗</td><td>×1.25</td><td>×1.0</td><td>突破型</td></tr><tr><td>鶴翼</td><td>×1.15</td><td>×0.95</td><td>包み込む</td></tr><tr><td>雁行</td><td>×1.0</td><td>×1.0</td><td>バランス</td></tr><tr><td>背水</td><td>×1.4</td><td>×1.1</td><td>負けが決まると兵がさらに減る</td></tr><tr><td>衡軛</td><td>×0.8</td><td>×0.7</td><td>守り向き</td></tr></table>' +
-          '<p class="gg-note">「受ける損害」は<b>小さいほど固い</b>。守りたいなら衡軛、攻め勝ちたいなら背水や魚鱗だよ。</p>' },
-      { title: '毎ラウンド、戦術を1つ', camera: cam(TC, 9, 13),
-        html: '<p>ラウンドごとに戦術を選ぶ。2人が選び終わると、同時にぶつかり合う。</p><ul><li><b>正攻法</b>：標準</li><li><b>奇襲</b>：大きく削る（失敗あり）</li><li><b>火攻め</b>（森林だけ）・<b>水攻め</b>（川・湖だけ）：もっと大きく削る（失敗あり）</li><li><b>伏兵</b>：与える損害は少し小さく、受ける損害は半分</li><li><b>持久戦</b>：与える損害も受ける損害も半分</li><li><b>離間の計</b>：与える損害は小さめ。かわりに相手の内乱ゲージを増やす</li></ul>' +
-          '<p class="gg-note">戦術は、<b>受ける損害</b>にも効く。奇襲は決まれば受ける損害が4割、火攻めは自軍にも燃え移るぶん1.2倍になる。</p>' },
-      { title: '成功率に注意', camera: cam(RT, 9, 12),
-        html: '<p>奇襲・水攻め・火攻めは、<b>見破られる</b>ことがある。</p><ul><li>奇襲：成功 60%</li><li>水攻め：75%</li><li>火攻め：85%</li></ul><p>見破られると、そのラウンドに与える損害が<b>3割</b>に落ちて、受ける損害も増える（奇襲 1.5倍・火攻め 1.3倍・水攻め 1.2倍）。</p>' },
-      { title: 'ぶつかり合い', camera: cam(MB, 14, 12),
-        html: '<p>戦場1・2・3それぞれで、両軍の駒がぶつかる。与える損害は、<b>兵力 × 兵種 × 地形 × 陣形 × 戦術</b>（少し運も）で決まり、相手の守りが固いほど減る。</p>' +
-          '<p>損害は、その戦場の<b>兵の多い駒から順に</b>受ける。画面の下に、戦場ごとの記録が出るよ。</p>',
+      { title: '陣形：兵科ごとに1つ', camera: cam(FM, 11, 12),
+        html: '<p>歩兵・騎馬兵・弓兵の<b>それぞれに1つ</b>、陣形を選ぶ。<b>形を保っているあいだだけ</b>効くよ。</p><table><tr><th>陣形</th><th>形</th><th>攻め</th><th>受ける損害</th></tr><tr><td>魚鱗</td><td>近くにまとまる</td><td>×1.25</td><td>×1.0</td></tr><tr><td>鶴翼</td><td>横に広くならぶ</td><td>×1.15</td><td>×0.95</td></tr><tr><td>雁行</td><td>いつでもOK</td><td>×1.0</td><td>×1.0</td></tr><tr><td>背水</td><td>全員が自陣のいちばん後ろの列</td><td>×1.4</td><td>×1.1</td></tr><tr><td>衡軛</td><td>たてか横に一直線</td><td>×0.8</td><td>×0.7</td></tr></table>' +
+          '<p class="gg-note">「受ける損害」は小さいほど固い。その兵科が残り1体になったら、どの陣形もいつでも効くよ。</p>' },
+      { title: '1ラウンドの流れ', camera: cam(MB, 14, 10), show: ['army', 'foe'],
+        html: '<ol><li>自分の駒を1体選ぶと、<b>青いマス（移動できる）</b>と<b>赤いマス（攻撃できる敵）</b>が出る</li><li>どちらかを押したら決定。相手も決めるのを待つ</li><li>2人分そろったら、<b>まず移動、そのあと攻撃</b>の順でまとめて動く</li></ol>' +
+          '<p>1ラウンドに動かせるのは、おたがい<b>1体だけ</b>。動くと攻撃はできないよ。</p>',
         update: function (g, t) {
-          var k = (t % 2.4) / 2.4, push = Math.sin(Math.PI * Math.min(1, k * 2)) * 1.1;
-          MINE.forEach(function (list, b) {
-            list.forEach(function (i, j) {
-              var m = slot(b, j, list.length, 0), e = slot(b, j, list.length, 1);
-              g.setPos('m' + i, [m[0], 0, m[1] - push]); g.setPos('e' + i, [e[0], 0, e[1] + push]);
-            });
-          });
+          var k = g.phase(t % 3.2, 0.5, 0.9), a = xy(6, 4), b = xy(5, 4), c = xy(2, 4), d = xy(3, 4);
+          g.arcPos('m1', [a[0], 0, a[1]], [b[0], 0, b[1]], k, 0.7); g.arcPos('e1', [c[0], 0, c[1]], [d[0], 0, d[1]], k, 0.7);
         } },
-      { title: '本陣は護衛が守る', camera: cam(HQ, 10, 11),
-        html: '<p>本陣と<b>同じ戦場</b>に歩兵・騎馬兵・弓兵がいるあいだ、損害はその護衛が受ける。</p><p>護衛がいなくなると、本陣がねらわれる。本陣だけを置いた戦場に敵が来ると危ないよ。</p>',
-        update: function (g, t) { g.pulse('hq-g-b', t, 0.08); } },
-      { title: '内乱', camera: cam(RB, 10, 12),
-        html: '<p>次の3つがたまると<b>内乱ゲージ</b>が上がる。</p><ul><li>失った兵の割合</li><li>続けて相手より多く削られた回数</li><li>相手の<b>離間の計</b></li></ul><p>100 以上になると内乱が起きることがあり、護衛の駒の1つが<b>兵の1〜2割</b>を失う。</p>' },
+      { title: '🧍歩兵：1歩ずつ、固く守る', camera: cam(MB, 11, 9), show: ['d-i'],
+        html: '<ul><li><b>移動</b>：前後左右に1マス（平原にいるときは3マスまで）</li><li><b>攻撃</b>：前後左右の、となりの敵</li><li><b>戦い方</b>：持久戦。与える損害も、受ける損害も<b>6割</b>になる</li></ul><p>なかなか減らないので、前に立たせて壁にするのが得意だよ。</p>' },
+      { title: '🐎騎馬兵：まっすぐ走って突撃', camera: cam(MB, 14, 10), show: ['d-c'],
+        html: '<ul><li><b>移動</b>：たて・横にまっすぐ、駒にぶつかるまで<b>何マスでも</b>（将棋の飛車と同じ）</li><li><b>攻撃</b>：前後左右の、となりの敵</li><li><b>戦い方</b>：正攻法。攻めの力はいちばんだけど、受ける損害もそのまま</li></ul><p class="gg-note">山岳地帯・森林・川・湖のマスに入ると、次は1マスしか動けなくなる。とまる場所に気をつけてね。</p>' },
+      { title: '🏹弓兵：はなれて奇襲', camera: cam(MB, 13, 11), show: ['d-a'],
+        html: '<ul><li><b>移動</b>：前後左右に1マス</li><li><b>攻撃</b>：ななめもふくめて<b>2マス以内</b>の敵（山岳地帯にいるときは3マス）</li><li><b>戦い方</b>：奇襲。<b>6割</b>の確率で成功し、与える損害が<b>1.7倍</b>。失敗すると、その3割に落ちる</li></ul><p>受ける損害は4割ですむ。兵は少ないけれど、しぶとい駒だよ。</p>' },
+      { title: '地形の効果', camera: cam(SG, 13, 15),
+        html: '<p>地形は、そのマスに<b>いま立っている駒</b>にだけ効く。</p><table><tr><th>地形</th><th>🧍歩兵</th><th>🐎騎馬兵</th><th>🏹弓兵</th></tr><tr><td>平原</td><td>移動3マス</td><td>攻め1.3倍</td><td>守り0.8倍</td></tr><tr><td>草原</td><td>—</td><td>攻め1.2倍</td><td>守り0.8倍</td></tr><tr><td>山岳地帯</td><td>守り1.2倍</td><td>移動1マス</td><td>守り1.3倍・射程3</td></tr><tr><td>森林</td><td>守り1.2倍</td><td>移動1マス</td><td>攻め1.3倍</td></tr><tr><td>川・湖</td><td>守り0.8倍</td><td>移動1マス</td><td>守り0.8倍</td></tr></table>' },
+      { title: '損害の決まり方', camera: cam(DM, 9, 12),
+        html: '<p>攻める側の力（<b>兵力×兵種×地形×陣形</b>）と、守る側の力をくらべて、<b>相手の兵の何割を減らすか</b>が決まる。そこに、戦い方・相手の陣形・少しの運がかかるよ。</p>' +
+          '<ul><li>陣形や地形がなければ、歩兵どうしは1回で約2割、騎馬兵どうしは約8割減る</li><li>割合で減るので、元気な駒を<b>一撃で倒すことはできない</b>。何回も攻撃して、とどめをさそう</li></ul>' },
+      { title: '相手は ❔、逃げられると空振り', camera: cam(MB, 11, 9), show: ['d-miss'],
+        html: '<p>敵の駒は <b>❔</b> で、<b>いる場所だけ</b>分かる。種類も兵力も、盤には最後まで出ない。動き方や、下の記録に出る「○○の損害を与えた」から予想しよう。</p>' +
+          '<p>移動は攻撃より先なので、ねらった相手が同じラウンドに<b>逃げると空振り</b>になるよ。</p><p class="gg-note">本陣のマスは最初から分かっている。画面の上には、両軍の合計の兵力が出るよ。</p>',
+        update: function (g, t) {
+          var a = xy(4, 1), b = xy(3, 1), p = xy(5, 1), u = t % 3.4, s = Math.sin(Math.PI * g.linear(u, 1.5, 0.7));
+          g.arcPos('miss-e', [a[0], 0, a[1]], [b[0], 0, b[1]], g.phase(u, 0.4, 0.8), 0.5);
+          g.setPos('miss-p', [p[0], 0, p[1] - s * 0.8]);
+        } },
       { title: '勝ち負け', camera: cam(EN, 9, 12),
-        html: '<ul><li>相手の<b>本陣が落ちる</b>か、<b>全軍が壊滅</b>したら勝ち</li><li><b>12ラウンド</b>で決まらなければ、残りの兵力が多い方の勝ち</li><li>両方同時・同じ兵力なら引き分け</li></ul><p>背水の陣で負けると、決着のときに兵がさらに減る。</p>' },
+        html: '<ul><li>相手の<b>本陣が落ちる</b>か、<b>全軍が壊滅</b>したら勝ち</li><li><b>60ラウンド</b>で決まらなければ、残りの兵力の合計が多い方の勝ち</li><li>同じ兵力なら引き分け</li></ul>' },
       { title: 'CPU の強さ', camera: cam(CP, 10, 12),
-        html: '<ul><li><b>初級</b>：配置も戦術もでたらめ</li><li><b>中級</b>：本陣を歩兵と戦場2に置いて、残りは戦場1・3へ。ほぼ正攻法</li><li><b>上級</b>：配置は中級と同じ。強さの差を見て、押しているときは奇襲などを使い、押されているときは伏兵・持久戦を選ぶ</li><li><b>鬼級</b>：上級より少しの差でも攻めてくる</li></ul>' },
-      { title: 'LAN対戦の始め方', camera: cam(LAN, 11, 12),
-        html: '<ol><li>1台で <b>みんなで遊ぶ（LAN対戦）.bat</b> を開く</li><li>1人目が名前を入れて「<b>部屋を作成</b>」</li><li>2人目は、黒い画面に出た URL を開いて、部屋コードを入れて「<b>参加</b>」（待っている部屋の一覧からも選べる）</li></ol><p>相手の手は、2人が選び終わるまで分からないよ。</p>' },
-      { title: 'まとめ', camera: cam(MB, 16, 15),
-        html: '<ol><li>8つの駒を3つの戦場に配り、陣形を選ぶ</li><li>毎ラウンド戦術を選ぶ（地形で使える戦術が変わる）</li><li>本陣は護衛と一緒に。離間の計で内乱もねらえる</li><li>本陣を落とすか、12ラウンド後に兵が多い方の勝ち</li></ol><p>それじゃあ、天下分け目の合戦へ！🏯</p>' },
+        html: '<ul><li><b>初級</b>：配置も動きもでたらめ。はじめてはここから</li><li><b>中級</b>：歩兵を前に広げ、騎馬兵を中に、弓兵を後ろにならべる。いちばん近い敵へ進み、とどく敵がいれば攻撃する</li><li><b>上級・鬼級</b>：隊列は中級と同じ。攻撃できる相手が何体かいるとき、<b>いちばん有利に戦える相手</b>をえらんでくる</li></ul>' },
+      { title: 'ネット対戦の始め方', camera: cam(NET, 11, 12),
+        html: '<ol><li>1人目が「<b>部屋を作る（ネット対戦）</b>」に名前を入れて「部屋を作成」。<b>4文字の部屋コード</b>が出る</li><li>2人目も同じゲームを開き、「<b>部屋に入る（ネット対戦）</b>」に部屋コードを入れて「参加」（待っている部屋の一覧からも選べる）</li></ol>' +
+          '<p>Web版なら、はなれた場所の相手とも遊べるよ。自分のPCで動かしたときは、同じ Wi-Fi の人が、ゲームをえらぶ画面の下に出るアドレスを開けば参加できる。</p><p class="gg-note">あとから入った人の陣地は、盤の<b>上の3段</b>になるよ。</p>' },
+      { title: 'まとめ', camera: cam(MB, 16, 12), show: ['army', 'foe', 'side-e', 'side-m'],
+        html: '<ol><li>7つの駒を自分の陣地に置いて、兵科ごとに陣形を選ぶ</li><li>毎ラウンド、1体だけ「移動」か「攻撃」。2人同時に動く</li><li>騎馬兵は走れる平原・草原、弓兵は山岳地帯や森林が得意</li><li>本陣を落とすか、60ラウンド後に兵が多い方の勝ち</li></ol><p>それじゃあ、天下分け目の合戦へ！🏯</p>' },
     ],
   };
   GameGuide.start(CFG);

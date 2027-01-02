@@ -82,7 +82,7 @@
           '<ul><li>並びは<b>自然順</b>。「IMG_2」が「IMG_10」より先に来る</li>' +
           '<li>この並び順が、そのまま<b>通し番号や日時の順番</b>になる</li></ul>',
         detail:
-          '<p><code>MainWindow.UpdateListBox</code> が <code>Directory.GetFiles</code>(「フォルダ」対象なら <code>GetDirectories</code>)で集め、<code>NaturalStringComparer</code> で並べ、対象フォルダの部分を除いた相対パスにして一覧へ入れます。</p>' +
+          '<p><code>MainWindow.UpdateListBox</code> が <code>Directory.GetFiles</code>(「フォルダ」対象なら <code>GetDirectories</code>)で集め、<code>NaturalStringComparer</code> で並べ、対象フォルダの部分を除いた相対パスにして一覧へ入れます。対象フォルダの欄へのドロップは、<code>ComboBoxEx.PathDropped</code> を受けて同じ <code>UpdateListBox</code> を呼びます(欄にパスが入ったあとになるよう <code>Dispatcher.BeginInvoke</code> で後回し)。</p>' +
           '<p>実行の対象は <code>GetFileList</code> が決めます。「選択項目のみ」なら選んだものだけ、オフなら一覧の全件です。</p>',
       },
       {
@@ -183,11 +183,11 @@
         title: 'テスト：本当に名前を変えて確かめる',
         nodes: ['rename', 'func', 'ts', 'exif', 'fm', 'history'],
         html:
-          '<p><b>93件</b>のテストがあります。一時フォルダに本物のファイルを作り、<b>実際に名前や日時を変えて</b>、結果を確かめます。</p>' +
+          '<p><b>94件</b>のテストがあります。一時フォルダに本物のファイルを作り、<b>実際に名前や日時を変えて</b>、結果を確かめます。</p>' +
           '<p>漢数字の変換や0埋めのように<b>文字だけで決まるもの</b>は、ファイルを使わずに確かめます。</p>',
         detail:
           '<p><b>FFEdit.csproj</b>: 従来形式(ToolsVersion 14)で、<code>WinExe</code>、WPF、<code>v4.0</code> Client、<b>x64固定</b>。NuGet は <code>PackageReference</code>(Newtonsoft.Json 13.0.4 / WindowsAPICodePack-Shell 1.1.1)。WinForms版FFEditと同じ設定ファイル形式のまま移植してあります。</p>' +
-          '<p><b>FFEdit.Tests</b>(MSTest 2.2.10、テストだけ <code>v4.7.2</code>): <code>RenameTests</code> / <code>NameConverterTests</code> / <code>FunctionTests</code> / <code>TimeStampTests</code> / <code>ExifDateTests</code> / <code>FileMngTests</code> / <code>ProcessMemoryTests</code> / <code>TimeTextTests</code> / <code>SaveRestoreTests</code> / <code>MainWindowTests</code>(テストメソッド計93)。<code>InternalsVisibleTo("FFEdit.Tests")</code> で <code>internal</code> のクラスを直接テストします。</p>' +
+          '<p><b>FFEdit.Tests</b>(MSTest 2.2.10、テストだけ <code>v4.7.2</code>): <code>RenameTests</code> / <code>NameConverterTests</code> / <code>FunctionTests</code> / <code>TimeStampTests</code> / <code>ExifDateTests</code> / <code>FileMngTests</code> / <code>ProcessMemoryTests</code> / <code>TimeTextTests</code> / <code>SaveRestoreTests</code> / <code>MainWindowTests</code>(テストメソッド計94)。<code>InternalsVisibleTo("FFEdit.Tests")</code> で <code>internal</code> のクラスを直接テストします。</p>' +
           '<ul><li>名前の計算は <code>private</code> なので、<code>Execute()</code> を通して<b>実際に一時フォルダでリネーム</b>し、ディスク上の結果で確かめる</li>' +
           '<li><code>MainWindowTests</code> は WPF のウィンドウを動かすため、専用の STA 実行補助(<code>_Common\\Wpf\\Tests\\StaRunner.cs</code>)を使う</li></ul>' +
           '<p>画面から切り離した <code>Rename</code> / <code>Function</code> / <code>TimeStamp</code> / <code>FileMng</code> を作ってあるのは、このためです。</p>' +
@@ -207,7 +207,8 @@
           '<tr><td><code>Wpf\\WpfSaveRestore.cs</code> / <code>JsonFileStorage.cs</code> / <code>AtomicFile.cs</code></td><td>設定の登録・保存・読み込み(JSON)</td></tr>' +
           '<tr><td><code>UserDataLocation.cs</code> / <code>DataFolderMenu.cs</code> / <code>DataFolderChooser.cs</code> / <code>Wpf\\WpfDataFolderMenu.cs</code></td><td>設定の保存先の決定と、タイトルバーメニューからの変更</td></tr>' +
           '<tr><td><code>Wpf\\WpfControlUtils.cs</code> / <code>WpfPathDropControls.cs</code> / <code>WpfPlaceholder.cs</code> / <code>PathDroppedEventArgs.cs</code></td><td>一覧の選択・コピー、ドロップできる <code>TextBoxEx</code> / <code>ComboBoxEx</code>、入力例の薄い文字</td></tr>' +
-          '<tr><td><code>Wpf\\WpfListBoxEx.cs</code></td><td>一覧の <code>ListBoxEx</code>(ドラッグ範囲選択・Ctrl+ドラッグで追加・リスト外での自動スクロール)</td></tr>' +
+          '<tr><td><code>Wpf\\WpfListBoxEx.cs</code></td><td>一覧の <code>ListBoxEx</code>(ドラッグ範囲選択・Ctrl+ドラッグで追加・リスト外での自動スクロール。Shift+クリックの起点もそろえる)</td></tr>' +
+          '<tr><td><code>Wpf\\WpfNumberStep.cs</code></td><td>数値の欄・プルダウンを、マウスホイールと↑↓キーで1ずつ増減(<code>NumberStep</code>。「最初の値」「桁」。時刻の欄はホイールの目盛り計算だけ使う)</td></tr>' +
           '<tr><td><code>Wpf\\WpfDarkTheme.cs</code></td><td>ダークモード(システムメニューの切り替え。設定は <code>HKCU\\Software\\StandardTemplate\\DarkMode</code>)</td></tr>' +
           '<tr><td><code>StcWpfExceptionGuard.cs</code></td><td>想定外の例外をダイアログで知らせる</td></tr></table>' +
           '<p class="gg-files">📄 <code>FFEdit\\FFEdit.csproj</code>、<code>Essentials\\_Common\\</code></p>' +

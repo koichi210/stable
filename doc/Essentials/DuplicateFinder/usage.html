@@ -65,7 +65,7 @@
         html:
           '<p>左上の「対象フォルダ」に、探したいフォルダ(<b>サブフォルダも含めて</b>)を登録します。<b>複数入れて</b>、フォルダをまたいだ重複も探せます。</p>' +
           '<ul><li><b>追加(B)...</b> ボタンでフォルダ選択</li><li>フォルダを<b>ウィンドウへドラッグ＆ドロップ</b>(複数可)</li>' +
-          '<li><b>外す</b> / <code>Delete</code> キーでリストから外す(<b>フォルダ自体は消えません</b>)。リストは複数選択できて、ドラッグで範囲選択、<code>Ctrl</code>+ドラッグで追加、リストの外までドラッグすると自動スクロールします</li>' +
+          '<li><b>外す</b> / <code>Delete</code> キーでリストから外す(<b>フォルダ自体は消えません</b>)。リストは複数選択できて、ドラッグで範囲選択、<code>Ctrl</code>+ドラッグで追加、<code>Shift</code>+クリックで直前にクリックした行からの範囲を選択。リストの外までドラッグすると自動スクロールします</li>' +
           '<li><b>▲▼</b> で順番を変える。<b>上にあるフォルダほど優先</b>で、後の「自動選択」で残す側になります(上=本体、下=バックアップ、という使い方)</li></ul>' +
           '<div class="gg-note">フォルダが入れ子(例: <code>Videos</code> とその中の <code>Videos\\本体</code>)なら、外側だけを探索して二重に数えません。</div>' +
           '<p class="gg-files">📄 <code>MainWindow.xaml.cs</code> の <code>AddFolders</code> / <code>Window_PreviewDrop</code>、<code>DuplicateScanner.StartFolders</code></p>',
@@ -77,10 +77,10 @@
         html:
           '<table><tr><th>項目</th><th>意味</th></tr>' +
           '<tr><td>別々の対象フォルダにまたがる重複だけ</td><td>同じ対象フォルダの中だけの重複は無視。比べる量が減って速い</td></tr>' +
-          '<tr><td>最小サイズ(MB)</td><td>これより小さいファイルは対象外。小数可(0.5など)。<b>0バイトは常に対象外</b></td></tr>' +
+          '<tr><td>最小サイズ(MB)</td><td>これより小さいファイルは対象外。小数可(0.5など)。<code>↑</code><code>↓</code> キーか、カーソルを乗せて<b>マウスホイール</b>で1ずつ増減できる。<b>0バイトは常に対象外</b></td></tr>' +
           '<tr><td>拡張子</td><td><code>mp4;mkv;avi</code> のように <code>;</code> 区切り。空欄ならすべて</td></tr>' +
           '<tr><td>隠し・システムファイルを除外</td><td>既定でON。<code>desktop.ini</code> や <code>Thumbs.db</code> が大量に重複扱いになるのを防ぐ</td></tr>' +
-          '<tr><td>同時比較数</td><td>1/2/4/8/16/32。<b>HDD・外付け・NASは1が最速</b>、SSDなら4〜8以上。メモリは全体で1GBまでに抑える</td></tr></table>' +
+          '<tr><td>同時比較数</td><td>1/2/4/8/16/32。<b>HDD・外付け・NASは1が最速</b>、SSDなら4〜8以上。メモリは全体で1GBまでに抑える。カーソルを乗せてマウスホイールでも変えられる</td></tr></table>' +
           '<p class="gg-files">📄 <code>FileEntry.cs</code> の <code>ScanOptions</code>(<code>ParseExtensions</code> など)、<code>MainWindow.xaml.cs</code> の <code>ReadScanOptions</code></p>',
       },
       {

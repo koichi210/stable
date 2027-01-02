@@ -4,9 +4,9 @@
  */
 (function () {
   var T = window.THREE;
-  // スクショの元のピクセル数。start / done = 設定画面、viewer / preview = 中身を見る画面
-  var SIZE = { start: [546, 678], done: [546, 678], viewer: [1066, 553], preview: [1066, 553] };
-  var WIDTH = { start: 5.6, done: 5.6, viewer: 9.6, preview: 9.6 };    // パネルの幅(ワールド単位)
+  // スクショの元のピクセル数。start / done = 設定画面、quick = 右クリックですぐ始める小さな画面、viewer / preview = 中身を見る画面
+  var SIZE = { start: [546, 608], done: [546, 608], quick: [546, 225], viewer: [1066, 553], preview: [1066, 553] };
+  var WIDTH = { start: 5.6, done: 5.6, quick: 5.6, viewer: 9.6, preview: 9.6 };    // パネルの幅(ワールド単位)
 
   function hOf(key) { return WIDTH[key] * SIZE[key][1] / SIZE[key][0]; }
 

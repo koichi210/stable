@@ -64,7 +64,7 @@
     d.cap('フォルダを複数入れたときは、「1つずつ別のzipにする」(初期値)か、「まとめて1つのzipにする」かを選びます。\n1つずつなら、夏祭り.zip・旅行.zip・資料.zip の3つができます。');
     d.scene('s-start.png', { fade: 150 }); zoomR(d, U('s_IndividualRadio', 's_CompressSameRadio'), { minW: 620, pad: 30 }); markR(d, U('s_IndividualRadio', 's_BundleRadio'), '複数のとき', 4200); d.wait(7000);
     to(d, 's_BundleRadio', { dur: 1000 }); d.wait(200); d.click(); d.scene('s-bundle-empty.png', { fade: 150 });
-    d.cap('「まとめて1つのzipにする」を選ぶと、すぐ下の「zip名」が書けるようになります。\n空のままなら、入れたものの名前から付けます。');
+    d.cap('「まとめて1つのzipにする」を選ぶと、すぐ下の「zip名」が書けるようになります。\n最初は、先頭に入れたものの名前(ここでは「夏祭り」)が入っています。');
     mark(d, 's_BundleNameBox', 'まとめたときのzip名', 4200); d.wait(6200);
     to(d, 's_BundleNameBox', { dur: 800 }); d.wait(200); d.click(); d.scene('s-bundle.png', { fade: 200 });
     d.cap('ここでは「夏の思い出」と入れました。\n3つのフォルダが、夏の思い出.zip の中にまとまります。');
@@ -77,11 +77,12 @@
     d.cap('「圧縮する」を押すと、zip を作ります。同じ名前の zip があっても上書きせず、「 (2)」を付けて別の名前で作ります。');
     d.cam(null, { dur: 500 }); d.scene('s-start.png', { fade: 200 }); tap(d, 's_CompressButton', { dur: 1200 }); d.wait(500);
     d.scene('s-running.png', { fade: 300 }); d.wait(600);
-    zoomR(d, U('s_WorkProgressBar', 's_LogBox', 's_StatusText'), { minW: 560, pad: 20 }); markR(d, U('s_WorkProgressBar', 's_StatusText'), '進み具合と結果', 4400); d.wait(4600);
-    d.cap('終わると、できた zip のパスがログに並び、右下に「3 / 3 完了」と出ます。\n時間のかかる圧縮は別のスレッドで動くので、途中で「中止」もできます(作りかけの zip は消えます)。');
-    markR(d, R('s_LogBox'), 'できた zip', 4200); d.wait(6600);
+    zoomR(d, U('s_WorkProgressBar', 's_StatusText'), { minW: 620, pad: 20 }); markR(d, U('s_WorkProgressBar', 's_StatusText'), '進み具合と結果', 4400); d.wait(4600);
+    d.scene('s-done-each.png', { fade: 300 });
+    d.cap('終わると、右下に「3 / 3 完了」と出ます。失敗や飛ばしたファイルがあったときだけ、下にログ欄が出て理由を知らせます。\n時間のかかる圧縮は別のスレッドで動くので、途中で「中止」もできます(作りかけの zip は消えます)。');
+    markR(d, R('s_StatusText'), '3つとも完了', 4200); d.wait(7600);
     d.cam(null, { dur: 400 }); d.scene('s-done-bundle.png', { fade: 300 });
-    d.cap('「まとめて」で作ったときの結果です。夏の思い出.zip がひとつだけできました。'); markR(d, R('s_LogBox'), '1つにまとまった', 4200); d.wait(6600);
+    d.cap('「まとめて」で作ったときの結果です。夏の思い出.zip がひとつだけできて、「1 / 1 完了」と出ます。'); markR(d, R('s_StatusText'), '1つにまとまった', 4200); d.wait(6600);
   };
 
   // ---------- 解凍する ----------
@@ -97,9 +98,8 @@
     d.wait(7000);
     d.chapter('解凍する');
     d.cam(null, { dur: 400 }); tap(d, 'x_ExtractButton', { dur: 1100 }); d.wait(500); d.scene('x-done.png', { fade: 300 });
-    d.cap('終わると、できたフォルダがログに出て、「1 / 1 完了」と出ます。');
-    zoomR(d, U('x_WorkProgressBar', 'x_LogBox', 'x_StatusText'), { minW: 560, pad: 20 }); markR(d, U('x_WorkProgressBar', 'x_StatusText'), '解凍できた', 4000); d.wait(4600);
-    markR(d, R('x_LogBox'), 'できたフォルダ', 3800); d.wait(5400);
+    d.cap('終わると、右下に「1 / 1 完了」と出ます。zip の隣に、春のアルバム フォルダができています。');
+    zoomR(d, U('x_WorkProgressBar', 'x_StatusText'), { minW: 620, pad: 20 }); markR(d, U('x_WorkProgressBar', 'x_StatusText'), '解凍できた', 4000); d.wait(6200);
     d.cap('日本語の昔の zip(Shift_JIS の名前)も、文字化けせずに読めます。rar は解凍(読むだけ)で、rar を作る機能はありません。'); d.wait(7000);
   };
 
@@ -112,22 +112,33 @@
     d.wait(6400);
     d.mark({ x: f('ZipToolを起動').x, y: f('ZipToolを起動').y - 4, w: f('ZipToolを起動').w, h: f('ZipToolを起動').h * 3 + 8 }, { label: 'ZipTool の3項目', dur: 5000 }); d.wait(5200);
     d.chapter('ZipToolを起動'); d.scene('menu-f1.png', { fade: 150 });
-    d.cursor(240, 285, { dur: 800 });
+    d.cursor(240, 252, { dur: 800 });
     d.cap('「ZipToolを起動」: ZipTool の設定画面が、選んだフォルダが入った状態で開きます。圧縮率やまとめ方を確かめてから「圧縮する」を押します。');
     d.wait(6400);
-    d.chapter('個別に圧縮'); d.scene('menu-f2.png', { fade: 150 }); d.cursor(240, 320, { dur: 600 });
-    d.cap('「個別に圧縮」: 画面で確認せず、保存してある圧縮率・作る場所で、すぐ圧縮を始めます。選んだものを、1つずつ別の zip にします。');
-    d.wait(6200);
-    d.chapter('まとめて1ファイルに圧縮'); d.scene('menu-f3.png', { fade: 150 }); d.cursor(260, 356, { dur: 600 });
-    d.cap('「まとめて1ファイルに圧縮」: こちらも画面なしですぐ圧縮して、複数を1つの zip にまとめます。\n画面の「まとめる／個別」の設定には関わらず、選んだほうで作ります(設定は書き換えません)。\nまとめるのは、複数のものを選んだときだけです。1つだけなら個別と同じです。');
-    d.wait(9000);
+    d.chapter('個別に圧縮'); d.scene('menu-f2.png', { fade: 150 }); d.cursor(240, 286, { dur: 600 });
+    d.cap('「個別に圧縮」: 保存してある圧縮率・作る場所で、すぐ圧縮を始めます。選んだものを、1つずつ別の zip にします。');
+    d.wait(4600); d.click(); d.wait(300);
+    d.scene('q-each-run.png', { fade: 250 }); d.cursor(700, 560, { dur: 500 });
+    d.cap(DUMMY + '\n(ここからは実際の画面です)選ぶと、この小さな画面が出て、もう始まっています。出るのは、対象・進み具合・結果だけです。\n動いている間は「中止」で止められます。');
+    markR(d, U('q_WorkProgressBar', 'q_ActionButton', 'q_StatusText'), '進み具合', 4600); d.wait(7000);
+    d.scene('q-each-done.png', { fade: 300 });
+    d.cap('「3 / 3 完了」。うまくいけば、この画面は自動で閉じます(設定の「成功したら自動で閉じる」。オフにすると、このように結果が残ります)。');
+    markR(d, R('q_StatusText'), '3つとも完了', 4000); d.wait(6800);
+    d.chapter('まとめて1ファイルに圧縮'); d.scene('menu-f3.png', { fade: 250 }); d.cursor(260, 320, { dur: 600 });
+    d.cap(MENU + '\n「まとめて1ファイルに圧縮」: こちらもすぐ圧縮して、複数を1つの zip にまとめます。\n画面の「まとめる／個別」の設定には関わらず、選んだほうで作ります(設定は書き換えません)。\nまとめるのは、複数のものを選んだときだけです。1つだけなら個別と同じです。');
+    d.wait(9000); d.click(); d.wait(300); d.scene('q-bundle-done.png', { fade: 250 });
+    d.cap('同じ小さな画面で、「1 / 1 完了」。3つのフォルダが、1つの zip にまとまりました。'); markR(d, R('q_StatusText'), '1つにまとまった', 3600); d.wait(5200);
     d.chapter('zip を右クリック'); d.scene('menu-z0.png', { fade: 250 }); d.cursor(120, 230, { dur: 0 });
     d.cap(MENU + '\nzip(や rar)を右クリックすると、解凍の項目が2つ出ます。'); d.wait(5000);
-    d.scene('menu-z1.png', { fade: 150 }); d.cursor(240, 285, { dur: 800 });
+    d.scene('menu-z1.png', { fade: 150 }); d.cursor(240, 218, { dur: 800 });
     d.cap('「ZipToolを起動」: 設定画面が、zip が入った状態で開きます。解凍先を確かめてから「解凍する」。'); d.wait(6200);
-    d.scene('menu-z2.png', { fade: 150 }); d.cursor(240, 320, { dur: 600 });
-    d.cap('「ここに解凍」: 画面なしで、zip と同じ場所へ、すぐ解凍します。\n画面を出さない項目は、うまくいけば自動で閉じます(設定の「成功したら自動で閉じる」。オフにすると結果が残ります)。');
-    d.wait(8200);
+    d.scene('menu-z2.png', { fade: 150 }); d.cursor(240, 252, { dur: 600 });
+    d.cap('「ここに解凍」: zip と同じ場所へ、すぐ解凍します。複数の zip を選んで、まとめて解凍もできます。');
+    d.wait(5200); d.click(); d.wait(300); d.scene('q-here-done.png', { fade: 250 });
+    d.cap('ここでは2つの zip を選びました。こちらも小さな画面だけで、「2 / 2 完了」。'); markR(d, R('q_StatusText'), '2つとも解凍', 3600); d.wait(5200);
+    d.chapter('うまくいかなかったとき'); d.scene('q-fail.png', { fade: 300 });
+    d.cap('壊れた zip がまざっていた例です。失敗や飛ばしたファイルがあったときだけ、ログ欄が出て、どれが・なぜだめだったかを見せます。\nこのときは自動で閉じません。ほかの zip は、ちゃんと解凍されています。');
+    markR(d, R('qf_LogBox'), '失敗の理由', 4600); d.wait(5000); markR(d, R('qf_StatusText'), '2つは成功、1つは失敗', 4000); d.wait(5600);
   };
 
   // ---------- 中身を見る ----------
@@ -161,6 +172,8 @@
     d.chapter('取り出す・解凍する'); d.scene('v-thumb.png'); start(d, 'v2_ItemList', 260, 220);
     d.cap(DUMMY + '\nツールバーの「取り出す…」は、選んだ項目だけを好きなフォルダへ出します。「すべて解凍…」は、zip の中身を全部出します(zip・rar どちらも)。\n(フォルダ選択の画面は、PC内の名前が写るため省略しています)');
     markR(d, U('v2_ExtractButton', 'v2_ExtractAllButton'), '取り出す / すべて解凍', 5000); d.wait(8600);
+    d.cap('一覧の項目を、そのままエクスプローラーやデスクトップへドラッグしても取り出せます。\n複数まとめて運ぶときは、Ctrl か Shift を押しながらクリックで選んでから(ドラッグは取り出しに使うので、なぞっての範囲選択はありません)。');
+    markR(d, R('v2_ItemList'), 'ここからドラッグで取り出す', 5200); d.wait(8600);
     d.chapter('名前を変更(zip だけ)');
     d.cap('「名前を変更」(F2)は、zip の中の名前を変えます。rar は読む専用なので、変えられません。\n名前を変えたい項目を選んで押します。');
     zoomR(d, R('v2_RenameButton'), { minW: 700, pad: 70 }); d.wait(1800);
@@ -183,14 +196,14 @@
     d.cap('「エクスプローラの右クリックメニューに追加する」: オンで、フォルダ・zip を右クリックしたときの ZipTool の項目を登録します。オフで消します。\n自分のユーザー用の登録なので、管理者権限は要りません。');
     d.wait(8200);
     markR(d, R('s_CloseWhenDoneCheck'), '自動で閉じる', 5200);
-    d.cap('「右クリックから開いたときは、成功したら自動で閉じる」: 画面なしの項目(個別に圧縮・まとめて・ここに解凍)は、うまくいくと画面が閉じます。失敗したときは、結果が見えるように残ります。');
+    d.cap('「右クリックから開いたときは、成功したら自動で閉じる」: 「個別に圧縮」「ここに解凍」などの小さな画面も、設定画面も、うまくいくと自分で閉じます。失敗や飛ばしたファイルがあったときは、理由が読めるように残ります。');
     d.wait(9000);
     markR(d, R('s_DarkModeCheck'), 'ダークモード', 5200);
     d.cap('「ダークモード」: オンで、画面を暗い色にします。中身を見る画面にも効きます(このPCに覚えます)。');
     d.wait(6500);
     d.chapter('前回の設定を覚える');
     d.cam(null, { dur: 500 });
-    d.cap('圧縮率・まとめ方・作る場所・解凍先・サムネ表示などは、圧縮・解凍を実行したときや切り替えたときに、設定ファイル(settings.json)へ保存します。次に開くと、そのまま戻ります。\n壊れていたときは、既定の値で開きます。\n設定画面は、Esc キーでも閉じます(動作中を除く)。');
+    d.cap('圧縮率・まとめ方・作る場所・解凍先・サムネ表示などは、圧縮・解凍を実行したとき・設定画面を閉じたとき・サムネ表示を切り替えたときに、設定ファイル(settings.json)へ保存します。次に開くと、そのまま戻ります。\n壊れていたときは、既定の値で開きます。\n設定画面は、Esc キーでも閉じます(動作中を除く)。');
     markR(d, U('s_LevelFast', 's_CompressBrowseButton'), '前回の設定が戻る', 5200); d.wait(11000);
   };
 
@@ -203,17 +216,18 @@
     markR(d, R('s_CompressButton'), '3. 圧縮する', 3600); d.wait(1000);
     tap(d, 's_CompressButton', { dur: 1200 }); d.wait(500); d.scene('s-done-each.png', { fade: 300 });
     d.cap('「1つずつ別のzip」で圧縮しました。夏祭り.zip・旅行.zip・資料.zip ができて、「3 / 3 完了」と出ます。');
-    zoomR(d, U('s_WorkProgressBar', 's_LogBox', 's_StatusText'), { minW: 560, pad: 20 }); markR(d, R('s_LogBox'), 'できた zip', 4200); d.wait(7200);
+    zoomR(d, U('s_WorkProgressBar', 's_StatusText'), { minW: 620, pad: 20 }); markR(d, R('s_StatusText'), '3つとも完了', 4200); d.wait(7200);
     d.cam(null, { dur: 400 });
     d.chapter('右クリックですぐ');
-    d.cap(MENU + '\n右クリックのメニューからなら、設定画面を出さずに、すぐ圧縮・解凍できます。');
+    d.cap(MENU + '\n右クリックのメニューからなら、設定画面を通らずに、すぐ圧縮・解凍できます。');
     d.scene('menu-f0.png', { fade: 350 }); d.cursor(120, 230, { dur: 0 }); d.wait(1000);
-    d.scene('menu-f2.png', { fade: 150 }); d.cursor(240, 320, { dur: 900 }); d.wait(4600);
-    d.scene('menu-z2.png', { fade: 350 }); d.cursor(240, 320, { dur: 600 }); d.wait(4200);
+    d.scene('menu-f2.png', { fade: 150 }); d.cursor(240, 286, { dur: 900 }); d.wait(2600); d.click(); d.wait(300);
+    d.cap(DUMMY + '\n出るのは、対象・進み具合・結果だけの小さな画面です。うまくいけば、自動で閉じます。');
+    d.scene('q-each-run.png', { fade: 250 }); d.cursor(700, 560, { dur: 500 }); d.wait(2800); d.scene('q-each-done.png', { fade: 300 }); markR(d, R('q_StatusText'), '3つとも完了', 3000); d.wait(3800);
     d.chapter('解凍');
     d.cap(DUMMY + '\n解凍は、zip を入れて「解凍する」。zip 名のフォルダを作って、その中に出します。');
     d.scene('x-start.png', { fade: 350 }); start(d, 'x_ExtractButton', 230, 120); d.wait(1500);
-    tap(d, 'x_ExtractButton', { dur: 1100 }); d.wait(500); d.scene('x-done.png', { fade: 300 }); markR(d, R('x_LogBox'), 'できたフォルダ', 3800); d.wait(5400);
+    tap(d, 'x_ExtractButton', { dur: 1100 }); d.wait(500); d.scene('x-done.png', { fade: 300 }); markR(d, R('x_StatusText'), '解凍できた', 3800); d.wait(5400);
     d.chapter('中身を見る');
     d.cap('zip をダブルクリックすると、解凍しないまま、中身を見られます。画像はサムネイルつきです。');
     d.scene('v-root.png', { fade: 350 }); d.cursor(350, 300, { dur: 0 }); d.wait(1500);
@@ -236,10 +250,10 @@
       { id: 'overview', icon: '🎬', title: '全体紹介', desc: '圧縮 → 右クリックですぐ → 解凍 → 中身を見る → 名前変更・削除まで、主な使い方をひととおり。', sec: 'まずは全体を見る', script: SCRIPTS.overview },
       { id: 'compress', icon: '🗜️', title: '圧縮する', desc: '対象・圧縮率・1つずつ／まとめて・作る場所。「圧縮する」から結果まで。', sec: '機能ごとのデモ', script: SCRIPTS.compress },
       { id: 'extract', icon: '📦', title: '解凍する', desc: 'zip・rar を入れて、出す場所を決めて解凍。zip名のフォルダ、安全のための守り。', sec: '機能ごとのデモ', script: SCRIPTS.extract },
-      { id: 'menu', icon: '🖱️', title: '右クリックメニュー', desc: '個別に圧縮・まとめて1ファイルに圧縮・ここに解凍など、画面なしですぐ使える項目(再現図)。', sec: '機能ごとのデモ', script: SCRIPTS.menu },
+      { id: 'menu', icon: '🖱️', title: '右クリックメニュー', desc: '個別に圧縮・まとめて1ファイルに圧縮・ここに解凍。選ぶと出る小さな画面と、失敗したときの見え方も(メニューは再現図)。', sec: '機能ごとのデモ', script: SCRIPTS.menu },
       { id: 'viewer', icon: '🔍', title: '中身を見る(サムネイル)', desc: 'zip・rar を解凍せずに、ツリーと一覧でのぞく。画像はサムネイルつき。キーボードでも。', sec: '機能ごとのデモ', script: SCRIPTS.viewer },
       { id: 'edit', icon: '✏️', title: '取り出す・名前変更・削除', desc: '選んだ項目だけ取り出す。zip の中の名前を変える・消す(新しい zip に書いて入れ替える)。', sec: '機能ごとのデモ', script: SCRIPTS.edit },
-      { id: 'settings', icon: '⚙️', title: '設定を覚える', desc: '右クリックメニューの登録、自動で閉じる、前回の圧縮率・まとめ方・作る場所の保存。', sec: '機能ごとのデモ', script: SCRIPTS.settings }
+      { id: 'settings', icon: '⚙️', title: '設定を覚える', desc: '右クリックメニューの登録、自動で閉じる、ダークモード、前回の圧縮率・まとめ方・作る場所の保存。', sec: '機能ごとのデモ', script: SCRIPTS.settings }
     ]
   });
 })();

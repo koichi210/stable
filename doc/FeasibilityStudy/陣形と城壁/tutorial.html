@@ -455,7 +455,7 @@
           '<tr><td>ユニット図鑑</td><td>CPU対戦で使えるユニット23種の一覧</td></tr></table>' +
           '<ul><li>ステージは <b>前のステージをクリアすると次が開く</b>（中華編と歴史編は別々に進む）</li>' +
           '<li>クリアした記録は、そのブラウザの中に自動で保存される。別のブラウザ・別のPCには引き継がれないよ</li></ul>' +
-          '<div class="gg-note"><b>.bat から開く方法</b> もあるよ（Node.js が必要）。<code>ひとりで遊ぶ.bat</code> はこのPCで、<code>みんなで遊ぶ（LAN対戦）.bat</code> は同じ Wi-Fi の別の端末からも開ける。端末どうしで対戦はできず、「2人対戦」は1台を交代で使うよ。セーブは開き方ごとに別だから、いつも同じ開き方で遊んでね。</div>',
+          '<div class="gg-note"><b>ほかの始め方</b>：公開版の <a href="https://fs-games.onrender.com/" target="_blank" rel="noopener">そたのゲーム工房</a> なら、スマホやほかのPCからも、なにも入れずに遊べるよ。PCでは、ゲームのフォルダの1つ上にある <b>ゲームをえらぶ.bat</b> から選んで始めることもできる（Node.js が必要）。端末どうしで対戦はできず、「2人対戦」は1台を交代で使うよ。セーブは始め方ごとに別だから、いつも同じ始め方で遊んでね。</div>',
         camera: { pos: [TX + 0.3, 11.5, 6.8], target: [TX + 0.3, 0, 0.1] },
         focus: ['t-scr', 't-title', 'tb0', 'tb1', 'tb2', 'tb3', 'tb4', 'tb5', 'tb6', 'tb7', 'tb8', 'tb9', 'tbn0', 'tbn1', 'tbn2', 'tbn3', 'tbn4', 'tbn5', 'tbn6', 'tbn7', 'tbn8', 'tbn9'],
         update: function (g, t) { var k = Math.floor(t / 1.2) % 10; g.pulse('tb' + k, t, 0.06); },

@@ -98,11 +98,11 @@
           '<tr><td>サブフォルダも含める</td><td>既定でON。フォルダの中のフォルダも全部たどる</td></tr>' +
           '<tr><td>同じ名前の画像があれば上書きする</td><td>既定でOFF＝<b>出来上がりの画像・zip がもうあれば飛ばす</b>。画像ファイルの指定や元を残さない変換は、中止しても、もう一度押せば残りから再開できる。<code>名前_webp</code> <b>フォルダ</b>がすでにあるときは、この設定に関係なく飛ばす</td></tr>' +
           '<tr><td>日時を元ファイルに合わせる</td><td>既定でON。変換結果の作成日時・更新日時を元と同じにする(zip の中の画像は、いつでも元の日時のまま)</td></tr>' +
-          '<tr><td>並列数</td><td>1/2/4/8/16。同時に変換する画像の数。<b>4</b> が既定</td></tr>' +
-          '<tr><td>画質</td><td>WebP の画質 50〜100(既定 85)。WebP にするときだけ</td></tr>' +
+          '<tr><td>並列数</td><td>1/2/4/8/16。同時に変換する画像の数。<b>4</b> が既定。欄の上でマウスのホイールを回しても選べる</td></tr>' +
+          '<tr><td>画質</td><td>WebP の画質 50〜100(既定 85)。WebP にするときだけ。こちらもホイールで選べる</td></tr>' +
           '<tr><td>ロスレス(劣化なし)</td><td>オンにすると画質の指定は使わない。WebP にするときだけ。PNG にはよく効くが、JPEG だと元よりかなり大きくなることがある</td></tr>' +
           '<tr><td>JPEGは常に画質指定で変換</td><td>既定でON。ロスレスがオンでも、JPEG だけは画質の指定で変換する(PNG はロスレスのまま)。このとき画質の欄も使える</td></tr>' +
-          '<tr><td>小さくならない画像は元のまま</td><td>既定でOFF。WebP にしても元より小さくならない画像は、PNG/JPEG のまま残す(zip の中では元の画像がそのまま入る)。元のまま残した画像は、撮影位置などの情報も消えない</td></tr></table>' +
+          '<tr><td>小さくならない画像は元のまま</td><td>既定でOFF。WebP にしても元より小さくならない画像は、PNG/JPEG のまま残す。zip の中の画像は、<b>zip に圧縮して入れたときのサイズ</b>で比べる(JPEG は zip でさらに縮むことがあるため)。残すと決めた画像は、しっかり圧縮して入れる。元のまま残した画像は、撮影位置などの情報も消えない</td></tr></table>' +
           '<p>右(③)の画面は向きを「WebP → PNG」にした例です。画質・ロスレス・「小さくならない画像は元のまま」が灰色(使えない)になっています。</p>' +
           '<p class="gg-files">📄 <code>MainWindow.xaml.cs</code> の <code>ModeRadio_Changed</code> / <code>UpdateControlState</code> / <code>CollectSettings</code>、<code>ImageConverter.cs</code> の <code>ConvertOptions</code></p>',
       },
@@ -165,7 +165,7 @@
         camera: { pos: [MENU.x + 4, 0.2, 24], target: [MENU.x + 4, 0.2, 0] },
         show: ['menu', 'menu-1', 'menu-sep', 'menu-2', 'menu-3', 'menu-cap', 'menu-ar'],
         html:
-          '<p>画面下の<b>「エクスプローラの右クリックメニューに追加する」</b>にチェックを入れると、フォルダ・zip・画像の右クリックに次の項目が出ます(<b>Windows 11 では「その他のオプションを確認」の中</b>)。チェックを外せば消えます。管理者権限は要りません。</p>' +
+          '<p>画面下の<b>「エクスプローラの右クリックメニューに追加する」</b>にチェックを入れると、フォルダ・zip・画像の右クリックに次の項目が出ます(<b>Windows 11 では「その他のオプションを確認」の中</b>)。チェックを外せば消えます。管理者権限は要りません。ZipTool・EpubImageConverter もメニューに入れているときは、<b>ZipTool → ImageWebpConverter → EpubImageConverter</b> の順に並びます。</p>' +
           '<table><tr><th>項目</th><th>出る対象</th><th>動き</th></tr>' +
           '<tr><td><b>ImageWebpConverter を開く</b></td><td>フォルダ・zip・png/jpg/jpeg/webp</td><td>画面を開いて、選んだものを変換元に並べるだけ(向きは渡した画像から決める)</td></tr>' +
           '<tr><td><b>webpへ変換</b></td><td>フォルダ・zip・png/jpg/jpeg</td><td>画面を開いて、<b>確認なしですぐ</b>変換を始める</td></tr>' +

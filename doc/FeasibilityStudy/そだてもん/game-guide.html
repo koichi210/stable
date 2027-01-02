@@ -94,7 +94,7 @@
         detail:
           '<pre><code>{ subject: "math", grade: "中1", unit: "正負の数",\n  text: "…", choices: ["…", "…", "…", "…"],\n  answer: 0, explanation: "…" }</code></pre>' +
           '<ul><li>各ファイルは <code>window.SODATEMON_QUESTIONS</code> に <code>push</code>。<code>questions.js</code> は最後に読む</li>' +
-          '<li>全13200問(小6〜中3 3107、高校・大学 5425、IT 4493、アニメ 175)。すべてに解説がある</li>' +
+          '<li>全13200問(小6〜中3 3107、高校・大学 5425、IT 4493(うち資格が28種類×155問)、アニメ 175)。すべてに解説がある</li>' +
           '<li><code>categoryData()</code>: 箱の名前 → 問題の配列。ミックスは <code>mixSubjects()</code> で教科が固まらないよう並べ、最後にどの箱も Fisher–Yates でシャッフル。<b>ページを開くたびに順番が変わる</b></li>' +
           '<li><code>categories()</code>: 親→子→孫の3段タブの形。<b>問題がある教科だけ</b>ボタンになる。<code>renderCategoryMenu()</code> が描く</li>' +
           '<li>ほかの版には <code>bank()</code>(教科→学年→単元)や <code>list()</code>(条件でしぼる)で、別の形にして渡す</li></ul>' +
@@ -253,9 +253,9 @@
           '<tr><td><code>tools/</code></td><td>IQテストの問題を作るプログラム</td></tr>' +
           '<tr><td><code>js/</code>・<code>css/</code></td><td>共通の処理と見た目</td></tr>' +
           '<tr><td><code>tests/</code></td><td>自動テスト</td></tr></table>' +
-          '<p>HTML をダブルクリックするか、<code>ひとりで遊ぶ.bat</code>。HTML だけを別の場所へ移すと、<code>data</code> や <code>js</code> が読めず動きません。</p>',
+          '<p>HTML をダブルクリックするか、1つ上のフォルダの <b>ゲームをえらぶ.bat</b>。公開版は <a href="https://fs-games.onrender.com/" target="_blank" rel="noopener">そたのゲーム工房</a>。HTML だけを別の場所へ移すと、<code>data</code> や <code>js</code> が読めず動きません。</p>',
         detail:
-          '<ul><li><code>serve.mjs</code>: 画面を配るだけの小さなサーバー(Node だけで動く)。ひとり用は <code>localhost:5100</code>、<code>--lan</code> はポート80(使用中なら5100)で同じ Wi-Fi にも配る。対戦はしない。保存はそれぞれの端末の中</li>' +
+          '<ul><li><code>serve.mjs</code>: 画面を配るだけの小さなサーバー(Node だけで動く)。ふだんは <code>localhost:5100</code>、<code>--lan</code>(トップページの「ゲーム起動」はこちら)はポート80(使用中なら5100)で同じ Wi-Fi にも配る。対戦はしない。保存はそれぞれの端末の中</li>' +
           '<li>読み込む順: 問題9ファイル → <code>questions.js</code> → <code>explain.js</code> → <code>legacy-names.js</code> → <code>quiz-menu.js</code> → IQテストの3ファイル → 本体</li>' +
           '<li>見た目の共通部分は <code>css/menu-game.css</code>。文字の形(Google Fonts)だけネットから読む</li>' +
           '<li>バトルの強さを変えるときは、本体の <code>BATTLE_RULES</code> を直す</li></ul>',

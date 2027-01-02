@@ -121,7 +121,7 @@
 
     // ---- 試作ゲーム ----
     { id: 'FeasibilityStudy', name: 'FeasibilityStudy', emoji: '🔭', group: 'fs', href: 'doc/FeasibilityStudy/', center: true,
-      tech: '試作ゲーム11本 / Three.js 遊び方・内部設計',
+      tech: '試作ゲーム12本 / Three.js 遊び方・内部設計',
       summary: '試作ゲームの置き場。ゲームごとの遊び方チュートリアルと内部設計。' },
 
     // ---- オセロ ----
@@ -147,8 +147,11 @@
       tech: 'カードバトル / Python + Flask + HTML/JS',
       summary: 'トランプ52枚がキャラクターとアイテムに化けるカードバトル。遊び方と内部設計がある。' },
     { id: 'TrumpTriBattle', name: 'トランプ三戦場バトル', emoji: '♠️', genre: 'card', href: FS + 'トランプ三戦場バトル/',
-      tech: '合戦ゲーム / Python・Flask（CPU戦・LAN対戦）',
-      summary: '駒を3つの戦場に配り、陣形と戦術で戦う合戦ゲーム。' },
+      tech: '合戦ゲーム / Python・Flask（CPU戦・ネット対戦）',
+      summary: '9×9の盤に陣形をならべ、2人の手が同時に動く合戦ゲーム。敵の駒は種類が見えない。' },
+    { id: 'SengokuCardBattle', name: '戦国時代カードバトル', emoji: '🎴', genre: 'card', href: FS + '戦国時代カードバトル/tutorial.html',
+      tech: 'カードバトル / Python + Flask + HTML/JS',
+      summary: 'トランプ1組が武将や兵に化けるカードバトル。時代ごとの見た目を選べる。' },
     { id: 'sekai', name: '世界戦国', emoji: '🌏', genre: 'board', href: FS + '世界戦国/',
       tech: '戦略ゲーム / TypeScript + React + Vite（対戦は Node + ws）',
       summary: '15の帝国・王朝から国をえらび、世界地図の統一をめざす遠征ゲーム。' },

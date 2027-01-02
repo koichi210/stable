@@ -91,7 +91,7 @@
   var BX = -36, BZ = 16;    // バトル
   var RX = -36, RZ = 33;    // 領土と政策
   var EX = 36, EZ = 33;     // ターンの終わり
-  var LX = 0, LZ = 34;      // LAN対戦
+  var LX = 0, LZ = 34;      // ネット対戦
   var CX = 36, CZ = 50;     // カードと借金
   // ゲーム画面 1000×750 → 10×7.5 の板
   function HP(x0, z0, x, y, h) { return [x0 + (x - 500) / 100, h == null ? 0.1 : h, z0 + (y - 375) / 100]; }
@@ -199,7 +199,7 @@
       g.plate({ id: 't-scr', size: [10, 7.5], pos: [TX, 0.02, TZ], color: '#101020', opacity: 1, radius: 0.1 });
       g.label('名産鉄道', HP(TX, TZ, 500, 90, 0.3), { id: 't-title', size: 0.75, color: '#ffcc00' });
       g.label('全国47都道府県の名産品をあつめよう！', HP(TX, TZ, 500, 160, 0.3), { id: 't-sub', size: 0.3, color: '#ffffff' });
-      [['CPU対戦（1人プレイ）', 250], ['LANで部屋をつくる', 320], ['LANの部屋に参加する', 390]].forEach(function (b, k) {
+      [['CPU対戦（1人プレイ）', 250], ['部屋を作る', 320], ['部屋に入る', 390]].forEach(function (b, k) {
         g.box({ id: 't-b' + k, size: [3.6, 0.14, 0.52], pos: HP(TX, TZ, 500, b[1] + 15, 0.1), color: '#335577', edges: false });
         g.label(b[0], HP(TX, TZ, 500, b[1] + 15, 0.35), { id: 't-bl' + k, size: 0.3, color: '#ffffff' });
       });
@@ -334,15 +334,15 @@
       g.card({ id: 'c-sell', pos: [CX + 4.2, 0.6, CZ + 2.8], lying: false, text: '1500円', sub: '名産品', color: '#d9534f', w: 1.0 });
       g.label('半額（750円）で売って返す', [CX + 3.6, 0.4, CZ + 3.8], { id: 'c-sell-l', size: 0.36, bg: '#000000cc' });
 
-      // ======================= LAN対戦 =======================
+      // ======================= ネット対戦 =======================
       g.plate({ id: 'l-floor', size: [15, 8], pos: [LX, 0.02, LZ], color: '#1b2c4a', opacity: 0.95 });
-      g.box({ id: 'l-host', size: [3, 1.5, 1.8], pos: [LX, 0.75, LZ - 2.2], color: C.server, label: 'ホスト役のPC\n黒い画面1つ（画面＋LAN通信）', labelSize: 0.32, labelBg: '#000000cc', labelOffset: [0, 1.5, 0] });
-      [['プレイヤー1\n部屋をつくる（先攻）', -5], ['プレイヤー2\n部屋に参加', 0], ['プレイヤー3・4\nも参加できる', 5]].forEach(function (p, k) {
+      g.box({ id: 'l-host', size: [3, 1.5, 1.8], pos: [LX, 0.75, LZ - 2.2], color: C.server, label: 'ゲームのサーバー\n（画面と通信をまとめて担当）', labelSize: 0.32, labelBg: '#000000cc', labelOffset: [0, 1.5, 0] });
+      [['プレイヤー1\n「部屋を作る」（先攻）', -5], ['プレイヤー2\n「部屋に入る」', 0], ['プレイヤー3・4\nも入れる', 5]].forEach(function (p, k) {
         g.box({ id: 'l-p' + k, size: [2.2, 1.0, 1.4], pos: [LX + p[1], 0.5, LZ + 1.8], color: PCOL[k], label: p[0], labelSize: 0.3, labelBg: '#000000cc', labelOffset: [0, 1.1, 0] });
         g.flow([LX + p[1] * 0.25, 1.0, LZ - 1.3], [LX + p[1], 1.0, LZ + 1.1], { id: 'l-f' + k, color: C.data, lift: 0.7, count: 5 });
       });
-      g.label('部屋番号 例：K7Q2M', [LX + 4.8, 1.5, LZ - 2.4], { id: 'l-room', size: 0.38, color: '#00ffcc', bg: '#000000cc' });
-      g.label('同じ Wi-Fi のブラウザで http://192.168.x.x/', [LX, 0.4, LZ + 3.5], { id: 'l-url', size: 0.36, color: C.data, bg: '#000000aa' });
+      g.label('部屋の一覧 例：部屋 K7Q2M（2人）', [LX + 4.8, 1.5, LZ - 2.4], { id: 'l-room', size: 0.38, color: '#00ffcc', bg: '#000000cc' });
+      g.label('公開版なら、離れた人とも遊べる', [LX, 0.4, LZ + 3.5], { id: 'l-url', size: 0.36, color: C.data, bg: '#000000aa' });
     },
 
     steps: [
@@ -362,14 +362,14 @@
       {
         title: 'ゲームの起動とタイトル画面',
         html:
-          '<p><code>名産鉄道</code> フォルダの <b>ひとりで遊ぶ.bat</b> をダブルクリックすると、黒い画面が1つ開いて、ブラウザで <code>http://localhost:5300/</code> が自動で開くよ。</p>' +
-          '<ul><li>黒い画面は、遊んでいるあいだ <b>閉じないでね</b>。閉じるとゲームも止まっちゃう</li></ul>' +
+          '<ul><li><b>ブラウザですぐ遊ぶ</b>：公開版の <a href="https://fs-games.onrender.com/" target="_blank" rel="noopener">そたのゲーム工房</a> を開いて、「名産鉄道」の <b>ゲーム起動</b> を押す</li>' +
+          '<li><b>PCのフォルダから遊ぶ</b>：ゲームのフォルダの1つ上にある <b>ゲームをえらぶ.bat</b> をダブルクリック → 開いたトップページで <b>ゲーム起動</b> を押す。黒い画面は、遊んでいるあいだ閉じないでね</li></ul>' +
           '<p>タイトル画面では、遊び方を3つからえらぶよ（いちばん下の「チュートリアル」は、このページを開くボタン）。</p>' +
           '<table><tr><th>ボタン</th><th>なにができる？</th></tr>' +
           '<tr><td>CPU対戦（1人プレイ）</td><td>CPUの人数（<b>1〜3人</b>）を入力して、すぐ始まる</td></tr>' +
-          '<tr><td>LANで部屋をつくる</td><td>みんなで遊ぶとき、部屋を作る人が押す</td></tr>' +
-          '<tr><td>LANの部屋に参加する</td><td>部屋番号を入力して参加する</td></tr></table>' +
-          '<div class="gg-note">ひとりで遊ぶのも、みんなで遊ぶ（LAN対戦）のも、起動するのは黒い画面1つだけでOK。LAN対戦のやり方は STEP 16 で説明するね。</div>',
+          '<tr><td>部屋を作る</td><td>みんなで遊ぶとき、部屋を作る人が押す</td></tr>' +
+          '<tr><td>部屋に入る</td><td>待っている部屋の一覧から選んで入る</td></tr></table>' +
+          '<div class="gg-note">公開版は、しばらくだれも遊んでいないと眠っている。最初だけ、開くのに1分くらいかかることがあるよ。ネット対戦のやり方は STEP 16 で説明するね。</div>',
         camera: { pos: [TX, 9.5, TZ + 7.5], target: [TX, 0, TZ + 0.2] },
         focus: ['t-scr', 't-title', 't-sub', 't-b0', 't-b1', 't-b2', 't-bl0', 't-bl1', 't-bl2', 't-prompt', 't-cursor', 't-cap'],
         show: ['t-prompt', 't-cursor'],
@@ -735,20 +735,18 @@
         },
       },
       {
-        title: 'LAN対戦（みんなで遊ぶ）',
+        title: 'ネット対戦（みんなで遊ぶ）',
         html:
-          '<p>同じ Wi-Fi なら、<b>2〜4人</b> で対戦できるよ。</p>' +
-          '<ol><li><b>ホスト役のPC（1台だけ）</b> で、<code>名産鉄道</code> フォルダの <b>みんなで遊ぶ（LAN対戦）</b> をダブルクリック<br>' +
-          '→ 黒い画面が <b>1つ</b> 開く（ゲーム画面もLAN通信も、これ1つで担当）</li>' +
-          '<li>ほかの端末のブラウザで、黒い画面に出るアドレス <code>http://192.168.x.x/</code> を開く（黒い画面に「ポート80は別のソフトが使っている」と出たときは <code>http://192.168.x.x:5300/</code>）</li>' +
-          '<li>1人が <b>LANで部屋をつくる</b> → 画面に出る <b>部屋番号（英数字5文字）</b> をみんなに教える</li>' +
-          '<li>ほかの人は <b>LANの部屋に参加する</b> を押して、番号を入力</li>' +
+          '<p><b>2〜4人</b> で対戦できるよ。公開版なら、離れたところにいる友だちとも遊べる。</p>' +
+          '<ol><li>みんなが、公開版の <a href="https://fs-games.onrender.com/" target="_blank" rel="noopener">そたのゲーム工房</a> から「名産鉄道」を開く</li>' +
+          '<li>1人が <b>部屋を作る</b> を押す → 画面に <b>部屋番号（英数字5文字）</b> が出るので、みんなに教える</li>' +
+          '<li>ほかの人は <b>部屋に入る</b> を押して、一覧から同じ番号の部屋を選ぶ（番号を打ちこまなくてOK）</li>' +
           '<li>そろったら、部屋を作った人が <b>ゲーム開始</b></li></ol>' +
           '<ul><li>部屋を作った人がプレイヤー1（先攻）。入った順に2・3・4</li>' +
           '<li><b>2人以上</b> そろわないと、始められない</li>' +
-          '<li>LAN対戦にCPUは入らない。途中でぬけた人は、CPUが代わりに遊ぶ</li>' +
+          '<li>ネット対戦にCPUは入らない。途中でぬけた人は、CPUが代わりに遊ぶ</li>' +
           '<li>部屋を作った人がぬけると、全員タイトルにもどる</li></ul>' +
-          '<div class="gg-note">つながらないときは、Windows の「アクセスを許可しますか？」で <b>許可</b> を押したか確認してね。起動した黒い画面は、遊んでいるあいだ閉じないこと。</div>',
+          '<div class="gg-note"><b>同じ Wi-Fi の中だけで遊ぶ</b> こともできるよ。1台のPCで <b>ゲームをえらぶ.bat</b> から起動して、トップページの下に出るアドレスを、ほかの端末のブラウザで開く。つながらないときは、Windows の「アクセスを許可しますか？」で <b>許可</b> を押したか確認してね。</div>',
         camera: { pos: [LX, 10, LZ + 14], target: [LX, 0.8, LZ] },
         focus: ['l-floor', 'l-host', 'l-p0', 'l-p1', 'l-p2', 'l-f0', 'l-f1', 'l-f2', 'l-room', 'l-url'],
         update: function (g, t) { g.pulse('l-room', t, 0.06); },

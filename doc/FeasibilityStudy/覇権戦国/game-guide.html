@@ -24,11 +24,11 @@
       { id: 'app', label: '♟️ ゲームの中（ブラウザで動く）', x: 6, z: -4, w: 32, d: 26 },
     ],
     nodes: [
-      ['rival', -18, -14, '🧑‍🤝‍🧑 相手のブラウザ\n(LAN 対戦のとき)', C.me],
+      ['rival', -18, -14, '🧑‍🤝‍🧑 相手のブラウザ\n(ネット対戦のとき)', C.me],
       ['server', -18, -4, '📡 部屋と中継\nserver.js', C.server],
       ['user', -18, 6, '🧑 遊ぶ人', C.me],
       ['app', -6, -14, '🚪 入口とボタン\napp.ts', C.server],
-      ['net', -6, -4, '🔌 LAN の窓口\nlanClient / protocol', C.server],
+      ['net', -6, -4, '🔌 通信の窓口\nlanClient / protocol', C.server],
       ['view', -6, 6, '🎨 盤・手札・ログ\nindex.html / gameView.ts', C.third],
       ['ai', 6, -14, '🤖 CPU の考え\nai.ts', '#ff8fb1'],
       ['ctrl', 6, -4, '🎮 進行役\ncontroller.ts', C.good],
@@ -165,7 +165,7 @@
           '<p class="gg-files">📄 <code>src/game/ai.ts</code> の <code>chooseCpuMove()</code>、<code>controller.ts</code> の <code>runCpuTurn()</code></p>',
       },
       {
-        title: '⑤ LAN：部屋を作って、盤をそろえる',
+        title: '⑤ ネット対戦：部屋を作って、盤をそろえる',
         run: ['enter', 'up', 'join', 'full', 'ready', 'begin', 'snap', 'up', 'down'],
         html:
           '<ol><li>ホストが部屋を作ると、相手の画面の<b>部屋の一覧</b>に出る（4文字の合言葉でも入れる）</li>' +
@@ -183,7 +183,7 @@
           '<p class="gg-files">📄 <code>server.js</code> の <code>Room</code> と <code>takeSeat()</code>、<code>src/app.ts</code> の <code>connectLan()</code>、<code>src/net/lanClient.ts</code></p>',
       },
       {
-        title: '⑥ LAN：操作だけを送り、両方で計算',
+        title: '⑥ ネット対戦：操作だけを送り、両方で計算',
         run: ['press', 'move', 'back', 'op', 'up', 'down'],
         html:
           '<p>始まったあとは、盤面ではなく「どこからどこへ動かしたか」のような<b>操作だけ</b>を送ります。受け取った側も、同じルールで計算します。</p>' +
@@ -240,17 +240,18 @@
           '<tr><td><code>src/app.ts</code></td><td>画面の切りかえとボタン</td></tr>' +
           '<tr><td><code>src/game/</code></td><td>進行・対局・ルール・CPU</td></tr>' +
           '<tr><td><code>src/ui/</code></td><td>表示</td></tr>' +
-          '<tr><td><code>src/net/</code></td><td>LAN の通信</td></tr>' +
+          '<tr><td><code>src/net/</code></td><td>ネット対戦の通信</td></tr>' +
           '<tr><td><code>server.js</code></td><td>配信と中継</td></tr></table>' +
-          '<p>ひとりなら <b>ひとりで遊ぶ.bat</b>、2人なら <b>みんなで遊ぶ（LAN対戦）.bat</b> で始まります。</p>',
+          '<p>1つ上のフォルダの <b>ゲームをえらぶ.bat</b> か、<code>node server.js</code> で始まります。公開版は <a href="https://fs-games.onrender.com/" target="_blank" rel="noopener">そたのゲーム工房</a>。</p>',
         detail:
           '<table><tr><th>コマンド</th><th>すること</th></tr>' +
           '<tr><td><code>npm run build</code></td><td><code>js/game.js</code> を作り直す</td></tr>' +
-          '<tr><td><code>npm run dev</code></td><td>開発用。<code>src/</code> を直接使い、保存するとすぐ出る。LAN 対戦はできない</td></tr>' +
+          '<tr><td><code>npm run dev</code></td><td>開発用。<code>src/</code> を直接使い、保存するとすぐ出る。ネット対戦はできない</td></tr>' +
           '<tr><td><code>npm run typecheck</code></td><td>型の確かめ</td></tr>' +
           '<tr><td><code>node server.js</code></td><td>この PC だけで遊ぶ（<code>npm start</code> も同じ）</td></tr>' +
           '<tr><td><code>node server.js --lan</code></td><td>同じ Wi-Fi の端末からも入れる</td></tr></table>' +
           '<ul><li>ポートは 3000（環境変数 <code>PORT</code> で変えられる）。<code>--no-browser</code> でブラウザを自動で開かない</li>' +
+          '<li>公開版では、受付のサーバー（<code>トップページ/web-server.mjs</code>）が同じ <code>server.js</code> を内側で動かして、通信だけを中継する。画面からの通信先は、ページの場所からの相対で決める</li>' +
           '<li>外部の部品は、サーバー用の <code>express</code> と <code>ws</code> だけ。ゲームの中では何も使っていない</li></ul>',
       },
     ],

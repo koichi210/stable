@@ -181,9 +181,9 @@
           '<p><b>一括表示</b>は、<b>起点日から生成数の日数分</b>、日付をずらした作成画面を順に開きます(<code>%%usersday%%</code>が1日ずつ進む)。</p>' +
           '<table><tr><th>設定</th><th>意味</th></tr>' +
           '<tr><td>起点日</td><td>1通目の日付(<code>%%usersday%%</code>・<code>%%dayofweek%%</code>の基準)。空欄なら今日</td></tr>' +
-          '<tr><td>生成数</td><td>開く通数(=日数)。図は5</td></tr>' +
+          '<tr><td>生成数</td><td>開く通数(=日数)。図は5。<code>↑</code><code>↓</code> キーか、カーソルを乗せて<b>マウスホイール</b>で1ずつ増減できる</td></tr>' +
           '<tr><td>Reverse</td><td>オンなら<b>日付の遅い順</b>に開く(図は金曜から月曜へ)</td></tr>' +
-          '<tr><td>インターバル</td><td>1通開くごとに待つ時間(msec)。待っている間は画面を操作できない</td></tr></table>' +
+          '<tr><td>インターバル</td><td>1通開くごとに待つ時間(msec)。待っている間は画面を操作できない。生成数と同じく、↑↓キーとマウスホイールで増減できる</td></tr></table>' +
           '<p>例: 件名 <code>日報 %%USERSDAY%% (%%DAYOFWEEK%%)</code>・起点日 2026/10/26・生成数 5 なら、図の右のように5通ぶんの作成画面が開きます。</p>',
         update: function (g, t) {
           ML.fly(g, 'p-batch', 'batch', t, 0.2, 1.4, 3);

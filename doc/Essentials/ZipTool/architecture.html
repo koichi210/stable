@@ -25,6 +25,7 @@
       ['reg', -11, -12, '📌 メニューの登録\nContextMenuRegistrar', C.server],
       ['settings', -1, -12, '⚙️ 前回の設定\nAppSettings', C.neutral],
       ['main', -1, -4, '🪟 設定画面\nMainWindow', C.third],
+      ['quick', -11, 5, '⚡ すぐ始める小さな画面\nQuickWindow', C.third],
       ['viewer', -1, 5, '👀 中身を見る画面\nArchiveViewerWindow', C.third],
       ['service', 9, -12, '⚡ 圧縮・解凍の本体\nZipService', C.good],
       ['archive', 9, -4, '📖 zip・rar の読み取り\nArchiveFile', C.gold],
@@ -34,9 +35,11 @@
     ],
     links: [
       ['menu', 'shell', 'entry', '動作＋パス', C.me],
-      ['toMain', 'entry', 'main', '圧縮・解凍なら', C.server],
+      ['toMain', 'entry', 'main', '設定画面を出すなら', C.server],
+      ['toQuick', 'entry', 'quick', 'すぐ始めるなら', C.server],
       ['toView', 'entry', 'viewer', 'zip・rar を開くなら', C.server],
       ['run', 'main', 'service', '別スレッドで実行', C.third],
+      ['runQ', 'quick', 'service', '保存した設定で実行', C.third, 2.4],
       ['prog', 'service', 'main', '進み具合', C.good, 3.4],
       ['readF', 'files', 'service', '元のファイルを読む', C.data],
       ['pack', 'service', 'zip', '圧縮して書く', C.good, 1.6],
@@ -56,9 +59,9 @@
       {
         title: '全体像：どんな部品でできている？',
         html:
-          '<p>ZipTool は、<b>2つの画面</b>と、その裏で働く<b>3つの部品</b>でできています。</p>' +
+          '<p>ZipTool は、<b>3つの画面</b>と、その裏で働く<b>3つの部品</b>でできています。</p>' +
           '<table><tr><th>色</th><th>役割</th></tr>' +
-          '<tr><td>🟣 画面</td><td>設定画面と、中身を見る画面</td></tr>' +
+          '<tr><td>🟣 画面</td><td>設定画面・すぐ始める小さな画面・中身を見る画面</td></tr>' +
           '<tr><td>🟢🟡🩷 裏方</td><td>圧縮・解凍／読み取り／名前変更・削除</td></tr>' +
           '<tr><td>🟠 入口</td><td>右クリックからの起動を受け取る</td></tr>' +
           '<tr><td>🔵 外</td><td>エクスプローラーと、実際のファイル</td></tr></table>' +
@@ -67,7 +70,7 @@
         detail:
           '<p>ZipTool は C# / WPF(.NET 10・x64)の小さなツールです。<b>画面</b>と<b>圧縮・解凍の本体</b>(<code>ZipService</code>)を分けてあり、本体は画面のことを知りません(進み具合は<b>コールバック</b>で知らせるだけ)。zip と rar は <code>ArchiveFile</code> という同じ形にして読むので、解凍もビューアも、どちらの形式か気にしません。</p>' +
           '<table><tr><th>層</th><th>中身</th></tr>' +
-          '<tr><td>画面層</td><td><code>MainWindow</code>(設定画面)・<code>ArchiveViewerWindow</code>(中身を見る)・<code>App</code>。補助に <code>ShellIcons</code> / <code>FolderPicker</code> / <code>InputDialog</code></td></tr>' +
+          '<tr><td>画面層</td><td><code>MainWindow</code>(設定画面)・<code>QuickWindow</code>(右クリックですぐ始める小さな画面)・<code>ArchiveViewerWindow</code>(中身を見る)・<code>App</code>。補助に <code>JobRunner</code>(実行と進み具合の表示。設定画面と小さな画面で共通)/ <code>ShellIcons</code> / <code>FolderPicker</code> / <code>InputDialog</code></td></tr>' +
           '<tr><td>入口・設定層</td><td>右クリックの登録(<code>ContextMenuRegistrar</code>)、複数起動を1つに(<code>SingleInstance</code>)、前回の設定(<code>AppSettings</code>)</td></tr>' +
           '<tr><td>処理層</td><td><code>ZipService</code>(圧縮・解凍)・<code>ZipEditor</code>(zip の名前変更・削除)</td></tr>' +
           '<tr><td>読み取り層</td><td><code>ArchiveFile</code> と、zip 用・rar 用の2つの実装、1項目を表す <code>ArchiveItem</code></td></tr>' +
@@ -77,10 +80,10 @@
       },
       {
         title: '① 圧縮：右クリックから zip ができるまで',
-        run: ['menu', 'toMain', 'run', 'readF', 'pack'],
+        run: ['menu', 'toMain', 'run', 'toQuick', 'runQ', 'readF', 'pack'],
         html:
           '<ol><li>右クリックで選ぶと、<b>「圧縮する」＋選んだパス</b>が入口に届く</li>' +
-          '<li>入口が<b>設定画面</b>を開く（画面を出さずにすぐ始めることもできる）</li>' +
+          '<li>「ZipToolを起動」なら入口が<b>設定画面</b>を開く。「個別に圧縮」「まとめて1ファイルに圧縮」なら、<b>小さな画面</b>がすぐ始める</li>' +
           '<li>圧縮の本体が<b>元のファイルを読み</b>、zip に書く</li></ol>' +
           '<div class="gg-note">同じ名前の zip があれば「(2)」を付けます。途中で中止したら、書きかけの zip は消します。</div>',
         detail:
@@ -118,15 +121,15 @@
           '<ul><li>「取り出す」ボタンで、選んだ項目だけを書き出す</li>' +
           '<li>一覧から<b>エクスプローラーへドラッグ</b>しても取り出せる。離す前に実物が要るので、いったん<b>一時フォルダ</b>へ書き出してから運ぶ</li></ul>',
         detail:
-          '<p><b><code>App.OnStartup</code></b> が、起動の引数を見て画面を選びます。<code>compress</code> / <code>compresseach</code> / <code>compressbundle</code> / <code>extract</code> / <code>extracthere</code> なら、<code>SingleInstance.Collect</code> でパスを集めて <code>MainWindow</code>。zip・rar のパスなら <code>ArchiveViewerWindow</code>(複数でも1つずつ開く)。引数なしは設定画面だけ。小さな画面なので、描画は CPU(<code>RenderMode.SoftwareOnly</code>)にして、グラフィックドライバーを読み込ませない(メモリ削減)。あわせて <code>WpfDarkTheme.Install("ZipTool")</code> でダークモードの色を用意する。</p>' +
+          '<p><b><code>App.OnStartup</code></b> が、起動の引数を見て画面を選びます。動詞(<code>compress</code> / <code>extract</code> / <code>compresseach</code> / <code>compressbundle</code> / <code>extracthere</code>)なら <code>SingleInstance.Collect</code> でパスを集め、<code>compress</code> / <code>extract</code> は <code>MainWindow</code>、残りの3つは <code>QuickWindow</code>。zip・rar のパスなら <code>ArchiveViewerWindow</code>(複数でも1つずつ開く)。引数なしは設定画面だけ。小さな画面なので、描画は CPU(<code>RenderMode.SoftwareOnly</code>)にして、グラフィックドライバーを読み込ませない(メモリ削減)。あわせて <code>WpfDarkTheme.Install("ZipTool")</code> でダークモードの色を用意する。</p>' +
           '<p><b><code>MainWindow</code></b>(設定画面)</p>' +
-          '<ul><li><code>CompressTargets(bundleOverride)</code>: 画面を確かめて(作る場所の指定が空でないか)、<code>ZipService.Compress</code> を <code>RunAsync</code> に渡す。<code>bundleOverride</code> が null なら画面の「まとめる/個別」、<code>true/false</code> なら右クリックの専用メニューの選択が優先</li>' +
-          '<li><code>ExtractTargets(here)</code>: <code>here=true</code>(「ここに解凍」)は、解凍先の設定に関わらず zip と同じ場所へ</li>' +
-          '<li>画面を出さない動詞は <code>Loaded</code> で自動実行。成功して「自動で閉じる」がオンなら 0.9 秒後に <code>Close</code></li>' +
-          '<li>起動時に <code>ContextMenuRegistrar.NeedsRefresh</code> を見て、登録の exe が無い・名前が古い・項目が足りないときだけ登録し直す(別の場所の exe に登録を奪わせない)</li>' +
+          '<ul><li><code>CompressTargets</code> / <code>ExtractTargets</code>: 画面を確かめて(作る場所・解凍先の指定が空でないか)、<code>ZipService.Compress</code> / <code>Extract</code> を <code>RunAsync</code> に渡す。<code>RunAsync</code> は設定を保存してから <code>JobRunner.RunAsync</code> を呼ぶ</li>' +
+          '<li>起動時に <code>ContextMenuRegistrar.NeedsRefresh</code> を見て、登録先の DLL が無い・古い登録が残っている・項目が足りないときだけ登録し直す(別の場所の exe に登録を奪わせない)</li>' +
           '<li><code>Esc</code> で閉じる(実行中は何もしない)。対象リストはドラッグ＆ドロップ・右クリック「リストから削除」・<code>Delete</code></li></ul>' +
+          '<p><b><code>QuickWindow</code></b>(すぐ始める小さな画面): 設定の欄が無く、対象・進み具合・結果だけ。<code>Loaded</code> で <code>StartAsync</code> が保存済みの設定を読んで、そのまま始める。まとめる/個別は動詞で決まり(1つだけなら個別と同じ)、<code>extracthere</code> は解凍先の設定に関わらず zip と同じ場所へ。ボタンは実行中「中止」、終わると「閉じる」。' +
+          '実行そのものは設定画面と同じ <b><code>JobRunner.RunAsync</code></b> で、失敗・飛ばしたファイルがあったときだけログ欄を出し、何もなければ <code>true</code> を返す。そのとき「自動で閉じる」がオンなら <code>CloseSoon</code> が 0.9 秒後に閉じる。</p>' +
           '<p><b><code>ArchiveViewerWindow</code></b>: <code>BuildTree</code>(項目のあるフォルダを集めてツリーに)→ <code>ShowDirectory</code>(一覧。<code>ViewerRow</code> に <code>ShellIcons</code> の絵を付ける)→ <code>UpdatePreview</code>(サムネイル)。<code>Tab</code> の順(ツリー→一覧→プレビュー→ツールバー)と、空白クリックでのフォーカス移動も、ここで決めています。一覧は <code>stc:ListViewEx</code>(設定画面の対象リストは <code>stc:ListBoxEx</code>。どちらも <code>_Common/Wpf/WpfListBoxEx.cs</code>)。対象リストはドラッグで範囲選択できますが、ビューアの一覧ではドラッグを取り出しに使うので <code>ListBoxDragSelect.SetEnabled(ItemList, false)</code> で範囲選択を切っています(複数選択は Ctrl / Shift + クリック)。ドラッグは <code>StartDragOut</code> が <code>ExtractRows</code> で一時フォルダへ書き出し、<code>DoDragDrop</code>(<code>FileDrop</code>・コピー)で渡します。「取り出す」ボタンも同じ <code>ExtractRows</code> を使います。ダークモードは、設定画面ではチェックボックス(<code>DarkModeCheck</code> → <code>WpfDarkTheme.SetDark</code>)、中身を見る画面ではコンストラクタの <code>WpfDarkTheme.AttachSystemMenu(this)</code> でシステムメニューに足した項目から切り替える(プレビュー欄などの色直しは <code>IsDark</code> を見る <code>DataTrigger</code>)。</p>' +
-          '<p class="gg-files">📄 <code>App.xaml.cs</code> / <code>MainWindow.xaml(.cs)</code> / <code>ArchiveViewerWindow.xaml(.cs)</code> / <code>ShellIcons.cs</code> / <code>FolderPicker.cs</code> / <code>_Common/Wpf/WpfDarkTheme.cs</code> / <code>_Common/Wpf/WpfListBoxEx.cs</code></p>',
+          '<p class="gg-files">📄 <code>App.xaml.cs</code> / <code>MainWindow.xaml(.cs)</code> / <code>QuickWindow.xaml(.cs)</code> / <code>JobRunner.cs</code> / <code>ArchiveViewerWindow.xaml(.cs)</code> / <code>ShellIcons.cs</code> / <code>FolderPicker.cs</code> / <code>_Common/Wpf/WpfDarkTheme.cs</code> / <code>_Common/Wpf/WpfListBoxEx.cs</code></p>',
       },
       {
         title: '④ 名前変更・削除：元の zip を壊さない',
@@ -150,12 +153,12 @@
           '<ul><li>だから実行中も画面が固まらず、<b>中止</b>も押せる</li><li>サムネイルの読み込みも別スレッド</li></ul>',
         detail:
           '<p>圧縮・解凍は時間がかかるので、<b>別スレッド</b>で動かします。</p>' +
-          '<ol><li><code>MainWindow.RunAsync</code> が <code>await Task.Run(() =&gt; work(service, token))</code>。<code>ZipService</code> は画面を知らないので、<code>Log</code> / <code>Progress</code> / <code>JobProgress</code> という<b>コールバック</b>(<code>Action</code>)だけを持ち、画面側がそこに <code>Dispatcher.BeginInvoke</code> を入れておく</li>' +
+          '<ol><li><code>JobRunner.RunAsync</code>(設定画面と小さな画面で共通)が <code>await Task.Run(() =&gt; work(service, token))</code>。<code>ZipService</code> は画面を知らないので、<code>Log</code> / <code>Progress</code> / <code>JobProgress</code> という<b>コールバック</b>(<code>Action</code>)だけを持ち、画面側がそこに <code>Dispatcher.BeginInvoke</code> を入れておく</li>' +
           '<li>中止は <code>CancellationToken</code>。80KB のコピーのたび・項目のたび・フォルダのたびに見る(<code>CopyWithCancel</code> / <code>ThrowIfCancellationRequested</code>)。圧縮の途中で中止したら、書きかけの zip は消す</li>' +
           '<li>ビューアのサムネイルも <code>Task.Run</code> で別スレッドで読む。選びなおしたら前の読み込みの <code>CancellationTokenSource</code> を <code>Cancel</code> して捨てる</li>' +
           '<li><b><code>lock(archive)</code></b>: <code>ZipArchive</code> は複数のスレッドから同時に読めないので、サムネイルの読み込み(<code>LoadThumbnail</code>)・取り出し(<code>ExtractItem</code>)は、同じアーカイブに対して1つずつにする</li>' +
           '<li>画面を閉じるときは、読み込みの最中なら取りやめてから <code>ArchiveFile</code> を閉じる(<code>DisposeArchive</code>)</li></ol>' +
-          '<p class="gg-files">📄 <code>MainWindow.xaml.cs</code> の <code>RunAsync</code>、<code>ArchiveViewerWindow.xaml.cs</code> の <code>UpdatePreview</code> / <code>LoadThumbnail</code> / <code>DisposeArchive</code>、<code>ZipService.cs</code> の <code>ExtractItem</code></p>',
+          '<p class="gg-files">📄 <code>JobRunner.cs</code> の <code>RunAsync</code>、<code>ArchiveViewerWindow.xaml.cs</code> の <code>UpdatePreview</code> / <code>LoadThumbnail</code> / <code>DisposeArchive</code>、<code>ZipService.cs</code> の <code>ExtractItem</code></p>',
       },
       {
         title: '⑥ 右クリックメニューの登録と、まとめて起動',
@@ -166,9 +169,10 @@
         detail:
           '<p><b><code>ContextMenuRegistrar</code></b> は、右クリックメニュー(共通の C++ シェル拡張 <code>ShellMenu.dll</code> と、メニューの設定 <code>ShellMenu.json</code>)を <b>HKEY_CURRENT_USER だけ</b>に登録します(管理者権限は要らない)。レジストリの verb 方式は<b>16個以上選ぶとメニューごと消える</b>ので、WinRAR・WinMerge と同じ COM のシェル拡張にしています。登録・解除そのものも DLL が持っていて、<code>ContextMenuRegistrar</code> は DLL を読み込んでそれを呼ぶだけです。</p>' +
           '<ul><li>メニューの中身は <code>ShellMenu.json</code>(項目の文言・対象・引数)。選ばれたものがすべてフォルダなら圧縮系3つ、すべて zip・rar なら解凍系2つを出し、選んだパスを集めて <code>ZipTool.exe</code> を呼ぶだけ</li>' +
-          '<li>旧方式(verb)のキーが残っていたら、登録しなおすときに消す</li>' +
+          '<li>エクスプローラーは、登録キーの名前(<code>ShellMenu.</code> + <code>ShellMenu.json</code> の <code>clsid</code>)の順にメニューを並べる。ZipTool は「01…」から始まる番号にして、ImageWebpConverter(05…)・EpubImageConverter(0B…)より<b>上</b>に出す</li>' +
+          '<li>旧方式(verb)や、番号を変える前の登録(<code>LegacyKeys</code>)が残っていたら、登録しなおすとき・解除するときに消す</li>' +
           '<li>呼び出しは <code>"exe" 動詞 "パス" "パス"…</code>(長すぎるときは分けて起動し、<code>SingleInstance</code> でまとまる)</li>' +
-          '<li><code>NeedsRefresh</code> / <code>Refresh</code>: 登録先の DLL が無くなった・旧方式が残っている・ハンドラが足りない(json の変更など)、のときだけ登録し直す。<b>別の場所の同じツールを起動しただけでは登録を奪わない</b>(変えたいときはチェックを入れ直す)</li></ul>' +
+          '<li><code>NeedsRefresh</code> / <code>Refresh</code>: 登録先の DLL が無くなった・古い登録が残っている(<code>HasLegacy</code>)・ハンドラが足りない(json の変更など)、のときだけ登録し直す。<b>別の場所の同じツールを起動しただけでは登録を奪わない</b>(変えたいときはチェックを入れ直す)</li></ul>' +
           '<p><b><code>SingleInstance.Collect(verb, mine)</code></b>: 複数選択のとき、起動が分かれて届くことがあります(長いコマンドラインを分けるとき・旧方式の名残)。動詞ごとの名前付き <code>Mutex</code>(<code>Local\\MiraiZipTool.Mutex.&lt;動詞&gt;</code>)を最初に取れた起動が「まとめ役」。ほかは名前付きパイプ(<code>MiraiZipTool.Pipe.&lt;動詞&gt;</code>)でまとめ役にパスを送って終了。まとめ役は最後の受け取りから 700ms 待って、重複を除き、名前順にして返します。</p>' +
           '<div class="gg-note"><b>しないこと</b>: zip・rar の「既定のアプリ」の設定。Windows は既定のアプリの変更をアプリ側から勝手にさせない(<code>UserChoice</code> で守っている)ので、利用者が自分で選びます。</div>' +
           '<p class="gg-files">📄 <code>ContextMenuRegistrar.cs</code> / <code>ShellMenu.json</code> / <code>Essentials\\ShellMenu\\src\\ShellMenu.cpp</code> / <code>SingleInstance.cs</code></p>',
@@ -182,7 +186,7 @@
           '<p><code>AppSettings</code> が持つ設定は9つ: 圧縮率(<code>ZipLevel</code>: <code>Fast</code>=0 / <code>Normal</code>=1 / <code>Max</code>=2)・まとめる(<code>Bundle</code>)・作る場所(<code>CompressToCustomFolder</code> + <code>CompressFolder</code>)・解凍先(<code>ExtractToCustomFolder</code> + <code>ExtractFolder</code>)・zip名のフォルダを作る・自動で閉じる・サムネ表示(<code>ShowPreview</code>)。</p>' +
           '<ul><li><code>Load</code>: ファイルが無い・壊れている(<code>JsonException</code>)ときは既定値(Newtonsoft.Json)。<code>Save</code>: 整形した JSON で書く</li>' +
           '<li>保存先は <code>UserDataLocation.GetUserDataFolder("ZipTool")</code>(Essentials の他のツールと共通の部品)で、既定は <code>%LOCALAPPDATA%\\ZipTool</code> の <code>settings.json</code></li>' +
-          '<li>保存するのは、圧縮・解凍を<b>実行するとき</b>(<code>RunAsync</code>)と、ビューアの「サムネ表示」を切り替えたとき。<b>設定画面はビューアで変えた <code>ShowPreview</code> を消さない</b>(<code>CollectSettings</code> は保存済みの設定から始めて、画面にある項目だけ上書きする)</li></ul>' +
+          '<li>保存するのは、圧縮・解凍を<b>実行するとき</b>(<code>RunAsync</code>)・設定画面を閉じるときと、ビューアの「サムネ表示」を切り替えたとき。<b>設定画面はビューアで変えた <code>ShowPreview</code> を消さない</b>(<code>CollectSettings</code> は保存済みの設定から始めて、画面にある項目だけ上書きする)</li></ul>' +
           '<p class="gg-files">📄 <code>AppSettings.cs</code>、<code>_Common/UserDataLocation.cs</code>、<code>MainWindow.xaml.cs</code> の <code>CollectSettings</code> / <code>SaveSettings</code></p>',
       },
       {
@@ -209,7 +213,9 @@
           '<table><tr><th>ファイル</th><th>役割</th></tr>' +
           '<tr><td><code>ZipTool.csproj</code></td><td>SDK 形式・<code>net10.0-windows</code>・WPF(フォルダ選択のため WinForms も)。Newtonsoft.Json 13.0.3 / SharpCompress 0.50.12、<code>_Common</code> のファイル(<code>StcWpfExceptionGuard</code> / <code>UserDataLocation</code>)をリンク。アイコンは <code>ZipTool.ico</code></td></tr>' +
           '<tr><td><code>App.xaml(.cs)</code></td><td>起動。動詞か zip のパスかを見分けて、画面を選ぶ。例外ガードを入れる</td></tr>' +
-          '<tr><td><code>MainWindow.xaml(.cs)</code></td><td>設定画面と、圧縮・解凍の実行(<code>CompressTargets</code> / <code>ExtractTargets</code> / <code>RunAsync</code>)</td></tr>' +
+          '<tr><td><code>MainWindow.xaml(.cs)</code></td><td>設定画面(<code>CompressTargets</code> / <code>ExtractTargets</code> / <code>RunAsync</code>)</td></tr>' +
+          '<tr><td><code>QuickWindow.xaml(.cs)</code></td><td>「個別に圧縮」「まとめて1ファイルに圧縮」「ここに解凍」の小さな画面(開いたらすぐ始める)</td></tr>' +
+          '<tr><td><code>JobRunner.cs</code></td><td>裏で実行して、進み具合・ログ・結果を画面に出す(2つの画面で共通)</td></tr>' +
           '<tr><td><code>ArchiveViewerWindow.xaml(.cs)</code></td><td>中身を見る画面(ツリー・一覧・サムネイル・取り出し・名前変更・削除)と、<code>InputDialog</code> / <code>ViewerRow</code></td></tr>' +
           '<tr><td><code>ZipService.cs</code></td><td>圧縮・解凍の本体と名前まわり(<code>ZipResult</code> も)</td></tr>' +
           '<tr><td><code>ArchiveFile.cs</code></td><td>zip・rar を同じ形で読む(<code>ArchiveItem</code> / <code>ZipArchiveFile</code> / <code>RarArchiveFile</code>)</td></tr>' +
@@ -219,7 +225,7 @@
           '<tr><td><code>AppSettings.cs</code></td><td>前回の設定(<code>ZipLevel</code> も)</td></tr>' +
           '<tr><td><code>ShellIcons.cs</code> / <code>FolderPicker.cs</code></td><td>エクスプローラーと同じアイコン / フォルダ選択</td></tr>' +
           '<tr><td><code>Properties/AssemblyInfo.cs</code></td><td>バージョンなど。テストに internal を見せる</td></tr>' +
-          '<tr><td><code>Tools/make-icon.py</code></td><td>アイコン(黄色いフォルダの真ん中をジッパーが走る)を作る Python</td></tr>' +
+          '<tr><td><code>Tools/make-icon.py</code></td><td>アイコン(まるっこい宝箱の合わせ目にジッパー)を作る Python</td></tr>' +
           '<tr><td><code>bin/Release/</code></td><td>ビルド済みの exe と dll(<code>SharpCompress.dll</code> なども一緒に置く)</td></tr></table>' +
           '<p>ビルドは <code>dotnet build ZipTool\\ZipTool.csproj -c Release</code>、テストは <code>dotnet test Tests\\ZipTool.Tests\\ZipTool.Tests.csproj</code>。.NET 10 を使うのは、<code>CompressionLevel.SmallestSize</code>(「最大」)が .NET Framework に無いためです。</p>',
       },

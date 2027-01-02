@@ -39,7 +39,7 @@
       ['data', 16.5, 9, '📦 47都道府県と数字\nprefectures.json / data.ts', C.gold],
     ],
     links: [
-      ['boot', 'user', 'server', 'bat で起動', C.me],
+      ['boot', 'user', 'server', 'ゲーム起動', C.me],
       ['page', 'server', 'title', '画面を配る', C.server],
       ['start', 'title', 'scene', '名前とターン数', C.third],
       ['click', 'user', 'scene', 'ボタンを押す', C.me],
@@ -72,7 +72,7 @@
           '<tr><td>🗺️ 画面</td><td>地図・コマ・ボタンを描く</td></tr>' +
           '<tr><td>🎬 進行係</td><td>誰の操作を受けるか、CPU と通信</td></tr>' +
           '<tr><td>⚖️ ルール</td><td>移動・くじ・目的地・カード・買い物・バトル</td></tr>' +
-          '<tr><td>🖥️ サーバー</td><td>画面を配り、LAN の仲立ちをする</td></tr></table>' +
+          '<tr><td>🖥️ サーバー</td><td>画面を配り、ネット対戦の仲立ちをする</td></tr></table>' +
           '<p>次のステップから、<b>白い荷物</b>が処理の順に運ばれます。</p>',
         detail:
           '<p>TypeScript ＋ Phaser 3 ＋ Vite。サーバーは Node.js ＋ <code>ws</code>。</p>' +
@@ -86,12 +86,13 @@
         title: '① 起動：1つのサーバーが画面を配る',
         run: ['boot', 'page', 'start'],
         html:
-          '<ol><li>bat が <code>server.ts</code> を動かし、ブラウザを開く</li>' +
+          '<ol><li>トップページの「ゲーム起動」が <code>server.ts</code> を動かし、ブラウザを開く</li>' +
           '<li>プログラムが新しくなっていれば、<b>先に自動で作り直す</b></li>' +
           '<li>タイトルで人数が決まると、名前と「人数 × 8」のターン数をゲーム画面へ渡す</li></ol>' +
           '<div class="gg-note">ゲームの途中経過は保存しません。閉じると最初からです。</div>',
         detail:
-          '<ul><li>ポート: ふだんは <code>5300</code>（自分の PC だけ）。<code>--lan</code> なら <code>80</code> で、ほかのソフトが使用中なら 5300 に切りかえる。<code>--port N</code>・<code>--no-browser</code>・環境変数 <code>PORT</code> も使える</li>' +
+          '<ul><li>ポート: ふだんは <code>5300</code>（自分の PC だけ）。<code>--lan</code> なら <code>80</code> で、ほかのソフトが使用中なら 5300 に切りかえる。<code>--port N</code>・<code>--no-browser</code>・環境変数 <code>PORT</code> も使える。トップページからはいつも <code>--lan</code> で起動する</li>' +
+          '<li>公開版では、受付のサーバー（<code>トップページ/web-server.mjs</code>）が同じ <code>server.ts</code> を内側で動かして、通信だけを中継する。ゲームがサブフォルダに置かれるので、画面からの通信先はページの場所からの相対で決める</li>' +
           '<li>同じポートで、画面（<code>dist/</code>）の配信と WebSocket（<code>/ws</code>）を受け持つ。<code>dist/</code> の外のファイルは 404 にする</li>' +
           '<li><code>distCheck.ts</code> の <code>checkDist()</code> が <code>src/</code> などと <code>dist/index.html</code> の更新時刻を比べ、古ければ <code>vite build</code>。失敗しても前回の画面があれば、それで起動する</li>' +
           '<li>Node 24 は <code>.ts</code> の型だけを取り除いてそのまま実行できるので、サーバー自体のビルドは不要</li>' +
@@ -163,7 +164,7 @@
           '<p>タイマーは外から <code>schedule</code> として渡します。画面では Phaser のタイマー、テストではにせものの時計です。</p>',
       },
       {
-        title: '⑤ LAN 対戦：ホストだけがルールを動かす',
+        title: '⑤ ネット対戦：ホストだけがルールを動かす',
         run: ['want', 'back', 'down', 'recv', 'apply', 'state', 'send', 'up', 'route', 'give'],
         html:
           '<p>部屋を作った人（ホスト）のブラウザだけがルールを動かします。図は<b>ホストから見たところ</b>です。</p>' +
@@ -180,7 +181,8 @@
           '<li>届いたお願いは <code>isGameAction()</code> で形を確かめてから使う（こわれたデータで止まらないため）</li>' +
           '<li>ゲーム画面を開いた直後、ほかの人は <code>sync</code> を送る。画面が開く前に配られた分の取りこぼしを防ぐ</li>' +
           '<li>名前は全員共通で「プレイヤー1〜4」。自分の行にだけ、画面側で「（あなた）」を付ける</li>' +
-          '<li>部屋番号は英大文字と数字の 5 文字、最大 4 人。開始は 2 人以上で、ホストだけができる</li></ul>' +
+          '<li>部屋番号は英大文字と数字の 5 文字、最大 4 人。開始は 2 人以上で、ホストだけができる</li>' +
+          '<li>「部屋に入る」の一覧は <code>GET /api/rooms</code>。まだ始まっていなくて空きのある部屋（<code>RoomManager.waitingRooms()</code>）を返し、画面は3秒ごとに聞き直す</li></ul>' +
           '<p>メッセージの形は <code>src/shared/protocol.ts</code> にまとめ、ブラウザとサーバーの両方が同じ型を使います。</p>',
       },
       {
@@ -243,7 +245,7 @@
           '<tr><td><code>src/data/</code></td><td>47都道府県のデータ</td></tr>' +
           '<tr><td><code>src/net/</code>・<code>src/shared/</code></td><td>通信係と、メッセージの形</td></tr>' +
           '<tr><td><code>src/server/</code>・<code>server.ts</code></td><td>部屋の管理とサーバー</td></tr></table>' +
-          '<p><b>ひとりで遊ぶ.bat</b> か <b>みんなで遊ぶ（LAN対戦）.bat</b> をダブルクリックで動きます。</p>',
+          '<p>1つ上のフォルダの <b>ゲームをえらぶ.bat</b> か、<code>node server.ts</code> で動きます。公開版は <a href="https://fs-games.onrender.com/" target="_blank" rel="noopener">そたのゲーム工房</a>。</p>',
         detail:
           '<table><tr><th>ファイル</th><th>役割</th></tr>' +
           '<tr><td><code>game/types.ts</code></td><td><code>GameState</code>・<code>PlayerState</code>・<code>GameAction</code> の型</td></tr>' +
@@ -255,7 +257,7 @@
           '<ul><li><code>npm run dev</code>: 保存するとすぐ画面に出る開発用。<code>/ws</code> は 5300 番の <code>server.ts</code> へ中継</li>' +
           '<li><code>npm run build</code>: 型チェックしてから <code>dist/</code> を作る</li>' +
           '<li><code>npm run typecheck</code>・<code>npm test</code>: 型チェックとテスト</li></ul>' +
-          '<p>bat は、同梱の Node（<code>tools/node</code>）か、PC に入っている Node を使います。</p>',
+          '<p>ゲームをえらぶ.bat は、PC に入っている Node を使います。入っていなければ、ゲームの <code>tools/node</code> に置いた Node を使います。</p>',
       },
     ],
   });

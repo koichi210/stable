@@ -124,7 +124,7 @@
   var KX = 34, KZ = 26;     // 攻撃とダメージ
   var EZ = 30;              // 資源と建造（x=0）
   var WX = -34, WZ = 28;    // 世界編
-  var LX = -34, LZ = 56;    // LAN対戦
+  var LX = -34, LZ = 56;    // ネット対戦
   function HP(x, y, h) { return [SX + (x - 700) / 100, h == null ? 0.12 : h, (y - 450) / 100]; } // ゲーム画面 1400×900 → 模型
 
   function along(g, id, pts, k) {
@@ -303,12 +303,12 @@
       // ======================= 起動のしかた =======================
       g.group('boot', {});
       g.plate({ id: 'boot-floor', parent: 'boot', size: [15, 8], pos: [BX, 0.02, BZ], color: '#1b2c4a', opacity: 0.95 });
-      g.box({ id: 'bat1', parent: 'boot', size: [1.3, 1.6, 0.12], pos: [BX - 5, 0.85, BZ - 1.6], color: '#f2f2f2', label: 'ひとりで遊ぶ.bat\n（CPU対戦）', labelSize: 0.34, labelBg: '#000000cc', labelOffset: [0, 1.4, 0] });
-      g.box({ id: 'bat2', parent: 'boot', size: [1.3, 1.6, 0.12], pos: [BX - 5, 0.85, BZ + 2.2], color: '#f2f2f2', label: 'みんなで遊ぶ（LAN対戦）.bat\n（2人で対戦）', labelSize: 0.34, labelBg: '#000000cc', labelOffset: [0, 1.4, 0] });
+      g.box({ id: 'bat1', parent: 'boot', size: [1.3, 1.6, 0.12], pos: [BX - 5, 0.85, BZ - 1.6], color: '#f2f2f2', label: '公開版\nそたのゲーム工房', labelSize: 0.34, labelBg: '#000000cc', labelOffset: [0, 1.4, 0] });
+      g.box({ id: 'bat2', parent: 'boot', size: [1.3, 1.6, 0.12], pos: [BX - 5, 0.85, BZ + 2.2], color: '#f2f2f2', label: 'PCのフォルダから\nゲームをえらぶ.bat', labelSize: 0.34, labelBg: '#000000cc', labelOffset: [0, 1.4, 0] });
       g.box({ parent: 'bat1', size: [0.9, 0.14, 0.02], pos: [0, 0.35, 0.07], color: '#888888', edges: false });
       g.box({ parent: 'bat2', size: [0.9, 0.14, 0.02], pos: [0, 0.35, 0.07], color: '#888888', edges: false });
-      g.box({ id: 'srv', parent: 'boot', size: [2.6, 1.6, 1.4], pos: [BX + 0.2, 0.8, BZ], color: '#111111', edgeColor: '#7ef0ff', label: '黒い画面（サーバー）\n遊ぶあいだ閉じないでね', labelSize: 0.34, labelBg: '#000000cc', labelOffset: [0, 1.5, 0] });
-      g.box({ id: 'brw', parent: 'boot', size: [3.4, 2.2, 0.16], pos: [BX + 5, 1.2, BZ], color: '#0a2540', edgeColor: '#9fc5e8', label: 'ブラウザが開く\nhttp://localhost:5200/', labelSize: 0.34, labelBg: '#000000cc', labelOffset: [0, 1.8, 0] });
+      g.box({ id: 'srv', parent: 'boot', size: [2.6, 1.6, 1.4], pos: [BX + 0.2, 0.8, BZ], color: '#111111', edgeColor: '#7ef0ff', label: 'ゲームのサーバー\n（画面を配る）', labelSize: 0.34, labelBg: '#000000cc', labelOffset: [0, 1.5, 0] });
+      g.box({ id: 'brw', parent: 'boot', size: [3.4, 2.2, 0.16], pos: [BX + 5, 1.2, BZ], color: '#0a2540', edgeColor: '#9fc5e8', label: 'ブラウザで\nゲームが開く', labelSize: 0.34, labelBg: '#000000cc', labelOffset: [0, 1.8, 0] });
       miniMap('brw', PAC, 0, 0, 0.1, 0.11, pacColor);
       g.get('brw').children.forEach(function (c) { if (c.geometry && c.geometry.type === 'CylinderGeometry') { c.rotation.set(Math.PI / 2, Math.PI / 6, 0); c.position.set(c.position.x, -c.position.z, 0.1); } });
       g.flow([BX - 4.2, 1.0, BZ - 1.3], [BX - 1.2, 1.0, BZ - 0.2], { id: 'bf1', parent: 'boot', color: C.data, lift: 0.6, count: 5 });
@@ -462,16 +462,16 @@
       g.arrow(WP(WCAP.europe, 1.2), WP(WCAP.americas, 1.2), { id: 'w-a2', parent: 'w-turn', color: C.gold, lift: 3.5, radius: 0.06, label: '②→③', labelSize: 0.34, labelBg: '#000000aa' });
       g.arrow(WP(WCAP.americas, 1.2), WP(WCAP.asia, 1.2), { id: 'w-a3', parent: 'w-turn', color: C.gold, lift: 3.5, radius: 0.06, label: '③→①', labelSize: 0.34, labelBg: '#000000aa' });
 
-      // ======================= LAN対戦 =======================
+      // ======================= ネット対戦 =======================
       g.group('lan', {});
       g.plate({ id: 'l-floor', parent: 'lan', size: [15, 8.5], pos: [LX, 0.02, LZ], color: '#1b2c4a', opacity: 0.95 });
-      g.box({ id: 'l-host', parent: 'lan', size: [3, 1.6, 1.8], pos: [LX, 0.8, LZ - 2], color: C.server, label: 'ホスト役のPC\n「みんなで遊ぶ（LAN対戦）.bat」', labelSize: 0.34, labelBg: '#000000cc', labelOffset: [0, 1.6, 0] });
+      g.box({ id: 'l-host', parent: 'lan', size: [3, 1.6, 1.8], pos: [LX, 0.8, LZ - 2], color: C.server, label: 'ゲームのサーバー\n（2人をつなぐ）', labelSize: 0.34, labelBg: '#000000cc', labelOffset: [0, 1.6, 0] });
       g.box({ id: 'l-p1', parent: 'lan', size: [2.4, 1.2, 1.5], pos: [LX - 4.6, 0.6, LZ + 2], color: PCOL, label: 'ルームを作る人\n戦域・国を決める（西・先攻）', labelSize: 0.3, labelBg: '#000000cc', labelOffset: [0, 1.25, 0] });
       g.box({ id: 'l-p2', parent: 'lan', size: [2.4, 1.2, 1.5], pos: [LX + 4.6, 0.6, LZ + 2], color: CCOL, label: 'ルームに参加する人\n（東・国はランダム）', labelSize: 0.3, labelBg: '#000000cc', labelOffset: [0, 1.25, 0] });
       g.flow([LX - 1.4, 1.0, LZ - 1.4], [LX - 3.8, 1.0, LZ + 1.4], { id: 'l-f1', parent: 'lan', color: C.data, lift: 0.8, count: 5 });
       g.flow([LX + 1.4, 1.0, LZ - 1.4], [LX + 3.8, 1.0, LZ + 1.4], { id: 'l-f2', parent: 'lan', color: C.data, lift: 0.8, count: 5 });
       g.label('ルーム 1234', [LX, 1.3, LZ + 1.6], { id: 'l-room', parent: 'lan', size: 0.42, color: C.gold, bg: '#000000cc' });
-      g.label('同じ Wi-Fi で\nブラウザから http://192.168.x.x/', [LX, 0.5, LZ + 3.6], { id: 'l-url', parent: 'lan', size: 0.36, color: C.data, bg: '#000000aa' });
+      g.label('公開版なら\n離れた人とも遊べる', [LX, 0.5, LZ + 3.6], { id: 'l-url', parent: 'lan', size: 0.36, color: C.data, bg: '#000000aa' });
     },
 
     steps: [
@@ -492,12 +492,11 @@
       {
         title: 'ゲームの始め方',
         html:
-          '<p>ゲームのフォルダにある <b>.bat</b> ファイルをダブルクリックして始めるよ。</p>' +
-          '<table><tr><th>ファイル</th><th>遊び方</th></tr>' +
-          '<tr><td><b>ひとりで遊ぶ.bat</b></td><td>ひとりで遊ぶ（CPU対戦）。ブラウザで <code>http://localhost:5200/</code> が自動で開く</td></tr>' +
-          '<tr><td><b>みんなで遊ぶ（LAN対戦）.bat</b></td><td>同じWi-Fiの人と2人で対戦するとき（くわしくは最後のほうで説明するね）</td></tr></table>' +
-          '<ul><li>黒い画面（サーバー）は、遊んでいるあいだ <b>閉じないでね</b>。閉じるとゲームも止まっちゃう</li>' +
-          '<li>プログラムが新しくなったあとの最初の起動は、自動で作り直す（ビルドする）ので少し待ってね</li>' +
+          '<table><tr><th>どこから？</th><th>始め方</th></tr>' +
+          '<tr><td><b>公開版</b></td><td><a href="https://fs-games.onrender.com/" target="_blank" rel="noopener">そたのゲーム工房</a> を開いて、「太平洋海戦」の <b>ゲーム起動</b> を押す。なにも入れなくていいよ</td></tr>' +
+          '<tr><td><b>PCのフォルダ</b></td><td>ゲームのフォルダの1つ上にある <b>ゲームをえらぶ.bat</b> をダブルクリック → 開いたトップページで <b>ゲーム起動</b> を押す</td></tr></table>' +
+          '<ul><li>公開版は、しばらくだれも遊んでいないと眠っている。最初だけ、開くのに1分くらいかかることがあるよ</li>' +
+          '<li>PCのフォルダから遊ぶときは、黒い画面を <b>閉じないでね</b>。閉じるとゲームも止まっちゃう</li>' +
           '<li><code>index.html</code> をダブルクリックで直接開いても動かないよ</li></ul>',
         camera: { pos: [BX, 10, BZ + 15], target: [BX, 0.8, BZ + 0.3] },
         focus: ['boot'],
@@ -766,26 +765,25 @@
         },
       },
       {
-        title: 'LAN対戦（2人で遊ぶ）',
+        title: 'ネット対戦（2人で遊ぶ）',
         html:
-          '<p>同じ Wi-Fi につながっていれば、2人で対戦できるよ。</p>' +
-          '<ol><li><b>ホスト役のPC（1台だけ）</b> で <b>みんなで遊ぶ（LAN対戦）.bat</b> をダブルクリック</li>' +
-          '<li>黒い画面に出るアドレス（<code>http://PCの名前/</code> や <code>http://192.168.x.x/</code>）を、相手のPCのブラウザで開く</li>' +
+          '<p>2人で対戦できるよ。公開版なら、離れたところにいる友だちとも遊べる。</p>' +
+          '<ol><li>2人とも、公開版の <a href="https://fs-games.onrender.com/" target="_blank" rel="noopener">そたのゲーム工房</a> から「太平洋海戦」を開く</li>' +
           '<li>2人とも、タイトルの <b>🌐 みんなで遊ぶ（LAN対戦）</b> を押す</li>' +
           '<li>片方が <b>ルームを作る</b> → 戦域（と国）を選ぶ。4けたのルーム番号が出る</li>' +
           '<li>もう片方は、一覧に出た <b>ルーム ○○○○ に参加する</b> を押す</li></ol>' +
           '<ul><li>ルームを作った人が <b>西側・先攻</b>、参加した人が東側。参加した人の国はランダムに決まる</li>' +
-          '<li>LAN対戦でえらべるのは、太平洋編・アジア編・ヨーロッパ編・世界編</li>' +
+          '<li>ネット対戦でえらべるのは、太平洋編・アジア編・ヨーロッパ編・世界編</li>' +
           '<li>世界編を選ぶと、作った人＝アジア軍、参加した人＝ヨーロッパ軍、南北アメリカ連合軍はCPU</li>' +
           '<li>相手の番のあいだは見ているだけ。とちゅうで接続が切れたら、最初からやり直しだよ</li></ul>' +
-          '<div class="gg-note">つながらないときは、Windows のファイアウォールで node.exe を <b>許可</b> してね。</div>',
+          '<div class="gg-note"><b>同じ Wi-Fi の中だけで遊ぶ</b> こともできるよ。1台のPCで <b>ゲームをえらぶ.bat</b> から起動して、トップページの下に出るアドレスを、相手のブラウザで開く。つながらないときは、Windows のファイアウォールで node.exe を <b>許可</b> してね。</div>',
         camera: { pos: [LX, 9.5, LZ + 11.5], target: [LX, 0.8, LZ] },
         focus: ['lan'],
       },
       {
         title: 'まとめ',
         html:
-          '<ol><li><b>ひとりで遊ぶ.bat</b> で起動して、戦域（と国）を選ぶ</li>' +
+          '<ol><li>公開版か <b>ゲームをえらぶ.bat</b> から始めて、戦域（と国）を選ぶ</li>' +
           '<li>ユニットを <b>左クリック</b> → 白いマスへ移動、赤い範囲の敵を攻撃（どちらも1ターン1回）</li>' +
           '<li><b>資源マス</b>（どのユニットでも）と <b>陸地</b>（陸軍）に止まって領土にし、収入アップ</li>' +
           '<li>資源でユニットを作る。海軍・空軍は王都か基地から、陸軍は陸地へ配備</li>' +

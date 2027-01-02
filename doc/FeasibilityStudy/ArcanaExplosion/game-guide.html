@@ -31,7 +31,7 @@
       ['flow', -11, -12, '🕹️ 画面の流れと通信\nweb/js/flow.js', C.third],
       ['board', -11, -4, '🎨 盤面と演出\nboard.js・fx.js', C.third],
       ['app', 0, -12, '📮 受付\nserver/app.py', C.server],
-      ['room', 0, -4, '🏠 部屋と2つの席\nserver/rooms.py', C.server],
+      ['room', 0, -4, '🏠 部屋と席\nserver/rooms.py', C.server],
       ['ai', 0, 5, '🤖 CPU の考え方\nengine/ai.py', C.good],
       ['battle', 11, -12, '⚔️ 戦闘とアイテム\ncombat.py・items.py', '#ff8fb1'],
       ['game', 11, -4, '⚖️ ルールと進行\nengine/game.py', C.good],
@@ -82,8 +82,8 @@
           '<tr><td>相手の手札はサーバーで落とす</td><td>返す盤面は必ず <code>Game.view(席)</code> を通す</td><td>通信をのぞいてもカンニングできない</td></tr>' +
           '<tr><td>画面はルールを知らない</td><td>「今できる操作」は <code>legal_actions()</code> が作り、<code>actions</code> で届く</td><td>ルールを変えても画面を直さなくてよい</td></tr>' +
           '<tr><td>数値はコードに書かない</td><td><code>balance.json</code>。スキンごとの例外だけ <code>balance_overrides</code></td><td>Python を読まずに調整できる</td></tr>' +
-          '<tr><td>CPU 戦も LAN 戦も同じ「部屋」</td><td>違いは席1が CPU か人か(<code>Room.mode</code>)だけ</td><td>通信・再接続・再戦の仕組みが1つで済む</td></tr></table>' +
-          '<p><code>Game</code> は1つのクラスですが、戦闘(<code>CombatMixin</code>)とアイテム(<code>ItemMixin</code>)を別ファイルから混ぜ込んでいます。状態の入れ物は <code>engine/state.py</code>、カード図鑑のデータは <code>engine/reference.py</code> です。</p>' +
+          '<tr><td>CPU 戦もネット対戦も同じ「部屋」</td><td>違いは席1が CPU か人か(<code>Room.mode</code>)と、席の数(<code>Room.size</code>。2か3)だけ</td><td>通信・再接続・再戦の仕組みが1つで済む</td></tr></table>' +
+          '<p><code>Game</code> は1つのクラスですが、戦闘(<code>CombatMixin</code>)・アイテム(<code>ItemMixin</code>)・3人対戦の切り札(<code>TrumpMixin</code>、<code>trump.py</code>)を別ファイルから混ぜ込んでいます。状態の入れ物は <code>engine/state.py</code>、カード図鑑のデータは <code>engine/reference.py</code> です。</p>' +
           '<p class="gg-note">ドラッグで回転・ホイールで拡大。ステップごとに注目する箱が明るくなります。</p>',
       },
       {
@@ -94,13 +94,13 @@
           '<li>部屋が<b>持ち主のスキンで山札を組み</b>、最初のキャラを並べる</li>' +
           '<li>部屋コード・<b>席の合言葉</b>・盤面が返る</li>' +
           '<li>ブラウザが席を覚え、対戦画面を出す</li></ol>' +
-          '<div class="gg-note">LAN 対戦では、2人目が入ったときに2〜4が動きます。</div>',
+          '<div class="gg-note">ネット対戦では、全員(2人か3人)そろったときに2〜4が動きます。</div>',
         detail:
-          '<p><code>POST /api/room/create</code>(<code>mode</code>・<code>cpu_level</code>・<code>skin</code>・<code>options</code>)→ <code>REGISTRY.create</code> → <code>Room.__init__</code>。CPU 対戦はここで <code>start_game()</code> まで進みます。山札をスキンで作るので、<b>スキンは部屋を作る前に決まっていなければなりません</b>。</p>' +
+          '<p><code>POST /api/room/create</code>(<code>mode</code>・<code>cpu_level</code>・<code>skin</code>・<code>options</code>、ネット対戦は人数の <code>size</code>)→ <code>REGISTRY.create</code> → <code>Room.__init__</code>。CPU 対戦はここで <code>start_game()</code> まで進みます。山札をスキンで作るので、<b>スキンは部屋を作る前に決まっていなければなりません</b>。</p>' +
           '<ul><li><b>ルールは席ごと</b>: <code>Room.options[席]</code>(技・魔王・アイテムなし)。CPU の席は強さから自動で決まり、初級は技・魔王・アイテムを使わず、キャラの HP も10になる。遊ぶ人の席には影響しない</li>' +
           '<li><b>CPU のスキン</b>: 試合ごとに、選べるものからランダム</li>' +
           '<li><b>合言葉</b>: 部屋コードは4文字(0・O・1・I・L は使わない)。席ごとの <code>token</code> は <code>secrets.token_urlsafe(12)</code>。合わなければ 404</li>' +
-          '<li><b>準備</b>(<code>Game.start</code>): キャラの山札は1人1箱、アイテムは共有の1箱、第三勢力は専用の30枚。アイテムを3枚ずつ配り、バトル場1体と控え3体を<b>2人同時に</b>並べる(後攻が何も置けないうちに攻撃されないように)。先攻は席0</li></ul>',
+          '<li><b>準備</b>(<code>Game.start</code>): キャラの山札は1人1箱、アイテムは共有の1箱、第三勢力は専用の30枚。アイテムを3枚ずつ配り、バトル場1体と控え3体を<b>全員同時に</b>並べる(後攻が何も置けないうちに攻撃されないように)。先攻は席0</li></ul>',
       },
       {
         title: '② 1回の操作：行動だけ送り、盤面をもらう',
@@ -115,10 +115,11 @@
           '<pre><code>POST /api/room/action\n{ code, token, action: { "type": "attack", "target": "opponent" } }\n\n→ { turn, is_my_turn, me: {…}, opponent: {…},\n    actions: [ { "type": "attack", "label": "…" } ],\n    fx, room: { game_no, … }, rev, accepted }</code></pre>' +
           '<p>流れは <code>send</code>(flow.js)→ <code>api_room_action</code> → <code>REGISTRY.authed</code>(部屋と席を引く)→ <code>Room.apply</code> → <code>Game.apply_action</code> → <code>Room.view(席)</code>。成功すると <code>rev</code> が1増えます。</p>' +
           '<table><tr><th>行動(<code>type</code>)</th><th>中身</th></tr>' +
-          '<tr><td><code>attack</code></td><td>相手か第三勢力へ攻撃</td></tr>' +
+          '<tr><td><code>attack</code></td><td>相手か第三勢力へ攻撃(3人対戦では、ねらう席 <code>seat</code> も付く)</td></tr>' +
           '<tr><td><code>place</code> / <code>swap</code></td><td>手札から配置 / 控えと交代</td></tr>' +
           '<tr><td><code>item</code></td><td>アイテムを使う</td></tr>' +
           '<tr><td><code>promote</code> / <code>pick</code></td><td>空いたバトル場へ出す / めくった札から選ぶ</td></tr>' +
+          '<tr><td><code>trump</code></td><td>切り札の返事(<code>yes</code> / <code>no</code>。3人対戦だけ)</td></tr>' +
           '<tr><td><code>end_turn</code></td><td>ターン終了</td></tr>' +
           '<tr><td><code>cpu_step</code></td><td>CPU の手を1つ進める(部屋が受け取る)</td></tr></table>' +
           '<p><b>演出</b>: 盤面に付く <code>fx.seq</code> が前回と違うときだけ、揺れや口上を1回再生します(<code>beginFxFrame</code>)。次の盤面は、前の演出が終わるのを待って描きます(<code>renderAfterFx</code>)。カードの移動は、描き直す前後の位置の差を使って滑らせます(<code>animateCards</code>)。撃破の表示は <code>defeat_fx</code> で別に持ち、攻撃の演出を上書きしません。</p>',
@@ -140,7 +141,7 @@
           '<li>攻撃時の技(毒・疲労・範囲攻撃・トレーナーへの追撃)のあと <code>_damage_character</code>。シールドで減らしてから HP を引く</li>' +
           '<li>HP が0なら <code>_defeat</code>(♥A は1度だけ全快で復活)→ <code>_damage_trainer</code>(30)→ <code>_check_end</code> → <code>_remove</code> → <code>_refill_field</code></li>' +
           '<li>決着していなければ <code>_apply_attack_recoil</code>(反動)→ <code>_post_attack_upkeep</code>(疲労2、3回攻撃で退場)</li>' +
-          '<li>最後に <code>_trim_bench</code>(空いた特別枠を片付ける)→ <code>_snapshot</code>(リプレイ用に、2人の見え方を1コマずつ保存)</li></ol>' +
+          '<li>最後に <code>_trim_bench</code>(空いた特別枠を片付ける)→ <code>_snapshot</code>(リプレイ用に、全員の見え方を1コマずつ保存)</li></ol>' +
           '<p><b>トレーナーの HP を減らすのは必ず <code>_damage_trainer</code></b>。決着したあとのダメージは無視します。自分の技の反動などで倒れたとき(<code>by_opponent=False</code>)は、30は入りません。</p>' +
           '<p><b>アイテム</b>は、効果の種類ごとに <code>_item_&lt;種類&gt;</code> というメソッドが1つ。<code>ITEM_HANDLERS</code> の表は名前から自動で作られるので、足すときはメソッドを書くだけです。使える条件は <code>_item_usable</code> にあります。</p>',
       },
@@ -148,24 +149,26 @@
         title: '④ ターンの進み方と、割り込みの「待ち」',
         run: ['act', 'fight', 'dmg'],
         html:
-          '<p><b>始めの自動処理 → 好きな順に行動 → 終わりの処理</b>をくり返します。行動の途中に、2つの「待ち」が割り込みます。</p>' +
+          '<p><b>始めの自動処理 → 好きな順に行動 → 終わりの処理</b>をくり返します。行動の途中に、「待ち」が割り込みます。</p>' +
           '<table><tr><th>待ち</th><th>いつ</th></tr>' +
           '<tr><td>バトル場へ出す1体を選ぶ</td><td>倒されて空いたとき。<b>相手の番でも</b>起きる</td></tr>' +
-          '<tr><td>めくった札から選ぶ</td><td>一部のアイテム</td></tr></table>' +
-          '<p>選び終わるまで、2人ともほかの操作はできません。CPU は待たせず自動で選びます。</p>',
+          '<tr><td>めくった札から選ぶ</td><td>一部のアイテム</td></tr>' +
+          '<tr><td>切り札の はい／いいえ</td><td>3人対戦で、HP がいちばん低く50以下になったとき</td></tr></table>' +
+          '<p>選び終わるまで、だれもほかの操作はできません。CPU は待たせず自動で選びます。</p>',
         detail:
           '<p><b>ターンの始め</b>(<code>_begin_turn</code>)</p>' +
           '<ol><li>攻撃・交代・アイテムの権利を戻す</li><li>予定のターンなら第三勢力が登場</li><li>疲労を1減らす</li><li>毒と呪いのダメージ(ここで決着することもある)</li>' +
           '<li>期限つきの強化・弱体を1ターン進める(<code>TIMED_MODIFIERS</code>)</li><li>毎ターン回復の技</li><li>バトル場に3ターンいたキャラを退場させる</li><li>支援カードの期限(控えで3ターン)を進める</li>' +
           '<li>空いたバトル場の繰り上げ → キャラを1枚、アイテムを1枚引く</li></ol>' +
-          '<p><b>ターンの終わり</b>(<code>end_turn</code>): 行動を縛る効果を解く(予約分は次の自分の番へ)→ 第三勢力がどちらかを1回攻撃(初級の CPU 戦では必ず CPU を狙う)→ ターン＋1、手番交代。<b>200ターンを超えたら</b>残り HP で判定(<code>_finish_by_hp</code>。同じなら引き分け)。</p>' +
+          '<p><b>ターンの終わり</b>(<code>end_turn</code>): 行動を縛る効果を解く(予約分は次の自分の番へ)→ 第三勢力がどちらかを1回攻撃(初級の CPU 戦では必ず CPU を狙う)→ ターン＋1、次の席へ(<code>_advance_turn</code>。3人対戦では脱落した人を飛ばし、第三勢力は出ない)。<b>200ターンを超えたら</b>残り HP で判定(<code>_finish_by_hp</code>。同じなら引き分け)。</p>' +
           '<table><tr><th>状態</th><th>次へ進むきっかけ</th></tr>' +
           '<tr><td>準備</td><td><code>start()</code> → ターン1、席0の番</td></tr>' +
           '<tr><td>行動フェーズ</td><td><code>end_turn</code> → 相手のターン開始</td></tr>' +
           '<tr><td>選択待ち <code>pending_choice</code></td><td><code>pick</code> で必要な枚数を選び終わる</td></tr>' +
           '<tr><td>繰り上げ待ち <code>pending_promote</code></td><td><code>promote</code>。控えが全滅したときも解ける</td></tr>' +
-          '<tr><td>決着 <code>winner</code></td><td>トレーナー HP が0、または200ターン超え</td></tr></table>' +
-          '<p><code>pending_promote</code> は席番号の<b>リスト</b>です。2人同時に空くことがあるので、「自分に選ぶ権利があるか」は <code>is_pending(席)</code> で見ます。CPU は、いちばん HP の多いキャラを出します。</p>',
+          '<tr><td>切り札待ち <code>pending_trump</code></td><td><code>trump</code> で答える。聞くのは1人1試合1回</td></tr>' +
+          '<tr><td>決着 <code>winner</code></td><td>トレーナー HP が0(3人対戦では残りが1人)、または200ターン超え</td></tr></table>' +
+          '<p><code>pending_promote</code> は席番号の<b>リスト</b>です。何人か同時に空くことがあるので、「自分に選ぶ権利があるか」は <code>is_pending(席)</code> で見ます。CPU は、いちばん HP の多いキャラを出します。</p>',
       },
       {
         title: '⑤ CPU の番：1手ずつ取りに行く',
@@ -189,7 +192,7 @@
           '<p>人が選ぶ「待ち」のあいだは <code>waiting_for_human_choice</code> が真になり、CPU は進みません。</p>',
       },
       {
-        title: '⑥ LAN 対戦：1.2秒ごとの確認と、見せない札',
+        title: '⑥ ネット対戦：1.2秒ごとの確認と、見せない札',
         run: ['poll', 'auth', 'gv', 'rv', 'ret'],
         html:
           '<p>つなぎっぱなしの通信は使わず、<b>1.2秒ごとに「変わった？」と聞きます</b>。変わっていなければ、返事は部屋の情報だけの小さなものです。</p>' +
@@ -202,13 +205,13 @@
           '<p><b>始まるまで</b></p>' +
           '<ol><li>作った人(席0)は <code>create</code>(<code>mode=lan</code>)で部屋コードをもらい、待機画面へ。この時点ではゲームはまだ無い</li>' +
           '<li>入る人は、2秒ごとに更新される部屋の一覧(<code>GET /api/room/list</code>)か、コードの入力で <code>join</code></li>' +
-          '<li>2人そろった瞬間に <code>_start_game()</code>。席0は次の確認で <code>waiting: false</code> を受け取り、対戦画面へ(<code>enterGame</code>)</li></ol>' +
+          '<li>人数(<code>size</code>)がそろった瞬間に <code>_start_game()</code>。席0は次の確認で <code>waiting: false</code> を受け取り、対戦画面へ(<code>enterGame</code>)</li></ol>' +
           '<p><b>対戦中の同期</b></p>' +
           '<ul><li><code>GET /api/room/state?rev=今の番号</code>。<code>rev</code> が同じなら <code>unchanged: true</code> だけ返す(<code>Room.view</code> の <code>known_rev</code>)</li>' +
           '<li>聞いているあいだに自分が操作したら、その返事は古いかもしれないので捨てる</li>' +
           '<li>15秒アクセスの無い席は「切断中」(<code>opponent_online</code>)。部屋が無い(404)が4回続いたらメニューへ戻す</li></ul>' +
           '<p><b>見せない仕組み</b></p>' +
-          '<ul><li><code>Game.view(席)</code> → <code>_side_view(hide_hand=True)</code>: 相手側は <code>hand_count</code> と <code>character_hand_count</code> だけ。控えは <code>{ hidden: true }</code>。一度バトル場に出た札(<code>revealed</code>)は見えたまま</li>' +
+          '<ul><li><code>Game.view(席)</code> → <code>_side_view(hide_hand=True)</code>: 相手側は <code>hand_count</code> と <code>character_hand_count</code> だけ。控えは <code>{ hidden: true }</code>。一度バトル場に出た札(<code>revealed</code>)は見えたまま。3人対戦では、相手2人ぶんが <code>opponents</code> に入る</li>' +
           '<li>ログは <code>LogEntry.private_to</code> で席を絞る。<code>_say_hidden</code> が、持ち主には名前入り、相手には伏せた文を積む</li>' +
           '<li>めくった候補(<code>pending_choice</code>)も本人にだけ入れる</li></ul>',
       },
@@ -222,20 +225,20 @@
           '<tr><td>相手待ち</td><td>作った人が5分見に来ない・「やめる」</td></tr>' +
           '<tr><td>対戦中</td><td>だれも3時間見に来ない</td></tr>' +
           '<tr><td>決着</td><td>決着から30分</td></tr></table>' +
-          '<p>「もう一度」は、CPU 戦ならすぐ、LAN 戦では<b>2人とも押したとき</b>に始まります。</p>',
+          '<p>「もう一度」は、CPU 戦ならすぐ、ネット対戦では<b>全員が押したとき</b>に始まります。</p>',
         detail:
           '<table><tr><th>今</th><th>きっかけ</th><th>次</th></tr>' +
           '<tr><td>(無し)</td><td><code>create(mode=lan)</code></td><td>相手待ち</td></tr>' +
           '<tr><td>(無し)</td><td><code>create(mode=cpu)</code></td><td>対戦中(すぐ <code>start_game</code>)</td></tr>' +
-          '<tr><td>相手待ち</td><td><code>join</code></td><td>対戦中</td></tr>' +
+          '<tr><td>相手待ち</td><td><code>join</code>(最後の1人)</td><td>対戦中</td></tr>' +
           '<tr><td>相手待ち</td><td><code>leave</code> / <code>WAITING_TTL</code></td><td>削除</td></tr>' +
           '<tr><td>対戦中</td><td><code>winner</code> が決まる(<code>finished_at</code> を記録)</td><td>決着</td></tr>' +
           '<tr><td>決着</td><td><code>rematch</code>(<code>game_no</code>＋1)</td><td>対戦中</td></tr>' +
           '<tr><td>決着 / 対戦中</td><td><code>FINISHED_TTL</code> / <code>ROOM_TTL</code></td><td>削除</td></tr></table>' +
           '<ul><li>時間は「作ってから」ではなく<b>「最後にだれかが見に来てから」</b>(<code>last_seen</code>)。長い対戦の途中で消さないため</li>' +
           '<li>片付け(<code>RoomRegistry._cleanup</code>)は、部屋を作るときと一覧を返すときに走る。部屋は50まで(<code>MAX_ROOMS</code>)</li>' +
-          '<li>対戦が始まった LAN の部屋は <code>leave</code> では消せない(相手が困るため)</li>' +
-          '<li>LAN の「もう一度」は <code>rematch_ready[席]</code> に印を付け、両方そろったら開始。画面は <code>game_no</code> が変わったら、前の試合の HP や演出の番号を忘れる</li>' +
+          '<li>対戦が始まったネット対戦の部屋は <code>leave</code> では消せない(相手が困るため)</li>' +
+          '<li>ネット対戦の「もう一度」は <code>rematch_ready[席]</code> に印を付け、全員そろったら開始。画面は <code>game_no</code> が変わったら、前の試合の HP や演出の番号を忘れる</li>' +
           '<li>サーバーは要求を並行に処理するので、部屋ごとに鍵(<code>Room.lock</code>、<code>RLock</code>)をかけ、処理の途中の盤面を見せない。一覧には別の鍵(<code>_lock</code>)</li></ul>',
       },
       {
@@ -243,7 +246,7 @@
         run: ['load', 'poll', 'ret', 'draw', 'show'],
         html:
           '<p>席の控え（部屋コードと合言葉）をブラウザに残すので、<b>再読み込みしても同じ席に戻れます</b>。</p>' +
-          '<ul><li>メニュー（スキン・ルール・遊びかた）→ CPU の強さ、または LAN メニュー → 対戦</li>' +
+          '<ul><li>メニュー（スキン・ルール・遊びかた）→ CPU の強さ、またはネットワーク対戦のメニュー → 対戦</li>' +
           '<li>途中でメニューへ戻っても対戦は捨てず、<b>「中断した対戦にもどる」</b>が出る</li>' +
           '<li>決着のあとは、もう一度か、1手ずつの見返しへ</li></ul>',
         detail:
@@ -252,9 +255,9 @@
           '<tr><td>起動</td><td>控えがあり、対戦中 / 相手待ち</td><td>対戦画面 / 待機 <code>lb-wait</code></td></tr>' +
           '<tr><td>メニュー</td><td>CPU 対戦 / ネットワーク対戦</td><td>強さ <code>lb-cpulevel</code> / <code>lb-lan</code></td></tr>' +
           '<tr><td>強さ</td><td>初級・中級・上級</td><td>対戦画面</td></tr>' +
-          '<tr><td>LAN メニュー</td><td>部屋を作る / 部屋に入る</td><td>待機 / 部屋さがし <code>lb-join</code></td></tr>' +
-          '<tr><td>待機</td><td>相手が来た / やめる</td><td>対戦画面 / LAN メニュー</td></tr>' +
-          '<tr><td>部屋さがし</td><td>一覧から選ぶ / コードを入力</td><td>対戦画面</td></tr>' +
+          '<tr><td>ネット対戦メニュー</td><td>人数を選んで部屋を作る / 部屋に入る</td><td>待機 / 部屋さがし <code>lb-join</code></td></tr>' +
+          '<tr><td>待機</td><td>相手が来た / やめる</td><td>対戦画面 / ネット対戦メニュー</td></tr>' +
+          '<tr><td>部屋さがし</td><td>一覧から選ぶ / コードを入力</td><td>対戦画面(3人対戦で人数が足りなければ待機)</td></tr>' +
           '<tr><td>対戦画面</td><td><code>winner</code> が届く</td><td>決着の表示</td></tr>' +
           '<tr><td>決着の表示</td><td>もう一度 / 見返す</td><td>対戦画面 / リプレイ</td></tr>' +
           '<tr><td>対戦画面</td><td>メニューへ(<code>leaveRoom</code>)</td><td>メニュー。<code>RESUMABLE</code> に残す → <code>resumeGame</code> で戻る</td></tr></table>' +
@@ -269,16 +272,16 @@
           '<p>強さは <code>balance.json</code> の数字とマークから計算し、名前や口上は<b>スキン</b>のファイルから付けます。</p>' +
           '<table><tr><th>山札</th><th>だれのスキン？</th></tr>' +
           '<tr><td>キャラ（1人1箱）</td><td>持ち主</td></tr>' +
-          '<tr><td>アイテム（2人で1箱）</td><td>引いた人。手札に入るときに作り直す</td></tr>' +
+          '<tr><td>アイテム（全員で1箱）</td><td>引いた人。手札に入るときに作り直す</td></tr>' +
           '<tr><td>第三勢力（30枚）</td><td>5種類のスキンを混ぜる</td></tr></table>' +
-          '<p>だから、2人が別々のスキンでも、カードは持ち主の見た目のままです。</p>',
+          '<p>だから、みんなが別々のスキンでも、カードは持ち主の見た目のままです。</p>',
         detail:
           '<p>データベースは使わず、すべてメモリの中です。</p>' +
-          '<pre><code>RoomRegistry ─ Room（最大50）\n  Room ─ Game（相手待ちの間は無し）\n    Game ─ Player ×2 ／ ThirdForce ×1\n         ─ LogEntry（ログ）／ history（リプレイ）\n         ─ Card（共有のアイテム山札・捨て札）\n    Player ─ Character（バトル場1・控え3＋特別枠）\n           ─ Card（山札・手札2種類・捨て札）\n    ThirdForce ─ Character（場に1体）／ Card（専用の山札）\n    Character ─ Card ─ Ability（技）か ItemEffect（効果）</code></pre>' +
+          '<pre><code>RoomRegistry ─ Room（最大50）\n  Room ─ Game（相手待ちの間は無し）\n    Game ─ Player ×2〜3 ／ ThirdForce ×1\n         ─ LogEntry（ログ）／ history（リプレイ）\n         ─ Card（共有のアイテム山札・捨て札）\n    Player ─ Character（バトル場1・控え3＋特別枠）\n           ─ Card（山札・手札2種類・捨て札）\n    ThirdForce ─ Character（場に1体）／ Card（専用の山札）\n    Character ─ Card ─ Ability（技）か ItemEffect（効果）</code></pre>' +
           '<table><tr><th>入れ物</th><th>主な中身</th></tr>' +
           '<tr><td><code>Room</code></td><td><code>code</code>・<code>mode</code>、席ごとの <code>tokens</code>・<code>names</code>・<code>skins</code>・<code>options</code>・<code>last_seen</code>・<code>rematch_ready</code>、<code>cpu_level</code>・<code>rev</code>・<code>game_no</code>・<code>finished_at</code>・<code>lock</code></td></tr>' +
-          '<tr><td><code>Game</code></td><td><code>turn</code>・<code>current</code>・<code>winner</code>(0 / 1 / -1 引き分け / None)・<code>pending_promote</code>・<code>pending_choice</code>・<code>fx</code>・<code>defeat_fx</code></td></tr>' +
-          '<tr><td><code>Player</code></td><td><code>idx</code>・<code>name</code>・<code>is_cpu</code>・<code>trainer_hp</code>(最初は200)・<code>item_used</code>・<code>swaps_left</code>・<code>attacked</code>・<code>stunned</code>・<code>skin_id</code></td></tr>' +
+          '<tr><td><code>Game</code></td><td><code>turn</code>・<code>current</code>・<code>winner</code>(席の番号 / -1 引き分け / None)・<code>pending_promote</code>・<code>pending_choice</code>・<code>pending_trump</code>・<code>fx</code>・<code>defeat_fx</code></td></tr>' +
+          '<tr><td><code>Player</code></td><td><code>idx</code>・<code>name</code>・<code>is_cpu</code>・<code>trainer_hp</code>(最初は200)・<code>item_used</code>・<code>swaps_left</code>・<code>attacked</code>・<code>stunned</code>・<code>skin_id</code>・<code>eliminated</code>(脱落)・<code>trump_used</code></td></tr>' +
           '<tr><td><code>Character</code></td><td><code>uid</code>・<code>hp</code>・<code>base_atk</code>・<code>base_def</code>・<code>attacks_used</code>・<code>fatigue</code>・<code>poison</code>・<code>battle_turns</code>・<code>revealed</code>・<code>is_demon</code></td></tr>' +
           '<tr><td><code>ThirdForce</code></td><td><code>active</code>・<code>next_turn</code>・<code>defeated</code>(山札切れ)</td></tr>' +
           '<tr><td><code>LogEntry</code></td><td><code>text</code>・<code>private_to</code>(見せる席)・<code>actor</code>(だれの行動か)</td></tr>' +
@@ -287,7 +290,7 @@
           '<tr><td><code>ItemEffect</code></td><td><code>type</code>(<code>_item_&lt;type&gt;</code> に対応)・<code>value</code>・<code>extra</code>・<code>text</code>・<code>cry</code></td></tr></table>' +
           '<ul><li><b>強さの式</b>(<code>character_stats</code>): 数字×10＋マークの補正(<code>suit_modifier</code>)、下限10。A だけは個別の値</li>' +
           '<li><b>スキン</b>は起動時に全部読み、<code>skin_data(id)</code> で引く(<code>warm_registry</code>)。対戦中に入れ替えないので、ほかの部屋のカード名と混ざらない。スキンだけの数値は <code>balance_overrides</code></li>' +
-          '<li><b>技の中身は <code>id</code> で決まる</b>。スキンが変えるのは名前だけ</li></ul>',
+          '<li><b>技の中身は <code>id</code> で決まる</b>。スキンが変えるのは名前だけ。2・3・4 の技(<code>_number_ability</code>)は、名前もマークも全部共通</li></ul>',
       },
       {
         title: 'バランスとテスト：画面なしで何百戦も',
@@ -305,6 +308,7 @@
           '<tr><td><code>test_rules.py</code> / <code>test_combat.py</code></td><td>ターンの流れ、勝敗、戦闘と技</td></tr>' +
           '<tr><td><code>test_items.py</code> / <code>test_cards.py</code></td><td>アイテムの効果、カードの作り方</td></tr>' +
           '<tr><td><code>test_third_force.py</code></td><td>第三勢力の乱入</td></tr>' +
+          '<tr><td><code>test_three_players.py</code> / <code>test_number_skills.py</code></td><td>3人対戦と切り札、2・3・4 の技</td></tr>' +
           '<tr><td><code>test_simulation.py</code></td><td>強さ・スキンを変えて最後まで対戦し、1手ごとにありえない状態が無いか調べる</td></tr>' +
           '<tr><td><code>test_server.py</code></td><td>部屋・通信・変な入力・公開時に見せない物</td></tr>' +
           '<tr><td><code>test_data_json.py</code> / <code>test_balance_usage.py</code></td><td>データの書き間違いと、使われていない数字</td></tr>' +
@@ -320,14 +324,15 @@
           '<tr><td><code>server/</code></td><td>受付と部屋</td></tr>' +
           '<tr><td><code>web/</code></td><td>画面・音・図鑑</td></tr>' +
           '<tr><td><code>skins/</code></td><td>名前・絵・声のセット</td></tr></table>' +
-          '<p>同じプログラムを、<b>ひとり用・家の Wi-Fi 用・インターネット公開用</b>の3通りで動かせます。</p>',
+          '<p>同じプログラムを、<b>このPCだけ・家の Wi-Fi 用・Web版</b>の3通りで動かせます。</p>',
         detail:
-          '<table><tr><th></th><th>ひとり</th><th>みんなで(LAN)</th><th>インターネット公開(Render)</th></tr>' +
-          '<tr><td>起動</td><td><code>py -3 run.py</code></td><td><code>py -3 run.py --lan</code></td><td>環境変数 <code>PORT</code> がある環境で <code>run.py</code></td></tr>' +
+          '<table><tr><th></th><th>このPCだけ</th><th>家の Wi-Fi(LAN)</th><th>Web版(Render)</th></tr>' +
+          '<tr><td>起動</td><td><code>py -3 run.py</code></td><td><code>py -3 run.py --lan</code></td><td>受付サーバーが <code>PORT</code> を渡して <code>run.py</code></td></tr>' +
           '<tr><td>待ち受け</td><td><code>127.0.0.1:5000</code></td><td><code>0.0.0.0:80</code>(空いていなければ5000)</td><td><code>0.0.0.0:PORT</code></td></tr>' +
-          '<tr><td>開く場所</td><td><code>localhost:5000</code></td><td>PC は <code>http://PC名/</code>、スマホは <code>http://PC名.local/</code> か IP アドレス</td><td>サービスが決める URL</td></tr>' +
+          '<tr><td>開く場所</td><td><code>localhost:5000</code></td><td>PC は <code>http://PC名/</code>、スマホは <code>http://PC名.local/</code> か IP アドレス</td><td><a href="https://fs-games.onrender.com/" target="_blank" rel="noopener">そたのゲーム工房</a></td></tr>' +
           '<tr><td>ブラウザを自動で開く</td><td>開く</td><td>開く</td><td>開かない</td></tr>' +
           '<tr><td>公開しないスキン(<code>legacy</code>)</td><td>見える</td><td>見える</td><td><b>見えない</b>。一覧に出さず、画像・音声と全スキン図鑑は 404</td></tr></table>' +
+          '<p>ふだんは「<b>ゲームをえらぶ.bat</b>」で開くトップページの起動係が、<code>--lan</code> 付きで <code>run.py</code> を動かします。ひとりで遊ぶときも同じです。</p>' +
           '<p><code>PORT</code> があると <code>PUBLIC_MODE</code> になります。部屋はメモリの中なので、再起動・公開先のスリープ(無料プランは15分アクセスが無いと停止)・入れ替えで消えます。同じ理由で、要求ごとに別の場所で動くサーバーレス(Vercel など)には<b>向きません</b>。ブラウザがいつも同じプロセスに聞きに行く必要があるからです。</p>' +
           '<table><tr><th>残るファイル</th><th>中身</th><th>git</th></tr>' +
           '<tr><td><code>balance.json</code></td><td>HP・ダメージ・手札の上限・技とアイテムの数値・CPU の強さ</td><td>入れる</td></tr>' +
@@ -335,7 +340,7 @@
           '<tr><td><code>user_options.json</code></td><td>前回選んだルールと CPU の強さ(次の初期値)。「アイテムなし」は覚えない</td><td>入れない</td></tr>' +
           '<tr><td><code>skin_config.json</code></td><td>サーバーの既定のスキン</td><td>入れない</td></tr>' +
           '<tr><td><code>web/codex_data.json</code></td><td>全スキン図鑑のデータ(<code>tools/gen_codex_data.py</code> が作る)</td><td>入れない</td></tr>' +
-          '<tr><td>ブラウザの <code>localStorage</code></td><td><code>arcana.session</code>(部屋コード・合言葉・席・モード)、<code>arcana.name</code>、BGM・声の音量・カードの絵の設定</td><td>—</td></tr></table>' +
+          '<tr><td>ブラウザの <code>localStorage</code></td><td><code>arcana.session</code>(部屋コード・合言葉・席・モード)、<code>arcana.name</code>、BGM・声の音量・ミュート・カードの絵の設定</td><td>—</td></tr></table>' +
           '<p><b>直したあと</b>: <code>engine/</code>・<code>server/</code>・<code>balance.json</code>・<code>skins/*.json</code> はサーバーの起動し直し、<code>web/</code> は再読み込みだけ(キャッシュは切ってある)。必要なのは Python と Flask 3 だけです。</p>',
       },
     ],

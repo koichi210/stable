@@ -24,7 +24,7 @@
       { id: 'game', label: '🟢 ゲームの中（ブラウザ）', x: 6, z: -3.5, w: 32, d: 23 },
     ],
     nodes: [
-      ['srv', -18, -12, '🚀 起動の入口\nbat → serve.mjs', C.server],
+      ['srv', -18, -12, '🚀 画面を配る係\nserve.mjs', C.server],
       ['user', -18, -4, '🧑 遊ぶ人', C.me],
       ['ls', -18, 5, '💾 ブラウザの保存\nlocalStorage', C.data],
       ['view', -6, -12, '🎨 画面を描く\nview.js', C.third],
@@ -216,14 +216,15 @@
           '<tr><td><code>js/</code></td><td>処理5本</td></tr>' +
           '<tr><td><code>serve.mjs</code></td><td>画面を配る小さなサーバー</td></tr>' +
           '<tr><td><code>tests/</code></td><td>自動テスト</td></tr></table>' +
-          '<p><code>index.html</code> の<b>ダブルクリックだけ</b>で動きます。bat から開く方法もあります（Node.js が必要）。</p>',
+          '<p><code>index.html</code> の<b>ダブルクリックだけ</b>で動きます。1つ上のフォルダの <b>ゲームをえらぶ.bat</b>（Node.js が必要）や、公開版の <a href="https://fs-games.onrender.com/" target="_blank" rel="noopener">そたのゲーム工房</a> でも遊べます。</p>',
         detail:
           '<table><tr><th>起動</th><th>動き</th></tr>' +
-          '<tr><td><code>ひとりで遊ぶ.bat</code></td><td><code>node serve.mjs</code>。この PC だけ(ポート5100)</td></tr>' +
-          '<tr><td><code>みんなで遊ぶ（LAN対戦）.bat</code></td><td><code>node serve.mjs --lan</code>。同じ Wi-Fi の端末からも開ける(ポート80、使えなければ5100)</td></tr></table>' +
-          '<ul><li>サーバーは<b>ファイルを配るだけ</b>で、ゲームの状態は持たない。LAN で開いても、それぞれの端末で別々に遊ぶ形になる</li>' +
+          '<tr><td><code>ゲームをえらぶ.bat</code></td><td>トップページの「ゲーム起動」が <code>node serve.mjs --lan</code> を動かす。同じ Wi-Fi の端末からも開ける(ポート80、使えなければ5100)</td></tr>' +
+          '<tr><td><code>node serve.mjs</code></td><td>この PC だけ(ポート5100)</td></tr>' +
+          '<tr><td>公開版</td><td><a href="https://fs-games.onrender.com/" target="_blank" rel="noopener">そたのゲーム工房</a>。画面のファイルをそのまま配る</td></tr></table>' +
+          '<ul><li>サーバーは<b>ファイルを配るだけ</b>で、ゲームの状態は持たない。ほかの端末から開いても、それぞれの端末で別々に遊ぶ形になる</li>' +
           '<li>ゲームのフォルダの外や <code>node_modules</code>・<code>tools</code> などは見せない。キャッシュさせないので、直したら再読み込みだけで反映される</li>' +
-          '<li>保存は開き方(アドレス)ごとに別。ダブルクリックと bat では、セーブは共有されない</li>' +
+          '<li>保存は開き方(アドレス)ごとに別。ダブルクリック・ゲームをえらぶ.bat・公開版の間で、セーブは共有されない</li>' +
           '<li>外部パッケージは使わない。文字のフォントだけネットから後で読み、なくても遊べる</li></ul>',
       },
     ],

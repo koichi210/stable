@@ -186,6 +186,7 @@
           '<tr><td>別のフォルダに同じ名前の本</td><td><code>BookJob.Conflict</code> に理由を入れ、先の1冊だけ変換</td></tr>' +
           '<tr><td>出力先に本のフォルダがもうある</td><td>「作り直す」がオフなら <code>Skipped</code>。オンなら前のフォルダを<b>ごみ箱へ</b>(<code>RemoveOldOutput</code> = <code>SendToRecycleBin</code>)</td></tr>' +
           '<tr><td>zip として開けない(壊れている・別の種類のファイル)</td><td><code>OpenEpubZip</code> が <code>InvalidDataException</code>(「EPUB(zip)として開けません(ファイルが壊れているか、中身がEPUBではありません)」)。.NET の言い回しは環境で変わるので、理由は自前の日本語に固定</td></tr>' +
+          '<tr><td>開けても、中の1ファイルだけ壊れている</td><td><code>ExtractBook</code> が <code>InvalidDataException</code>(「中のファイル(名前)が壊れていて取り出せません」)。これも自前の日本語</td></tr>' +
           '<tr><td>EPUB として読めない</td><td><code>EpubBook</code> が <code>InvalidDataException</code>(「EPUBではありません(…)」「ページが1つもありません」など)</td></tr>' +
           '<tr><td>zip の中に <code>../</code> で外を指す名前</td><td><code>ExtractBook</code> が展開を断る(作業フォルダの外に書かせない)</td></tr>' +
           '<tr><td>中の画像が読めない</td><td><code>MagickException</code> → <code>DescribeFailure</code> が日本語の理由に言い換える</td></tr>' +
@@ -211,15 +212,15 @@
         title: 'テスト：偽物の撮影係で段取りを確かめる',
         nodes: ['conv', 'book', 'imgconv', 'epub', 'png', 'images', 'epub2'],
         html:
-          '<p>本体は画面から切り離してあるので、テストから直接呼べます（<b>50件</b>）。文字のページの撮影だけは、<b>白い PNG を返す偽物</b>に差し替えます。</p>' +
+          '<p>本体は画面から切り離してあるので、テストから直接呼べます（<b>51件</b>）。文字のページの撮影だけは、<b>白い PNG を返す偽物</b>に差し替えます。</p>' +
           '<p>テスト用の EPUB はその場で作ります。作った EPUB を読み直す<b>往復</b>も確かめます。</p>',
         detail:
-          '<p><code>Tests/EpubImageConverter.Tests</code>(MSTest)の <code>EpubConverterTests</code> が、<code>InternalsVisibleTo</code> で <code>EpubBook</code> / <code>EpubConverter</code> を直接呼びます(EPUB → PNG は 16件)。<code>ContextMenuTests</code>(11件)は右クリックの設定と引数の決まりを、逆向き(画像 → EPUB)の <code>ImageEpubConverterTests</code>(23件)は、フォルダ・zip から本を作る流れ、並び順、EPUB の中身(mimetype・OPF・各 XML)、作った EPUB を <code>EpubBook</code> で読み直す往復、中止・失敗で書きかけが残らないことを確かめます。</p>' +
+          '<p><code>Tests/EpubImageConverter.Tests</code>(MSTest)の <code>EpubConverterTests</code> が、<code>InternalsVisibleTo</code> で <code>EpubBook</code> / <code>EpubConverter</code> を直接呼びます(EPUB → PNG は 17件)。<code>ContextMenuTests</code>(11件)は右クリックの設定と引数の決まりを、逆向き(画像 → EPUB)の <code>ImageEpubConverterTests</code>(23件)は、フォルダ・zip から本を作る流れ、並び順、EPUB の中身(mimetype・OPF・各 XML)、作った EPUB を <code>EpubBook</code> で読み直す往復、中止・失敗で書きかけが残らないことを確かめます。</p>' +
           '<ul><li><b>テスト用の EPUB はコードの中で作ります</b>(<code>TestBook</code> が zip を組み立て、画像は Magick.NET で作った小さな単色の JPEG)。本物の本はリポジトリに入れていません</li>' +
           '<li><b>WebView2 は使いません</b>。<code>IPageRenderer</code> を <code>FakeRenderer</code>(1項目につき白い PNG を2枚返す偽物)に差し替えて、段取りだけを確かめる</li>' +
           '<li>振り分け: 画像・文字・固定レイアウト、本全体の固定レイアウト、Kindle 系の印、名前の <code>%</code> と大文字小文字の食い違い、無い画像・外の画像・<code>data:</code>、spine に画像が直接、EPUB でないファイル、<code>ResolvePath</code></li>' +
           '<li>変換: ページが混ざっても<b>読む順に番号</b>、画像の EXIF を消して画素は保つ、既存フォルダのスキップと作り直し、<b>中止で中途半端なフォルダが残らない</b>、zip の外を指す名前を断る</li>' +
-          '<li>まとめて: 失敗を記録して続ける、別フォルダの同じ名前の本、サブフォルダのオフ</li></ul>' +
+          '<li>まとめて: 失敗を記録して続ける、壊れた本・中身の一部だけ壊れた本の理由が日本語、別フォルダの同じ名前の本、サブフォルダのオフ</li></ul>' +
           '<p class="gg-files">📄 <code>Tests/EpubImageConverter.Tests/EpubConverterTests.cs</code> / <code>ImageEpubConverterTests.cs</code> / <code>ContextMenuTests.cs</code></p>',
       },
       {
@@ -230,7 +231,7 @@
           '<table><tr><th>ファイル</th><th>役割</th></tr>' +
           '<tr><td><code>EpubImageConverter.csproj</code></td><td>SDK 形式・net48・x64。Magick.NET-Q8-x64 14.17.2 / Microsoft.Web.WebView2 1.0.2903.40 / Newtonsoft.Json / WindowsAPICodePack-Shell、<code>_Common</code> のファイルをリンク</td></tr>' +
           '<tr><td><code>App.xaml(.cs)</code></td><td>起動。例外ガードを入れる</td></tr>' +
-          '<tr><td><code>MainWindow.xaml(.cs)</code></td><td>画面とその処理・コマンドライン</td></tr>' +
+          '<tr><td><code>MainWindow.xaml(.cs)</code></td><td>画面とその処理・コマンドライン。数値の欄は <code>stc:NumberStep</code>(<code>_Common/Wpf/WpfNumberStep.cs</code>)で、ホイールと <code>↑</code> <code>↓</code> で1ずつ、範囲の中で変えられる</td></tr>' +
           '<tr><td><code>EpubConverter.cs</code></td><td>変換の段取り(<code>ConvertOptions</code> / <code>RenderOptions</code> / <code>ConvertProgress</code> / <code>ConvertResult</code> / <code>BookJob</code> / <code>IPageRenderer</code> / <code>RenderException</code> も)</td></tr>' +
           '<tr><td><code>ImageEpubConverter.cs</code></td><td>逆向き(画像 → EPUB)。変換元の集め方・ページの並び(<code>NaturalComparer</code>)・EPUB の XML(<code>EpubXml</code>)・書き出し</td></tr>' +
           '<tr><td><code>ZipFileWriter.cs</code></td><td>zip の書き出し。EPUB は先頭の <code>mimetype</code> を無圧縮にする決まりだが、.NET Framework の <code>ZipArchive</code> は無圧縮を選んでも Deflate にしてしまうので自前で書く</td></tr>' +

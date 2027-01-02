@@ -242,16 +242,16 @@
           '<tr><td><code>src/world/</code>・<code>ui/</code></td><td>壁と茂み・表示</td></tr>' +
           '<tr><td><code>src/data/</code></td><td>数字の JSON</td></tr>' +
           '<tr><td><code>play.html</code></td><td>遊ぶための1ファイル版</td></tr></table>' +
-          '<p>遊ぶだけなら <code>play.html</code> を開くか、<code>ひとりで遊ぶ.bat</code>。</p>',
+          '<p>遊ぶだけなら <code>play.html</code> を開くか、1つ上のフォルダの <b>ゲームをえらぶ.bat</b>。公開版は <a href="https://fs-games.onrender.com/" target="_blank" rel="noopener">そたのゲーム工房</a>。</p>',
         detail:
           '<table><tr><th>コマンド</th><th>すること</th></tr>' +
           '<tr><td><code>npm run dev</code></td><td>Vite の開発サーバー(入口は <code>dev.html</code>)</td></tr>' +
           '<tr><td><code>npm run build</code></td><td>型チェック(<code>tsc</code>)＋ Vite ビルド</td></tr>' +
           '<tr><td><code>npm run build:play</code></td><td><code>play.html</code> と <code>index.html</code> を作り直す</td></tr>' +
           '<tr><td><code>npm test</code></td><td>テスト</td></tr></table>' +
-          '<ul><li><code>serve.mjs</code> は画面を配るだけの小さなサーバー(外部パッケージなし)。ひとり用は <code>localhost:5100</code>、<code>--lan</code> はポート80(使用中なら5100)で同じ Wi-Fi にも配る。通信対戦ではなく、それぞれの画面でボットと戦う</li>' +
+          '<ul><li><code>serve.mjs</code> は画面を配るだけの小さなサーバー(外部パッケージなし)。ふだんは <code>localhost:5100</code>、<code>--lan</code>(トップページの「ゲーム起動」はこちら)はポート80(使用中なら5100)で同じ Wi-Fi にも配る。通信対戦ではなく、それぞれの画面でボットと戦う</li>' +
           '<li><code>play.html</code> は Phaser を CDN から読むので、ネット接続が要る</li>' +
-          '<li><code>node.exe</code> を <code>tools/node/</code> に同梱しているので、Node を入れていない PC でも bat で動く</li></ul>',
+          '<li>ゲームをえらぶ.bat は PC に入っている Node を使う。無ければ、ゲームの <code>tools/node/</code> に置いた <code>node.exe</code> を使う</li></ul>',
       },
     ],
   });
