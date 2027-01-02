@@ -116,13 +116,13 @@
           '<tr><td>自分の県（左）</td><td>出撃元に選ぶ・外す（3県まで）</td></tr>' +
           '<tr><td>敵の県（左）</td><td>合戦へ</td></tr>' +
           '<tr><td>自分の県（右）</td><td>政策メニュー</td></tr></table>' +
-          '<p>黄色い枠は、<b>選んだ県のどれか1つにでも隣どうし</b>の敵の県です。</p>',
+          '<p>黄色い枠は、<b>選んだ県すべての隣</b>にある敵の県です。</p>',
         detail:
           '<ul><li>左ボタンは、6px 以上動かしたら「地図の移動」、動かさずに離したら「クリック」（<code>MapView.enableDragPan()</code>）</li>' +
           '<li><code>BoardScene.onMapClick()</code> → <code>onPrefectClick()</code> → <code>toggleSource()</code> か <code>attackTarget()</code></li>' +
           '<li>光らせる県は <code>attackableTargets()</code> が決める。<b>光らせる判定と攻めてよいかの判定を同じ所から出す</b>ので、食いちがわない</li>' +
           '<li>奪われたばかりの県は除く。人の出撃は、CPU対戦なら奪ったターンだけ、ネット対戦なら次のターンまで守られる（<code>GameMap.isProtected()</code>）。CPU対戦では、ターンの最初に自動出撃が先に動く。長く守ると、人が攻められる前に奪い返され続けるため</li>' +
-          '<li>日本編で確かめるのは、将軍を選んだか・攻撃回数が残っているか（<code>MAX_ATTACKS_PER_TURN</code> = 2、渡河の札で増える）</li></ul>' +
+          '<li>どのモードも、攻撃回数が残っているかを確かめる（<code>MAX_ATTACKS_PER_TURN</code> = 2、日本編は渡河の札で増える）。日本編では、将軍を選んだかも見る</li></ul>' +
           '<p class="gg-files">📄 <code>scenes/BoardScene.ts</code>、<code>scenes/GameScene.ts</code> の <code>startBattle()</code></p>',
       },
       {

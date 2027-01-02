@@ -22,8 +22,8 @@
   // 記号: K=王様 A=軍師 Y=弓兵 C=騎兵 I=歩兵 .=空き
   var CH = { K: '王', A: '師', Y: '弓', C: '馬', I: '歩' };
   var LAYOUT = [
-    [1, 0, 'CYCAKCYCY'], [1, 1, '.CY...YCY'], [1, 2, 'IIII.IIII'],
-    [2, 6, 'IIII.IIII'], [2, 7, 'YCY...YC.'], [2, 8, 'YCYCKACYC'],
+    [1, 0, 'CYCAKCYCY'], [1, 1, '.CY...YCY'], [1, 2, 'IIIIIIIII'],
+    [2, 6, 'IIIIIIIII'], [2, 7, 'YCY...YC.'], [2, 8, 'YCYCKACYC'],
   ];
 
   // 盤のマス (x, y) → 3D。y=0 が画面の上（プレイヤー1側）
@@ -110,7 +110,7 @@
       // STEP5：最初の並び
       g.label('軍師', [-1.2, 0.5, -4.95], { id: 'lbl-a1', size: 0.3, color: P1C, bg: '#000000cc' });
       g.label('軍師', [1.2, 0.2, 4.95], { id: 'lbl-a2', size: 0.3, color: P2C, bg: '#000000cc' });
-      g.label('歩兵の列のまんなかは空き', [0, 0.35, -1.2], { id: 'lbl-empty', size: 0.28, color: '#cccccc', bg: LB });
+      g.label('歩兵9つの列で、王様の前を守る', [0, 0.35, -1.2], { id: 'lbl-row', size: 0.28, color: '#cccccc', bg: LB });
 
       // 柵：プレイヤー1が (3,3)(4,3)(5,3) に3つ置いた例
       g.plate({ id: 'fz1', size: [9, 4], pos: [0, 0.075, -2.5], color: P1C, opacity: 0.22, radius: 0.1 });
@@ -127,7 +127,7 @@
       // STEP6：動かし方（プレイヤー1の歩 (3,2) → (3,3)）
       g.plate({ id: 'sel', size: [0.92, 0.92], pos: B(3, 2, 0.08), color: '#ffee55', opacity: 0.7, radius: 0.08 });
       g.group('mvh', {});
-      [[2, 3], [3, 3], [4, 3], [4, 2], [3, 1], [4, 1]].forEach(function (c) { mark(g, 'mvh', B(c[0], c[1]), GREEN); });
+      [[2, 3], [3, 3], [4, 3], [3, 1], [4, 1]].forEach(function (c) { mark(g, 'mvh', B(c[0], c[1]), GREEN); });
       g.label('① 自分の駒をクリック', [-2.9, 0.4, 0.2], { id: 'op-l1', size: 0.3, bg: '#000000cc' });
       g.label('② 緑のマスが動ける場所', [2.6, 0.4, 0.2], { id: 'op-l2', size: 0.3, color: GREEN, bg: '#000000cc' });
       g.label('③ 動かしたら自動で相手の番', [0, 1.6, 0.9], { id: 'turn-lbl', size: 0.34, color: GOLD, bg: '#000000cc' });
@@ -350,7 +350,7 @@
           '<tr><td>初級</td><td>動かす駒も行き先も、でたらめ</td></tr>' +
           '<tr><td>中級</td><td>でたらめに選んだ駒を、こちらの王様に近づける</td></tr>' +
           '<tr><td>上級</td><td>倒せる駒があれば倒す。なければ王様に近づく。負ける攻撃はさける</td></tr>' +
-          '<tr><td>鬼級</td><td>上級に加えて、軍師を狙い、成れるマスも狙う</td></tr></table>' +
+          '<tr><td>鬼級</td><td>上級に加えて、軍師を狙い、成れるマスも狙う。次の番に自分の王様を取られる手はさける</td></tr></table>' +
           '<div class="gg-note">CPU対戦では、あなたが <b>プレイヤー1（赤・先手）</b>。CPUは約1秒考えてから動くよ。CPUは <b>能力と柵を使わない</b>。カードは<b>中級から</b>使うよ。セーブはないから、ページを閉じると最初からになるよ。</div>' +
           '<div class="gg-note">「読み込み中…」のまま進まないときは、<code>js/game.js</code> がない合図。開発者に <code>npm run build</code> してもらってね。</div>',
         camera: { pos: [SAX, 16, 11.5], target: [SAX, 0, 0.3] },
@@ -390,7 +390,7 @@
           '<tr><td>軍師（師）</td><td>1</td><td><b>2200</b></td></tr>' +
           '<tr><td>騎兵（馬）</td><td>6</td><td><b>1300</b></td></tr>' +
           '<tr><td>弓兵（弓）</td><td>6</td><td><b>1000</b></td></tr>' +
-          '<tr><td>歩兵（歩）</td><td>8</td><td><b>900</b></td></tr></table>' +
+          '<tr><td>歩兵（歩）</td><td>9</td><td><b>900</b></td></tr></table>' +
           '<p>動き方・相性・能力も、駒の種類ごとにちがうよ。このあとのステップで順番に見ていこう。</p>' +
           '<div class="gg-note">兵数は、戦うと減って、能力や「成り」で増える。上限はないよ。</div>',
         camera: { pos: [LUX, 8.5, 16], target: [LUX, 1.0, 0.4] },
@@ -400,14 +400,14 @@
       {
         title: '最初の並び',
         html:
-          '<p>「自動配置」なら、駒は自動で並ぶよ。<b>1人22駒</b>。</p>' +
+          '<p>「自動配置」なら、駒は自動で並ぶよ。<b>1人23駒</b>。</p>' +
           '<ul><li>プレイヤー1（赤）は <b>上の3段</b>、プレイヤー2（青緑）は <b>下の3段</b></li>' +
           '<li><b>王様</b> はいちばん奥の段のまんなか。そのとなりに <b>軍師</b> がいる</li>' +
-          '<li>奥の2段は <b>騎兵</b> と <b>弓兵</b>、いちばん前は <b>歩兵</b> の列</li></ul>' +
+          '<li>奥の2段は <b>騎兵</b> と <b>弓兵</b>、いちばん前は <b>歩兵</b> 9つの列。すきまはない</li></ul>' +
           '<div class="gg-note">2人の並びは同じで、盤をくるっと半回転させた形だよ。だから、駒の強さに差はないんだ。</div>',
         camera: { pos: [0, 13.5, 8.8], target: [0, 0, 0.4] },
-        focus: ['board', 'pcs', 'lbl-p1', 'lbl-p2', 'lbl-k1', 'lbl-k2', 'lbl-a1', 'lbl-a2', 'lbl-empty'],
-        show: ['lbl-k1', 'lbl-k2', 'lbl-a1', 'lbl-a2', 'lbl-empty'],
+        focus: ['board', 'pcs', 'lbl-p1', 'lbl-p2', 'lbl-k1', 'lbl-k2', 'lbl-a1', 'lbl-a2', 'lbl-row'],
+        show: ['lbl-k1', 'lbl-k2', 'lbl-a1', 'lbl-a2', 'lbl-row'],
         update: function (g, t) { g.pulse('pc-3-0', t, 0.2); g.pulse('pc-5-8', t, 0.2); },
       },
       {

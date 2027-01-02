@@ -158,8 +158,10 @@
           '<tr><td>軍師を取る</td><td>—</td><td>＋500</td></tr>' +
           '<tr><td>成れる</td><td>—</td><td>＋200</td></tr>' +
           '<tr><td>王までの距離1マス</td><td>−10</td><td>−5</td></tr>' +
-          '<tr><td>倒せない攻撃</td><td colspan="2">−1000</td></tr></table>' +
+          '<tr><td>倒せない攻撃</td><td colspan="2">−1000</td></tr>' +
+          '<tr><td>次に自分の王を取られる手</td><td>—</td><td>−20000</td></tr></table>' +
           '<ul><li>倒せるかは <code>attackWins()</code> が、駒の<b>写し</b>で本物の戦闘の計算を試して調べる</li>' +
+          '<li>王を取られるかは <code>exposesKing()</code> が、盤の写しで1手動かして、相手の駒が王のマスに入れるかを調べる（相手のカードと能力は読まない）</li>' +
           '<li>同じ点なら、先に見つけた手。成れるときは必ず成る。能力と柵は使わない。カードは中級から、<code>chooseCpuCard()</code> が1枚選ぶ</li>' +
           '<li><code>scheduleCpuTurnIfNeeded()</code> が約1.1秒待ってから考え、動いた0.5秒後に番を戻す。タイマーは <code>timers</code> にまとめて持ち、リセットで全部止める</li></ul>' +
           '<p class="gg-files">📄 <code>src/game/ai.ts</code> の <code>chooseCpuMove()</code>、<code>controller.ts</code> の <code>runCpuTurn()</code></p>',
@@ -207,7 +209,7 @@
           '<li>駒の並びは、9文字の列で書く（<code>.</code> は空き）</li></ul>' +
           '<div class="gg-note"><code>src/</code> を直したら、まとめ直さないと画面に出ません。</div>',
         detail:
-          '<pre><code>プレイヤー1  y=0  CYCAKCYCY\n             y=1  .CY...YCY\n             y=2  IIII.IIII\nプレイヤー2  y=6  IIII.IIII\n             y=7  YCY...YC.\n             y=8  YCYCKACYC\nK=王様 A=軍師 Y=弓兵 C=騎兵 I=歩兵 .=空き</code></pre>' +
+          '<pre><code>プレイヤー1  y=0  CYCAKCYCY\n             y=1  .CY...YCY\n             y=2  IIIIIIIII\nプレイヤー2  y=6  IIIIIIIII\n             y=7  YCY...YC.\n             y=8  YCYCKACYC\nK=王様 A=軍師 Y=弓兵 C=騎兵 I=歩兵 .=空き</code></pre>' +
           '<ul><li>2人は同じ駒の並びで、盤のまん中を中心に180度まわした形（<code>INITIAL_LAYOUT</code>）</li>' +
           '<li>まとめ方は Vite の <code>iife</code> 形式（<code>vite.config.ts</code>）。ふつうの <code>&lt;script&gt;</code> で読めるので、サーバー無しの <code>file://</code> でも動く</li>' +
           '<li><code>js/game.js</code> が読めないと、「読み込み中…」の文が消えずに残り、作り直し方が分かるようにしてある</li>' +
