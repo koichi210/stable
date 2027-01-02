@@ -60,20 +60,20 @@
       { title: '③ 動けるマスは、サーバーが数える', camera: near('app', 'war'), show: show('game-war', 'war-game', 'app-web'),
         html: '<p>青いマス・赤いマスは、ブラウザが考えているのではなく、<code>board.py</code> の <code>legal_moves</code> と <code>legal_attack_squares</code> が計算して、盤面といっしょに <code>legal</code> として届く。</p><p>地形で変わる移動マス数や射程は <code>TERRAIN_EFFECTS</code> の表に、兵科の基本の数字は <code>PIECE_TRAITS</code> の表にまとまっている。</p>' },
       { title: '④ 1手を送る', camera: near('web', 'game'), show: show('web-app', 'app-game'),
-        html: '<p><code>POST /api/room/&lt;code&gt;/action</code> で「<code>move</code> か <code>attack</code>・駒の番号・マス」を送る。届いた手はサーバーでもう一度確かめて、動けないマスや敵のいないマスは断る。</p><p>先に決めた側は、相手の手がそろうまで待つ。</p>' },
+        html: '<p><code>POST /api/room/&lt;code&gt;/action</code> で「<code>move</code> か <code>attack</code>・駒の番号・マス」を送る。届いた手はサーバーでもう一度確かめて、動けないマスや敵のいないマスは断る。動ける手が1つもないときだけ <code>pass</code>（パス）を受け付ける。</p><p>先に決めた側は、相手の手がそろうまで待つ。</p>' },
       { title: '⑤ 1ラウンドの解決：移動 → 攻撃', camera: near('game', 'war'), show: show('game-war', 'war-game'),
-        html: '<p>2人分そろったら <code>_resolve_round</code> が、<b>先に移動を全部、そのあと攻撃を全部</b>片づける。逃げた相手への攻撃は空振りになる。</p><p><code>resolve_attack</code> は、攻め側の力（兵力×兵種×地形×陣形）が両方の力の合計にしめる割合から「相手の兵の何割を減らすか」を決め、戦い方（奇襲は成功6割）・相手の陣形・ばらつき（0.85〜1.15）を掛けて、3〜95%におさめる。</p>' },
+        html: '<p>2人分そろったら <code>_resolve_round</code> が、<b>先に移動を全部、そのあと攻撃を全部</b>片づける。逃げた相手への攻撃は空振りになる。2人が同じ空きマスへ動いたら、くじ引きで片方だけが入る。</p><p>攻撃は、<code>calc_attack</code> で<b>2人分の損害を計算し終えてから、まとめて兵力を減らす</b>ので、どちらの席も有利にならない。<code>calc_attack</code> は、攻め側の力（兵力×兵種×地形×陣形）が両方の力の合計にしめる割合から「相手の兵の何割を減らすか」を決め、戦い方（奇襲は成功6割）・相手の陣形・ばらつき（0.85〜1.15）を掛けて、3〜95%におさめる（当たれば最低1人は減る）。</p>' },
       { title: '⑥ 陣形の「形」と決着', camera: near('game', 'war'), show: show('game-war', 'war-game'),
-        html: '<p>陣形の効果は、攻撃のたびに <code>formation_active</code> が、同じ兵科の駒の位置を見て「形を保っているか」を判定してから掛ける。くずれていれば、どちらも×1.0。</p><p>ラウンドの最後に、本陣か全軍がなくなっていないかを見る。60ラウンドに達したら、残った兵の合計で決める。</p>' },
+        html: '<p>陣形の効果は、攻撃のたびに <code>formation_active</code> が、同じ兵科の駒の位置を見て「形を保っているか」を判定してから掛ける。くずれていれば、どちらも×1.0。</p><p>兵の消耗と連敗からは <code>warfare.py</code> が内乱のゲージ（最大90）を出し、65以上になると、たまに内乱が起きて兵が減る。</p><p>ラウンドの最後に、本陣か全軍がなくなっていないかを見る（両方の本陣が同時に落ちたら引き分け）。60ラウンドに達したら、残った兵の合計で決める。</p>' },
       { title: '⑦ CPU の番', camera: near('game', 'ai'), show: show('game-ai', 'ai-game'),
-        html: '<p><code>ai.py</code> は配置と1手を返すだけで、盤は変えない。</p><ul><li>初級：配置も動きもでたらめ（攻撃できるときは6割で攻撃）</li><li>中級：歩兵は前列に広く（鶴翼）、騎馬兵は中列に（魚鱗）、弓兵は後列に（衡軛）。攻撃できればどれか1つ、できなければ一番近い敵へ進む</li><li>上級・鬼級：攻撃できる相手のうち、兵力の差がいちばん有利な相手をねらう</li></ul>' },
+        html: '<p><code>ai.py</code> は配置と1手を返すだけで、盤は変えない。</p><ul><li>初級：配置も動きもでたらめ（攻撃できるときは6割で攻撃）</li><li>中級：歩兵は前列に広く（鶴翼）、騎馬兵は中列に（魚鱗）、弓兵は後列に（衡軛）。攻撃できればどれか1つ、できなければ一番近い敵へ進む</li><li>上級：置き方は中級と同じ。攻撃できるときは、<code>expected_loss</code> の見つもりが一番大きい攻撃をえらぶ</li><li>鬼級：動ける手を全部、駒の写しの上でためして、そのあとの盤を <code>_score</code> で点数にする（兵の数・本陣の残り・おたがいが次にねらえる攻撃）。一番高い手をえらぶ</li></ul>' },
       { title: '⑧ 席ごとの見え方と、1秒ごとの確認', camera: near('web', 'app'), show: show('web-app', 'app-web'),
-        html: '<p>盤面は <code>view(席)</code> に直して返す。配置フェーズでは自分の駒だけ、戦闘フェーズでは両軍の駒。ただし<b>敵の駒は位置だけで、種類と兵力は入れない</b>ので、画面には ❔ で出る。</p><p>ネット対戦は1秒ごとに取りに行き、番号（rev）の古い返事は捨てる。</p>' },
+        html: '<p>盤面は <code>view(席)</code> に直して返す。配置フェーズでは自分の駒だけ、戦闘フェーズでは両軍の駒。ただし<b>敵の駒は位置だけで、種類・兵力・駒の番号は入れない</b>ので、画面には ❔ で出る。ラウンドの結果も <code>round_view</code> が、相手の駒の番号と決めた手を抜いてから返す。</p><p>席1の画面では、<code>game.js</code> の <code>buildBoard</code> が盤を180度まわして並べるので、どちらの席でも自分の陣が手前に見える。</p><p>ネット対戦は1秒ごとに取りに行き、番号（rev）の古い返事は捨てる。</p>' },
       { title: '⑨ 部屋の一生', camera: near('app', 'room'), show: show('app-room'),
         html: '<p>部屋はサーバーのメモリの中にあり、ロックで同時の操作を守る。15秒アクセスがない席はオフライン扱い。決着から30分、放置なら3時間（相手待ちは5分）で消える。</p><p>Web版（<a href="https://fs-games.onrender.com/" target="_blank" rel="noopener">そたのゲーム工房</a>）では、受付サーバーがこのゲームの <code>run.py</code> を動かして中継している。受付サーバーが眠ると部屋も消える。</p>' },
       { title: 'ファイル一覧と確かめ方', camera: ALL, show: FIDS,
-        html: '<table><tr><th>場所</th><th>中身</th></tr><tr><td><code>run.py</code></td><td>起動（ふだんは「ゲームをえらぶ.bat」の起動係が呼ぶ）</td></tr><tr><td><code>engine/game.py</code></td><td>進行と勝敗</td></tr><tr><td><code>engine/board.py</code></td><td>マップ・地形・動き方・陣形・損害</td></tr><tr><td><code>engine/ai.py</code></td><td>CPU</td></tr><tr><td><code>server/</code></td><td>Flask と部屋</td></tr><tr><td><code>web/</code></td><td>画面</td></tr><tr><td><code>tests/</code></td><td>自動テスト</td></tr></table>' +
-          '<p class="gg-note">ルールを作り替えたばかりで、<code>tests/</code> はまだ前のルール（トランプの数字くらべ）向けのまま。新しいルール向けに書き直す予定。</p>' },
+        html: '<table><tr><th>場所</th><th>中身</th></tr><tr><td><code>run.py</code></td><td>起動（ふだんは「ゲームをえらぶ.bat」の起動係が呼ぶ）</td></tr><tr><td><code>engine/game.py</code></td><td>進行と勝敗</td></tr><tr><td><code>engine/board.py</code></td><td>マップ・地形・動き方・陣形・損害</td></tr><tr><td><code>engine/warfare.py</code></td><td>内乱</td></tr><tr><td><code>engine/ai.py</code></td><td>CPU</td></tr><tr><td><code>server/</code></td><td>Flask と部屋</td></tr><tr><td><code>web/</code></td><td>画面</td></tr><tr><td><code>tests/</code></td><td>自動テスト</td></tr></table>' +
+          '<p class="gg-note">テストは <code>py -3 -B -m unittest discover -s tests</code> と <code>node --test</code>。ルール・CPU の強さの順番・相手に見せない情報・ブラウザ2つでのネット対戦まで確かめる。</p>' },
     ],
   };
   GameGuide.start(CFG);
